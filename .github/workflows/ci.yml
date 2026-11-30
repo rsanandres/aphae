@@ -1,9 +1,13 @@
 name: tests
 
+# The Unity port lives under unity/ and Godot never reads it (unity/.gdignore),
+# so a change that touches nothing else has no Godot suite to run.
 on:
   push:
     branches: ["**"]
+    paths-ignore: ["unity/**"]
   pull_request:
+    paths-ignore: ["unity/**"]
 
 jobs:
   headless-suite:

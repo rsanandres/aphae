@@ -1,0 +1,73 @@
+using Aphae.Core;
+using TMPro;
+using UnityEngine;
+
+namespace Aphae.Game
+{
+    /// <summary>
+    /// Screen-space HUD: a status bar with the day, the clock and the speed.
+    /// Laid out against the Godot build's 640x360 UI space.
+    /// </summary>
+    public sealed class Hud : MonoBehaviour
+    {
+        public const float ReferenceWidth = 640f;
+        public const float ReferenceHeight = 360f;
+
+        Simulation _sim;
+        TMP_Text _timeLabel;
+        TMP_Text _speedLabel;
+        int _shownMinute = -1;
+        int _shownSpeed = -1;
+
+        public Canvas Canvas { get; private set; }
+        public string TimeText => _timeLabel.text;
+        public string SpeedText => _speedLabel.text;
+
+        public static Hud Create(Transform parent, Simulation sim)
+        {
+            var go = new GameObject("Hud", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var hud = go.AddComponent<Hud>();
+            hud.Build(sim);
+            return hud;
+        }
+
+        void Build(Simulation sim)
+        {
+            _sim = sim;
+            Canvas = UiKit.MakeCanvas(gameObject, sortingOrder: 10);
+
+            var bar = UiKit.MakePanel("StatusBar", transform, Palette.UiPanel);
+            UiKit.Anchor(bar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
+            bar.anchoredPosition = new Vector2(6f, -6f);
+            bar.sizeDelta = new Vector2(132f, 18f);
+
+            _timeLabel = UiKit.MakeText("TimeLabel", bar, "", 10f, Palette.UiText, TextAlignmentOptions.MidlineLeft);
+            UiKit.Stretch(_timeLabel.rectTransform, 6f, 0f, 40f, 0f);
+
+            _speedLabel = UiKit.MakeText("SpeedLabel", bar, "", 10f, Palette.WarmYellow, TextAlignmentOptions.MidlineRight);
+            UiKit.Stretch(_speedLabel.rectTransform, 90f, 0f, 6f, 0f);
+
+            Refresh();
+        }
+
+        void LateUpdate() => Refresh();
+
+        void Refresh()
+        {
+            var clock = _sim.Clock;
+            int minute = (int)clock.GameMinutes;
+            if (minute != _shownMinute)
+            {
+                _shownMinute = minute;
+                _timeLabel.text = $"Day {clock.Day}  {clock.TimeString}";
+            }
+            if (clock.SpeedIndex != _shownSpeed)
+            {
+                _shownSpeed = clock.SpeedIndex;
+                _speedLabel.text = clock.SpeedLabel;
+                _speedLabel.color = clock.IsPaused ? Palette.Red : Palette.WarmYellow;
+            }
+        }
+    }
+}

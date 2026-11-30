@@ -11,11 +11,13 @@ namespace Aphae.Core
         public int Seed { get; }
         public Random Rng { get; }
         public GameClock Clock { get; } = new GameClock();
+        public Office Office { get; }
 
-        public Simulation(int seed)
+        public Simulation(int seed, Office office = null)
         {
             Seed = seed;
             Rng = new Random(seed);
+            Office = office ?? Office.CreateDefault();
         }
 
         /// <summary>Advance the sim by real seconds (scaled by the clock speed).</summary>

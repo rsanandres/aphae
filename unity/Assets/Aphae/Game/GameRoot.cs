@@ -1,6 +1,7 @@
 using Aphae.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
 
 namespace Aphae.Game
 {
@@ -16,6 +17,7 @@ namespace Aphae.Game
 
         public Simulation Sim { get; private set; }
         public Hud Hud { get; private set; }
+        public OfficeView OfficeView { get; private set; }
 
         void Awake()
         {
@@ -23,6 +25,8 @@ namespace Aphae.Game
             Sim = new Simulation(runSeed);
             Debug.Log($"[seed] {runSeed}");
 
+            var globalLight = FindFirstObjectByType<Light2D>();
+            OfficeView = OfficeView.Create(transform, Sim, globalLight);
             Hud = Hud.Create(transform, Sim);
         }
 

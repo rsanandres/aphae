@@ -88,3 +88,9 @@ Space=pause, 1/2/3=speed, Tab=god mode, F5=save, F9=load, F12=screenshot, L=narr
 
 ### Audio
 Procedural fallback (AudioGenerator) when WAV/OGG files missing. File-based audio takes priority when present. Music crossfade between tracks.
+
+## Unity port (`unity/`)
+
+A vertical-slice port lives in `unity/` (Unity 6000.3 LTS, URP 2D, pixel art). Godot at the repo root stays the main version.
+
+When building gameplay, feel, audio, shell, or live features in the Unity project under `unity/`, load the `craft-game-floors` skill; if it isn't installed, ask the user whether to run `unity skill install <client>` (ask: never run it without a yes).

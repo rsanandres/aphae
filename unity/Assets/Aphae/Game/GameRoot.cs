@@ -22,6 +22,8 @@ namespace Aphae.Game
         public StyleManager Styles { get; private set; }
         public OfficeView Office { get; private set; }
         public Hud Hud { get; private set; }
+        public ObserverCameraRig CameraRig { get; private set; }
+        public WallCutaway Cutaway { get; private set; }
 
         void Awake()
         {
@@ -34,7 +36,10 @@ namespace Aphae.Game
             Styles.Apply(StyleManager.SavedLook(Styles.Presets.Count));
 
             Office = OfficeView.Create(transform, Sim, Styles);
-            Office.Room.SnapWall(1, true); // the near wall is down until the camera rig takes over
+            CameraRig = ObserverCameraRig.Create(transform, Camera.main, Office.Room, Styles);
+            Cutaway = WallCutaway.Create(Office.Room, Camera.main.transform);
+            Camera.main.transform.SetPositionAndRotation(CameraRig.Model.Position, CameraRig.Model.Rotation);
+            Cutaway.Apply(snap: true);
             Hud = Hud.Create(transform, Sim);
             Styles.StyleChanged += look => Hud.ShowLook(look.Name, Styles.CurrentIndex, Styles.Presets.Count);
 

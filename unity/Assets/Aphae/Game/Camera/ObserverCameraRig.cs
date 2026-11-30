@@ -1,0 +1,157 @@
+using System.Collections.Generic;
+using Unity.Cinemachine;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+
+namespace Aphae.Game
+{
+    /// <summary>A saved camera view, used for comparison shots and the scorecard.</summary>
+    public readonly struct CameraBookmark
+    {
+        public readonly string Name;
+        public readonly float Yaw, Pitch, Distance;
+        public readonly Vector3 Focus;
+
+        public CameraBookmark(string name, float yaw, float pitch, float distance, Vector3 focus)
+        {
+            Name = name;
+            Yaw = yaw;
+            Pitch = pitch;
+            Distance = distance;
+            Focus = focus;
+        }
+    }
+
+    /// <summary>
+    /// The observer camera in the scene: a Cinemachine orbit around a pivot
+    /// on the floor, driven by ObserverCameraModel. The model does the
+    /// smoothing, so Cinemachine runs undamped here (one layer of easing).
+    /// Right-drag orbits, WASD/arrows/middle-drag pan, the wheel zooms,
+    /// Home shows the whole room.
+    /// </summary>
+    public sealed class ObserverCameraRig : MonoBehaviour
+    {
+        public const float FieldOfView = 30f;
+        const float OrbitSpeed = 0.25f, PanKeySpeed = 0.55f, PanDragSpeed = 0.0016f;
+
+        Transform _pivot;
+        CinemachineOrbitalFollow _orbit;
+        StyleManager _styles;
+
+        public ObserverCameraModel Model { get; private set; }
+        public CinemachineCamera VirtualCamera { get; private set; }
+        public Camera Camera { get; private set; }
+        /// <summary>Set false to ignore mouse and keyboard (menus, comparison shots).</summary>
+        public bool InputEnabled = true;
+
+        public static readonly CameraBookmark Wide = new CameraBookmark("wide", 0f, 42f, 26f, new Vector3(0f, 0.5f, 0f));
+        public static readonly CameraBookmark Close = new CameraBookmark("close", 28f, 30f, 9.5f, new Vector3(-4.6f, 0.7f, 1.6f));
+        public static readonly CameraBookmark Lounge = new CameraBookmark("lounge", -32f, 34f, 12f, new Vector3(5.4f, 0.6f, -3.2f));
+        public static readonly IReadOnlyList<CameraBookmark> Bookmarks = new[] { Wide, Close, Lounge };
+
+        public static ObserverCameraRig Create(Transform parent, Camera camera, Room room, StyleManager styles)
+        {
+            var go = new GameObject("Observer Camera");
+            go.transform.SetParent(parent, false);
+            var rig = go.AddComponent<ObserverCameraRig>();
+            rig.Init(camera, room, styles);
+            return rig;
+        }
+
+        void Init(Camera camera, Room room, StyleManager styles)
+        {
+            Camera = camera;
+            _styles = styles;
+            Model = new ObserverCameraModel(new Vector2(room.Width * 0.5f + 1f, room.Depth * 0.5f + 1f));
+            Model.Snap();
+
+            _pivot = new GameObject("Pivot").transform;
+            _pivot.SetParent(transform, false);
+
+            if (camera.GetComponent<CinemachineBrain>() == null)
+                camera.gameObject.AddComponent<CinemachineBrain>();
+            camera.fieldOfView = FieldOfView;
+
+            VirtualCamera = gameObject.AddComponent<CinemachineCamera>();
+            VirtualCamera.Follow = _pivot;
+            var lens = VirtualCamera.Lens;
+            lens.FieldOfView = FieldOfView;
+            lens.NearClipPlane = 0.3f;
+            lens.FarClipPlane = 200f;
+            VirtualCamera.Lens = lens;
+
+            _orbit = gameObject.AddComponent<CinemachineOrbitalFollow>();
+            _orbit.OrbitStyle = CinemachineOrbitalFollow.OrbitStyles.Sphere;
+            _orbit.TrackerSettings.BindingMode = Unity.Cinemachine.TargetTracking.BindingMode.WorldSpace;
+            _orbit.TrackerSettings.PositionDamping = Vector3.zero;
+            _orbit.HorizontalAxis.Range = new Vector2(-180f, 180f);
+            _orbit.HorizontalAxis.Wrap = true;
+            _orbit.HorizontalAxis.Recentering.Enabled = false;
+            _orbit.VerticalAxis.Range = new Vector2(ObserverCameraModel.MinPitch, ObserverCameraModel.MaxPitch);
+            _orbit.VerticalAxis.Wrap = false;
+            _orbit.VerticalAxis.Recentering.Enabled = false;
+            gameObject.AddComponent<CinemachineHardLookAt>();
+            Apply();
+        }
+
+        public void GoTo(CameraBookmark view, bool snap = false)
+        {
+            Model.SetView(view.Yaw, view.Pitch, view.Distance, view.Focus);
+            if (snap)
+            {
+                Model.Snap();
+                Apply();
+            }
+        }
+
+        void Update()
+        {
+            if (InputEnabled)
+                ReadInput();
+            Model.Tick(Time.unscaledDeltaTime);
+            Apply();
+        }
+
+        void Apply()
+        {
+            _pivot.position = Model.Focus;
+            _orbit.Radius = Model.Distance;
+            _orbit.HorizontalAxis.Value = Model.Yaw;
+            _orbit.VerticalAxis.Value = Model.Pitch;
+            if (_styles != null)
+                _styles.FocusPoint = Model.Focus;
+        }
+
+        void ReadInput()
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                Vector2 pan = Vector2.zero;
+                if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) pan.x -= 1f;
+                if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) pan.x += 1f;
+                if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) pan.y -= 1f;
+                if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) pan.y += 1f;
+                if (pan != Vector2.zero)
+                    Model.Pan(pan.normalized * PanKeySpeed * Time.unscaledDeltaTime);
+                if (keyboard.homeKey.wasPressedThisFrame)
+                    Model.Reframe();
+            }
+
+            var mouse = Mouse.current;
+            if (mouse == null)
+                return;
+            bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+            Vector2 delta = mouse.delta.ReadValue();
+            if (mouse.rightButton.isPressed)
+                Model.Orbit(delta.x * OrbitSpeed, -delta.y * OrbitSpeed);
+            else if (mouse.middleButton.isPressed)
+                Model.Pan(-delta * PanDragSpeed);
+
+            float wheel = mouse.scroll.ReadValue().y;
+            if (!overUi && Mathf.Abs(wheel) > 0.01f)
+                Model.Zoom(Mathf.Sign(wheel));
+        }
+    }
+}

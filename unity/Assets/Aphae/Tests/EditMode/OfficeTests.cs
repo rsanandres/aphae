@@ -1,5 +1,4 @@
 using Aphae.Core;
-using Aphae.Game;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -95,41 +94,14 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void RoomIsDrawnFromThePalette()
+        public void DarknessFallsThroughTheEveningAndLiftsAtDawn()
         {
-            var room = SpriteFactory.DrawRoom(Office.CreateDefault());
-            Assert.AreEqual(Config.ViewWidth, room.Width);
-            Assert.AreEqual(Config.ViewHeight, room.Height);
-            Assert.AreEqual(Palette.FloorBase, room.Get(20, 20));      // first checker cell
-            Assert.AreEqual(Palette.FloorAlt, room.Get(50, 20));       // its neighbour
-            Assert.AreEqual(Palette.WallFace, room.Get(100, 5));       // wall face along the top
-            Assert.AreEqual(Palette.WallTop, room.Get(100, 1));
-            Assert.AreEqual(Palette.Baseboard, room.Get(8, 100));      // left baseboard
-            Assert.AreEqual(Palette.Outline, room.Get(6, 100));        // room outline
-            Assert.AreEqual(0f, room.Get(2, 100).a);                   // the void outside
-        }
-
-        [Test]
-        public void FurnitureSpritesAreOutlinedAndPointFiltered()
-        {
-            foreach (string type in OfficeObject.KnownTypes)
-            {
-                var model = OfficeObject.Create(type, Vector2.zero);
-                var canvas = SpriteFactory.DrawObject(type);
-                Assert.AreEqual(model.Size.x + 2, canvas.Width, type);
-                Assert.AreEqual(model.Size.y + 2, canvas.Height, type);
-
-                var sprite = canvas.ToSprite(type);
-                Assert.AreEqual(FilterMode.Point, sprite.texture.filterMode, type);
-                Assert.AreEqual(16f, sprite.pixelsPerUnit, type);
-                Object.DestroyImmediate(sprite.texture);
-                Object.DestroyImmediate(sprite);
-            }
-
-            var desk = SpriteFactory.DrawDesk();
-            Assert.AreEqual(Palette.Blue, desk.Get(10, 1));     // the monitor, shifted by the outline
-            Assert.AreEqual(Palette.Outline, desk.Get(10, 0));  // outline above it
-            Assert.AreEqual(Palette.WoodLight, desk.Get(5, 3)); // desk top edge
+            Assert.AreEqual(0f, DayNight.Darkness(12f));
+            Assert.AreEqual(0f, DayNight.Darkness(17f));
+            Assert.AreEqual(0.5f, DayNight.Darkness(19.5f), 0.001f);
+            Assert.AreEqual(1f, DayNight.Darkness(23f));
+            Assert.AreEqual(1f, DayNight.Darkness(3f));
+            Assert.AreEqual(0.5f, DayNight.Darkness(6f), 0.001f);
         }
     }
 }

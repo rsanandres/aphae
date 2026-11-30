@@ -27,6 +27,21 @@ namespace Aphae.Core
             return Color.LerpUnclamped(Dusk, Night, (hour - 20f) / 2f);
         }
 
+        /// <summary>
+        /// How dark it is, 0 in the working day to 1 at night: falls from
+        /// 17:00 to 22:00 and lifts again from 05:00 to 07:00.
+        /// </summary>
+        public static float Darkness(float hour)
+        {
+            if (hour < 5f || hour >= 22f)
+                return 1f;
+            if (hour < 7f)
+                return 1f - (hour - 5f) / 2f;
+            if (hour < 17f)
+                return 0f;
+            return (hour - 17f) / 5f;
+        }
+
         public static float HourOf(float gameMinutes) => Mathf.Repeat(gameMinutes / 60f, 24f);
     }
 }

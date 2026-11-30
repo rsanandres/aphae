@@ -1,23 +1,27 @@
 using Aphae.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Rendering.Universal;
+using UnityEngine.Rendering;
 
 namespace Aphae.Game
 {
     /// <summary>
     /// Scene entry point. Owns the simulation, steps it every frame, and
     /// builds the views that show it. The scene itself holds only the
-    /// camera, the global light and this object; the rest is built here.
+    /// camera, the key light, the global volume and this object; the rest
+    /// is built here.
     /// </summary>
     public sealed class GameRoot : MonoBehaviour
     {
+        [Tooltip("Shaders, materials and renderer features the looks are built from.")]
+        [SerializeField] StyleAssets assets;
         [Tooltip("Run seed. 0 picks a new one each run; the chosen seed is logged.")]
         [SerializeField] int seed;
 
         public Simulation Sim { get; private set; }
+        public StyleManager Styles { get; private set; }
+        public OfficeView Office { get; private set; }
         public Hud Hud { get; private set; }
-        public OfficeView OfficeView { get; private set; }
 
         void Awake()
         {
@@ -25,29 +29,46 @@ namespace Aphae.Game
             Sim = new Simulation(runSeed);
             Debug.Log($"[seed] {runSeed}");
 
-            var globalLight = FindFirstObjectByType<Light2D>();
-            OfficeView = OfficeView.Create(transform, Sim, globalLight);
+            var keyLight = RenderSettings.sun != null ? RenderSettings.sun : FindFirstObjectByType<Light>();
+            Styles = StyleManager.Create(transform, assets, keyLight, FindFirstObjectByType<Volume>(), Camera.main);
+            Styles.Apply(StyleManager.SavedLook(Styles.Presets.Count));
+
+            Office = OfficeView.Create(transform, Sim, Styles);
+            Office.Room.SnapWall(1, true); // the near wall is down until the camera rig takes over
             Hud = Hud.Create(transform, Sim);
+            Styles.StyleChanged += look => Hud.ShowLook(look.Name, Styles.CurrentIndex, Styles.Presets.Count);
+
+            string smokeFolder = SmokeTest.RequestedFolder();
+            if (smokeFolder != null)
+                SmokeTest.Begin(this, smokeFolder);
         }
 
         void Update()
         {
-            HandleSpeedKeys();
+            HandleKeys();
             Sim.Tick(Time.deltaTime);
         }
 
-        // Same keys as the Godot build: space pauses, comma and period step the speed.
-        void HandleSpeedKeys()
+        void HandleKeys()
         {
             var keyboard = Keyboard.current;
             if (keyboard == null)
                 return;
+
+            // Same time keys as the Godot build: space pauses, comma and period step the speed.
             if (keyboard.spaceKey.wasPressedThisFrame)
                 Sim.Clock.TogglePause();
             if (keyboard.periodKey.wasPressedThisFrame)
                 Sim.Clock.IncreaseSpeed();
             if (keyboard.commaKey.wasPressedThisFrame)
                 Sim.Clock.DecreaseSpeed();
+
+            // Looks: 1-4 pick one, Tab cycles.
+            if (keyboard.digit1Key.wasPressedThisFrame) Styles.Apply(0);
+            if (keyboard.digit2Key.wasPressedThisFrame) Styles.Apply(1);
+            if (keyboard.digit3Key.wasPressedThisFrame) Styles.Apply(2);
+            if (keyboard.digit4Key.wasPressedThisFrame) Styles.Apply(3);
+            if (keyboard.tabKey.wasPressedThisFrame) Styles.Next();
         }
     }
 }

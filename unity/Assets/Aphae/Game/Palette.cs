@@ -30,17 +30,40 @@ namespace Aphae.Game
         public static readonly Color Purple = Hex("#5d275d");
         public static readonly Color Teal = Hex("#257179");
 
-        // Office surfaces (scenes/world/office.gd)
+        // Room (the Godot floor colours; cool walls against the warm floor)
         public static readonly Color FloorBase = new Color(0.847f, 0.769f, 0.604f);
         public static readonly Color FloorAlt = new Color(0.818f, 0.737f, 0.572f);
-        public static readonly Color WallFace = DarkGray;
-        public static readonly Color WallTop = MidGray;
+        public static readonly Color Wall = LightGray;
+        public static readonly Color WallCap = MidGray;
         public static readonly Color Baseboard = Hex("#6b5b4a");
+        public static readonly Color Plinth = DarkGray;
+        public static readonly Color WindowFrame = White;
+        public static readonly Color Glass = new Color(Blue.r, Blue.g, Blue.b, 0.22f);
+        public static readonly Color SkyDay = Lightened(Blue, 0.45f);
+        public static readonly Color SkyNight = Darkened(DarkGray, 0.35f);
 
-        // Couch upholstery (scripts/utils/sprite_factory.gd)
+        // Furniture and decor
         public static readonly Color Cushion = Hex("#4a6fa5");
         public static readonly Color CushionDark = Hex("#3a5580");
         public static readonly Color CushionLight = Hex("#6088b8");
+        public static readonly Color ScreenOff = DarkGray;
+        public static readonly Color ScreenOn = Blue;
+        public static readonly Color Rug = Teal;
+        public static readonly Color RugBorder = Cream;
+        public static readonly Color Pot = Orange;
+        public static readonly Color Leaf = Green;
+        public static readonly Color LeafDark = Hex("#265c42");
+        public static readonly Color LampShade = Cream;
+        public static readonly Color LampGlow = WarmYellow;
+        public static readonly Color ClockFace = White;
+
+        // Light and backdrop
+        public static readonly Color KeyLight = Lightened(WarmYellow, 0.7f);
+        public static readonly Color Backdrop = Darkened(DarkGray, 0.45f);
+        public static readonly Color BackdropWarm = Darkened(Baseboard, 0.35f);
+        public static readonly Color ShadowCool = Hex("#29366f");
+        public static readonly Color GhostValid = new Color(Green.r, Green.g, Green.b, 0.45f);
+        public static readonly Color GhostInvalid = new Color(Red.r, Red.g, Red.b, 0.45f);
 
         // Agent clothing and hair
         public static readonly Color AlicePrimary = Hex("#3b5dc9");
@@ -65,6 +88,14 @@ namespace Aphae.Game
         public static readonly Color UiTextDim = LightGray;
         public static readonly Color Shadow = new Color(0f, 0f, 0f, 0.22f);
         public static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
+
+        /// <summary>The sixteen core colours, for palette-quantized rendering.</summary>
+        public static readonly Color[] Core16 =
+        {
+            Outline, DarkGray, MidGray, LightGray, Cream, White,
+            WoodDark, WoodMid, WoodLight,
+            WarmYellow, Green, Blue, Red, Orange, Purple, Teal,
+        };
 
         public static Color Hex(string hex)
         {

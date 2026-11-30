@@ -18,10 +18,23 @@ namespace Aphae.Game
         TMP_Text _speedLabel;
         int _shownMinute = -1;
         int _shownSpeed = -1;
+        RectTransform _lookPill;
+        TMP_Text _lookLabel;
+        float _lookPillUntil;
 
         public Canvas Canvas { get; private set; }
         public string TimeText => _timeLabel.text;
         public string SpeedText => _speedLabel.text;
+        public string LookText => _lookLabel.text;
+        public bool LookPillVisible => _lookPill.gameObject.activeSelf;
+
+        /// <summary>Briefly name the look that was just switched to.</summary>
+        public void ShowLook(string lookName, int index, int count)
+        {
+            _lookLabel.text = $"Look: {lookName} ({index + 1}/{count})";
+            _lookPill.gameObject.SetActive(true);
+            _lookPillUntil = Time.unscaledTime + 2f;
+        }
 
         public static Hud Create(Transform parent, Simulation sim)
         {
@@ -48,10 +61,23 @@ namespace Aphae.Game
             _speedLabel = UiKit.MakeText("SpeedLabel", bar, "", 10f, Palette.WarmYellow, TextAlignmentOptions.MidlineRight);
             UiKit.Stretch(_speedLabel.rectTransform, 90f, 0f, 6f, 0f);
 
+            _lookPill = UiKit.MakePanel("LookPill", transform, Palette.UiPanel);
+            UiKit.Anchor(_lookPill, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+            _lookPill.anchoredPosition = new Vector2(0f, -6f);
+            _lookPill.sizeDelta = new Vector2(150f, 18f);
+            _lookLabel = UiKit.MakeText("LookLabel", _lookPill, "", 10f, Palette.UiText, TextAlignmentOptions.Center);
+            UiKit.Stretch(_lookLabel.rectTransform, 6f, 0f, 6f, 0f);
+            _lookPill.gameObject.SetActive(false);
+
             Refresh();
         }
 
-        void LateUpdate() => Refresh();
+        void LateUpdate()
+        {
+            Refresh();
+            if (_lookPill.gameObject.activeSelf && Time.unscaledTime >= _lookPillUntil)
+                _lookPill.gameObject.SetActive(false);
+        }
 
         void Refresh()
         {

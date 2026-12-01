@@ -56,6 +56,9 @@ namespace Aphae.Game
             return view;
         }
 
+        /// <summary>True while this agent is the one speaking in a conversation.</summary>
+        public void SetSpeaking(bool speaking) => Visual.SetSpeaking(speaking);
+
         public void SetSelected(bool selected)
         {
             Selected = selected;

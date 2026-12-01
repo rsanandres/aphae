@@ -31,6 +31,8 @@ namespace Aphae.Game
         public AgentSelection Selection { get; private set; }
         public AgentInspector Inspector { get; private set; }
         public WorldLabels Labels { get; private set; }
+        public SpeechBubbleLayer Bubbles { get; private set; }
+        public FloatingText Floating { get; private set; }
 
         readonly List<AgentView> _agentViews = new List<AgentView>();
 
@@ -61,12 +63,44 @@ namespace Aphae.Game
             Hud = Hud.Create(transform, Sim);
             Inspector = AgentInspector.Create(Hud.transform, Sim);
             Labels = WorldLabels.Create(Hud.transform, Camera.main, _agentViews, Selection);
+            Bubbles = SpeechBubbleLayer.Create(Hud.transform, Sim, Camera.main);
+            Floating = FloatingText.Create(Hud.transform, Camera.main);
             Selection.Changed += view => Inspector.Show(view != null ? view.Agent : null);
+            WireConversations();
             Styles.StyleChanged += look => Hud.ShowLook(look.Name, Styles.CurrentIndex, Styles.Presets.Count);
 
             string smokeFolder = SmokeTest.RequestedFolder();
             if (smokeFolder != null)
                 SmokeTest.Begin(this, smokeFolder);
+        }
+
+        public AgentView ViewOf(AgentSim agent) => _agentViews.Find(view => view.Agent == agent);
+
+        // Conversations on screen: a bubble per line, the speaker gestures, and the result floats up at the end.
+        void WireConversations()
+        {
+            Sim.Conversations.LineSpoken += (conversation, speaker, listener, line, kind, tone) =>
+            {
+                ViewOf(speaker)?.SetSpeaking(true);
+                ViewOf(listener)?.SetSpeaking(false);
+                var view = ViewOf(speaker);
+                if (view != null)
+                    Bubbles.Show(view, line, Config.ConversationLineDuration, tone);
+            };
+            Sim.Conversations.Ended += (conversation, affinityDelta, completed) =>
+            {
+                var a = ViewOf(conversation.A);
+                var b = ViewOf(conversation.B);
+                a?.SetSpeaking(false);
+                b?.SetSpeaking(false);
+                if (!completed || a == null || b == null || Mathf.Abs(affinityDelta) < 1f)
+                    return;
+                Vector3 between = (a.Visual.BubbleAnchor.position + b.Visual.BubbleAnchor.position) * 0.5f;
+                if (affinityDelta > 0f)
+                    Floating.Spawn(between, $"<3 +{Mathf.RoundToInt(affinityDelta)}", Palette.Affection);
+                else
+                    Floating.Spawn(between, $"x {Mathf.RoundToInt(affinityDelta)}", Palette.Friction);
+            };
         }
 
         void Update()

@@ -21,6 +21,7 @@ namespace Aphae.Core
         public Office Office { get; }
         public NavGrid Nav { get; }
         public IPathfinder Pathfinder { get; }
+        public ConversationManager Conversations { get; }
         public IReadOnlyList<AgentSim> Agents => _agents;
         /// <summary>How many think ticks have been handed out so far.</summary>
         public int ThinkCount { get; private set; }
@@ -32,8 +33,6 @@ namespace Aphae.Core
         /// least like them, so the office opens with people meeting.
         /// </summary>
         public bool EarlySocialHook = true;
-        /// <summary>Starts a conversation between two agents; returns false if it could not start.</summary>
-        public Func<AgentSim, AgentSim, bool> ConversationStarter;
 
         public event Action<AgentSim, AgentState, AgentState> AgentStateChanged;
         public event Action<AgentSim, Decision> ActionStarted;
@@ -73,6 +72,7 @@ namespace Aphae.Core
             };
 
             Brain = new HeuristicBrain(this).Decide;
+            Conversations = new ConversationManager(this, DialogueLines.Load());
             if (spawnCast)
             {
                 foreach (var (id, position) in DefaultCast)
@@ -121,11 +121,8 @@ namespace Aphae.Core
 
             foreach (var agent in _agents)
                 agent.Tick(simDelta);
-            SteppedBy?.Invoke(simDelta);
+            Conversations.Tick(simDelta);
         }
-
-        /// <summary>Raised after agents step, with the game-scaled seconds (conversations advance on this).</summary>
-        public event Action<float> SteppedBy;
 
         // One agent thinks per interval, in turn.
         void TriggerNextThink()
@@ -166,7 +163,7 @@ namespace Aphae.Core
                 agent.RequestThink();
         }
 
-        internal bool TryStartConversation(AgentSim a, AgentSim b) => ConversationStarter != null && ConversationStarter(a, b);
+        internal bool TryStartConversation(AgentSim a, AgentSim b) => Conversations.TryStart(a, b);
 
         // --- Seeded randomness ---
 

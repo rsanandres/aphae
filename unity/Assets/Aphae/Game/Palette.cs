@@ -88,6 +88,11 @@ namespace Aphae.Game
         public static readonly Color UiTextDim = LightGray;
         public static readonly Color Shadow = new Color(0f, 0f, 0f, 0.22f);
         public static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
+        public static readonly Color Bubble = new Color(White.r, White.g, White.b, 0.96f);
+        public static readonly Color BubbleText = Outline;
+        public static readonly Color BubbleHostile = Lightened(Red, 0.72f);
+        public static readonly Color Affection = Lightened(ClaraPrimary, 0.35f);
+        public static readonly Color Friction = Red;
 
         /// <summary>The sixteen core colours, for palette-quantized rendering.</summary>
         public static readonly Color[] Core16 =

@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Aphae.Core
+{
+    /// <summary>
+    /// The lines agents say when no language model is writing for them.
+    /// The pools are extracted from the Godot conversation script (see
+    /// unity/Tools/extract_dialogue.py); the choice between pools is a port
+    /// of _heuristic_line. Left out: confessions, secrets, memory-driven,
+    /// romantic and mourning lines.
+    /// </summary>
+    public sealed class DialogueLines
+    {
+#pragma warning disable 0649
+        [Serializable]
+        sealed class Data
+        {
+            public string[] tired, hungry, stressed, positive, negative, neutral, neutral_late;
+            public string[] trait_openness, trait_conscientiousness, trait_extraversion, trait_agreeableness, trait_neuroticism;
+        }
+#pragma warning restore 0649
+
+        readonly Data _data;
+
+        DialogueLines(Data data) => _data = data;
+
+        /// <summary>Every pool by name, for checks.</summary>
+        public IEnumerable<KeyValuePair<string, string[]>> Pools()
+        {
+            yield return new KeyValuePair<string, string[]>("tired", _data.tired);
+            yield return new KeyValuePair<string, string[]>("hungry", _data.hungry);
+            yield return new KeyValuePair<string, string[]>("stressed", _data.stressed);
+            yield return new KeyValuePair<string, string[]>("positive", _data.positive);
+            yield return new KeyValuePair<string, string[]>("negative", _data.negative);
+            yield return new KeyValuePair<string, string[]>("neutral", _data.neutral);
+            yield return new KeyValuePair<string, string[]>("neutral_late", _data.neutral_late);
+            yield return new KeyValuePair<string, string[]>("trait_openness", _data.trait_openness);
+            yield return new KeyValuePair<string, string[]>("trait_conscientiousness", _data.trait_conscientiousness);
+            yield return new KeyValuePair<string, string[]>("trait_extraversion", _data.trait_extraversion);
+            yield return new KeyValuePair<string, string[]>("trait_agreeableness", _data.trait_agreeableness);
+            yield return new KeyValuePair<string, string[]>("trait_neuroticism", _data.trait_neuroticism);
+        }
+
+        public static DialogueLines Load()
+        {
+            var asset = Resources.Load<TextAsset>("Data/dialogue");
+            return asset != null ? FromJson(asset.text) : Fallback();
+        }
+
+        public static DialogueLines FromJson(string json)
+        {
+            var data = JsonUtility.FromJson<Data>(json);
+            return data != null && data.neutral != null && data.neutral.Length > 0 ? new DialogueLines(data) : Fallback();
+        }
+
+        static DialogueLines Fallback()
+        {
+            var one = new[] { "Hey there, {listener}." };
+            return new DialogueLines(new Data
+            {
+                tired = one, hungry = one, stressed = one, positive = one, negative = one, neutral = one, neutral_late = one,
+                trait_openness = one, trait_conscientiousness = one, trait_extraversion = one, trait_agreeableness = one,
+                trait_neuroticism = one,
+            });
+        }
+
+        /// <summary>What the speaker says to the listener right now, and which kind of line it is.</summary>
+        public string Pick(Simulation sim, AgentSim speaker, AgentSim listener, out string kind)
+        {
+            var p = speaker.Personality;
+            string quirk = p.Quirks.Count > 0 ? sim.Pick(p.Quirks) : "";
+            string goal = p.Goals.Count > 0 ? sim.Pick(p.Goals) : "";
+            string listenerQuirk = listener.Personality.Quirks.Count > 0 ? sim.Pick(listener.Personality.Quirks) : "";
+
+            int hour = sim.Clock.Hours;
+            string greeting = hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
+            bool late = hour >= 20 || hour < 6;
+
+            string line;
+            if (sim.Chance(0.25f))
+            {
+                // A quarter of the time, the speaker's strongest trait does the talking.
+                kind = "trait";
+                line = sim.Pick(TraitPool(p));
+            }
+            else
+            {
+                var needPools = new List<string[]>();
+                if (speaker.Needs.Get(NeedType.Energy) < 30f) needPools.Add(_data.tired);
+                if (speaker.Needs.Get(NeedType.Hunger) < 30f) needPools.Add(_data.hungry);
+                if (speaker.Needs.Get(NeedType.Productivity) < 30f) needPools.Add(_data.stressed);
+
+                float affinity = speaker.Relationships.With(listener.Name).Affinity;
+                if (needPools.Count > 0 && sim.Chance(0.4f))
+                {
+                    kind = "need";
+                    line = sim.Pick(sim.Pick(needPools));
+                }
+                else if (affinity > 30f)
+                {
+                    kind = "positive";
+                    line = sim.Pick(_data.positive);
+                }
+                else if (affinity < -20f)
+                {
+                    kind = "negative";
+                    line = sim.Pick(_data.negative);
+                }
+                else
+                {
+                    kind = "neutral";
+                    var pool = new List<string>(_data.neutral);
+                    if (late)
+                        pool.AddRange(_data.neutral_late);
+                    line = sim.Pick(pool);
+                }
+            }
+
+            return Substitute(line, speaker.Name, listener.Name, quirk, goal, listenerQuirk, greeting, sim.Clock.TimeString);
+        }
+
+        string[] TraitPool(PersonalityProfile p)
+        {
+            // The strongest trait; ties go to the first in this order.
+            string[] pool = _data.trait_openness;
+            float max = p.Openness;
+            if (p.Conscientiousness > max) { max = p.Conscientiousness; pool = _data.trait_conscientiousness; }
+            if (p.Extraversion > max) { max = p.Extraversion; pool = _data.trait_extraversion; }
+            if (p.Agreeableness > max) { max = p.Agreeableness; pool = _data.trait_agreeableness; }
+            if (p.Neuroticism > max) pool = _data.trait_neuroticism;
+            return pool;
+        }
+
+        public static string Substitute(string line, string speaker, string listener, string quirk, string goal,
+            string listenerQuirk, string greeting, string time)
+        {
+            return line
+                .Replace("{speaker}", speaker)
+                .Replace("{listener}", listener)
+                .Replace("{quirk}", quirk != "" ? quirk : "that thing I do")
+                .Replace("{goal}", goal != "" ? goal : "what I'm working toward")
+                .Replace("{l_quirk}", listenerQuirk != "" ? listenerQuirk : "your thing")
+                .Replace("{greeting}", greeting)
+                .Replace("{time}", time);
+        }
+    }
+}

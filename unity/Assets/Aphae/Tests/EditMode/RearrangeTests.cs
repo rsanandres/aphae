@@ -55,8 +55,10 @@ namespace Aphae.Tests
             Assert.AreEqual(version, sim.Pathfinder.Version, "no re-path for a move that did not happen");
         }
 
+        // "New day" in the game is a scene reload, which an EditMode test cannot drive. What this
+        // guards is the other half: nothing static carries over from one simulation to the next.
         [Test]
-        public void AFreshRunStartsRestedAtEightOnDayOne()
+        public void ANewSimulationStartsRestedAtEightOnDayOneWhateverRanBefore()
         {
             var first = new Simulation(1);
             first.Clock.SetSpeed(3);

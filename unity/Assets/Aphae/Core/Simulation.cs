@@ -7,7 +7,8 @@ namespace Aphae.Core
     /// <summary>
     /// The whole office sim, free of scene objects so it can run headless in
     /// tests. Views read from it; they never drive it. A run is fixed by its
-    /// seed: the same seed and the same ticks replay identically.
+    /// seed and its ticks: the same seed stepped the same way replays
+    /// identically (<see cref="Advance"/> makes the steps the same on any machine).
     /// </summary>
     public sealed class Simulation
     {
@@ -29,8 +30,10 @@ namespace Aphae.Core
         /// <summary>Decides what a free agent does next. The heuristic brain by default.</summary>
         public Func<AgentSim, Decision> Brain;
         /// <summary>
-        /// In the first round of thinks, each agent seeks out the colleague
-        /// least like them, so the office opens with people meeting.
+        /// In the first round of thinks, each agent who is still idle at
+        /// their turn seeks out the colleague least like them who is not
+        /// already talking, so the office opens with people meeting. With
+        /// the default cast of three that is Alice walking over to Clara.
         /// </summary>
         public bool EarlySocialHook = true;
 
@@ -65,6 +68,8 @@ namespace Aphae.Core
                 RebuildNav();
             };
 
+            Office.IsOccupied = SomeoneStandsIn;
+
             Clock.TimeTick += _ =>
             {
                 foreach (var agent in _agents)
@@ -81,6 +86,19 @@ namespace Aphae.Core
         }
 
         void RebuildNav() => Nav.Rebuild(Office.Obstacles());
+
+        // The same margin the nav grid keeps round furniture, so a drop never leaves anyone inside it.
+        bool SomeoneStandsIn(Rect footprint)
+        {
+            float r = Config.AgentRadius;
+            foreach (var agent in _agents)
+            {
+                Vector2 p = agent.Position;
+                if (p.x >= footprint.xMin - r && p.x <= footprint.xMax + r && p.y >= footprint.yMin - r && p.y <= footprint.yMax + r)
+                    return true;
+            }
+            return false;
+        }
 
         public AgentSim AddAgent(PersonalityProfile personality, Vector2 position)
         {
@@ -101,6 +119,33 @@ namespace Aphae.Core
                     result.Add(agent);
             }
             return result;
+        }
+
+        /// <summary>The step <see cref="Advance"/> uses: sixty a second.</summary>
+        public const float FixedStep = 1f / 60f;
+        const int MaxStepsPerAdvance = 8;
+        float _stepRemainder;
+
+        /// <summary>
+        /// Advance by real seconds in fixed steps, carrying the remainder to
+        /// the next call. Every step is the same size whatever the frame
+        /// times were, so a seed replays the same run on any machine. After
+        /// a long hitch the backlog is dropped rather than caught up.
+        /// </summary>
+        public void Advance(float realDelta)
+        {
+            if (realDelta <= 0f)
+                return;
+            _stepRemainder += realDelta;
+            int steps = 0;
+            while (_stepRemainder >= FixedStep && steps < MaxStepsPerAdvance)
+            {
+                _stepRemainder -= FixedStep;
+                Tick(FixedStep);
+                steps++;
+            }
+            if (steps == MaxStepsPerAdvance)
+                _stepRemainder = 0f;
         }
 
         /// <summary>Advance the sim by real seconds (scaled by the clock speed).</summary>

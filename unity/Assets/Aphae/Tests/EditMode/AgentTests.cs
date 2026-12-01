@@ -192,5 +192,108 @@ namespace Aphae.Tests
                 }
             }
         }
+
+
+        [Test]
+        public void SomeoneWalkingOverToTalkReroutesWhenFurnitureLandsInTheWay()
+        {
+            var sim = QuietSim();
+            var alice = sim.AgentNamed("Alice");
+            var clara = sim.AgentNamed("Clara");
+            alice.Position = new Vector2(128f, 30f);
+            clara.Position = new Vector2(128f, 150f); // standing still, straight down the room
+            alice.Execute(Decision.TalkTo(clara));
+            Run(sim, 0.3f);
+            Assert.IsTrue(sim.Office.MoveObject(sim.Office.Objects[0], new Vector2(128f, 96f)));
+
+            for (int i = 0; i < 900 && alice.State == AgentState.Walking; i++)
+            {
+                sim.Tick(Frame);
+                Assert.IsTrue(sim.Nav.IsWalkable(alice.Position), $"walked into furniture at {alice.Position}");
+            }
+            Assert.AreEqual(AgentState.Talking, alice.State);
+        }
+
+        [Test]
+        public void StartingSomethingElseGivesUpTheSeat()
+        {
+            var sim = QuietSim();
+            var alice = sim.Agents[0];
+            var desk = sim.Office.Objects[0];
+            alice.Position = desk.UsePoint;
+            alice.Execute(Decision.GoTo(desk));
+            Run(sim, 0.2f);
+            Assert.AreEqual(AgentState.Interacting, alice.State);
+            Assert.AreEqual(1, desk.OccupantCount);
+
+            alice.Execute(Decision.Wander);
+            Assert.AreEqual(0, desk.OccupantCount, "the desk is free the moment she leaves it");
+            Assert.IsTrue(desk.IsAvailable);
+            Assert.IsNull(alice.UsingObject);
+        }
+
+        [Test]
+        public void FurnitureCannotBeDroppedOnSomeone()
+        {
+            var sim = QuietSim();
+            var bob = sim.AgentNamed("Bob"); // standing at (160,130)
+            var desk = sim.Office.Objects[0];
+            Vector2 before = desk.Position;
+            Vector2 onBob = new Vector2(160f, 128f);
+
+            Assert.IsFalse(sim.Office.IsValidPlacement(desk, onBob));
+            Assert.IsFalse(sim.Office.MoveObject(desk, onBob));
+            Assert.AreEqual(before, desk.Position);
+            Assert.IsTrue(sim.Nav.IsWalkable(bob.Position));
+
+            bob.Position = new Vector2(40f, 150f);
+            Assert.IsTrue(sim.Office.MoveObject(desk, onBob), "fine once he has stepped away");
+        }
+
+        [Test]
+        public void ARunCanBeSteppedAtAFixedRateWhateverTheFrameTimes()
+        {
+            // Sixty steps a second, fed by uneven frames: the same run as even ones.
+            string Trace(float[] frames)
+            {
+                var sim = new Simulation(42);
+                var sb = new System.Text.StringBuilder();
+                // Two game hours of decisions; the frames run a little past so the cut-off is always reached.
+                float until = GameClock.StartMinutes + 120f;
+                sim.ActionStarted += (agent, decision) =>
+                {
+                    if (sim.Clock.GameMinutes < until)
+                        sb.Append($"{sim.Clock.GameMinutes:0.000}:{agent.Name}:{decision.Action};");
+                };
+                for (int i = 0; sim.Clock.GameMinutes < until + 1f; i++)
+                    sim.Advance(frames[i % frames.Length]);
+                return sb.ToString();
+            }
+
+            string even = Trace(new[] { 1f / 60f });
+            Assert.IsNotEmpty(even);
+            Assert.AreEqual(even, Trace(new[] { 1f / 144f }));
+            Assert.AreEqual(even, Trace(new[] { 1f / 30f, 1f / 75f, 1f / 59f, 1f / 240f }));
+        }
+
+
+        [Test]
+        public void RemovingAnObjectStopsWhoeverWasWalkingToIt()
+        {
+            var sim = QuietSim();
+            var alice = sim.Agents[0];
+            alice.Position = new Vector2(40f, 150f);
+            var desk = sim.Office.Objects[1];
+            alice.Execute(Decision.GoTo(desk));
+            Run(sim, 0.2f);
+            Assert.AreEqual(AgentState.Walking, alice.State);
+
+            sim.Office.RemoveObject(desk);
+            Assert.AreEqual(AgentState.Idle, alice.State);
+            Assert.IsNull(alice.TargetObject);
+            Vector2 stopped = alice.Position;
+            Run(sim, 1f); // and she stays put rather than walking a path that is gone
+            Assert.AreEqual(stopped, alice.Position);
+        }
     }
 }

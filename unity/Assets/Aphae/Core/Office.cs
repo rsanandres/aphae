@@ -41,6 +41,12 @@ namespace Aphae.Core
         public event Action<OfficeObject> ObjectRemoved;
         public event Action<OfficeObject> ObjectMoved;
 
+        /// <summary>
+        /// Set by the sim: true when someone is standing on a patch of floor,
+        /// so furniture is not dropped on top of them.
+        /// </summary>
+        public Func<Rect, bool> IsOccupied;
+
         /// <summary>The walkable floor.</summary>
         public Rect Bounds => new Rect(Margin, Margin, Width, Height);
 
@@ -125,7 +131,8 @@ namespace Aphae.Core
 
         /// <summary>
         /// A spot is valid when the object is on the floor, touches nothing
-        /// else, and every object's use point can still be walked to.
+        /// else, has nobody standing on it, and every object's use point can
+        /// still be walked to.
         /// </summary>
         public bool IsValidPlacement(OfficeObject obj, Vector2 position)
         {
@@ -139,6 +146,8 @@ namespace Aphae.Core
             foreach (var decor in _decor)
                 if (decor.Footprint.Overlaps(footprint))
                     return false;
+            if (IsOccupied != null && IsOccupied(footprint))
+                return false;
 
             var grid = new NavGrid(floor);
             grid.Rebuild(Obstacles(obj, position));
@@ -164,8 +173,9 @@ namespace Aphae.Core
 
         public static Vector2 SnapToGrid(Vector2 p)
         {
+            // Half a tile rounds up, as Godot's snappedi does (Mathf.Round would send halves to the even tile).
             int t = Config.TileSize;
-            return new Vector2(Mathf.Round((int)p.x / (float)t) * t, Mathf.Round((int)p.y / (float)t) * t);
+            return new Vector2(Mathf.Floor((int)p.x / (float)t + 0.5f) * t, Mathf.Floor((int)p.y / (float)t + 0.5f) * t);
         }
     }
 }

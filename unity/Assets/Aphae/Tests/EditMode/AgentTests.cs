@@ -19,6 +19,7 @@ namespace Aphae.Tests
         {
             var sim = new Simulation(seed);
             sim.Brain = _ => Decision.Idle; // tests drive the agents themselves
+            sim.EarlySocialHook = false;
             return sim;
         }
 
@@ -142,7 +143,7 @@ namespace Aphae.Tests
         [Test]
         public void AgentsThinkInTurnEveryFiveGameSeconds()
         {
-            var sim = new Simulation(2);
+            var sim = new Simulation(2) { EarlySocialHook = false };
             var order = new System.Collections.Generic.List<string>();
             sim.Brain = agent => { order.Add(agent.Name); return Decision.Idle; };
             Run(sim, 16f);
@@ -178,7 +179,7 @@ namespace Aphae.Tests
         [Test]
         public void WanderingStaysOnTheFloorAndOffTheFurniture()
         {
-            var sim = new Simulation(9);
+            var sim = new Simulation(9) { EarlySocialHook = false };
             sim.Brain = _ => Decision.Wander;
             sim.Clock.SetSpeed(3);
             for (int i = 0; i < 60 * 120; i++)

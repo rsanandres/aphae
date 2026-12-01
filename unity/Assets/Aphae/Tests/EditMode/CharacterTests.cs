@@ -18,6 +18,7 @@ namespace Aphae.Tests
             _stage.Styles.Apply(0);
             _sim = new Simulation(4);
             _sim.Brain = _ => Decision.Idle;
+            _sim.EarlySocialHook = false;
             _office = _stage.BuildOffice(_sim);
         }
 

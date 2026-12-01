@@ -27,6 +27,11 @@ namespace Aphae.Core
 
         /// <summary>Decides what a free agent does next. The heuristic brain by default.</summary>
         public Func<AgentSim, Decision> Brain;
+        /// <summary>
+        /// In the first round of thinks, each agent seeks out the colleague
+        /// least like them, so the office opens with people meeting.
+        /// </summary>
+        public bool EarlySocialHook = true;
         /// <summary>Starts a conversation between two agents; returns false if it could not start.</summary>
         public Func<AgentSim, AgentSim, bool> ConversationStarter;
 
@@ -67,7 +72,7 @@ namespace Aphae.Core
                     agent.Needs.Tick();
             };
 
-            Brain = WanderBrain;
+            Brain = new HeuristicBrain(this).Decide;
             if (spawnCast)
             {
                 foreach (var (id, position) in DefaultCast)
@@ -122,20 +127,43 @@ namespace Aphae.Core
         /// <summary>Raised after agents step, with the game-scaled seconds (conversations advance on this).</summary>
         public event Action<float> SteppedBy;
 
-        /// <summary>A hook to run before the round-robin think; returns true if it handled this tick.</summary>
-        public Func<int, bool> ThinkOverride;
-
         // One agent thinks per interval, in turn.
         void TriggerNextThink()
         {
             if (_agents.Count == 0)
                 return;
             ThinkCount++;
-            if (ThinkOverride != null && ThinkOverride(ThinkCount))
+            if (EarlySocialHook && _agents.Count >= 2 && ThinkCount <= _agents.Count)
+            {
+                ForceEarlySocial(_agents[(ThinkCount - 1) % _agents.Count]);
                 return;
+            }
             var agent = _agents[_thinkIndex % _agents.Count];
             _thinkIndex = (_thinkIndex + 1) % _agents.Count;
             agent.RequestThink();
+        }
+
+        void ForceEarlySocial(AgentSim agent)
+        {
+            if (agent.State != AgentState.Idle)
+                return;
+            AgentSim target = null;
+            float mostDifferent = -1f;
+            foreach (var other in _agents)
+            {
+                if (other == agent || other.State == AgentState.Talking)
+                    continue;
+                float difference = Relationships.Difference(agent.Personality, other.Personality);
+                if (difference > mostDifferent)
+                {
+                    mostDifferent = difference;
+                    target = other;
+                }
+            }
+            if (target != null)
+                agent.Execute(Decision.TalkTo(target));
+            else
+                agent.RequestThink();
         }
 
         internal bool TryStartConversation(AgentSim a, AgentSim b) => ConversationStarter != null && ConversationStarter(a, b);
@@ -147,9 +175,6 @@ namespace Aphae.Core
         public int Index(int count) => count <= 0 ? 0 : _rng.Next(count);
         public bool Chance(float probability) => Value() < probability;
         public T Pick<T>(IReadOnlyList<T> items) => items[Index(items.Count)];
-
-        /// <summary>The stand-in brain: stroll about now and then.</summary>
-        Decision WanderBrain(AgentSim agent) => Chance(0.6f) ? Decision.Wander : Decision.Idle;
 
         internal void RaiseStateChanged(AgentSim agent, AgentState old, AgentState now) => AgentStateChanged?.Invoke(agent, old, now);
         internal void RaiseActionStarted(AgentSim agent, Decision decision) => ActionStarted?.Invoke(agent, decision);

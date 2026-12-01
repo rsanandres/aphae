@@ -3,6 +3,7 @@ using Aphae.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace Aphae.Game
 {
@@ -33,14 +34,25 @@ namespace Aphae.Game
         public WorldLabels Labels { get; private set; }
         public SpeechBubbleLayer Bubbles { get; private set; }
         public FloatingText Floating { get; private set; }
+        public FurnitureDrag Drag { get; private set; }
+        public GameLoop Loop { get; private set; }
+        public int RunSeed { get; private set; }
+
+        // Carried across a scene reload so "New day" goes straight back into play.
+        // Reset at startup because the Editor does not reload the domain between runs.
+        static bool s_skipTitle;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => s_skipTitle = false;
 
         readonly List<AgentView> _agentViews = new List<AgentView>();
 
         void Awake()
         {
-            int runSeed = seed != 0 ? seed : System.Environment.TickCount;
-            Sim = new Simulation(runSeed);
-            Debug.Log($"[seed] {runSeed}");
+            RunSeed = seed != 0 ? seed : System.Environment.TickCount;
+            Sim = new Simulation(RunSeed);
+            Debug.Log($"[seed] {RunSeed}");
+            Loop = new GameLoop(RunState.Title);
 
             var keyLight = RenderSettings.sun != null ? RenderSettings.sun : FindFirstObjectByType<Light>();
             Styles = StyleManager.Create(transform, assets, keyLight, FindFirstObjectByType<Volume>(), Camera.main);
@@ -67,6 +79,13 @@ namespace Aphae.Game
             Floating = FloatingText.Create(Hud.transform, Camera.main);
             Selection.Changed += view => Inspector.Show(view != null ? view.Agent : null);
             WireConversations();
+
+            Drag = FurnitureDrag.Create(transform, Sim, Office, Styles, Camera.main, Selection);
+            Drag.Refused += view => Floating.Spawn(view.transform.position + Vector3.up * 1.2f, "In use", Palette.WarmYellow);
+
+            // No title screen yet: go straight into the run.
+            Loop.StartRun();
+            s_skipTitle = false;
             Styles.StyleChanged += look => Hud.ShowLook(look.Name, Styles.CurrentIndex, Styles.Presets.Count);
 
             string smokeFolder = SmokeTest.RequestedFolder();
@@ -101,6 +120,14 @@ namespace Aphae.Game
                 else
                     Floating.Spawn(between, $"x {Mathf.RoundToInt(affinityDelta)}", Palette.Friction);
             };
+        }
+
+        /// <summary>Start the office over: a fresh seed, 08:00 on day one, everyone rested.</summary>
+        public void NewDay()
+        {
+            s_skipTitle = true;
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
         void Update()

@@ -127,6 +127,10 @@ namespace Aphae.Core
                     return false;
                 if (cell == end)
                     return true;
+                // The segment ends before it reaches another cell edge (or exactly on one, where
+                // the cell the end point is counted in need not be the one a step would land on).
+                if (Mathf.Min(nextX, nextY) >= 1f - 1e-5f)
+                    return IsFree(end);
                 if (Mathf.Abs(nextX - nextY) < 1e-5f)
                 {
                     // Exactly through a corner: both cells beside it must be open.

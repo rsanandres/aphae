@@ -14,7 +14,7 @@ namespace Aphae.Game
         const float BedLevel = 0.35f, MurmurLevel = 0.3f, PausedDuck = 0.5f; // -6 dB while paused
 
         AudioSource _bed, _murmur, _oneShot;
-        AudioClip _blip, _sting, _click, _thud;
+        AudioClip _blip, _sting, _click, _thud, _roomTone, _murmurClip;
         float _music = 0.7f, _sfx = 0.8f, _murmurTarget, _murmurLevel;
         bool _ducked;
 
@@ -53,14 +53,32 @@ namespace Aphae.Game
             _click = SynthAudio.Click();
             _thud = SynthAudio.Thud();
 
-            _bed = MakeSource("Ambient Bed", SynthAudio.RoomTone(), loop: true);
-            _murmur = MakeSource("Murmur", SynthAudio.Murmur(), loop: true);
+            _roomTone = SynthAudio.RoomTone();
+            _murmurClip = SynthAudio.Murmur();
+
+            _bed = MakeSource("Ambient Bed", _roomTone, loop: true);
+            _murmur = MakeSource("Murmur", _murmurClip, loop: true);
             _oneShot = MakeSource("One Shots", null, loop: false);
             ApplyVolumes();
             if (Application.isPlaying)
             {
                 _bed.Play();
                 _murmur.Play();
+            }
+        }
+
+        // The clips are made at runtime and marked DontSave, so nothing else ever frees them:
+        // without this every new day, and every Play session in the Editor, left a set behind.
+        void OnDestroy()
+        {
+            foreach (var clip in new[] { _blip, _sting, _click, _thud, _roomTone, _murmurClip })
+            {
+                if (clip == null)
+                    continue;
+                if (Application.isPlaying)
+                    Destroy(clip);
+                else
+                    DestroyImmediate(clip);
             }
         }
 

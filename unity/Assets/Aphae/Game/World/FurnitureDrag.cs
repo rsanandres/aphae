@@ -15,6 +15,9 @@ namespace Aphae.Game
     public sealed class FurnitureDrag : MonoBehaviour
     {
         const float DragThresholdPixels = 6f;
+        // Checking a spot rebuilds a nav grid and flood-fills it: too much to do every frame of a
+        // drag. The same tile is only looked at again this often (people walk on and off it).
+        const float RecheckSeconds = 0.2f;
 
         Simulation _sim;
         OfficeView _office;
@@ -26,6 +29,8 @@ namespace Aphae.Game
         Vector2 _pressPoint;
         Transform _ghost;
         StyledRenderer _ghostSlab, _ghostBody, _ghostSpot;
+        bool _hasCandidate;
+        float _recheckAt;
 
         public bool InputEnabled = true;
         public bool IsDragging { get; private set; }
@@ -114,6 +119,7 @@ namespace Aphae.Game
             _ghostBody.transform.localPosition = new Vector3(0f, 0.5f, 0f);
             _ghostSpot.transform.localPosition = new Vector3(0f, 0.03f, -WorldSpace.Units(Config.ObjectApproach));
             _ghost.gameObject.SetActive(true);
+            _hasCandidate = false;
             MoveTo(view.Model.Position);
             return true;
         }
@@ -122,8 +128,13 @@ namespace Aphae.Game
         {
             if (!IsDragging)
                 return;
+            Vector2 snapped = _sim.Office.SnapInside(_pressed.Model, simPoint);
+            if (_hasCandidate && snapped == Candidate && Time.unscaledTime < _recheckAt)
+                return; // still over the tile just checked; the drop itself checks once more
             Candidate = Resolve(_sim.Office, _pressed.Model, simPoint, out bool valid);
             CandidateValid = valid;
+            _hasCandidate = true;
+            _recheckAt = Time.unscaledTime + RecheckSeconds;
             _ghost.position = WorldSpace.ToUnity(Candidate);
             Color color = valid ? Palette.GhostValid : Palette.GhostInvalid;
             _ghostSlab.SetColor(color);

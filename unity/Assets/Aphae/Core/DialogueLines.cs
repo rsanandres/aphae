@@ -52,8 +52,24 @@ namespace Aphae.Core
         public static DialogueLines FromJson(string json)
         {
             var data = JsonUtility.FromJson<Data>(json);
-            return data != null && data.neutral != null && data.neutral.Length > 0 ? new DialogueLines(data) : Fallback();
+            if (data == null || data.neutral == null || data.neutral.Length == 0)
+                return Fallback();
+            // A pool the file left out or left empty borrows the neutral lines, so a pick never fails.
+            data.tired = Filled(data.tired, data.neutral);
+            data.hungry = Filled(data.hungry, data.neutral);
+            data.stressed = Filled(data.stressed, data.neutral);
+            data.positive = Filled(data.positive, data.neutral);
+            data.negative = Filled(data.negative, data.neutral);
+            data.trait_openness = Filled(data.trait_openness, data.neutral);
+            data.trait_conscientiousness = Filled(data.trait_conscientiousness, data.neutral);
+            data.trait_extraversion = Filled(data.trait_extraversion, data.neutral);
+            data.trait_agreeableness = Filled(data.trait_agreeableness, data.neutral);
+            data.trait_neuroticism = Filled(data.trait_neuroticism, data.neutral);
+            data.neutral_late ??= new string[0]; // only ever added to the neutral pool, so empty is fine
+            return new DialogueLines(data);
         }
+
+        static string[] Filled(string[] pool, string[] fallback) => pool != null && pool.Length > 0 ? pool : fallback;
 
         static DialogueLines Fallback()
         {

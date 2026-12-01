@@ -262,7 +262,15 @@ namespace Aphae.EditorTools
         {
             var scene = EditorSceneManager.GetActiveScene();
             if (scene.path != ScenePath)
+            {
+                // Opening the office closes whatever is open, and from a script nothing asks first.
+                if (scene.isDirty)
+                {
+                    log.AppendLine("SCENE NOT SET UP: save or discard the changes in the open scene, then run this again");
+                    return;
+                }
                 scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
 
             var camera = Camera.main;
             if (camera != null)

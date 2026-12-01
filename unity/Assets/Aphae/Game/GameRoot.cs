@@ -21,6 +21,8 @@ namespace Aphae.Game
         [SerializeField] VisualLibrary visuals;
         [Tooltip("Run seed. 0 picks a new one each run; the chosen seed is logged.")]
         [SerializeField] int seed;
+        [Tooltip("Step the sim sixty times a second whatever the frame rate, so a seed replays exactly. Also: --fixed-step.")]
+        [SerializeField] bool fixedStep;
 
         public Simulation Sim { get; private set; }
         public StyleManager Styles { get; private set; }
@@ -50,10 +52,14 @@ namespace Aphae.Game
         static void ResetStatics() => s_skipTitle = false;
 
         readonly List<AgentView> _agentViews = new List<AgentView>();
+        bool _fixedStep;
 
         void Awake()
         {
-            RunSeed = seed != 0 ? seed : System.Environment.TickCount;
+            // --seed=N replays a run. A new day always takes a fresh seed.
+            int requested = s_skipTitle ? 0 : SeedArgument();
+            RunSeed = requested != 0 ? requested : seed != 0 ? seed : System.Environment.TickCount;
+            _fixedStep = fixedStep || HasArgument("--fixed-step");
             Sim = new Simulation(RunSeed);
             Debug.Log($"[seed] {RunSeed}");
             Loop = new GameLoop(RunState.Title);
@@ -152,10 +158,28 @@ namespace Aphae.Game
         void Update()
         {
             HandleKeys();
-            Sim.Tick(Time.deltaTime);
+            // Frame times differ from machine to machine, and the sim's decisions with them. Fixed
+            // stepping gives the same steps everywhere, at the cost of motion that is not smoothed
+            // between steps, so it is opt-in: for replaying a seed, not for ordinary play.
+            if (_fixedStep)
+                Sim.Advance(Time.deltaTime);
+            else
+                Sim.Tick(Time.deltaTime);
         }
 
         static bool HasArgument(string flag) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), flag) >= 0;
+
+        // The N of --seed=N on the command line, or 0 when there is none.
+        static int SeedArgument()
+        {
+            const string prefix = "--seed=";
+            foreach (string arg in System.Environment.GetCommandLineArgs())
+            {
+                if (arg.StartsWith(prefix) && int.TryParse(arg.Substring(prefix.Length), out int value))
+                    return value;
+            }
+            return 0;
+        }
 
         void HandleKeys()
         {

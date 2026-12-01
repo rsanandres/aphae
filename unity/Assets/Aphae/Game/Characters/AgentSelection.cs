@@ -47,7 +47,12 @@ namespace Aphae.Game
         public void Select(AgentView view)
         {
             if (view == Selected)
+            {
+                // A pan or Home lets go of the follow but keeps the selection; clicking them again picks it back up.
+                if (view != null)
+                    _rig.Model.Follow(() => view.FocusPoint);
                 return;
+            }
             if (Selected != null)
                 Selected.SetSelected(false);
             Selected = view;

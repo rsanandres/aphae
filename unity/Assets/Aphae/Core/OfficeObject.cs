@@ -34,6 +34,18 @@ namespace Aphae.Core
             NeedEffects = effects;
         }
 
+        /// <summary>The floor area the object covers, in world pixels.</summary>
+        public Rect Footprint => FootprintAt(Position);
+        public Rect FootprintAt(Vector2 centre) => new Rect(centre.x - Size.x * 0.5f, centre.y - Size.y * 0.5f, Size.x, Size.y);
+
+        /// <summary>
+        /// Where an agent stands to use the object: just in front of it
+        /// (down the screen). The Godot build walks agents onto the object's
+        /// centre; in 3D they stop here instead.
+        /// </summary>
+        public Vector2 UsePoint => UsePointAt(Position);
+        public Vector2 UsePointAt(Vector2 centre) => centre + new Vector2(0f, Config.ObjectApproach);
+
         public bool IsAvailable => _occupants.Count < MaxOccupants;
         public int OccupantCount => _occupants.Count;
         public bool IsOccupiedBy(object who) => _occupants.Contains(who);

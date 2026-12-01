@@ -15,8 +15,27 @@ namespace Aphae.Core
         public float Width { get; } = Config.DesktopOfficeWidth;
         public float Height { get; } = Config.DesktopOfficeHeight;
 
+        /// <summary>Something that takes up floor but cannot be used: a plant, a floor lamp.</summary>
+        public readonly struct Decor
+        {
+            public readonly string Kind;
+            public readonly Vector2 Position;
+            public readonly Vector2 Size;
+
+            public Decor(string kind, Vector2 position, Vector2 size)
+            {
+                Kind = kind;
+                Position = position;
+                Size = size;
+            }
+
+            public Rect Footprint => new Rect(Position - Size * 0.5f, Size);
+        }
+
         readonly List<OfficeObject> _objects = new List<OfficeObject>();
+        readonly List<Decor> _decor = new List<Decor>();
         public IReadOnlyList<OfficeObject> Objects => _objects;
+        public IReadOnlyList<Decor> Decorations => _decor;
 
         public event Action<OfficeObject> ObjectAdded;
         public event Action<OfficeObject> ObjectRemoved;
@@ -33,6 +52,10 @@ namespace Aphae.Core
             office.Place("desk", new Vector2(200f, 50f));
             office.Place("coffee_machine", new Vector2(272f, 48f));
             office.Place("couch", new Vector2(248f, 144f));
+            // Not in the Godot scene: floor-standing decor for the 3D room, kept out of the walkways.
+            office.AddDecor("plant", new Vector2(24f, 152f), new Vector2(12f, 12f));
+            office.AddDecor("plant", new Vector2(298f, 24f), new Vector2(12f, 12f));
+            office.AddDecor("floor_lamp", new Vector2(290f, 142f), new Vector2(8f, 8f));
             return office;
         }
 
@@ -50,6 +73,8 @@ namespace Aphae.Core
         /// <summary>Add an object the way the player does: snapped to the tile grid.</summary>
         public OfficeObject AddObject(string type, Vector2 position) => Place(type, SnapToGrid(position));
 
+        public bool Contains(OfficeObject obj) => _objects.Contains(obj);
+
         public bool RemoveObject(OfficeObject obj)
         {
             if (!_objects.Remove(obj))
@@ -58,14 +83,77 @@ namespace Aphae.Core
             return true;
         }
 
-        /// <summary>Move an object, snapped to the grid and kept on the floor.</summary>
-        public void MoveObject(OfficeObject obj, Vector2 position)
+        public void AddDecor(string kind, Vector2 position, Vector2 size) => _decor.Add(new Decor(kind, position, size));
+
+        /// <summary>
+        /// Move an object to the nearest grid point that keeps it on the
+        /// floor. Returns false, changing nothing, if it would overlap
+        /// something or cut any object off from the people who use it.
+        /// </summary>
+        public bool MoveObject(OfficeObject obj, Vector2 position)
         {
-            Vector2 snapped = SnapToGrid(ClampInside(position));
+            Vector2 snapped = SnapInside(obj, position);
             if (snapped == obj.Position)
-                return;
+                return true;
+            if (!IsValidPlacement(obj, snapped))
+                return false;
             obj.Position = snapped;
             ObjectMoved?.Invoke(obj);
+            return true;
+        }
+
+        /// <summary>The grid point nearest a position at which the object's footprint is on the floor.</summary>
+        public Vector2 SnapInside(OfficeObject obj, Vector2 position)
+        {
+            Rect b = Bounds;
+            float t = Config.TileSize;
+            Vector2 half = (Vector2)obj.Size * 0.5f;
+            float minX = Mathf.Ceil((b.xMin + half.x) / t) * t, maxX = Mathf.Floor((b.xMax - half.x) / t) * t;
+            float minY = Mathf.Ceil((b.yMin + half.y) / t) * t, maxY = Mathf.Floor((b.yMax - half.y) / t) * t;
+            Vector2 snapped = SnapToGrid(position);
+            return new Vector2(Mathf.Clamp(snapped.x, minX, maxX), Mathf.Clamp(snapped.y, minY, maxY));
+        }
+
+        /// <summary>Every rectangle agents must walk around.</summary>
+        public IEnumerable<Rect> Obstacles(OfficeObject moved = null, Vector2 movedTo = default)
+        {
+            foreach (var obj in _objects)
+                yield return obj == moved ? obj.FootprintAt(movedTo) : obj.Footprint;
+            foreach (var decor in _decor)
+                yield return decor.Footprint;
+        }
+
+        /// <summary>
+        /// A spot is valid when the object is on the floor, touches nothing
+        /// else, and every object's use point can still be walked to.
+        /// </summary>
+        public bool IsValidPlacement(OfficeObject obj, Vector2 position)
+        {
+            Rect floor = Bounds;
+            Rect footprint = obj.FootprintAt(position);
+            if (footprint.xMin < floor.xMin || footprint.xMax > floor.xMax || footprint.yMin < floor.yMin || footprint.yMax > floor.yMax)
+                return false;
+            foreach (var other in _objects)
+                if (other != obj && other.Footprint.Overlaps(footprint))
+                    return false;
+            foreach (var decor in _decor)
+                if (decor.Footprint.Overlaps(footprint))
+                    return false;
+
+            var grid = new NavGrid(floor);
+            grid.Rebuild(Obstacles(obj, position));
+            HashSet<Vector2Int> region = null;
+            foreach (var other in _objects)
+            {
+                Vector2 usePoint = other == obj ? other.UsePointAt(position) : other.UsePoint;
+                if (!grid.IsWalkable(usePoint))
+                    return false;
+                Vector2Int cell = grid.CellOf(usePoint);
+                region ??= grid.Region(cell);
+                if (!region.Contains(cell))
+                    return false;
+            }
+            return true;
         }
 
         public Vector2 ClampInside(Vector2 p)

@@ -29,6 +29,9 @@ namespace Aphae.Core
         public const float AgentThinkInterval = 5f;   // game-scaled seconds between think ticks
         public const float AgentSenseRadius = 200f;   // pixels: who counts as nearby
         public const float AgentArriveDistance = 4f;  // pixels: close enough to a target
+        public const float AgentRadius = 6f;          // pixels: how much room an agent needs
+        public const float TalkDistance = 18f;        // pixels: how close two agents stand to talk
+        public const float ObjectApproach = 16f;      // pixels: from an object's centre to where its user stands
         public const float WanderRange = 80f;         // pixels either side of the agent
         public const int MaxAgentsDesktop = 3;
 

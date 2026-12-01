@@ -125,9 +125,15 @@ namespace Aphae.Game
             BuildPicture(styles, west.Upper, new Vector3(1.2f, 1.85f - StubHeight, -t * 0.5f), Palette.Teal, Palette.Cream);
 
             BuildRug(styles, WorldSpace.ToUnity(new Vector2(248f, 150f)) - centre);
-            BuildPlant(styles, WorldSpace.ToUnity(new Vector2(24f, 152f)) - centre, 1f);
-            BuildPlant(styles, WorldSpace.ToUnity(new Vector2(298f, 24f)) - centre, 0.85f);
-            BuildFloorLamp(styles, WorldSpace.ToUnity(new Vector2(290f, 142f)) - centre);
+            int plants = 0;
+            foreach (var decor in office.Decorations)
+            {
+                Vector3 at = WorldSpace.ToUnity(decor.Position) - centre;
+                if (decor.Kind == "plant")
+                    BuildPlant(styles, at, plants++ % 2 == 0 ? 1f : 0.85f);
+                else if (decor.Kind == "floor_lamp")
+                    BuildFloorLamp(styles, at);
+            }
         }
 
         void BuildFloor(StyleManager styles, Office office)

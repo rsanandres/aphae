@@ -1,0 +1,306 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Aphae.Core
+{
+    /// <summary>What an agent has decided to do next.</summary>
+    public readonly struct Decision
+    {
+        public readonly ActionType Action;
+        public readonly OfficeObject Object;
+        public readonly AgentSim Agent;
+
+        Decision(ActionType action, OfficeObject obj, AgentSim agent)
+        {
+            Action = action;
+            Object = obj;
+            Agent = agent;
+        }
+
+        public static Decision Idle => new Decision(ActionType.Idle, null, null);
+        public static Decision Wander => new Decision(ActionType.Wander, null, null);
+        public static Decision GoTo(OfficeObject obj) => new Decision(ActionType.GoToObject, obj, null);
+        public static Decision TalkTo(AgentSim agent) => new Decision(ActionType.TalkToAgent, null, agent);
+    }
+
+    /// <summary>
+    /// One office worker in the sim: where they are, what they need, and a
+    /// small state machine (idle, walking, using an object, talking).
+    /// Port of the behaviour in scenes/agents/agent.gd, without the scene.
+    /// </summary>
+    public sealed class AgentSim
+    {
+        const float RetargetInterval = 0.5f; // seconds between checks on a moving conversation partner
+
+        readonly Simulation _sim;
+        List<Vector2> _path;
+        int _waypoint;
+        Vector2 _destination;
+        int _navVersion;
+        float _retargetTimer;
+
+        public string Id { get; }
+        public string Name { get; }
+        public PersonalityProfile Personality { get; }
+        public Needs Needs { get; } = new Needs();
+        public Relationships Relationships { get; } = new Relationships();
+
+        /// <summary>Position on the floor in world pixels.</summary>
+        public Vector2 Position { get; set; }
+        /// <summary>Unit direction the agent faces (y is down the screen).</summary>
+        public Vector2 Facing { get; private set; } = Vector2.up;
+        public AgentState State { get; private set; } = AgentState.Idle;
+        public ActionType Action { get; private set; } = ActionType.Idle;
+        public OfficeObject TargetObject { get; private set; }
+        public AgentSim TargetAgent { get; private set; }
+        /// <summary>The object being used right now, if any.</summary>
+        public OfficeObject UsingObject => State == AgentState.Interacting ? TargetObject : null;
+        public AgentSim TalkingTo { get; private set; }
+        public float InteractTimer { get; private set; }
+        public float InteractDuration { get; private set; }
+        public IReadOnlyList<Vector2> Path => _path;
+
+        internal AgentSim(Simulation sim, PersonalityProfile personality, Vector2 position)
+        {
+            _sim = sim;
+            Personality = personality;
+            Id = personality.Id;
+            Name = personality.Name;
+            Position = position;
+            foreach (var need in NeedTypes.Core)
+                Needs.SetDecayRate(need, Config.NeedDecayBase(need) * personality.DecayMultiplier(need));
+        }
+
+        /// <summary>Free to make a new decision (not walking, busy or talking).</summary>
+        public bool CanThink => State == AgentState.Idle || State == AgentState.Deciding;
+
+        /// <summary>Ask the brain what to do, if the agent is free to decide.</summary>
+        public void RequestThink()
+        {
+            if (!CanThink)
+                return;
+            SetState(AgentState.Deciding);
+            Execute(_sim.Brain != null ? _sim.Brain(this) : Decision.Idle);
+        }
+
+        public void Execute(Decision decision)
+        {
+            Action = decision.Action;
+            TargetObject = decision.Object;
+            TargetAgent = decision.Agent;
+
+            switch (decision.Action)
+            {
+                case ActionType.Wander:
+                    var offset = new Vector2(_sim.Range(-Config.WanderRange, Config.WanderRange), _sim.Range(-Config.WanderRange, Config.WanderRange));
+                    NavigateTo(_sim.Office.ClampInside(Position + offset));
+                    break;
+                case ActionType.GoToObject when TargetObject != null:
+                    NavigateTo(TargetObject.UsePoint);
+                    _sim.RaiseActionStarted(this, decision);
+                    break;
+                case ActionType.TalkToAgent when TargetAgent != null:
+                    NavigateTo(TargetAgent.Position);
+                    _sim.RaiseActionStarted(this, decision);
+                    break;
+                default:
+                    SetState(AgentState.Idle);
+                    break;
+            }
+        }
+
+        void NavigateTo(Vector2 destination)
+        {
+            _destination = destination;
+            _path = _sim.Pathfinder.FindPath(Position, destination);
+            _navVersion = _sim.Pathfinder.Version;
+            _waypoint = 0;
+            _retargetTimer = 0f;
+            if (_path == null || _path.Count == 0)
+            {
+                _path = null;
+                SetState(AgentState.Idle);
+                return;
+            }
+            SetState(AgentState.Walking);
+        }
+
+        /// <summary>Advance by game-scaled seconds.</summary>
+        public void Tick(float simDelta)
+        {
+            switch (State)
+            {
+                case AgentState.Walking:
+                    Walk(simDelta);
+                    break;
+                case AgentState.Interacting:
+                    InteractTimer += simDelta;
+                    if (InteractTimer >= InteractDuration)
+                        FinishInteraction();
+                    break;
+            }
+        }
+
+        void Walk(float simDelta)
+        {
+            if (Action == ActionType.TalkToAgent && TargetAgent != null)
+            {
+                // The other person may be walking too: stop when close, and keep heading for where they are now.
+                if (Vector2.Distance(Position, TargetAgent.Position) <= Config.TalkDistance)
+                {
+                    Arrive();
+                    return;
+                }
+                _retargetTimer += simDelta;
+                if (_retargetTimer >= RetargetInterval && Vector2.Distance(_destination, TargetAgent.Position) > 8f)
+                {
+                    NavigateTo(TargetAgent.Position);
+                    if (State != AgentState.Walking)
+                        return;
+                }
+            }
+            else if (_navVersion != _sim.Pathfinder.Version)
+            {
+                // Furniture moved: find a new way, to the object's new spot if that is where we were going.
+                NavigateTo(Action == ActionType.GoToObject && TargetObject != null ? TargetObject.UsePoint : _destination);
+                if (State != AgentState.Walking)
+                    return;
+            }
+
+            float remaining = Config.AgentMoveSpeed * simDelta;
+            while (remaining > 0f && _waypoint < _path.Count)
+            {
+                Vector2 toNext = _path[_waypoint] - Position;
+                float distance = toNext.magnitude;
+                if (distance > 1e-4f)
+                    Facing = toNext / distance;
+                if (distance <= remaining)
+                {
+                    Position = _path[_waypoint];
+                    remaining -= distance;
+                    _waypoint++;
+                }
+                else
+                {
+                    Position += toNext / distance * remaining;
+                    remaining = 0f;
+                }
+            }
+
+            if (_waypoint >= _path.Count || Vector2.Distance(Position, _path[_path.Count - 1]) <= Config.AgentArriveDistance * 0.25f)
+                Arrive();
+        }
+
+        void Arrive()
+        {
+            _path = null;
+            if (Action == ActionType.GoToObject && TargetObject != null)
+            {
+                StartInteraction();
+            }
+            else if (Action == ActionType.TalkToAgent && TargetAgent != null)
+            {
+                var partner = TargetAgent;
+                TargetAgent = null;
+                bool close = Vector2.Distance(Position, partner.Position) <= Config.TalkDistance * 1.5f;
+                if (!close || !_sim.TryStartConversation(this, partner))
+                {
+                    if (State != AgentState.Talking)
+                        SetState(AgentState.Idle);
+                }
+            }
+            else
+            {
+                SetState(AgentState.Idle);
+            }
+        }
+
+        void StartInteraction()
+        {
+            // Someone may have taken the seat, or the furniture may have moved away, while we walked.
+            if (!_sim.Office.Contains(TargetObject) || !TargetObject.IsAvailable ||
+                Vector2.Distance(Position, TargetObject.UsePoint) > Config.AgentArriveDistance * 2f)
+            {
+                TargetObject = null;
+                SetState(AgentState.Idle);
+                return;
+            }
+            TargetObject.Occupy(this);
+            InteractDuration = TargetObject.InteractionDuration;
+            InteractTimer = 0f;
+            Face(TargetObject.Position);
+            SetState(AgentState.Interacting);
+            _sim.RaiseInteractionStarted(this, TargetObject);
+        }
+
+        void FinishInteraction()
+        {
+            var obj = TargetObject;
+            if (obj != null)
+            {
+                foreach (var effect in obj.NeedEffects)
+                    Needs.Restore(effect.Key, effect.Value);
+                obj.Release(this);
+            }
+            TargetObject = null;
+            SetState(AgentState.Idle);
+            if (obj != null)
+                _sim.RaiseInteractionFinished(this, obj);
+        }
+
+        /// <summary>The object this agent was using or heading for has gone.</summary>
+        internal void OnObjectRemoved(OfficeObject obj)
+        {
+            if (TargetObject != obj)
+                return;
+            obj.Release(this);
+            TargetObject = null;
+            _path = null;
+            if (State == AgentState.Walking || State == AgentState.Interacting)
+                SetState(AgentState.Idle);
+        }
+
+        public void EnterTalking(AgentSim partner)
+        {
+            _path = null;
+            TalkingTo = partner;
+            if (partner != null)
+                Face(partner.Position);
+            SetState(AgentState.Talking);
+        }
+
+        public void ExitTalking()
+        {
+            TalkingTo = null;
+            if (State == AgentState.Talking)
+                SetState(AgentState.Idle);
+        }
+
+        /// <summary>Stop whatever the agent is doing and stand idle (a conversation interrupts a walk).</summary>
+        internal void Halt()
+        {
+            if (State == AgentState.Interacting && TargetObject != null)
+                TargetObject.Release(this);
+            TargetObject = null;
+            TargetAgent = null;
+            _path = null;
+            Action = ActionType.Idle;
+        }
+
+        void Face(Vector2 point)
+        {
+            Vector2 to = point - Position;
+            if (to.sqrMagnitude > 1e-6f)
+                Facing = to.normalized;
+        }
+
+        void SetState(AgentState state)
+        {
+            if (State == state)
+                return;
+            var old = State;
+            State = state;
+            _sim.RaiseStateChanged(this, old, state);
+        }
+    }
+}

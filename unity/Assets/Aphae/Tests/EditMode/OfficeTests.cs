@@ -72,13 +72,48 @@ namespace Aphae.Tests
 
             int moves = 0;
             office.ObjectMoved += _ => moves++;
-            office.MoveObject(added, new Vector2(1000f, -50f));
-            Assert.IsTrue(office.Bounds.Contains(added.Position) || added.Position.x == office.Bounds.xMax);
-            Assert.AreEqual(0f, added.Position.x % Config.TileSize);
+            Assert.IsTrue(office.MoveObject(added, new Vector2(1000f, -50f)));
+            Assert.AreEqual(new Vector2(288f, 32f), added.Position, "the nearest grid point with the whole desk on the floor");
             Assert.AreEqual(1, moves);
 
             Assert.IsTrue(office.RemoveObject(added));
             Assert.AreEqual(0, office.Objects.Count);
+        }
+
+        [Test]
+        public void TheDefaultLayoutIsAValidPlacementForEveryObject()
+        {
+            var office = Office.CreateDefault();
+            foreach (var obj in office.Objects)
+                Assert.IsTrue(office.IsValidPlacement(obj, obj.Position), obj.DisplayName);
+            Assert.AreEqual(3, office.Decorations.Count);
+        }
+
+        [Test]
+        public void FurnitureCannotOverlapOrBlockAUsePoint()
+        {
+            var office = Office.CreateDefault();
+            var deskA = office.Objects[0];
+            var deskB = office.Objects[1];
+            Vector2 start = deskA.Position;
+
+            Assert.IsFalse(office.MoveObject(deskA, deskB.Position), "onto another desk");
+            Assert.AreEqual(start, deskA.Position, "a refused move changes nothing");
+
+            // Directly in front of desk B is where its user stands.
+            Assert.IsFalse(office.IsValidPlacement(deskA, deskB.UsePoint));
+            Assert.IsFalse(office.MoveObject(deskA, new Vector2(24f, 152f)), "onto the plant");
+            Assert.IsTrue(office.MoveObject(deskA, new Vector2(128f, 96f)), "an open patch of floor");
+            Assert.AreEqual(new Vector2(128f, 96f), deskA.Position);
+        }
+
+        [Test]
+        public void ObjectsAreUsedFromJustInFront()
+        {
+            var desk = OfficeObject.Create("desk", new Vector2(80f, 50f));
+            Assert.AreEqual(new Vector2(80f, 66f), desk.UsePoint);
+            Assert.AreEqual(new Rect(68f, 42f, 24f, 16f), desk.Footprint);
+            Assert.IsFalse(desk.Footprint.Contains(desk.UsePoint));
         }
 
         [Test]

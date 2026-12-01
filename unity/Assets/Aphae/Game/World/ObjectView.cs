@@ -10,9 +10,6 @@ namespace Aphae.Game
     /// </summary>
     public sealed class ObjectView : MonoBehaviour
     {
-        /// <summary>How far in front of the object's centre an agent stands or sits, in sim pixels.</summary>
-        public const float ApproachPixels = 16f;
-
         StyledRenderer _screen;
         Transform _cup;
         bool _inUse;
@@ -87,7 +84,7 @@ namespace Aphae.Game
             room.RegisterLamp(Room.AddLampLight(lamp, new Vector3(0f, 0.3f, -0.1f), 3.5f), shade, 2.2f);
 
             // Chair on the near side; the agent sits here.
-            float approach = WorldSpace.Units(ApproachPixels);
+            float approach = WorldSpace.Units(Config.ObjectApproach);
             var chair = Build.Group("Chair", t, new Vector3(0f, 0f, -approach));
             Build.Cylinder(s, chair, "Base", 0.24f, 0.04f, new Vector3(0f, 0.02f, 0f), Palette.DarkGray);
             Build.Cylinder(s, chair, "Post", 0.035f, 0.4f, new Vector3(0f, 0.22f, 0f), Palette.DarkGray);
@@ -122,7 +119,7 @@ namespace Aphae.Game
             Build.Box(s, t, "Tray", new Vector3(0.3f, 0.03f, 0.16f), new Vector3(0f, 0.845f, -0.2f), Palette.DarkGray, shadows: false);
             Build.Box(s, t, "Light", new Vector3(0.04f, 0.04f, 0.012f), new Vector3(0.15f, 1.12f, -0.105f), Palette.Green, SurfaceKind.Glow, 1.6f);
             _cup = Build.Cylinder(s, t, "Cup", 0.05f, 0.09f, new Vector3(0f, 0.905f, -0.2f), Palette.Cream, topRadius: 0.06f).transform;
-            UseAnchor = Build.Group("Use Anchor", t, new Vector3(0f, 0f, -WorldSpace.Units(ApproachPixels)));
+            UseAnchor = Build.Group("Use Anchor", t, new Vector3(0f, 0f, -WorldSpace.Units(Config.ObjectApproach)));
         }
     }
 }

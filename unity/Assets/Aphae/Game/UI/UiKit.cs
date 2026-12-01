@@ -46,6 +46,7 @@ namespace Aphae.Game
             label.alignment = alignment;
             label.raycastTarget = false;
             label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.characterSpacing = 3f; // the stock font, deliberately set a little wide
             return label;
         }
 

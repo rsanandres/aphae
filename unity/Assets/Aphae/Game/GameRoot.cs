@@ -39,6 +39,7 @@ namespace Aphae.Game
         public Vfx Vfx { get; private set; }
         public AudioDirector Audio { get; private set; }
         public FeelDirector Feel { get; private set; }
+        public ShellUi Shell { get; private set; }
         public int RunSeed { get; private set; }
 
         // Carried across a scene reload so "New day" goes straight back into play.
@@ -97,14 +98,18 @@ namespace Aphae.Game
                 Vfx.Confetti(Office.Room.transform.position);
             }
 
-            // No title screen yet: go straight into the run.
-            Loop.StartRun();
-            s_skipTitle = false;
-            Styles.StyleChanged += look => Hud.ShowLook(look.Name, Styles.CurrentIndex, Styles.Presets.Count);
+            Shell = ShellUi.Create(this);
+            CameraRig.Model.Snap();
 
+            // A new day, a smoke test or --skip-title goes straight into the run.
             string smokeFolder = SmokeTest.RequestedFolder();
+            if (s_skipTitle || smokeFolder != null || HasArgument("--skip-title"))
+                Loop.StartRun();
+            s_skipTitle = false;
             if (smokeFolder != null)
                 SmokeTest.Begin(this, smokeFolder);
+            Styles.StyleChanged += look => Hud.ShowLook(look.Name, Styles.CurrentIndex, Styles.Presets.Count);
+
         }
 
         public AgentView ViewOf(AgentSim agent) => _agentViews.Find(view => view.Agent == agent);
@@ -150,10 +155,12 @@ namespace Aphae.Game
             Sim.Tick(Time.deltaTime);
         }
 
+        static bool HasArgument(string flag) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), flag) >= 0;
+
         void HandleKeys()
         {
             var keyboard = Keyboard.current;
-            if (keyboard == null)
+            if (keyboard == null || !Loop.IsPlaying)
                 return;
 
             // Same time keys as the Godot build: space pauses, comma and period step the speed.

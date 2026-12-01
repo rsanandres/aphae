@@ -5,6 +5,7 @@
         "Aphae.Core",
         "Aphae.Game",
         "Aphae.Editor",
+        "Unity.TextMeshPro",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime",
         "UnityEngine.TestRunner",

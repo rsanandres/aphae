@@ -45,7 +45,7 @@ namespace Aphae.Game
         VolumeProfile[] _profiles;
         DepthOfField[] _depthOfField;
         int _pixelViewHeight = -1;
-        Color _tint = Color.white;
+        Color _tint = Palette.NoTint;
         float _darkness;
 
         public IReadOnlyList<StylePreset> Presets { get; private set; }

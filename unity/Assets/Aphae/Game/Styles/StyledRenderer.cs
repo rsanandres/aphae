@@ -19,7 +19,7 @@ namespace Aphae.Game
     public sealed class StyledRenderer : MonoBehaviour
     {
         [SerializeField] Shape shape;
-        [SerializeField] Color color = Color.white;
+        [SerializeField] Color color = Palette.NoTint;
         [SerializeField] SurfaceKind kind;
         [SerializeField] float glow = 1f;
         [SerializeField] bool flat;

@@ -88,6 +88,9 @@ namespace Aphae.Game
         public static readonly Color UiTextDim = LightGray;
         public static readonly Color Shadow = new Color(0f, 0f, 0f, 0.22f);
         public static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
+        /// <summary>A multiplier that leaves a colour as it is (not a surface colour).</summary>
+        public static readonly Color NoTint = new Color(1f, 1f, 1f, 1f);
+        public static readonly Color SelectionRing = new Color(WarmYellow.r, WarmYellow.g, WarmYellow.b, 0.55f);
         public static readonly Color Bubble = new Color(White.r, White.g, White.b, 0.96f);
         public static readonly Color BubbleText = Outline;
         public static readonly Color BubbleHostile = Lightened(Red, 0.72f);

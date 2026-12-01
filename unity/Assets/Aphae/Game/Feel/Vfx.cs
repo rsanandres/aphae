@@ -42,6 +42,7 @@ namespace Aphae.Game
             main.startLifetime = lifetime;
             main.startSize = size;
             main.startSpeed = 0f;
+            main.startColor = Palette.Cream; // every emit sets its own palette colour; this is only the fallback
             main.gravityModifier = gravity;
             main.maxParticles = max;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
@@ -59,7 +60,7 @@ namespace Aphae.Game
             var colorOver = system.colorOverLifetime;
             colorOver.enabled = true;
             var fade = new Gradient();
-            fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            fade.SetKeys(new[] { new GradientColorKey(Palette.NoTint, 0f), new GradientColorKey(Palette.NoTint, 1f) },
                 new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.6f), new GradientAlphaKey(0f, 1f) });
             colorOver.color = fade;
 

@@ -187,10 +187,10 @@ namespace Aphae.Game
             var button = rect.gameObject.AddComponent<UnityEngine.UI.Button>();
             button.targetGraphic = image;
             var colors = button.colors;
-            colors.normalColor = Color.white;
+            colors.normalColor = Palette.NoTint;
             colors.highlightedColor = Palette.Lightened(Palette.MidGray, 0.35f);
             colors.pressedColor = Palette.WarmYellow;
-            colors.selectedColor = Color.white;
+            colors.selectedColor = Palette.NoTint;
             colors.fadeDuration = 0.08f;
             button.colors = colors;
             button.onClick.AddListener(onClick);

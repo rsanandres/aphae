@@ -34,7 +34,7 @@ namespace Aphae.Game
         {
             var go = new GameObject("FloatingText", typeof(RectTransform));
             go.transform.SetParent(canvas, false);
-            go.transform.SetSiblingIndex(2);
+            go.transform.SetAsLastSibling(); // over bubbles and labels
             var floating = go.AddComponent<FloatingText>();
             floating._camera = camera;
             floating._rect = (RectTransform)go.transform;
@@ -52,7 +52,7 @@ namespace Aphae.Game
             }
             else
             {
-                label = UiKit.MakeText("Float", transform, "", 10f, color, TextAlignmentOptions.Center);
+                label = UiKit.MakeText("Float", transform, "", 11f, color, TextAlignmentOptions.Center);
                 label.rectTransform.sizeDelta = new Vector2(160f, 14f);
                 label.fontStyle = FontStyles.Bold;
                 label.outlineWidth = 0.22f;

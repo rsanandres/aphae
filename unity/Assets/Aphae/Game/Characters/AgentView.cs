@@ -40,8 +40,9 @@ namespace Aphae.Game
 
             Build.Cylinder(styles, go.transform, "Blob Shadow", 0.24f, 0.01f, new Vector3(0f, 0.012f, 0f),
                 Palette.Shadow, kind: SurfaceKind.Transparent, shadows: false);
-            view._ring = Build.Cylinder(styles, go.transform, "Selection Ring", 0.36f, 0.012f, new Vector3(0f, 0.02f, 0f),
-                Palette.WarmYellow, kind: SurfaceKind.Glow, glow: 1.6f, shadows: false);
+            // A soft disc under the feet marks the selected agent without shouting over the scene.
+            view._ring = Build.Cylinder(styles, go.transform, "Selection Ring", 0.33f, 0.012f, new Vector3(0f, 0.02f, 0f),
+                Palette.SelectionRing, kind: SurfaceKind.Transparent, shadows: false);
             view._ring.gameObject.SetActive(false);
 
             // Picking is the same in every look: a capsule on the root, never the visual mesh.

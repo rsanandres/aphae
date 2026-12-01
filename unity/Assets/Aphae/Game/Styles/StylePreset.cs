@@ -147,7 +147,7 @@ namespace Aphae.Game
             Background = Palette.BackdropWarm,
             Tonemapping = TonemappingMode.ACES,
             Bloom = 0.3f, Vignette = 0.25f, Saturation = 6f, Contrast = 4f,
-            DepthOfField = true, Aperture = 2.4f, FocalLength = 130f,
+            DepthOfField = true, Aperture = 3.2f, FocalLength = 105f,
             AmbientOcclusion = true,
             Msaa = 4,
         };

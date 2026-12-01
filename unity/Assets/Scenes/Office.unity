@@ -511,7 +511,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Aphae.Game::Aphae.Game.GameRoot
   assets: {fileID: 11400000, guid: 62168018ca18bf241ba73c1f17bb21da, type: 2}
-  visuals: {fileID: 0}
+  visuals: {fileID: 11400000, guid: fcbb7432853518441846fe2163f0529a, type: 2}
   seed: 0
 --- !u!4 &1582642592
 Transform:

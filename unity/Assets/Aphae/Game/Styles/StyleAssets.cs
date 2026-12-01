@@ -15,6 +15,8 @@ namespace Aphae.Game
         public Material glow;
         public Material transparent;
         public Material clay;
+        [Tooltip("For particle effects; tinted per particle.")]
+        public Material particle;
 
         [Header("Renderer features, toggled per look")]
         public ScriptableRendererFeature outlineFeature;
@@ -24,7 +26,7 @@ namespace Aphae.Game
         public UniversalRenderPipelineAsset pipeline;
 
         public bool IsComplete =>
-            toon != null && glow != null && transparent != null && clay != null &&
+            toon != null && glow != null && transparent != null && clay != null && particle != null &&
             outlineFeature != null && quantizeFeature != null && ambientOcclusionFeature != null && pipeline != null;
     }
 }

@@ -36,6 +36,9 @@ namespace Aphae.Game
         public FloatingText Floating { get; private set; }
         public FurnitureDrag Drag { get; private set; }
         public GameLoop Loop { get; private set; }
+        public Vfx Vfx { get; private set; }
+        public AudioDirector Audio { get; private set; }
+        public FeelDirector Feel { get; private set; }
         public int RunSeed { get; private set; }
 
         // Carried across a scene reload so "New day" goes straight back into play.
@@ -82,6 +85,17 @@ namespace Aphae.Game
 
             Drag = FurnitureDrag.Create(transform, Sim, Office, Styles, Camera.main, Selection);
             Drag.Refused += view => Floating.Spawn(view.transform.position + Vector3.up * 1.2f, "In use", Palette.WarmYellow);
+
+            Vfx = Vfx.Create(transform, assets.particle, Office.Room);
+            Audio = AudioDirector.Create(transform);
+            Feel = FeelDirector.Create(this, Vfx, Audio);
+            Loop.StateChanged += (_, state) => Audio.SetDucked(state == RunState.Paused);
+            if (s_skipTitle)
+            {
+                // A new day has just begun.
+                Audio.PlaySting();
+                Vfx.Confetti(Office.Room.transform.position);
+            }
 
             // No title screen yet: go straight into the run.
             Loop.StartRun();

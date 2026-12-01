@@ -45,6 +45,7 @@ namespace Aphae.EditorTools
             var glow = EnsureMaterial("Glow", LoadShader("Glow.shader"), log);
             var transparent = EnsureMaterial("Transparent", LoadShader("Transparent.shader"), log);
             var clay = EnsureMaterial("Clay", Shader.Find("Universal Render Pipeline/Lit"), log);
+            var particle = EnsureMaterial("Particle", Shader.Find("Sprites/Default"), log);
             var outline = EnsureMaterial("EdgeOutline", LoadShader("EdgeOutline.shader"), log);
             var quantize = EnsureMaterial("PaletteQuantize", LoadShader("PaletteQuantize.shader"), log);
 
@@ -67,6 +68,7 @@ namespace Aphae.EditorTools
             assets.glow = glow;
             assets.transparent = transparent;
             assets.clay = clay;
+            assets.particle = particle;
             assets.outlineFeature = outlineFeature;
             assets.quantizeFeature = quantizeFeature;
             assets.ambientOcclusionFeature = aoFeature;

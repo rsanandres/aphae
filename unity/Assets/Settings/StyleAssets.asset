@@ -16,6 +16,7 @@ MonoBehaviour:
   glow: {fileID: 2100000, guid: fc033c9dde5c0a14cbda1214aa4d67e5, type: 2}
   transparent: {fileID: 2100000, guid: ee402602a4bebda48bca5e65d5744852, type: 2}
   clay: {fileID: 2100000, guid: 4e629da2a2384c84199aaeb3bab726fb, type: 2}
+  particle: {fileID: 2100000, guid: 6965623b369171345851300dd2609fe6, type: 2}
   outlineFeature: {fileID: 3499560067255614974, guid: ed60f1059a4cf8044a620a4d8591316f, type: 2}
   quantizeFeature: {fileID: -1297864404085562750, guid: ed60f1059a4cf8044a620a4d8591316f, type: 2}
   ambientOcclusionFeature: {fileID: 6485596402223655452, guid: ed60f1059a4cf8044a620a4d8591316f, type: 2}

@@ -122,7 +122,7 @@ namespace Aphae.Game
         public static StylePreset Pixelated() => new StylePreset
         {
             Name = "Pixelated",
-            Mesh = MeshVariant.Sharp,
+            Mesh = MeshVariant.SharpSmooth,
             Bands = 2f, BandEdge = 0.005f,
             ShadowDarkness = 0.36f, ShadowTint = Palette.ShadowCool, ShadowTintAmount = 0.24f,
             KeyColor = Palette.KeyLight, KeyIntensity = 1.2f, KeyElevation = 52f, KeyAzimuth = 32f,

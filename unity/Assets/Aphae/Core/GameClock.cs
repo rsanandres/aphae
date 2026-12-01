@@ -58,6 +58,17 @@ namespace Aphae.Core
             return ticks;
         }
 
+        /// <summary>
+        /// Jump to a time of day on the current day (for comparison shots and
+        /// tests). No ticks are raised for the minutes skipped.
+        /// </summary>
+        public void SetTimeOfDay(int hour, int minute = 0)
+        {
+            float dayStart = (Day - 1) * 1440f;
+            GameMinutes = dayStart + Math.Clamp(hour, 0, 23) * 60f + Math.Clamp(minute, 0, 59);
+            _accumulator = 0f;
+        }
+
         public void SetSpeed(int index)
         {
             int old = SpeedIndex;

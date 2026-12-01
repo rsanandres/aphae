@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+using Aphae.Core;
+using TMPro;
+using UnityEngine;
+
+namespace Aphae.Game
+{
+    /// <summary>
+    /// Name tags that float over each agent, drawn on the overlay canvas so
+    /// they stay crisp in every look. Dim until the agent is hovered or
+    /// selected. A short glyph beside the name shows a pressing need.
+    /// </summary>
+    public sealed class WorldLabels : MonoBehaviour
+    {
+        Camera _camera;
+        AgentSelection _selection;
+        RectTransform _rect;
+        readonly List<(AgentView view, TMP_Text label)> _labels = new List<(AgentView, TMP_Text)>();
+
+        public static WorldLabels Create(Transform canvas, Camera camera, IReadOnlyList<AgentView> views, AgentSelection selection)
+        {
+            var go = new GameObject("WorldLabels", typeof(RectTransform));
+            go.transform.SetParent(canvas, false);
+            go.transform.SetAsFirstSibling(); // under the panels
+            var labels = go.AddComponent<WorldLabels>();
+            labels._camera = camera;
+            labels._selection = selection;
+            labels._rect = (RectTransform)go.transform;
+            UiKit.Stretch(labels._rect);
+            foreach (var view in views)
+            {
+                var label = UiKit.MakeText("Label " + view.Agent.Name, go.transform, view.Agent.Name, 8f, Palette.UiText, TextAlignmentOptions.Center);
+                label.rectTransform.sizeDelta = new Vector2(90f, 12f);
+                label.fontStyle = FontStyles.Bold;
+                label.outlineWidth = 0.2f;
+                label.outlineColor = Palette.Outline;
+                labels._labels.Add((view, label));
+            }
+            return labels;
+        }
+
+        /// <summary>The Godot build's mood glyphs: asleep on their feet, hungry, behind on work.</summary>
+        public static string MoodGlyph(Needs needs)
+        {
+            if (needs.Get(NeedType.Energy) < 25f) return "zzZ";
+            if (needs.Get(NeedType.Hunger) < 25f) return "!";
+            if (needs.Get(NeedType.Productivity) < 20f) return "!!";
+            return "";
+        }
+
+        public string TextFor(string agentName)
+        {
+            foreach (var (view, label) in _labels)
+                if (view.Agent.Name == agentName)
+                    return label.text;
+            return null;
+        }
+
+        void LateUpdate()
+        {
+            foreach (var (view, label) in _labels)
+            {
+                Vector3 screen = _camera.WorldToScreenPoint(view.Visual.BubbleAnchor.position);
+                bool visible = screen.z > 0f;
+                if (label.gameObject.activeSelf != visible)
+                    label.gameObject.SetActive(visible);
+                if (!visible)
+                    continue;
+
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(_rect, screen, null, out Vector2 local);
+                label.rectTransform.anchoredPosition = local + new Vector2(0f, 2f);
+                bool emphasised = view.Selected || (_selection != null && _selection.Hovered == view);
+                string glyph = MoodGlyph(view.Agent.Needs);
+                label.text = glyph.Length > 0 ? $"{view.Agent.Name} <color=#{ColorUtility.ToHtmlStringRGB(Palette.Red)}>{glyph}</color>" : view.Agent.Name;
+                label.alpha = emphasised ? 1f : 0.65f;
+            }
+        }
+    }
+}

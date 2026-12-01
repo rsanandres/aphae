@@ -71,6 +71,18 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void TheTimeOfDayCanBeSetWithoutChangingTheDay()
+        {
+            var clock = new GameClock();
+            int ticks = 0;
+            clock.TimeTick += _ => ticks++;
+            clock.SetTimeOfDay(20, 30);
+            Assert.AreEqual("20:30", clock.TimeString);
+            Assert.AreEqual(1, clock.Day);
+            Assert.AreEqual(0, ticks);
+        }
+
+        [Test]
         public void SimulationTickDrivesTheClock()
         {
             var sim = new Simulation(7);

@@ -16,7 +16,7 @@ namespace Aphae.Tests
             Shape.Capsule(0.12f, 0.5f),
         };
 
-        static readonly MeshVariant[] Variants = { MeshVariant.Sharp, MeshVariant.Bevelled, MeshVariant.Rounded };
+        static readonly MeshVariant[] Variants = { MeshVariant.Sharp, MeshVariant.SharpSmooth, MeshVariant.Bevelled, MeshVariant.Rounded };
 
         [Test]
         public void EveryShapeFillsItsExtentsInEveryVariant()
@@ -85,6 +85,25 @@ namespace Aphae.Tests
             Assert.IsTrue(IsFaceted(sharp));
             Assert.IsTrue(IsFaceted(bevelled));
             Assert.IsFalse(IsFaceted(rounded));
+        }
+
+        [Test]
+        public void RoundShapesAreOnlyFacetedInTheSharpVariant()
+        {
+            using var library = new MeshLibrary();
+            var ball = Shape.Sphere(0.3f);
+            Assert.IsTrue(IsFaceted(library.Get(ball, MeshVariant.Sharp)));
+            Assert.IsFalse(IsFaceted(library.Get(ball, MeshVariant.SharpSmooth)));
+            Assert.IsFalse(IsFaceted(library.Get(ball, MeshVariant.Bevelled)));
+            // A smooth cylinder still keeps a hard rim between its side and its caps.
+            var can = library.Get(Shape.Cylinder(0.2f, 0.4f), MeshVariant.SharpSmooth);
+            bool sawCap = false, sawSide = false;
+            foreach (var normal in can.normals)
+            {
+                if (Mathf.Abs(normal.y) > 0.99f) sawCap = true;
+                if (Mathf.Abs(normal.y) < 0.01f) sawSide = true;
+            }
+            Assert.IsTrue(sawCap && sawSide);
         }
 
         [Test]

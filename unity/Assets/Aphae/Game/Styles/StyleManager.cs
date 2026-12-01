@@ -194,7 +194,7 @@ namespace Aphae.Game
             Shader.SetGlobalVector(OutlineColorId, ((Color)Palette.Outline).linear);
             Shader.SetGlobalFloat(OutlineThicknessId, look.OutlineThickness);
             Shader.SetGlobalFloat(OutlineDepthId, 0.035f);
-            Shader.SetGlobalFloat(OutlineNormalId, 0.55f);
+            Shader.SetGlobalFloat(OutlineNormalId, 0.6f);
             Shader.SetGlobalFloat(DitherId, look.Dither);
 
             // Camera and post-processing. Post-processing stays on in every

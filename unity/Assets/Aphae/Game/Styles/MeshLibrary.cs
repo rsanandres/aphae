@@ -44,17 +44,20 @@ namespace Aphae.Game
         static Mesh Build(Shape shape, MeshVariant variant)
         {
             var triangles = new List<Vector3>();
-            float smoothAngle = variant == MeshVariant.Rounded ? 62f : 0f;
+            // Round shapes are smooth-shaded in every variant but Sharp: flat facets on a
+            // curve read as low-poly, and under the outline pass each facet would be inked.
+            bool box = shape.Kind == ShapeKind.Box;
+            float smoothAngle = box ? (variant == MeshVariant.Rounded ? 62f : 0f)
+                : (variant == MeshVariant.Sharp ? 0f : 62f);
 
             switch (shape.Kind)
             {
                 case ShapeKind.Box:
                 {
                     float least = Mathf.Min(shape.Size.x, Mathf.Min(shape.Size.y, shape.Size.z));
-                    float radius = variant == MeshVariant.Sharp ? 0f
-                        : variant == MeshVariant.Bevelled ? Mathf.Min(0.04f, least * 0.22f)
-                        : Mathf.Min(0.11f, least * 0.42f);
-                    int segments = variant == MeshVariant.Sharp ? 0 : variant == MeshVariant.Bevelled ? 1 : 3;
+                    float radius = variant == MeshVariant.Bevelled ? Mathf.Min(0.04f, least * 0.22f)
+                        : variant == MeshVariant.Rounded ? Mathf.Min(0.11f, least * 0.42f) : 0f;
+                    int segments = variant == MeshVariant.Bevelled ? 1 : variant == MeshVariant.Rounded ? 3 : 0;
                     AddRoundedBox(triangles, shape.Size, radius, segments);
                     break;
                 }
@@ -75,8 +78,16 @@ namespace Aphae.Game
             return ToMesh(triangles, smoothAngle, $"{shape.Kind} {shape.Size} {variant}");
         }
 
-        static int Sides(MeshVariant variant) =>
-            variant == MeshVariant.Sharp ? 8 : variant == MeshVariant.Bevelled ? 12 : 20;
+        static int Sides(MeshVariant variant)
+        {
+            switch (variant)
+            {
+                case MeshVariant.Sharp: return 8;
+                case MeshVariant.SharpSmooth: return 12;
+                case MeshVariant.Bevelled: return 16;
+                default: return 20;
+            }
+        }
 
         /// <summary>
         /// A box whose edges and corners are rounded with the given radius:
@@ -144,7 +155,7 @@ namespace Aphae.Game
         {
             float h = height * 0.5f;
             var profile = new List<Vector2>();
-            if (variant == MeshVariant.Sharp)
+            if (variant == MeshVariant.Sharp || variant == MeshVariant.SharpSmooth)
             {
                 profile.Add(new Vector2(bottom, -h));
                 profile.Add(new Vector2(top, h));
@@ -169,7 +180,8 @@ namespace Aphae.Game
 
         static List<Vector2> CapsuleProfile(float radius, float height, MeshVariant variant)
         {
-            int steps = variant == MeshVariant.Sharp ? 2 : variant == MeshVariant.Bevelled ? 3 : 6;
+            int steps = variant == MeshVariant.Sharp ? 2 : variant == MeshVariant.SharpSmooth ? 3
+                : variant == MeshVariant.Bevelled ? 4 : 6;
             float straight = Mathf.Max(height * 0.5f - radius, 0f);
             var profile = new List<Vector2>();
             for (int i = 0; i <= steps; i++) // bottom cap, pole to equator

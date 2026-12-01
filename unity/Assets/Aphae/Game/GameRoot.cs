@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Aphae.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -15,6 +16,8 @@ namespace Aphae.Game
     {
         [Tooltip("Shaders, materials and renderer features the looks are built from.")]
         [SerializeField] StyleAssets assets;
+        [Tooltip("Optional model overrides; anything not listed is built from primitives.")]
+        [SerializeField] VisualLibrary visuals;
         [Tooltip("Run seed. 0 picks a new one each run; the chosen seed is logged.")]
         [SerializeField] int seed;
 
@@ -24,6 +27,12 @@ namespace Aphae.Game
         public Hud Hud { get; private set; }
         public ObserverCameraRig CameraRig { get; private set; }
         public WallCutaway Cutaway { get; private set; }
+        public IReadOnlyList<AgentView> AgentViews => _agentViews;
+        public AgentSelection Selection { get; private set; }
+        public AgentInspector Inspector { get; private set; }
+        public WorldLabels Labels { get; private set; }
+
+        readonly List<AgentView> _agentViews = new List<AgentView>();
 
         void Awake()
         {
@@ -40,7 +49,19 @@ namespace Aphae.Game
             Cutaway = WallCutaway.Create(Office.Room, Camera.main.transform);
             Camera.main.transform.SetPositionAndRotation(CameraRig.Model.Position, CameraRig.Model.Rotation);
             Cutaway.Apply(snap: true);
+
+            var agents = new GameObject("Agents").transform;
+            agents.SetParent(transform, false);
+            foreach (var agent in Sim.Agents)
+                _agentViews.Add(AgentView.Create(agents, Styles, Sim, Office, agent, visuals));
+            Sim.InteractionStarted += (_, obj) => Office.ViewOf(obj)?.SetInUse(true);
+            Sim.InteractionFinished += (_, obj) => Office.ViewOf(obj)?.SetInUse(false);
+            Selection = AgentSelection.Create(transform, Camera.main, CameraRig, _agentViews);
+
             Hud = Hud.Create(transform, Sim);
+            Inspector = AgentInspector.Create(Hud.transform, Sim);
+            Labels = WorldLabels.Create(Hud.transform, Camera.main, _agentViews, Selection);
+            Selection.Changed += view => Inspector.Show(view != null ? view.Agent : null);
             Styles.StyleChanged += look => Hud.ShowLook(look.Name, Styles.CurrentIndex, Styles.Presets.Count);
 
             string smokeFolder = SmokeTest.RequestedFolder();

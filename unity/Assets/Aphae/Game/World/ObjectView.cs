@@ -105,7 +105,8 @@ namespace Aphae.Game
                 Build.Box(s, t, "Arm", new Vector3(0.22f, 0.42f, 0.9f), new Vector3(x, 0.5f, 0f), Palette.CushionDark);
             foreach (float x in new[] { -0.39f, 0.39f })
                 Build.Box(s, t, "Cushion", new Vector3(0.74f, 0.12f, 0.6f), new Vector3(x, 0.46f, -0.1f), Palette.CushionLight);
-            UseAnchor = Build.Group("Use Anchor", t, new Vector3(0f, 0.52f, -0.1f));
+            UseAnchor = Build.Group("Use Anchor", t, new Vector3(0f, 0.52f, -0.05f));
+            UseAnchor.localRotation = Quaternion.Euler(0f, 180f, 0f); // sit facing out into the room
         }
 
         void BuildCoffee(StyleManager s)

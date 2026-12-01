@@ -1,0 +1,138 @@
+using Aphae.Core;
+using TMPro;
+using UnityEngine;
+
+namespace Aphae.Game
+{
+    /// <summary>
+    /// The panel for the selected agent: who they are, what they are doing
+    /// right now, and their five needs as bars that ease to their values.
+    /// </summary>
+    public sealed class AgentInspector : MonoBehaviour
+    {
+        const float BarSharpness = 6f;
+
+        Simulation _sim;
+        RectTransform _panel;
+        TMP_Text _name, _state, _traits;
+        readonly RectTransform[] _fills = new RectTransform[NeedTypes.All.Length];
+        readonly UnityEngine.UI.Image[] _fillImages = new UnityEngine.UI.Image[NeedTypes.All.Length];
+        readonly float[] _shown = new float[NeedTypes.All.Length];
+        AgentSim _agent;
+
+        public AgentSim Agent => _agent;
+        public bool Visible => _panel.gameObject.activeSelf;
+        public string StateText => _state.text;
+        public float ShownValue(NeedType need) => _shown[(int)need];
+
+        public static AgentInspector Create(Transform canvas, Simulation sim)
+        {
+            var go = new GameObject("AgentInspector", typeof(RectTransform));
+            go.transform.SetParent(canvas, false);
+            UiKit.Stretch((RectTransform)go.transform);
+            var inspector = go.AddComponent<AgentInspector>();
+            inspector.Build(sim);
+            return inspector;
+        }
+
+        void Build(Simulation sim)
+        {
+            _sim = sim;
+            _panel = UiKit.MakePanel("Panel", transform, Palette.UiPanel);
+            UiKit.Anchor(_panel, Vector2.zero, Vector2.zero, Vector2.zero);
+            _panel.anchoredPosition = new Vector2(6f, 6f);
+            _panel.sizeDelta = new Vector2(190f, 116f);
+
+            _name = UiKit.MakeText("Name", _panel, "", 12f, Palette.WarmYellow, TextAlignmentOptions.TopLeft);
+            Place(_name.rectTransform, 8f, 6f, 174f, 16f);
+            _name.fontStyle = FontStyles.Bold;
+            _state = UiKit.MakeText("State", _panel, "", 8.5f, Palette.UiText, TextAlignmentOptions.TopLeft);
+            Place(_state.rectTransform, 8f, 22f, 174f, 12f);
+            _traits = UiKit.MakeText("Traits", _panel, "", 7f, Palette.UiTextDim, TextAlignmentOptions.TopLeft);
+            Place(_traits.rectTransform, 8f, 33f, 174f, 10f);
+            _traits.overflowMode = TextOverflowModes.Ellipsis;
+
+            for (int i = 0; i < NeedTypes.All.Length; i++)
+            {
+                float y = 48f + i * 13f;
+                string label = NeedTypes.Name(NeedTypes.All[i]);
+                var text = UiKit.MakeText("Label " + label, _panel, char.ToUpperInvariant(label[0]) + label.Substring(1), 7.5f,
+                    Palette.UiTextDim, TextAlignmentOptions.MidlineLeft);
+                Place(text.rectTransform, 8f, y, 62f, 10f);
+
+                var track = UiKit.MakePanel("Bar " + label, _panel, Palette.WithAlpha(Palette.DarkGray, 0.9f));
+                Place(track, 72f, y + 2f, 110f, 6f);
+                var fill = UiKit.MakePanel("Fill", track, Palette.Green);
+                fill.anchorMin = Vector2.zero;
+                fill.anchorMax = Vector2.one;
+                fill.offsetMin = fill.offsetMax = Vector2.zero;
+                _fills[i] = fill;
+                _fillImages[i] = fill.GetComponent<UnityEngine.UI.Image>();
+            }
+            _panel.gameObject.SetActive(false);
+        }
+
+        // Position a rect from the panel's top-left corner.
+        static void Place(RectTransform rect, float x, float y, float width, float height)
+        {
+            UiKit.Anchor(rect, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        public void Show(AgentSim agent)
+        {
+            _agent = agent;
+            _panel.gameObject.SetActive(agent != null);
+            if (agent == null)
+                return;
+            _name.text = agent.Name;
+            _traits.text = agent.Personality.PersonalitySummary();
+            for (int i = 0; i < _shown.Length; i++)
+                _shown[i] = agent.Needs.Get(NeedTypes.All[i]);
+            Refresh(0f);
+        }
+
+        void LateUpdate()
+        {
+            if (_agent != null)
+                Refresh(Time.unscaledDeltaTime);
+        }
+
+        void Refresh(float delta)
+        {
+            _state.text = Describe(_agent);
+            float ease = delta <= 0f ? 1f : 1f - Mathf.Exp(-BarSharpness * delta);
+            for (int i = 0; i < _shown.Length; i++)
+            {
+                _shown[i] = Mathf.Lerp(_shown[i], _agent.Needs.Get(NeedTypes.All[i]), ease);
+                float fraction = Mathf.Clamp01(_shown[i] / Config.NeedMax);
+                _fills[i].anchorMax = new Vector2(fraction, 1f);
+                _fillImages[i].color = _shown[i] <= Config.NeedCriticalThreshold ? Palette.Red
+                    : _shown[i] <= 50f ? Palette.WarmYellow : Palette.Green;
+            }
+        }
+
+        /// <summary>One line on what an agent is doing.</summary>
+        public static string Describe(AgentSim agent)
+        {
+            switch (agent.State)
+            {
+                case AgentState.Walking:
+                    if (agent.Action == ActionType.GoToObject && agent.TargetObject != null)
+                        return "Heading to the " + agent.TargetObject.DisplayName.ToLowerInvariant();
+                    if (agent.Action == ActionType.TalkToAgent && agent.TargetAgent != null)
+                        return "Going to talk to " + agent.TargetAgent.Name;
+                    return "Wandering";
+                case AgentState.Interacting:
+                    return agent.TargetObject != null ? "Using the " + agent.TargetObject.DisplayName.ToLowerInvariant() : "Busy";
+                case AgentState.Talking:
+                    return agent.TalkingTo != null ? "Talking with " + agent.TalkingTo.Name : "Talking";
+                case AgentState.Deciding:
+                    return "Thinking";
+                default:
+                    return "Idle";
+            }
+        }
+    }
+}

@@ -6,9 +6,10 @@ namespace Aphae.Game
     /// <summary>How a look wants its primitives cut.</summary>
     public enum MeshVariant
     {
-        Sharp,     // hard edges, few segments
-        Bevelled,  // chamfered edges, faceted shading
-        Rounded,   // rounded edges, smooth shading
+        Sharp,       // hard boxes; round shapes low-poly and faceted
+        SharpSmooth, // hard boxes; round shapes smooth (clean under an outline)
+        Bevelled,    // chamfered boxes; round shapes smooth
+        Rounded,     // rounded boxes, everything smooth, most segments
     }
 
     public enum ShapeKind

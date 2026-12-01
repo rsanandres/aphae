@@ -1,0 +1,96 @@
+# Aphae — Unity port (3D vertical slice)
+
+A 3D diorama of the Aphae office, built to try out art styles. The Godot
+project at the repo root remains the main version; this is a slice of it:
+the office, three agents with needs, the heuristic brain, and
+conversations.
+
+- Unity **6000.3 LTS**, URP (forward renderer), desktop
+- Everything on screen is built from code at runtime: there are no art
+  assets, and the scene holds only a camera, a light, a volume, an event
+  system and one `Game` object
+
+## Run it
+
+Open `unity/` in Unity 6000.3 and press Play in `Assets/Scenes/Office.unity`.
+
+| Input | Does |
+|---|---|
+| Right-drag | Orbit the camera |
+| W A S D / arrows / middle-drag | Pan |
+| Mouse wheel | Zoom |
+| Home | Back to the whole room |
+| Left-click an agent | Follow them and open their inspector |
+| Left-drag furniture | Move it (green ghost: allowed, red: not) |
+| Space, `,` and `.` | Pause time, slower, faster |
+| 1 2 3 4, Tab | Switch look |
+| Escape | Let go of the selected agent, then the pause menu |
+
+## The four looks
+
+| Key | Look | What it is |
+|---|---|---|
+| 1 | Toon | Bevelled shapes, three light bands, dark outlines |
+| 2 | Flat diorama | Sharp low-poly shapes, soft light, light fog |
+| 3 | Pixelated | Rendered at about 270 lines and upscaled with whole-number pixels, two bands, 1px outlines |
+| 4 | Clay | Rounded shapes, lit shading, ambient occlusion, tilt-shift blur |
+
+A look is a `StylePreset` in `Assets/Aphae/Game/Styles/StylePreset.cs`:
+how primitives are cut, how surfaces are shaded, the light, the
+post-processing and the render resolution. Every colour comes from
+`Palette.cs`. To add a look, add a preset to `StylePresets.All()`.
+
+## How it is put together
+
+```
+Assets/Aphae/
+  Core/     the sim, no scene objects: clock, office, needs, pathfinding,
+            agents, brain, relationships, conversations (ported from the
+            Godot scripts; coordinates are the Godot world pixels)
+  Game/     what you see and touch: looks, room, characters, camera, UI,
+            effects, sound
+  Shaders/  Toon, Glow, Transparent, and two full-screen passes
+  Editor/   ProjectSetup (renderer, features, materials, scene),
+            StyleStateGuard (keeps shared render assets neutral)
+  Tests/    EditMode tests, one file per system
+```
+
+The sim never knows about the view. A run is fixed by its seed (logged as
+`[seed] N`, shown in Settings).
+
+## Tests and checks
+
+- EditMode tests: Window > General > Test Runner, or with the Editor
+  open, `unity command test run --mode editor` from the Unity CLI.
+- `Aphae > Set Up 3D Project` (or `ProjectSetup.Run()`) recreates the
+  renderer asset, its features, the template materials and the scene
+  objects if any are missing. It is safe to re-run.
+- A built player started with `--smoke-test [folder]` shows each look,
+  saves a frame of it and quits; `--skip-title` starts in the run.
+
+## Replacing primitives with models
+
+Characters and furniture are built from primitives unless
+`Assets/Settings/VisualLibrary.asset` lists a prefab for them:
+
+- key `agent/<id>` (`agent/alice`, `agent/bob`, ...) for a character
+- the prefab's Animator, if it has one, is driven through three
+  parameters: float `Speed`, int `Pose` (the `CharacterPose` value) and
+  bool `Speaking`; a child named `BubbleAnchor` marks the top of the head
+- an imported model keeps its own materials: the looks' lighting,
+  outlines and post-processing still apply to it, but its meshes and
+  colours do not change with the look
+
+`ICharacterVisual` (in `Game/Characters`) is the whole contract.
+
+## Dialogue
+
+`Assets/Aphae/Resources/Data/dialogue.json` is generated from the Godot
+conversation script. After editing the pools there, run
+`python3 unity/Tools/extract_dialogue.py`.
+
+## Not in the slice
+
+The LLM backends, memory, goals, secrets, events, saves and the rest of
+the Godot roadmap systems; agent-to-agent avoidance; a real AudioMixer
+(sound runs through a simple gain layer); Unity Cloud services.

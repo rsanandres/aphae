@@ -1,0 +1,152 @@
+using System.Collections.Generic;
+using Aphae.Core;
+using TMPro;
+using UnityEngine;
+
+namespace Aphae.Game
+{
+    /// <summary>
+    /// Speech bubbles on the overlay canvas: one per speaker, sitting above
+    /// their head, clamped to the screen, at most four at once. Screen
+    /// space keeps them the same size at any zoom and crisp in every look.
+    /// Port of scenes/ui/speech_bubble_layer.gd.
+    /// </summary>
+    public sealed class SpeechBubbleLayer : MonoBehaviour
+    {
+        public const int MaxBubbles = 4;
+        const float BubbleWidth = 150f, Padding = 5f, TopMargin = 24f, BottomMargin = 34f, SideMargin = 6f, Lift = 8f;
+
+        sealed class Bubble
+        {
+            public AgentView Speaker;
+            public RectTransform Frame, Fill;
+            public UnityEngine.UI.Image FillImage;
+            public TMP_Text Label;
+            public float Remaining; // game-scaled seconds
+            public int Order;
+        }
+
+        Simulation _sim;
+        Camera _camera;
+        RectTransform _rect;
+        readonly List<Bubble> _bubbles = new List<Bubble>();
+        int _order;
+
+        public int VisibleCount => _bubbles.Count;
+
+        public string TextFor(string agentName)
+        {
+            foreach (var bubble in _bubbles)
+                if (bubble.Speaker.Agent.Name == agentName)
+                    return bubble.Label.text;
+            return null;
+        }
+
+        public static SpeechBubbleLayer Create(Transform canvas, Simulation sim, Camera camera)
+        {
+            var go = new GameObject("SpeechBubbles", typeof(RectTransform));
+            go.transform.SetParent(canvas, false);
+            go.transform.SetSiblingIndex(1); // above the name labels, under the panels
+            var layer = go.AddComponent<SpeechBubbleLayer>();
+            layer._sim = sim;
+            layer._camera = camera;
+            layer._rect = (RectTransform)go.transform;
+            UiKit.Stretch(layer._rect);
+            return layer;
+        }
+
+        /// <summary>Show a line over a speaker for a number of game-scaled seconds.</summary>
+        public void Show(AgentView speaker, string text, float duration, string tone = "")
+        {
+            Bubble bubble = _bubbles.Find(b => b.Speaker == speaker);
+            if (bubble == null)
+            {
+                bubble = Make(speaker);
+                _bubbles.Add(bubble);
+            }
+            bubble.Order = ++_order;
+            bubble.Remaining = duration;
+            bubble.FillImage.color = tone == "hostile" ? Palette.BubbleHostile : Palette.Bubble;
+            bubble.Label.text = text;
+
+            // Size the bubble to its wrapped text.
+            Vector2 size = bubble.Label.GetPreferredValues(text, BubbleWidth - Padding * 2f, 0f);
+            float width = Mathf.Min(size.x, BubbleWidth - Padding * 2f) + Padding * 2f;
+            bubble.Frame.sizeDelta = new Vector2(width + 2f, size.y + Padding * 2f + 2f);
+
+            // Never more than four: the oldest makes way.
+            while (_bubbles.Count > MaxBubbles)
+            {
+                Bubble oldest = _bubbles[0];
+                foreach (var b in _bubbles)
+                    if (b.Order < oldest.Order)
+                        oldest = b;
+                Drop(oldest);
+            }
+            Position(bubble);
+        }
+
+        public void Hide(AgentView speaker)
+        {
+            Bubble bubble = _bubbles.Find(b => b.Speaker == speaker);
+            if (bubble != null)
+                Drop(bubble);
+        }
+
+        Bubble Make(AgentView speaker)
+        {
+            // A dark frame one pixel bigger than the fill gives the bubble its outline.
+            var frame = UiKit.MakePanel("Bubble " + speaker.Agent.Name, transform, Palette.Outline);
+            frame.pivot = new Vector2(0.5f, 0f);
+            frame.anchorMin = frame.anchorMax = new Vector2(0.5f, 0.5f);
+            var fill = UiKit.MakePanel("Fill", frame, Palette.Bubble);
+            UiKit.Stretch(fill, 1f, 1f, 1f, 1f);
+            var label = UiKit.MakeText("Line", fill, "", 8f, Palette.BubbleText, TextAlignmentOptions.Center);
+            UiKit.Stretch(label.rectTransform, Padding, Padding, Padding, Padding);
+            label.textWrappingMode = TextWrappingModes.Normal;
+            label.fontStyle = FontStyles.Bold;
+            return new Bubble
+            {
+                Speaker = speaker, Frame = frame, Fill = fill, Label = label,
+                FillImage = fill.GetComponent<UnityEngine.UI.Image>(),
+            };
+        }
+
+        void Drop(Bubble bubble)
+        {
+            _bubbles.Remove(bubble);
+            Destroy(bubble.Frame.gameObject);
+        }
+
+        void LateUpdate()
+        {
+            float simDelta = Time.deltaTime * _sim.Clock.CurrentSpeed;
+            for (int i = _bubbles.Count - 1; i >= 0; i--)
+            {
+                var bubble = _bubbles[i];
+                bubble.Remaining -= simDelta;
+                if (bubble.Remaining <= 0f || bubble.Speaker == null)
+                    Drop(bubble);
+                else
+                    Position(bubble);
+            }
+        }
+
+        void Position(Bubble bubble)
+        {
+            Vector3 screen = _camera.WorldToScreenPoint(bubble.Speaker.Visual.BubbleAnchor.position);
+            bool visible = screen.z > 0f;
+            if (bubble.Frame.gameObject.activeSelf != visible)
+                bubble.Frame.gameObject.SetActive(visible);
+            if (!visible)
+                return;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_rect, screen, null, out Vector2 local);
+            Vector2 half = _rect.rect.size * 0.5f;
+            Vector2 size = bubble.Frame.sizeDelta;
+            local.y += Lift + 10f; // clear of the name label
+            local.x = Mathf.Clamp(local.x, -half.x + size.x * 0.5f + SideMargin, half.x - size.x * 0.5f - SideMargin);
+            local.y = Mathf.Clamp(local.y, -half.y + BottomMargin, half.y - TopMargin - size.y);
+            bubble.Frame.anchoredPosition = local;
+        }
+    }
+}

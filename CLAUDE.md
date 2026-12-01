@@ -88,3 +88,14 @@ Space=pause, 1/2/3=speed, Tab=god mode, F5=save, F9=load, F12=screenshot, L=narr
 
 ### Audio
 Procedural fallback (AudioGenerator) when WAV/OGG files missing. File-based audio takes priority when present. Music crossfade between tracks.
+
+## Unity port (`unity/`)
+
+A 3D vertical-slice port lives in `unity/` (Unity 6000.3 LTS, URP forward renderer): a diorama of the office with an observer camera and four switchable art looks (toon, flat diorama, pixelated, clay). Godot at the repo root stays the main version. See `unity/README.md` for controls, layout and how to add a look.
+
+- The sim is in `unity/Assets/Aphae/Core` with no scene objects, ported from the Godot scripts and kept in Godot world pixels; views in `unity/Assets/Aphae/Game` read it and never drive it
+- Everything visible is built from code at runtime; every colour comes from `Game/Palette.cs`; shaders reach builds through `Assets/Settings/StyleAssets.asset`, never `Shader.Find`
+- EditMode tests: the Test Runner window, or with the Editor open `unity command test run --mode editor`. Each system has a test file in `unity/Assets/Aphae/Tests/EditMode`
+- Looks change shared render assets while playing; `Editor/StyleStateGuard.cs` restores them. If a build complains, run `Aphae > Set Up 3D Project`
+
+When building gameplay, feel, audio, shell, or live features in the Unity project under `unity/`, load the `craft-game-floors` skill; if it isn't installed, ask the user whether to run `unity skill install <client>` (ask: never run it without a yes).

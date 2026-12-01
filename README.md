@@ -154,6 +154,12 @@ Think tick (tiered by attention)
 | `scripts/utils/` | Sprite/audio/personality generators, PromptBuilder, RumorMill, EpisodeRecap |
 | `resources/` | Personalities, prompts, events, arcs, achievements, the catalog (all data files) |
 
+## Unity port
+
+`unity/` holds a 3D slice of the same office, built in Unity 6000.3 LTS to try out art styles. It is a diorama you orbit with an observer camera, with four looks (toon, flat low-poly, pixelated, clay) you can switch between while it runs. The slice covers the office, three agents with needs, the heuristic brain and conversations. Everything else in the game exists only in the Godot version, which stays the main one.
+
+To run it, open `unity/` in Unity 6000.3 and press Play in `Assets/Scenes/Office.unity`. Controls, the project layout and how to add a look are in [unity/README.md](unity/README.md).
+
 ## License
 
 All rights reserved. A personal project by [@rsanandres](https://github.com/rsanandres).

@@ -1,0 +1,387 @@
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Aphae.Game
+{
+    /// <summary>
+    /// The screens around the game: a title over the live office, a pause
+    /// menu and a settings panel. It only reads and drives the GameLoop;
+    /// the loop stays the one owner of run state. Everything here moves on
+    /// unscaled time, since the game clock is stopped while paused.
+    /// </summary>
+    public sealed class ShellUi : MonoBehaviour
+    {
+        const float FadeSeconds = 0.3f, PromptPulseSeconds = 1.6f, DimAlpha = 0.62f;
+
+        GameRoot _root;
+        GameLoop _loop;
+        CanvasGroup _title, _pause, _settings, _dim;
+        TMP_Text _prompt, _seedLabel;
+        readonly List<UnityEngine.UI.Image> _lookButtons = new List<UnityEngine.UI.Image>();
+        Coroutine _fade;
+        bool _settingsOpen;
+
+        public UnityEngine.UI.Button ResumeButton { get; private set; }
+        public UnityEngine.UI.Button NewDayButton { get; private set; }
+        public UnityEngine.UI.Button SettingsButton { get; private set; }
+        public UnityEngine.UI.Button QuitButton { get; private set; }
+        public UnityEngine.UI.Button BackButton { get; private set; }
+        public UnityEngine.UI.Slider MusicSlider { get; private set; }
+        public UnityEngine.UI.Slider SfxSlider { get; private set; }
+
+        public bool TitleVisible => _title.alpha > 0.5f && _title.gameObject.activeSelf;
+        public bool PauseVisible => _pause.gameObject.activeSelf && _pause.alpha > 0.5f;
+        public bool SettingsVisible => _settings.gameObject.activeSelf && _settings.alpha > 0.5f;
+        public string TitleText { get; private set; }
+        public string PromptText => _prompt.text;
+
+        public static ShellUi Create(GameRoot root)
+        {
+            var go = new GameObject("Shell", typeof(RectTransform));
+            go.transform.SetParent(root.transform, false);
+            var shell = go.AddComponent<ShellUi>();
+            shell._root = root;
+            shell._loop = root.Loop;
+            UiKit.MakeCanvas(go, sortingOrder: 30);
+            shell.Build();
+            shell._loop.StateChanged += (from, _) =>
+            {
+                // Leaving the title: the idle orbit hands over to the whole-room view.
+                if (from == RunState.Title && root.CameraRig != null)
+                    root.CameraRig.Model.Reframe();
+                shell.Refresh(instant: false);
+            };
+            shell.Refresh(instant: true);
+            return shell;
+        }
+
+        // --- Construction ---
+
+        void Build()
+        {
+            // A scrim in the palette's darkest colour, never pure black.
+            var dim = UiKit.MakePanel("Dim", transform, Palette.Outline);
+            UiKit.Stretch(dim);
+            _dim = dim.gameObject.AddComponent<CanvasGroup>();
+            _dim.blocksRaycasts = false;
+
+            BuildTitle();
+            BuildPause();
+            BuildSettings();
+        }
+
+        void BuildTitle()
+        {
+            var root = UiKit.MakeRect("Title", transform);
+            UiKit.Stretch(root);
+            _title = root.gameObject.AddComponent<CanvasGroup>();
+            _title.blocksRaycasts = false;
+
+            // The game's name at about 60% of the screen height, with a soft dark shadow behind it.
+            TitleText = "APHAE";
+            var shadow = UiKit.MakeText("Name Shadow", root, TitleText, 56f, Palette.WithAlpha(Palette.Outline, 0.75f), TextAlignmentOptions.Center);
+            PlaceCentred(shadow.rectTransform, 0.6f, new Vector2(2f, -3f), new Vector2(420f, 70f));
+            StyleHeading(shadow, 14f);
+            var name = UiKit.MakeText("Name", root, TitleText, 56f, Palette.WarmYellow, TextAlignmentOptions.Center);
+            PlaceCentred(name.rectTransform, 0.6f, Vector2.zero, new Vector2(420f, 70f));
+            StyleHeading(name, 14f);
+
+            var tagline = UiKit.MakeText("Tagline", root, "an office, observed", 10f, Palette.WithAlpha(Palette.Cream, 0.85f), TextAlignmentOptions.Center);
+            PlaceCentred(tagline.rectTransform, 0.6f, new Vector2(0f, -40f), new Vector2(420f, 16f));
+            tagline.characterSpacing = 8f;
+
+            _prompt = UiKit.MakeText("Prompt", root, "PRESS ANY KEY", 10f, Palette.WithAlpha(Palette.White, 0.7f), TextAlignmentOptions.Center);
+            PlaceCentred(_prompt.rectTransform, 0.25f, Vector2.zero, new Vector2(420f, 16f));
+            _prompt.characterSpacing = 16f;
+            _prompt.fontStyle = FontStyles.Bold;
+        }
+
+        void BuildPause()
+        {
+            var panel = MakeMenuPanel("Pause", new Vector2(170f, 168f), "PAUSED", out _pause);
+            ResumeButton = MakeButton(panel, "Resume", 44f, () => _loop.Resume());
+            NewDayButton = MakeButton(panel, "New day", 70f, () => _root.NewDay());
+            SettingsButton = MakeButton(panel, "Settings", 96f, () => OpenSettings(true));
+            QuitButton = MakeButton(panel, "Quit", 122f, Quit);
+        }
+
+        void BuildSettings()
+        {
+            var panel = MakeMenuPanel("Settings", new Vector2(230f, 216f), "SETTINGS", out _settings);
+
+            MakeLabel(panel, "Music", 46f);
+            MusicSlider = MakeSlider(panel, 46f, _root.Audio != null ? _root.Audio.MusicVolume : 0.7f, v => { if (_root.Audio != null) _root.Audio.MusicVolume = v; });
+            MakeLabel(panel, "Sound", 68f);
+            SfxSlider = MakeSlider(panel, 68f, _root.Audio != null ? _root.Audio.SfxVolume : 0.8f, v =>
+            {
+                if (_root.Audio == null)
+                    return;
+                _root.Audio.SfxVolume = v;
+            });
+
+            MakeLabel(panel, "Look", 94f);
+            var styles = _root.Styles;
+            for (int i = 0; i < styles.Presets.Count; i++)
+            {
+                int index = i;
+                var button = MakeSmallButton(panel, styles.Presets[i].Name, new Vector2(64f + (i % 2) * 80f, 92f + (i / 2) * 22f), new Vector2(76f, 18f),
+                    () => styles.Apply(index));
+                _lookButtons.Add(button.GetComponent<UnityEngine.UI.Image>());
+            }
+            styles.StyleChanged += _ => HighlightLook();
+            HighlightLook();
+
+            _seedLabel = UiKit.MakeText("Seed", panel, $"Seed {_root.RunSeed}", 8f, Palette.UiTextDim, TextAlignmentOptions.Center);
+            PlaceFromTop(_seedLabel.rectTransform, 146f, new Vector2(210f, 12f));
+            BackButton = MakeButton(panel, "Back", 170f, () => OpenSettings(false));
+        }
+
+        RectTransform MakeMenuPanel(string panelName, Vector2 size, string heading, out CanvasGroup group)
+        {
+            // A one-pixel frame in a lighter palette tone around the panel.
+            var frame = UiKit.MakePanel(panelName, transform, Palette.MidGray);
+            frame.anchorMin = frame.anchorMax = frame.pivot = new Vector2(0.5f, 0.5f);
+            frame.sizeDelta = size + Vector2.one * 2f;
+            group = frame.gameObject.AddComponent<CanvasGroup>();
+            frame.GetComponent<UnityEngine.UI.Image>().raycastTarget = true; // clicks stop at the panel
+            var panel = UiKit.MakePanel("Body", frame, Palette.WithAlpha(Palette.Outline, 0.97f));
+            UiKit.Stretch(panel, 1f, 1f, 1f, 1f);
+
+            var title = UiKit.MakeText("Heading", panel, heading, 14f, Palette.WarmYellow, TextAlignmentOptions.Center);
+            PlaceFromTop(title.rectTransform, 12f, new Vector2(size.x - 16f, 20f));
+            StyleHeading(title, 10f);
+            return panel;
+        }
+
+        static void StyleHeading(TMP_Text text, float spacing)
+        {
+            text.fontStyle = FontStyles.Bold;
+            text.characterSpacing = spacing;
+            text.outlineWidth = 0.16f;
+            text.outlineColor = Palette.Outline;
+        }
+
+        UnityEngine.UI.Button MakeButton(RectTransform panel, string label, float top, UnityEngine.Events.UnityAction onClick)
+        {
+            var button = MakeSmallButton(panel, label, new Vector2(0f, top), new Vector2(130f, 20f), onClick);
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -top);
+            return button;
+        }
+
+        UnityEngine.UI.Button MakeSmallButton(RectTransform panel, string label, Vector2 topLeft, Vector2 size,
+            UnityEngine.Events.UnityAction onClick)
+        {
+            var rect = UiKit.MakePanel("Button " + label, panel, Palette.DarkGray);
+            UiKit.Anchor(rect, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
+            rect.anchoredPosition = new Vector2(topLeft.x, -topLeft.y);
+            rect.sizeDelta = size;
+            var image = rect.GetComponent<UnityEngine.UI.Image>();
+            image.raycastTarget = true;
+
+            var button = rect.gameObject.AddComponent<UnityEngine.UI.Button>();
+            button.targetGraphic = image;
+            var colors = button.colors;
+            colors.normalColor = Palette.NoTint;
+            colors.highlightedColor = Palette.Lightened(Palette.MidGray, 0.35f);
+            colors.pressedColor = Palette.WarmYellow;
+            colors.selectedColor = Palette.NoTint;
+            colors.fadeDuration = 0.08f;
+            button.colors = colors;
+            button.onClick.AddListener(onClick);
+            button.onClick.AddListener(() => { if (_root.Audio != null) _root.Audio.PlayClick(); });
+
+            var text = UiKit.MakeText("Label", rect, label, 9f, Palette.UiText, TextAlignmentOptions.Center);
+            UiKit.Stretch(text.rectTransform);
+            text.fontStyle = FontStyles.Bold;
+            text.characterSpacing = 4f;
+            return button;
+        }
+
+        void MakeLabel(RectTransform panel, string label, float top)
+        {
+            var text = UiKit.MakeText("Label " + label, panel, label, 9f, Palette.UiTextDim, TextAlignmentOptions.MidlineLeft);
+            UiKit.Anchor(text.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
+            text.rectTransform.anchoredPosition = new Vector2(14f, -top);
+            text.rectTransform.sizeDelta = new Vector2(48f, 14f);
+            text.characterSpacing = 4f;
+        }
+
+        UnityEngine.UI.Slider MakeSlider(RectTransform panel, float top, float value, UnityEngine.Events.UnityAction<float> onChanged)
+        {
+            var root = UiKit.MakeRect("Slider", panel);
+            UiKit.Anchor(root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
+            root.anchoredPosition = new Vector2(64f, -top - 2f);
+            root.sizeDelta = new Vector2(150f, 10f);
+
+            var track = UiKit.MakePanel("Track", root, Palette.DarkGray);
+            UiKit.Stretch(track, 0f, 3f, 0f, 3f);
+            track.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
+            var fillArea = UiKit.MakeRect("Fill Area", root);
+            UiKit.Stretch(fillArea, 0f, 3f, 0f, 3f);
+            var fill = UiKit.MakePanel("Fill", fillArea, Palette.WarmYellow);
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = Vector2.one;
+            fill.offsetMin = fill.offsetMax = Vector2.zero;
+            var handleArea = UiKit.MakeRect("Handle Area", root);
+            UiKit.Stretch(handleArea, 3f, 0f, 3f, 0f);
+            var handle = UiKit.MakePanel("Handle", handleArea, Palette.White);
+            handle.sizeDelta = new Vector2(6f, 0f);
+            handle.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
+
+            var slider = root.gameObject.AddComponent<UnityEngine.UI.Slider>();
+            slider.fillRect = fill;
+            slider.handleRect = handle;
+            slider.targetGraphic = handle.GetComponent<UnityEngine.UI.Image>();
+            slider.direction = UnityEngine.UI.Slider.Direction.LeftToRight;
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.SetValueWithoutNotify(value);
+            slider.onValueChanged.AddListener(onChanged);
+            return slider;
+        }
+
+        static void PlaceCentred(RectTransform rect, float heightFraction, Vector2 offset, Vector2 size)
+        {
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, heightFraction);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = offset;
+            rect.sizeDelta = size;
+        }
+
+        static void PlaceFromTop(RectTransform rect, float top, Vector2 size)
+        {
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -top);
+            rect.sizeDelta = size;
+        }
+
+        void HighlightLook()
+        {
+            for (int i = 0; i < _lookButtons.Count; i++)
+                _lookButtons[i].color = i == _root.Styles.CurrentIndex ? Palette.Teal : Palette.DarkGray;
+        }
+
+        // --- Behaviour ---
+
+        public void OpenSettings(bool open)
+        {
+            _settingsOpen = open && _loop.State == RunState.Paused;
+            Refresh(instant: false);
+        }
+
+        void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        /// <summary>Bring every screen in line with the run state.</summary>
+        public void Refresh(bool instant)
+        {
+            var state = _loop.State;
+            if (state != RunState.Paused)
+                _settingsOpen = false;
+
+            Time.timeScale = state == RunState.Paused ? 0f : 1f;
+            bool playing = state == RunState.Playing;
+            if (_root.Hud != null)
+                _root.Hud.gameObject.SetActive(state != RunState.Title); // the title is the office with no HUD
+            if (_root.CameraRig != null)
+            {
+                _root.CameraRig.InputEnabled = playing;
+                _root.CameraRig.Model.IdleOrbit = state == RunState.Title;
+            }
+            if (_root.Selection != null)
+                _root.Selection.InputEnabled = playing;
+            if (_root.Drag != null)
+            {
+                if (!playing)
+                    _root.Drag.Cancel();
+                _root.Drag.InputEnabled = playing;
+            }
+
+            float title = state == RunState.Title ? 1f : 0f;
+            float pause = state == RunState.Paused && !_settingsOpen ? 1f : 0f;
+            float settings = state == RunState.Paused && _settingsOpen ? 1f : 0f;
+            float dim = state == RunState.Paused ? DimAlpha : state == RunState.Title ? 0.25f : 0f;
+
+            if (_fade != null)
+                StopCoroutine(_fade);
+            if (instant || !Application.isPlaying || !gameObject.activeInHierarchy)
+            {
+                Set(_title, title);
+                Set(_pause, pause);
+                Set(_settings, settings);
+                _dim.alpha = dim;
+            }
+            else
+            {
+                _fade = StartCoroutine(FadeTo(title, pause, settings, dim));
+            }
+        }
+
+        static void Set(CanvasGroup group, float alpha)
+        {
+            group.alpha = alpha;
+            bool on = alpha > 0.01f;
+            if (group.gameObject.activeSelf != on)
+                group.gameObject.SetActive(on);
+            group.interactable = group.blocksRaycasts = alpha > 0.99f && group.name != "Title";
+        }
+
+        IEnumerator FadeTo(float title, float pause, float settings, float dim)
+        {
+            float title0 = _title.alpha, pause0 = _pause.alpha, settings0 = _settings.alpha, dim0 = _dim.alpha;
+            // Panels that are coming in need to be active while they fade.
+            if (title > 0f) _title.gameObject.SetActive(true);
+            if (pause > 0f) _pause.gameObject.SetActive(true);
+            if (settings > 0f) _settings.gameObject.SetActive(true);
+            yield return Ease.Tween(FadeSeconds, t =>
+            {
+                _title.alpha = Mathf.Lerp(title0, title, t);
+                _pause.alpha = Mathf.Lerp(pause0, pause, t);
+                _settings.alpha = Mathf.Lerp(settings0, settings, t);
+                _dim.alpha = Mathf.Lerp(dim0, dim, t);
+            }, Ease.OutCubic);
+            Set(_title, title);
+            Set(_pause, pause);
+            Set(_settings, settings);
+            _fade = null;
+        }
+
+        void Update()
+        {
+            if (_loop.State == RunState.Title)
+            {
+                // The pulsing prompt is what marks the screen as waiting for you.
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2f * Mathf.PI / PromptPulseSeconds);
+                _prompt.alpha = Mathf.Lerp(0.5f, 1f, pulse);
+                bool key = Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame;
+                bool click = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+                if (key || click)
+                    _loop.StartRun();
+                return;
+            }
+
+            var keyboard = Keyboard.current;
+            if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame)
+                return;
+            if (_settingsOpen)
+                OpenSettings(false);
+            else if (_loop.State == RunState.Paused)
+                _loop.Resume();
+            else if (_root.Selection == null || _root.Selection.EscapeHandledFrame != Time.frameCount)
+                _loop.Pause(); // Escape lets go of a selected agent first; only then does it pause
+        }
+    }
+}

@@ -1,0 +1,92 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Aphae.Core
+{
+    /// <summary>
+    /// Something in the office an agent can use: a desk, a couch, the coffee
+    /// machine. Port of scenes/objects/interactable_object.gd and its three
+    /// subclasses that furnish the default office.
+    /// </summary>
+    public sealed class OfficeObject
+    {
+        public string Type { get; }
+        public string DisplayName { get; }
+        /// <summary>Centre of the object in world pixels.</summary>
+        public Vector2 Position { get; set; }
+        /// <summary>Sprite size in pixels, before the 1px outline.</summary>
+        public Vector2Int Size { get; }
+        /// <summary>Game minutes one use takes.</summary>
+        public float InteractionDuration { get; }
+        public int MaxOccupants { get; }
+        public IReadOnlyDictionary<NeedType, float> NeedEffects { get; }
+
+        readonly List<object> _occupants = new List<object>();
+
+        OfficeObject(string type, string displayName, Vector2Int size, float duration, int maxOccupants,
+            Dictionary<NeedType, float> effects)
+        {
+            Type = type;
+            DisplayName = displayName;
+            Size = size;
+            InteractionDuration = duration;
+            MaxOccupants = maxOccupants;
+            NeedEffects = effects;
+        }
+
+        /// <summary>The floor area the object covers, in world pixels.</summary>
+        public Rect Footprint => FootprintAt(Position);
+        public Rect FootprintAt(Vector2 centre) => new Rect(centre.x - Size.x * 0.5f, centre.y - Size.y * 0.5f, Size.x, Size.y);
+
+        /// <summary>
+        /// Where an agent stands to use the object: just in front of it
+        /// (down the screen). The Godot build walks agents onto the object's
+        /// centre; in 3D they stop here instead.
+        /// </summary>
+        public Vector2 UsePoint => UsePointAt(Position);
+        public Vector2 UsePointAt(Vector2 centre) => centre + new Vector2(0f, Config.ObjectApproach);
+
+        public bool IsAvailable => _occupants.Count < MaxOccupants;
+        public int OccupantCount => _occupants.Count;
+        public bool IsOccupiedBy(object who) => _occupants.Contains(who);
+
+        public bool Occupy(object who)
+        {
+            if (who == null || _occupants.Contains(who) || !IsAvailable)
+                return false;
+            _occupants.Add(who);
+            return true;
+        }
+
+        public void Release(object who) => _occupants.Remove(who);
+
+        public float EffectOn(NeedType need) => NeedEffects.TryGetValue(need, out float v) ? v : 0f;
+
+        public static readonly string[] KnownTypes = { "desk", "couch", "coffee_machine" };
+
+        /// <summary>Build an object of a known type, or null for an unknown one.</summary>
+        public static OfficeObject Create(string type, Vector2 position)
+        {
+            OfficeObject obj;
+            switch (type)
+            {
+                case "desk": // an hour of work
+                    obj = new OfficeObject("desk", "Desk", new Vector2Int(24, 16), 60f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 35f }, { NeedType.Energy, -5f } });
+                    break;
+                case "couch": // half an hour of rest
+                    obj = new OfficeObject("couch", "Couch", new Vector2Int(32, 16), 30f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Energy, 40f }, { NeedType.Productivity, -3f } });
+                    break;
+                case "coffee_machine": // a five minute coffee
+                    obj = new OfficeObject("coffee_machine", "Coffee Machine", new Vector2Int(14, 14), 5f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Hunger, 25f }, { NeedType.Energy, 10f } });
+                    break;
+                default:
+                    return null;
+            }
+            obj.Position = position;
+            return obj;
+        }
+    }
+}

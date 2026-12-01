@@ -1,0 +1,37 @@
+using UnityEngine;
+
+namespace Aphae.Game
+{
+    public enum CharacterPose
+    {
+        Idle,
+        Walk,
+        Sit,   // on the couch
+        Type,  // seated at a desk, hands on the keyboard
+        Sip,   // standing with a cup
+        Talk,
+    }
+
+    /// <summary>
+    /// What the game needs from a character's body, whatever it is made of.
+    /// The primitive chibi implements it today; an imported, rigged model
+    /// can implement it tomorrow without the sim or the views changing.
+    /// </summary>
+    public interface ICharacterVisual
+    {
+        Transform Root { get; }
+        /// <summary>Above the head: where speech bubbles and labels attach.</summary>
+        Transform BubbleAnchor { get; }
+        /// <summary>Hip height above the root, so a seated character can be put on a seat.</summary>
+        float HipHeight { get; }
+        void SetPose(CharacterPose pose);
+        /// <summary>0 standing still to 1 at full walking speed.</summary>
+        void SetLocomotion(float speed01);
+        /// <summary>Turn the head toward a point in the world, or straight ahead for null.</summary>
+        void LookAt(Vector3? worldPoint);
+        /// <summary>True while this character is the one speaking.</summary>
+        void SetSpeaking(bool speaking);
+        /// <summary>Advance the animation. Gait runs on game time; breathing on real time.</summary>
+        void Tick(float gameDelta, float realDelta);
+    }
+}

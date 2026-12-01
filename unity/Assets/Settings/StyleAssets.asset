@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5d290b193dca214ca846dcb5c5cb7e1, type: 3}
+  m_Name: StyleAssets
+  m_EditorClassIdentifier: Aphae.Game::Aphae.Game.StyleAssets
+  toon: {fileID: 2100000, guid: 993c2175cc781c449bfd82eecd9bf564, type: 2}
+  glow: {fileID: 2100000, guid: fc033c9dde5c0a14cbda1214aa4d67e5, type: 2}
+  transparent: {fileID: 2100000, guid: ee402602a4bebda48bca5e65d5744852, type: 2}
+  clay: {fileID: 2100000, guid: 4e629da2a2384c84199aaeb3bab726fb, type: 2}
+  particle: {fileID: 2100000, guid: 6965623b369171345851300dd2609fe6, type: 2}
+  outlineFeature: {fileID: 3499560067255614974, guid: ed60f1059a4cf8044a620a4d8591316f, type: 2}
+  quantizeFeature: {fileID: -1297864404085562750, guid: ed60f1059a4cf8044a620a4d8591316f, type: 2}
+  ambientOcclusionFeature: {fileID: 6485596402223655452, guid: ed60f1059a4cf8044a620a4d8591316f, type: 2}
+  pipeline: {fileID: 11400000, guid: 681886c5eb7344803b6206f758bf0b1c, type: 2}

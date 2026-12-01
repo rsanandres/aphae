@@ -1,0 +1,14 @@
+{
+    "name": "Aphae.Game",
+    "rootNamespace": "Aphae.Game",
+    "references": [
+        "Aphae.Core",
+        "Unity.TextMeshPro",
+        "Unity.Cinemachine",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "UnityEngine.UI"
+    ],
+    "autoReferenced": true
+}

@@ -150,8 +150,10 @@ namespace Aphae.Game
                 Model.Pan(-delta * PanDragSpeed);
 
             float wheel = mouse.scroll.ReadValue().y;
+            // One wheel notch reads as 1 and is one step, as before. A trackpad reports many small
+            // values, which used to count as a full step each and sent the zoom straight to its limit.
             if (!overUi && Mathf.Abs(wheel) > 0.01f)
-                Model.Zoom(Mathf.Sign(wheel));
+                Model.Zoom(Mathf.Clamp(wheel, -1f, 1f));
         }
     }
 }

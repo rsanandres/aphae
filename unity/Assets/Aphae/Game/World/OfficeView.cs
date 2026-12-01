@@ -10,6 +10,10 @@ namespace Aphae.Game
     /// </summary>
     public sealed class OfficeView : MonoBehaviour
     {
+        // The window sky blends in this many steps between day and night. Each distinct colour is
+        // its own cached material, so blending every frame made a new one per frame all evening.
+        const float SkySteps = 64f;
+
         Simulation _sim;
         StyleManager _styles;
         readonly Dictionary<OfficeObject, ObjectView> _objects = new Dictionary<OfficeObject, ObjectView>();
@@ -63,9 +67,10 @@ namespace Aphae.Game
             Darkness = DayNight.Darkness(hour);
             _styles.ApplyLighting(DayNight.Tint(hour), Darkness);
 
-            Color sky = Color.Lerp(Palette.SkyDay, Palette.SkyNight, Darkness);
+            float skyBlend = Mathf.Round(Darkness * SkySteps) / SkySteps;
+            Color sky = Color.Lerp(Palette.SkyDay, Palette.SkyNight, skyBlend);
             foreach (var card in Room.SkyCards)
-                card.Set(sky, SurfaceKind.Glow, Mathf.Lerp(1.4f, 0.6f, Darkness));
+                card.Set(sky, SurfaceKind.Glow, Mathf.Lerp(1.4f, 0.6f, skyBlend));
 
             float lampOn = Mathf.InverseLerp(0.15f, 0.45f, Darkness);
             foreach (var lamp in Room.Lamps)

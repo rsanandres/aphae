@@ -322,7 +322,9 @@ const POOL_EXPECTATIONS := {
 	"drama": {"base": 5, "catty": 1, "anxious": 1, "even": 1},
 }
 
-var _last_heuristic: Dictionary = {}  # kind -> last line emitted
+const ALLOWED_TOKENS: PackedStringArray = [
+	"name", "detail", "desc", "desc_cap", "partner", "lost", "enemy",
+]
 
 
 func _heuristic_line(kind: String, speaker: Node2D, detail: String = "") -> String:
@@ -336,8 +338,8 @@ func _heuristic_line(kind: String, speaker: Node2D, detail: String = "") -> Stri
 	var pool_kind := kind if DialoguePools.domain_data("confessional").has(kind) else "drama"
 
 	# Tokens the pool lines may thread. A line whose token is empty here is
-	# skipped by fill() — the secret kind, for example, only speaks when it
-	# can carry its specifics, because the admission is the player's only
+	# skipped by draw_buckets() — the secret kind, for example, only speaks when
+	# it can carry its specifics, because the admission is the player's only
 	# organic way to learn the truth without an LLM.
 	var desc: String = p.description if p and p.description != "" else "hard to sum up"
 	var tokens := {
@@ -358,27 +360,23 @@ func _heuristic_line(kind: String, speaker: Node2D, detail: String = "") -> Stri
 	elif kind == "rivalry" and "at war with " in detail:
 		tokens["enemy"] = detail.get_slice("at war with ", 1).trim_suffix(".")
 
-	var options: Array[String] = []
-	options.append_array(DialoguePools.fill("confessional", pool_kind, "base", tokens))
+	var buckets: Array[String] = ["base"]
 	if anxious:
-		options.append_array(DialoguePools.fill("confessional", pool_kind, "anxious", tokens))
+		buckets.append("anxious")
 	if catty:
-		options.append_array(DialoguePools.fill("confessional", pool_kind, "catty", tokens))
+		buckets.append("catty")
 	if bold:
-		options.append_array(DialoguePools.fill("confessional", pool_kind, "bold", tokens))
+		buckets.append("bold")
 	if even:
-		options.append_array(DialoguePools.fill("confessional", pool_kind, "even", tokens))
-	# Detail-threaded buckets: fill() already drops them when the token is
-	# absent, so these appends are no-ops on a detail-less draw.
-	for threaded_bucket in ["partner", "lost", "enemy"]:
-		options.append_array(DialoguePools.fill("confessional", pool_kind, threaded_bucket, tokens))
+		buckets.append("even")
+	# Detail-threaded buckets: draw_buckets() skips lines whose token is absent,
+	# so these buckets are no-ops on a detail-less draw.
+	for threaded_bucket: String in ["partner", "lost", "enemy"]:
+		buckets.append(threaded_bucket)
 
-	if options.is_empty():
+	var line := DialoguePools.draw_buckets("confessional", pool_kind, buckets, tokens)
+	if line == "":
 		return "No comment. ...Okay, maybe a little comment."
-	var line: String = options[randi() % options.size()]
-	if options.size() > 1 and line == str(_last_heuristic.get(kind, "")):
-		line = options[randi() % options.size()]
-	_last_heuristic[kind] = line
 	return line
 
 

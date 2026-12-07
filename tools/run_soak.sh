@@ -25,7 +25,7 @@
 #   SPEED            default 1 (the pace a player watches at)
 #   DAYS             default 5 (two real hours of play at 1x)
 #   REPLAY_DAYS      default 1; 0 skips the replay check
-#   MAX_REPEAT_RATE  default 0.70; empty disables the gate
+#   MAX_REPEAT_RATE  default 0.65; empty disables the gate
 #   REPORT           default build/soak/report.json
 set -u
 
@@ -36,7 +36,7 @@ AGENTS="${AGENTS:-10}"
 SPEED="${SPEED:-1}"
 DAYS="${DAYS:-5}"
 REPLAY_DAYS="${REPLAY_DAYS:-1}"
-MAX_REPEAT_RATE="${MAX_REPEAT_RATE-0.70}"
+MAX_REPEAT_RATE="${MAX_REPEAT_RATE-0.65}"
 REPORT="${REPORT:-$REPO/build/soak/report.json}"
 TIMEOUT_SECS="${TIMEOUT_SECS:-1200}"
 

@@ -23,18 +23,10 @@ const PROBE_TRUST_COST := 3.0      # being needled corrodes the pair (6 outpaced
 const EXPOSURE_COUNT := 3          # this many ears and it is not a secret
 const ADMIT_CHANCE_PER_DAY := 0.3  # booth admission pacing
 
-## Solo truths only: relational secrets need a target that may not exist at
-## spawn time. Phrased mid-sentence, same convention as goal text.
-const POOL := [
-	{"id": "job_hunt", "text": "is quietly interviewing at a rival company"},
-	{"id": "broke_it", "text": "is the one who broke the coffee machine and let everyone blame the intern"},
-	{"id": "resume", "text": "embellished half the resume that got them this job"},
-	{"id": "moonlight", "text": "is secretly moonlighting a second job on company time"},
-	{"id": "fired_before", "text": "was fired from the last job and told everyone they quit"},
-	{"id": "novel", "text": "has been writing a novel about the office, and nobody in it comes off well"},
-	{"id": "savings", "text": "is one bad month from broke, whatever the car says"},
-	{"id": "lottery", "text": "won a small lottery prize and never told a soul"},
-]
+## Coverage contract for resources/dialogue/secrets.json.
+const POOL_EXPECTATIONS := {
+	"solo": {"base": 8},
+}
 
 # Test seam, same convention as EventManager.auto_resolve_dilemmas and
 # ArcManager.auto_start_enabled: harnesses drive assignment and admission
@@ -93,11 +85,12 @@ func assign_secret(agent: Node2D, secret_id: String = "") -> SecretState:
 		return null
 	var entry: Dictionary = {}
 	if secret_id == "":
-		entry = POOL[randi() % POOL.size()]
+		entry = DialoguePools.draw_entry("secrets", "solo", "base")
 	else:
-		for candidate in POOL:
+		for candidate: Dictionary in DialoguePools.entries("secrets", "solo", "base"):
 			if candidate["id"] == secret_id:
 				entry = candidate
+				DialoguePools.mark_entry_drawn("secrets", "solo", "base", secret_id)
 				break
 	if entry.is_empty():
 		return null

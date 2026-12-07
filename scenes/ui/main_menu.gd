@@ -205,6 +205,7 @@ func _add_button(text: String, callback: Callable) -> void:
 
 
 func _on_new_sandbox() -> void:
+	DialoguePools.reset_session()
 	_transition_to("res://scenes/main/main.tscn", func() -> void:
 		SaveManager.skip_auto_load = true
 	)

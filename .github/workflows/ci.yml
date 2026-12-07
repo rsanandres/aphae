@@ -35,6 +35,9 @@ jobs:
           mv ~/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot-bin/godot
           chmod +x ~/godot-bin/godot
 
+      - name: Dialogue pool lint
+        run: python3 tools/generate_dialogue.py --lint
+
       - name: Run the suite
         run: |
           set -o pipefail

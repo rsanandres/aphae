@@ -13,35 +13,14 @@ const FIRST_NAMES := [
 	"Wren", "Yara", "Zara", "Zeke", "Indigo", "Marlowe", "Hazel", "Ember",
 ]
 
-const GOALS_POOL := [
-	"become the most productive member of the office",
-	"make a genuine friend in the office",
-	"find creative inspiration every day",
-	"maintain perfect work-life balance",
-	"learn something new from each colleague",
-	"create a welcoming atmosphere for everyone",
-	"prove they are the most reliable person here",
-	"find meaning in the everyday routine",
-	"build trust with every colleague",
-	"discover a hidden talent",
-	"organize the best office events",
-	"keep the peace between feuding coworkers",
-	"become the go-to person for advice",
-	"finish a secret personal project",
-	"find love in the office",
-]
+## Coverage contracts for resources/dialogue/goals.json and quirks.json.
+const GOALS_POOL_EXPECTATIONS := {
+	"goal": {"base": 15},
+}
 
-const QUIRKS_POOL := [
-	"hums while working", "talks to plants", "always carries a notebook",
-	"taps their foot rhythmically", "collects office supplies",
-	"names all the equipment", "sketches during meetings",
-	"quotes old movies", "stress-bakes imaginary cakes",
-	"reorganizes things compulsively", "speaks in metaphors",
-	"naps with eyes open", "whistles off-key", "makes lists for everything",
-	"narrates their own actions quietly", "gives everyone nicknames",
-	"counts ceiling tiles when bored", "does finger guns unironically",
-	"writes haikus about coworkers", "always offers to share food",
-]
+const QUIRKS_POOL_EXPECTATIONS := {
+	"quirk": {"base": 20},
+}
 
 const SPEECH_STYLES := [
 	"speaks in short, direct sentences",
@@ -112,17 +91,17 @@ static func generate_heuristic(spawn_index: int) -> PersonalityProfile:
 
 	# Goals (1-2 based on personality)
 	var num_goals := 1 + (_rng.randi() % 2)
-	var shuffled_goals := GOALS_POOL.duplicate()
-	shuffled_goals.shuffle()
 	for i in range(num_goals):
-		profile.goals.append(shuffled_goals[i])
+		var goal_text := DialoguePools.draw("goals", "goal", "base", {}, null, profile.goals)
+		if goal_text != "":
+			profile.goals.append(goal_text)
 
 	# Quirks (1-2)
 	var num_quirks := 1 + (_rng.randi() % 2)
-	var shuffled_quirks := QUIRKS_POOL.duplicate()
-	shuffled_quirks.shuffle()
 	for i in range(num_quirks):
-		profile.quirks.append(shuffled_quirks[i])
+		var quirk_text := DialoguePools.draw("quirks", "quirk", "base", {}, null, profile.quirks)
+		if quirk_text != "":
+			profile.quirks.append(quirk_text)
 
 	# Speech style
 	profile.speech_style = SPEECH_STYLES[_rng.randi() % SPEECH_STYLES.size()]

@@ -1,0 +1,27 @@
+{
+  "_readme": "Procedural quirk pool (PersonalityGenerator). Keys: kind -> bucket -> lines. Grow this pool with tools/generate_dialogue.py against a local model.",
+  "quirk": {
+    "base": [
+      "hums while working",
+      "talks to plants",
+      "always carries a notebook",
+      "taps their foot rhythmically",
+      "collects office supplies",
+      "names all the equipment",
+      "sketches during meetings",
+      "quotes old movies",
+      "stress-bakes imaginary cakes",
+      "reorganizes things compulsively",
+      "speaks in metaphors",
+      "naps with eyes open",
+      "whistles off-key",
+      "makes lists for everything",
+      "narrates their own actions quietly",
+      "gives everyone nicknames",
+      "counts ceiling tiles when bored",
+      "does finger guns unironically",
+      "writes haikus about coworkers",
+      "always offers to share food"
+    ]
+  }
+}

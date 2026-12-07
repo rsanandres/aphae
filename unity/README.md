@@ -20,7 +20,7 @@ Open `unity/` in Unity 6000.3 and press Play in `Assets/Scenes/Office.unity`.
 | W A S D / arrows / middle-drag | Pan |
 | Mouse wheel | Zoom |
 | Home | Back to the whole room |
-| Left-click an agent | Follow them and open their inspector |
+| Left-click an agent | Follow them and open their inspector (click them again to pick the follow back up after a pan) |
 | Left-drag furniture | Move it (green ghost: allowed, red: not) |
 | Space, `,` and `.` | Pause time, slower, faster |
 | 1 2 3 4, Tab | Switch look |
@@ -55,23 +55,34 @@ Assets/Aphae/
   Tests/    EditMode tests, one file per system
 ```
 
-The sim never knows about the view. A run is fixed by its seed (logged as
-`[seed] N`, shown in Settings).
+The sim never knows about the view. Every run logs its seed as `[seed] N`
+and shows it in Settings. The same seed stepped the same way replays the
+same run, but ordinary play steps the sim by the frame time, which differs
+from machine to machine. For a line-for-line replay, start the player with
+`--seed=N --fixed-step` (or tick `Fixed Step` on the `Game` object): the sim
+then takes sixty equal steps a second. Movement is not smoothed between
+those steps, so this is for replaying, not for normal play.
 
 ## Tests and checks
 
 - EditMode tests: Window > General > Test Runner, or with the Editor
   open, `unity command test run --mode editor` from the Unity CLI.
 - `Aphae > Set Up 3D Project` (or `ProjectSetup.Run()`) recreates the
-  renderer asset, its features, the template materials and the scene
-  objects if any are missing. It is safe to re-run.
+  renderer asset, its features and the template materials if any are
+  missing, and in the office scene the key light and the event system.
+  It also puts the camera pose, the lighting and the pipeline's shadow
+  settings back to the project's defaults, so re-running it undoes hand
+  tuning of those. It does not recreate a missing camera, volume or
+  `Game` object, and it will not switch scenes over unsaved changes.
 - A built player started with `--smoke-test [folder]` shows each look,
   saves a frame of it and quits; `--skip-title` starts in the run.
 
 ## Replacing primitives with models
 
-Characters and furniture are built from primitives unless
-`Assets/Settings/VisualLibrary.asset` lists a prefab for them:
+Characters are built from primitives unless
+`Assets/Settings/VisualLibrary.asset` lists a prefab for them. Furniture
+is always built from primitives for now; the library is not consulted
+for it.
 
 - key `agent/<id>` (`agent/alice`, `agent/bob`, ...) for a character
 - the prefab's Animator, if it has one, is driven through three

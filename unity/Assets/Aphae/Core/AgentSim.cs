@@ -85,6 +85,9 @@ namespace Aphae.Core
 
         public void Execute(Decision decision)
         {
+            // Whatever was in use is given up first, or its seat would stay taken for good.
+            if (State == AgentState.Interacting && TargetObject != null)
+                TargetObject.Release(this);
             Action = decision.Action;
             TargetObject = decision.Object;
             TargetAgent = decision.Agent;
@@ -152,7 +155,9 @@ namespace Aphae.Core
                     return;
                 }
                 _retargetTimer += simDelta;
-                if (_retargetTimer >= RetargetInterval && Vector2.Distance(_destination, TargetAgent.Position) > 8f)
+                bool partnerMoved = _retargetTimer >= RetargetInterval && Vector2.Distance(_destination, TargetAgent.Position) > 8f;
+                // Furniture moving changes the way there just as it does for any other walk.
+                if (partnerMoved || _navVersion != _sim.Pathfinder.Version)
                 {
                     NavigateTo(TargetAgent.Position);
                     if (State != AgentState.Walking)

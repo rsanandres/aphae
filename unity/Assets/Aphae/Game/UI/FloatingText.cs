@@ -44,6 +44,10 @@ namespace Aphae.Game
 
         public void Spawn(Vector3 world, string text, Color color)
         {
+            // Hidden with the HUD on the title screen: a text made now would not age until the
+            // run starts, and every one since launch would appear at once.
+            if (!gameObject.activeInHierarchy)
+                return;
             TMP_Text label;
             if (_pool.Count > 0)
             {

@@ -4,9 +4,10 @@ using UnityEngine;
 namespace Aphae.Game
 {
     /// <summary>
-    /// Optional model overrides. An entry maps a key such as "agent/alice"
-    /// or "object/desk" to a prefab; anything without an entry is built
-    /// from primitives. This is where imported models plug in.
+    /// Optional model overrides for characters. An entry maps a key such
+    /// as "agent/alice" to a prefab; anyone without an entry is built from
+    /// primitives. Furniture is always built from primitives for now:
+    /// ObjectView does not consult this.
     /// </summary>
     [CreateAssetMenu(menuName = "Aphae/Visual Library", fileName = "VisualLibrary")]
     public sealed class VisualLibrary : ScriptableObject

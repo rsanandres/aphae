@@ -214,5 +214,102 @@ namespace Aphae.Tests
             Assert.GreaterOrEqual(sim.Conversations.CompletedCount, 1, "within the first game hour");
             Assert.Less(sim.Clock.GameMinutes, GameClock.StartMinutes + 60f);
         }
+
+
+        [Test]
+        public void LeavingADeskToTalkFreesTheDesk()
+        {
+            var sim = QuietSim();
+            var alice = sim.AgentNamed("Alice");
+            var bob = sim.AgentNamed("Bob");
+            var desk = sim.Office.Objects[0];
+            alice.Position = desk.UsePoint;
+            alice.Execute(Decision.GoTo(desk));
+            Run(sim, 0.2f);
+            Assert.AreEqual(AgentState.Interacting, alice.State);
+            bob.Position = alice.Position + new Vector2(10f, 0f);
+
+            Assert.IsTrue(sim.Conversations.TryStart(alice, bob));
+            Assert.AreEqual(0, desk.OccupantCount);
+            Run(sim, 29f);
+            Assert.AreEqual(AgentState.Idle, alice.State);
+            Assert.IsTrue(desk.IsAvailable, "nobody is left holding the desk after the talk");
+        }
+
+        [Test]
+        public void BothPeopleComeAwayLessLonely()
+        {
+            var sim = QuietSim();
+            var (alice, bob) = StandTogether(sim);
+            alice.Needs.Set(NeedType.Social, 40f);
+            bob.Needs.Set(NeedType.Social, 40f);
+            sim.Conversations.TryStart(alice, bob);
+            Run(sim, 29f);
+            Assert.That(alice.Needs.Get(NeedType.Social), Is.InRange(57f, 60f));
+            Assert.That(bob.Needs.Get(NeedType.Social), Is.InRange(57f, 60f));
+        }
+
+        [Test]
+        public void DialogueWithMissingPoolsStillSpeaks()
+        {
+            var sim = QuietSim();
+            var (alice, bob) = StandTogether(sim);
+            var lines = DialogueLines.FromJson("{\"neutral\":[\"Hi, {listener}.\"],\"tired\":[]}");
+            foreach (var pool in lines.Pools())
+            {
+                Assert.IsNotNull(pool.Value, pool.Key);
+                if (pool.Key != "neutral_late")
+                    Assert.IsNotEmpty(pool.Value, pool.Key);
+            }
+
+            alice.Needs.Set(NeedType.Energy, 5f);
+            alice.Needs.Set(NeedType.Hunger, 5f);
+            foreach (float affinity in new[] { 0f, 50f, -40f })
+            {
+                alice.Relationships.With("Bob").Affinity = affinity;
+                for (int i = 0; i < 200; i++)
+                    Assert.IsNotEmpty(lines.Pick(sim, alice, bob, out _));
+            }
+        }
+
+
+        [Test]
+        public void SomeoneWalkingOverFollowsAPartnerWhoMoves()
+        {
+            var sim = QuietSim();
+            var alice = sim.AgentNamed("Alice");
+            var bob = sim.AgentNamed("Bob");
+            alice.Position = new Vector2(30f, 100f);
+            bob.Position = new Vector2(120f, 100f);
+            alice.Execute(Decision.TalkTo(bob));
+            Run(sim, 0.3f);
+            bob.Position = new Vector2(280f, 100f); // he has wandered to the far end
+
+            for (int i = 0; i < 60 * 12 && alice.State == AgentState.Walking; i++)
+                sim.Tick(Frame);
+            Assert.AreEqual(AgentState.Talking, alice.State, "she went to where he is, not where he was");
+            Assert.LessOrEqual(Vector2.Distance(alice.Position, bob.Position), Config.TalkDistance * 1.5f);
+        }
+
+        [Test]
+        public void PullingOneOfThemAwayEndsTheTalkForBoth()
+        {
+            var sim = QuietSim();
+            var (alice, bob) = StandTogether(sim);
+            int ended = 0;
+            bool ranToTheEnd = true;
+            sim.Conversations.Ended += (_, __, completed) => { ended++; ranToTheEnd = completed; };
+            Assert.IsTrue(sim.Conversations.TryStart(alice, bob));
+            Run(sim, 2f);
+
+            alice.Execute(Decision.Wander);
+            Run(sim, 0.1f);
+            Assert.AreEqual(1, ended);
+            Assert.IsFalse(ranToTheEnd);
+            Assert.AreEqual(AgentState.Idle, bob.State);
+            Assert.IsFalse(sim.Conversations.IsBusy(alice));
+            Assert.IsFalse(sim.Conversations.IsBusy(bob));
+            Assert.AreEqual(0, sim.Conversations.CompletedCount);
+        }
     }
 }

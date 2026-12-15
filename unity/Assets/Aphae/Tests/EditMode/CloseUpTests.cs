@@ -158,7 +158,7 @@ namespace Aphae.Tests
                     Vector3 person = new Vector3(aside, 0f, -ahead) / Config.TileSize;
                     Vector3 seen = Quaternion.Inverse(shot.Rotation) * (person - shot.Position);
                     float head = WidestHead * castScale;
-                    bool inPicture = seen.z + head > CloseUpShot.NearClip && Mathf.Abs(seen.x) - head < (seen.z + head) * slope;
+                    bool inPicture = seen.z + head > CloseUpShot.NearClip && Mathf.Abs(seen.x) - seen.z * slope < head * Mathf.Sqrt(1f + slope * slope);
                     Assert.IsFalse(inPicture, $"someone {ahead} px in front and {aside} px to the side is in it");
                 }
             Assert.Greater(outside, 1000);

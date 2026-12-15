@@ -12,9 +12,10 @@ namespace Aphae.Core
     {
         // In units of the cast's size, so a bigger cast gets a bigger area. The close-up films
         // from 2.33 in front of the seat and is 1.11 wide to each side there in a 16:9 window
-        // (Game/Booth/CloseUpShot.cs); 0.35 more is the widest head, so none reaches into the picture.
+        // (Game/Booth/CloseUpShot.cs); 0.35 is the widest head. The picture widens
+        // as it gets further away, so clearing one at the side takes 0.39.
         const float Front = 2.33f + 0.35f;
-        const float Side = 1.11f + 0.35f;
+        const float Side = 1.11f + 0.39f;
         const float Back = 1f;
 
         readonly Vector2 _seat, _forward;

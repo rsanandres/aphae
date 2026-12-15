@@ -155,10 +155,10 @@ rule.
 
 The area comes from the station: its seat, the way it faces and how big the
 set draws people. It reaches 2.68 of the set's character scale in front of
-the seat, 1.46 to each side and 1 behind. In front and to the sides that is
+the seat, 1.5 to each side and 1 behind. In front and to the sides that is
 what the close-up shows on a 16:9 screen, plus the width of a head. In the
 Studio it is 3.9 units in front, which is about 2.4 past the opening, and
-2.1 to each side. Nothing extra is needed in a set's data, and a set with no
+2.2 to each side. Nothing extra is needed in a set's data, and a set with no
 booth plays out as it did before.
 
 ### The close-up

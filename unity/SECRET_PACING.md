@@ -52,12 +52,12 @@ limit was changed.
 | starting trust, rate 1 | 1 to 30 | 1.49 (0.39 to 2.99) | 1.61 (0.13 to 2.58) | 26, then 28 | 0, then 0 | 1.14, then 1.21 |
 | starting trust, rate 1 | 101 to 130 | 1.80 (0.43 to 3.49) | 1.43 (0.30 to 3.13) | 24, then 24 | 0, then 0 | 1.20, then 1.27 |
 | starting trust, rate 1 | 201 to 230 | 1.68 (0.49 to 3.15) | 1.66 (0.51 to 2.76) | 25, then 25 | 0, then 0 | 1.23, then 1.25 |
-| no starting trust, rate 1 | 1 to 30 | 16.45 (14.48 to 19.90) | 16.71 (13.94 to 19.38) | 0, then 0 | 2, then 0 | 0.11, then 0.11 |
-| no starting trust, rate 1 | 101 to 130 | 17.07 (12.43 to 19.64) | 17.12 (13.54 to 18.60) | 0, then 0 | 2, then 1 | 0.12, then 0.12 |
-| no starting trust, rate 1 | 201 to 230 | 16.53 (14.56 to 19.49) | 16.74 (13.72 to 18.58) | 0, then 0 | 1, then 1 | 0.12, then 0.13 |
+| no starting trust, rate 1 | 1 to 30 | 16.45 (14.48 to 19.90) | 16.71 (14.32 to 19.38) | 0, then 0 | 2, then 0 | 0.11, then 0.12 |
+| no starting trust, rate 1 | 101 to 130 | 17.07 (12.43 to 19.64) | 17.12 (13.54 to 18.57) | 0, then 0 | 2, then 1 | 0.12, then 0.12 |
+| no starting trust, rate 1 | 201 to 230 | 16.53 (14.56 to 19.49) | 16.75 (13.72 to 18.72) | 0, then 0 | 1, then 1 | 0.12, then 0.13 |
 | starting trust, rate 0.75 | 1 to 30 | 1.90 (0.39 to 4.41) | 2.11 (0.39 to 4.41) | 22, then 19 | 0, then 0 | 0.94, then 0.90 |
 | starting trust, rate 0.5 | 1 to 30 | 2.56 (1.06 to 5.80) | 3.15 (0.62 to 6.12) | 16, then 10 | 0, then 0 | 0.62, then 0.65 |
-| starting trust, rate 0.25 | 1 to 30 | 6.04 (1.44 to 9.73) | 4.93 (2.12 to 9.04) | 2, then 3 | 0, then 0 | 0.34, then 0.35 |
+| starting trust, rate 0.25 | 1 to 30 | 6.04 (1.44 to 9.73) | 5.00 (2.12 to 9.04) | 2, then 3 | 0, then 0 | 0.34, then 0.36 |
 
 Counts are out of 30 runs. At the default rate the first exposure is still
 usually on day 2 or 3, and exposures a day rise by 2 to 6 percent. At rate

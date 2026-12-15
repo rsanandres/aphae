@@ -160,6 +160,13 @@ namespace Aphae.Core
         /// <summary>What a secret says, in its owner's words. Only for the booth: nothing else may show or speak it.</summary>
         public string Say(Secret secret) => Fill(secret.Template, secret.Source);
 
+        /// <summary>How somebody would put a memory into words for a third person, or null if there are no words for it.</summary>
+        internal string Retell(Memory memory)
+        {
+            var words = _pool.For(memory.Kind);
+            return words == null || AgentOf(memory.Who) == null ? null : Fill(words.text, memory);
+        }
+
         // Names come from the character data each time, so a recast changes them here too.
         string Fill(string template, Memory memory) => memory == null ? template : template
             .Replace("{who}", AgentOf(memory.Who)?.Personality.Name ?? "someone")
@@ -345,7 +352,7 @@ namespace Aphae.Core
         }
 
         // A producer move is made up for the show. It can sour a mood. It is not a secret, and it never becomes one.
-        static bool IsProducerMove(MemoryKind kind)
+        internal static bool IsProducerMove(MemoryKind kind)
         {
             switch (kind)
             {

@@ -269,6 +269,38 @@ namespace Aphae.Tests
             AssertTraced(episode, episode.Card);
         }
 
+        // Nobody goes by themselves, and the first call is so late that it ends after 20:00.
+        static Episode LateCall(float grace)
+        {
+            var data = EpisodeData.Load();
+            data.call.first = "19:52";
+            data.call.grace = grace;
+            return Still(1, data);
+        }
+
+        [Test]
+        public void AConfessionUnderWayAtTheLatestTimeStillMakesATape()
+        {
+            var episode = AtChoice(LateCall(EpisodeData.Load().call.grace));
+            Assert.That(episode.Tape.Minutes, Is.InRange(EpisodeData.Minutes("20:00"), EpisodeData.Minutes("20:15")), "it was not late enough to tell");
+            ToWrapWith(episode, EpisodeChoice.Air);
+            Assert.AreNotEqual(EpisodeEnding.NoTape, episode.Ending);
+            AssertTraced(episode, episode.Card);
+        }
+
+        [Test]
+        public void ASecretToldTooLateForATapeIsNotCalledNoSecret()
+        {
+            var episode = LateCall(0f);
+            var cards = Watch(episode);
+            ToWrap(episode);
+            Assert.AreEqual(EpisodeEnding.NoTape, episode.Ending);
+            Assert.IsNotEmpty(episode.Sim.Secrets.Admissions, "nobody told it anything after all");
+            Assert.IsTrue(Says("wrap_late", episode.Card.Lines[0].Text), episode.Card.Lines[0].Text);
+            Assert.IsTrue(Says("headline_late", cards.Last(c => c.Kind == EpisodeCardKind.Headline).Heading));
+            AssertTraced(episode, episode.Card);
+        }
+
         [Test]
         public void RunsInAnotherRoomThatHasABooth()
         {
@@ -656,6 +688,7 @@ namespace Aphae.Tests
         public void TheWrapSaysWhatEachMoveWasAndWhatCameOfIt()
         {
             var seen = new HashSet<string>();
+            int tips = 0;
             for (int seed = 1; seed <= 60; seed++)
             {
                 var episode = EpisodeStage.New(seed, Asks(false));
@@ -669,11 +702,11 @@ namespace Aphae.Tests
                 AtChoice(episode);
                 ToWrapWith(episode, EpisodeChoice.Bury);
                 AssertTraced(episode, episode.Card);
-                var moves = episode.Card.Lines.Where(l => l.From.All(r => r.Kind == RecordKind.Move)).ToList();
-                Assert.AreEqual(2, moves.Count, $"seed {seed}");
+                var moves = episode.Card.Lines.Where(l => l.From.Any(r => r.Kind == RecordKind.Move)).ToList();
+                Assert.AreEqual(2, moves.Count, $"seed {seed}: " + string.Join(" | ", episode.Card.Lines.Select(l => l.Text)));
                 foreach (var line in moves)
                 {
-                    var deed = line.From.Single().Deed;
+                    var deed = line.From.Single(r => r.Kind == RecordKind.Move).Deed;
                     string kind = deed.Move == ProducerMove.SeatRivals ? "seat" : deed.Move == ProducerMove.PlantRumour ? "rumour" : "star";
                     string came = deed.PassedTo != null ? "passed" : deed.Outcome == ProducerOutcome.Waiting ? "nothing" : deed.Outcome.ToString().ToLowerInvariant();
                     Assert.IsTrue(Says($"move_{kind}_{came}", line.Text), $"{kind} {came}: {line.Text}");
@@ -685,10 +718,187 @@ namespace Aphae.Tests
                     if (deed.Outcome == ProducerOutcome.Refused)
                         Assert.IsTrue(kinds.Any(x => x.who == deed.Who && x.m.Kind == MemoryKind.ProducerRefused), "nobody refused");
                     seen.Add(kind + " " + came);
+                    foreach (var tip in line.From.Where(r => r.Kind == RecordKind.Tipped))
+                    {
+                        Assert.AreEqual(deed.Minutes, tip.Memory.Minutes, 0.001f, "the tip is another move's: " + line.Text);
+                        Assert.IsTrue(Says("tipped_" + tip.Tip.ToString().ToLowerInvariant(), line.Text), line.Text);
+                        tips++;
+                    }
                 }
+                var all = episode.Records.Where(r => r.Kind == RecordKind.Tipped).ToList();
+                CollectionAssert.AreEquivalent(all, moves.SelectMany(l => l.From).Where(r => r.Kind == RecordKind.Tipped), $"seed {seed}: a tip is on no line, or on two");
             }
+            Assert.Greater(tips, 3, "hardly a move ever tipped anything");
             foreach (string each in new[] { "seat worked", "seat refused", "seat backfired", "rumour worked", "rumour passed", "rumour refused", "rumour backfired", "star worked", "star refused", "star backfired" })
                 CollectionAssert.Contains(seen, each, "never came up in sixty episodes");
+        }
+
+        // What came of it, for each of the others: who was kind, asked, was blamed or was told.
+        static Dictionary<string, string> Came(Episode episode)
+        {
+            var owner = episode.Owner;
+            var came = new Dictionary<string, string>();
+            foreach (var other in episode.Sim.Agents.Where(a => a != owner))
+                came[other.Id] = string.Join(" ", episode.Records.Where(r => r.Minutes >= episode.ChoiceMinutes).Select(r =>
+                    r.Kind == RecordKind.Telling && r.Who == owner && r.Other == other ? "Told" :
+                    r.Kind != RecordKind.Memory ? "" :
+                    r.Memory.Kind == MemoryKind.StoodByThem && r.Who == other ? "For" :
+                    r.Memory.Kind == MemoryKind.WentOffThem && r.Who == other ? "Against" :
+                    r.Memory.Kind == MemoryKind.DodgedMe && r.Who == other ? "Asked" :
+                    r.Memory.Kind == MemoryKind.BlamedThem && r.Other == other ? "Blamed" : "").Where(t => t != ""));
+            return came;
+        }
+
+        [Test]
+        public void ATipIsRecordedExactlyWhenTheSameRollWithoutTheMemoryGoesAnotherWay([Values(EpisodeChoice.Air, EpisodeChoice.Bury, EpisodeChoice.Warn)] EpisodeChoice choice)
+        {
+            var tipped = new HashSet<Tip>();
+            int untouched = 0;
+            foreach (bool good in new[] { false, true })
+                for (int seed = 1; seed <= 60; seed++)
+                {
+                    // The same people doing the same nothing, with one memory more or less between them.
+                    Episode Run(bool remembers, bool others)
+                    {
+                        var episode = AtTape(Still(seed));
+                        StepTo(episode, "14:00");
+                        var owner = episode.Owner;
+                        var other = episode.Sim.Agents.Where(a => a != owner).ElementAt(seed % 4);
+                        var (who, about) = others ? (other, owner) : (owner, other);
+                        if (remembers)
+                            who.Memories.Add(good ? new Memory(MemoryKind.ProducerMadeUp, about.Id, 5f, episode.Sim.Clock.GameMinutes) : new Memory(MemoryKind.ProducerRumour, about.Id, -4f, episode.Sim.Clock.GameMinutes));
+                        AtChoice(episode);
+                        ToWrapWith(episode, choice);
+                        return episode;
+                    }
+
+                    foreach (bool others in new[] { false, true })
+                    {
+                        Episode with = Run(true, others), without = Run(false, others);
+                        Dictionary<string, string> a = Came(with), b = Came(without);
+                        Assert.IsFalse(without.Records.Any(r => r.Kind == RecordKind.Tipped), "tipped by nothing");
+                        var tips = with.Records.Where(r => r.Kind == RecordKind.Tipped).ToList();
+                        foreach (var tip in tips)
+                        {
+                            string person = (tip.Who == with.Owner ? tip.Other : tip.Who).Id;
+                            Assert.IsTrue(a[person].Split(' ').Contains(tip.Tip.ToString()), $"seed {seed}: {tip.Tip}, but it was: {a[person]}");
+                            if (tip.Tip == Tip.Told)
+                            {
+                                // Buried, the owner looks for one person to tell. Later talks may reach others in either run.
+                                string First(Episode episode) => episode.Records.First(r => r.Kind == RecordKind.Telling && r.Who == episode.Owner && r.Minutes >= episode.ChoiceMinutes).Other.Id;
+                                Assert.AreEqual((person, true), (First(with), First(without) != person), $"seed {seed}");
+                            }
+                            else
+                                Assert.IsFalse(b[person].Split(' ').Contains(tip.Tip.ToString()), $"seed {seed}: {tip.Tip} for {person} happened without the memory too");
+                            tipped.Add(tip.Tip);
+                        }
+                        // Being told by a warned owner is an order and not a tip, and someone who came to ask may be told then, like in any talk.
+                        // Whoever the owner no longer tells may be the one who asks. If the one who would have asked lets it go, the next in line does:
+                        // that is nothing the next one remembers.
+                        string holder = with.Sim.Agents.Where(x => x != with.Owner).ElementAt(seed % 4).Id;
+                        foreach (string person in a.Keys)
+                            foreach (string did in a[person].Split(' ').Except(b[person].Split(' ')).Where(d => d != "" && !(d == "Told" && (choice == EpisodeChoice.Warn || a[person].Contains("Asked"))) && !(d == "Asked" && (!others || person != holder))))
+                                Assert.IsTrue(tips.Any(t => t.Tip.ToString() == did), $"seed {seed}, {(others ? "theirs" : "the owner's")}: the memory made {person} {did} and nothing says so");
+                        untouched += tips.Count == 0 ? 1 : 0;
+                    }
+                }
+            var expected = choice == EpisodeChoice.Air ? new[] { Tip.For, Tip.Against } : choice == EpisodeChoice.Bury ? new[] { Tip.Asked, Tip.Told } : new[] { Tip.Blamed };
+            CollectionAssert.AreEquivalent(expected, tipped);
+            Assert.Greater(untouched, 60, "nearly everything was tipped");
+        }
+
+        static Episode AtTape(Episode episode)
+        {
+            EpisodeStage.Until(episode, () => episode.Tape != null, "a tape");
+            return episode;
+        }
+
+        [Test]
+        public void TheCardSpeaksOfAMoveOnlyWhenItShiftsTheChanceEnough()
+        {
+            string[] keys = { "air_move_rumour", "air_move_against", "air_move_for" };
+            string Body(MemoryKind kind, float strength, float mention = 0.15f, float perKind = 0.1f, float? chance = null)
+            {
+                var data = chance.HasValue ? Kind(chance.Value) : EpisodeData.Load();
+                data.moves.mention = mention;
+                data.moves.perKind = perKind;
+                var episode = AtTape(Still(1, data));
+                StepTo(episode, "14:50");
+                var other = episode.Sim.Agents.First(a => a != episode.Owner);
+                if (strength != 0f)
+                    other.Memories.Add(new Memory(kind, episode.Owner.Id, strength, episode.Sim.Clock.GameMinutes));
+                return AtChoice(episode).Card.Options[0].Body;
+            }
+            foreach (string key in keys)
+            {
+                Assert.IsFalse(Says(key, Body(MemoryKind.ProducerRumour, 0f)), "said of nobody");
+                Assert.IsFalse(Says(key, Body(MemoryKind.ProducerRumour, -4f, mention: 2f)), "said of too small a shift");
+                Assert.IsFalse(Says(key, Body(MemoryKind.ColdTalk, -4f)), "said of a memory the player had no part in");
+                Assert.IsFalse(Says(key, Body(MemoryKind.ProducerRumour, -4f, chance: 0.9f)), "said although it changes nothing");
+            }
+            Assert.IsTrue(Says("air_move_rumour", Body(MemoryKind.ProducerRumour, -4f)), Body(MemoryKind.ProducerRumour, -4f));
+            Assert.IsTrue(Says("air_move_against", Body(MemoryKind.ProducerLeftOut, -5f)), Body(MemoryKind.ProducerLeftOut, -5f));
+            Assert.IsTrue(Says("air_move_for", Body(MemoryKind.ProducerStar, 6f)), Body(MemoryKind.ProducerStar, 6f));
+        }
+
+        [Test]
+        public void TheLateSceneIsAboutSomethingThatHappened()
+        {
+            var seen = new Dictionary<string, int> { ["late_kept"] = 0, ["late_asks"] = 0, ["late_quiet"] = 0, ["none"] = 0 };
+            for (int seed = 1; seed <= 30; seed++)
+                foreach (var (choice, data) in new[] { (EpisodeChoice.Bury, EpisodeData.Load()), (EpisodeChoice.Bury, Untold()), (EpisodeChoice.Warn, Answers(WarnAnswer.Quiet)), (EpisodeChoice.Air, EpisodeData.Load()) })
+                {
+                    var episode = EpisodeStage.New(seed, data);
+                    var said = new List<(float at, AgentSim who, AgentSim to, string line)>();
+                    episode.Sim.Conversations.LineSpoken += (_, who, to, line, __, ___) => said.Add((episode.Sim.Clock.GameMinutes, who, to, line));
+                    EpisodeStage.Play(episode, choice);
+                    if (episode.WasKnown)
+                        continue;
+                    var secret = episode.Tape.Secret;
+                    string found = "none";
+                    foreach (string key in new[] { "late_kept", "late_asks", "late_quiet" })
+                    {
+                        var voice = said.Where(x => Lines.People.Single(v => v.id == x.who.Id).lines.Single(l => l.key == key).say.Contains(x.line)).ToList();
+                        if (voice.Count == 0)
+                            continue;
+                        Assert.AreEqual("none", found, "two scenes");
+                        found = key;
+                        var (at, who, to, _) = voice.Single();
+                        Assert.That(at, Is.InRange(EpisodeData.Minutes("20:15"), EpisodeData.Minutes("22:00")));
+                        if (key == "late_kept")
+                        {
+                            Assert.AreSame(episode.Owner, who);
+                            Assert.IsTrue(secret.Tellings.Any(t => t.From == who.Id && t.To == to.Id && t.Minutes <= at), $"{to.Name} was never told");
+                            Assert.IsFalse(secret.Tellings.Any(t => t.From == to.Id), $"{to.Name} did tell");
+                        }
+                        else if (key == "late_asks")
+                        {
+                            Assert.AreSame(episode.Owner, to);
+                            Assert.IsTrue(episode.Records.Any(r => r.Kind == RecordKind.Memory && r.Memory.Kind == MemoryKind.DodgedMe && r.Who == who), $"{who.Name} never asked before");
+                            Assert.IsFalse(secret.Tellings.Any(t => t.To == who.Id && t.Minutes <= at), $"{who.Name} knows already"); // told later is fine
+                        }
+                        else
+                        {
+                            Assert.AreSame(episode.Owner, who);
+                            Assert.IsTrue(episode.Records.Any(r => r.Kind == RecordKind.Quiet && r.Who == who && r.Minutes + r.Amount <= at));
+                        }
+                    }
+                    if (choice == EpisodeChoice.Air)
+                        Assert.AreEqual("none", found);
+                    else
+                        seen[found]++;
+                }
+            TestContext.WriteLine(string.Join(", ", seen.Select(s => $"{s.Key} {s.Value}")));
+            foreach (string key in new[] { "late_kept", "late_asks", "late_quiet" })
+                Assert.Greater(seen[key], 0, key);
+        }
+
+        // Buried, and the owner never gets round to telling anyone.
+        static EpisodeData Untold()
+        {
+            var data = Asks(true);
+            data.warn.tellTries = 0;
+            return data;
         }
 
         [Test]

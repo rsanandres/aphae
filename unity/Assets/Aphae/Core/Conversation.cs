@@ -97,6 +97,13 @@ namespace Aphae.Core
                     break;
                 }
             }
+            var pace = _manager.Sim.Pace;
+            if (pace != null)
+            {
+                for (int tries = 0; pace.IsStale(line, tries); tries++)
+                    line = _manager.Lines.Pick(_manager.Sim, speaker, listener, out kind);
+                line = pace.Say(speaker, listener, Turn < 2, line, kind);
+            }
             _history.Add((speaker.Name, line));
             CurrentSpeaker = speaker;
             _lineTimer = Config.ConversationLineDuration + Config.ConversationLineGap;

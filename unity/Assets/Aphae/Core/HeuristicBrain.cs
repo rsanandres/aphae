@@ -31,6 +31,8 @@ namespace Aphae.Core
             var objects = _sim.Privacy.Open(agent, _sim.Office.Objects);
             var nearby = _sim.AgentsNear(agent.Position, Config.AgentSenseRadius, agent);
             nearby.RemoveAll(_sim.Privacy.IsConfessing);
+            if (_sim.Pace != null)
+                nearby.RemoveAll(_sim.Pace.CannotWait);
             NeedType urgent = agent.Needs.MostUrgent();
             float value = agent.Needs.Get(urgent);
             var personality = agent.Personality;

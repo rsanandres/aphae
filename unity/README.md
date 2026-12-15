@@ -12,8 +12,8 @@ The title has two buttons. **Play the episode** is one day in the Studio
 with a start, a choice and an ending, about a quarter of an hour long.
 **Free play** just lets it run. See [The episode](#the-episode).
 
-Still only in Godot: the producer tools (nudge, interview, plant a rumour),
-goals, life events, seasons, saves and the LLM brain.
+Still only in Godot: two of the producer tools (nudge and interview), goals,
+life events, seasons, saves and the LLM brain.
 [Not ported yet](#not-ported-yet) has more.
 
 - Unity **6000.3 LTS** (6000.3.29f1), URP (forward renderer), desktop
@@ -253,6 +253,24 @@ play in the same simulation.
   after the choice, and their backfires cost the same trust the choice does.
   The wrap says what each one was and what came of it. One that is still
   waiting at 15:00 or 22:00 holds nothing up.
+- What people remember of a move weighs on what they do about the tape: who
+  is kind, who asks, who gets told or blamed. It counts as much as it still
+  hurts or pleases by then. The choice card says so if it shifts the chance
+  by enough, and the wrap names a move only if the same roll without that
+  memory would have gone the other way. The weights are under `moves` in
+  `episode.json`.
+- From 11:00 the day picks up (`Core/Episode/EpisodePace.cs`, numbers under
+  `pace`). Whoever has finished something decides what is next within a
+  minute, instead of waiting for their turn. Nobody stops someone with a need
+  below 60 for a chat. In a chat people first bring up what has happened: the
+  tape, then the producer's moves, then how somebody treated them. Never to
+  that person's face, and never about a secret that is still in. The lines
+  are the ones the booth has for memories. Free play has none of this.
+- At 20:15 there can be one more scene about the tape: someone who was told
+  it and kept it is thanked, someone who was refused asks again, or an owner
+  who had gone quiet comes back. With nothing on record to go on there is none.
+- A confession under way at 20:00 is waited for. One that comes later still
+  makes no tape, and the wrap says it came too late.
 - Two people on their way to seats they agreed to are not called to the booth.
   Somebody else is. From 14:30, with nobody else left, they are called anyway.
 - The closing cards are made of `EpisodeRecord`s: memories, tellings, changes
@@ -335,7 +353,7 @@ conversation script. After editing the pools there, run
 
 ## Not ported yet
 
-The producer tools, seasons, the LLM backends, life summaries and reflections, goals, events, saves and the rest of
+Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events, saves and the rest of
 the Godot roadmap systems; agent-to-agent avoidance while walking
 (nobody settles on anyone, see `Core/PersonalSpace.cs`); a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.

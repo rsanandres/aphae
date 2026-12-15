@@ -24,6 +24,8 @@ namespace Aphae.Core
         Quiet,
         /// <summary>One of the producer's moves.</summary>
         Move,
+        /// <summary>What Who did with Other would have gone the other way without Memory, which one of the producer's moves left them with.</summary>
+        Tipped,
         /// <summary>How someone's trust in the producer stood. Amount is the trust.</summary>
         Standing,
         /// <summary>The episode was over. Amount is how many knew.</summary>
@@ -41,6 +43,8 @@ namespace Aphae.Core
         public Memory Memory { get; internal set; }
         public Confession Confession { get; internal set; }
         public EpisodeChoice Choice { get; internal set; }
+        /// <summary>For a tip: what it was that went this way.</summary>
+        public Tip Tip { get; internal set; }
         /// <summary>For a move: what was asked and what came of it.</summary>
         public ProducerNote Deed { get; internal set; }
     }
@@ -64,6 +68,9 @@ namespace Aphae.Core
 
     /// <summary>What a warned person does about it.</summary>
     public enum WarnAnswer { Tell, Blame, Quiet }
+
+    /// <summary>What a memory of a producer's move can turn. The words are under "tipped_" and the name.</summary>
+    public enum Tip { For, Against, Asked, Blamed, Told }
 
     public enum EpisodeEnding
     {

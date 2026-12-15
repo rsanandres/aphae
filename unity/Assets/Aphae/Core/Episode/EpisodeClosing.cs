@@ -135,7 +135,7 @@ namespace Aphae.Core
                 case EpisodeEnding.OutAndAlone: key = "headline_out_against"; break;
                 case EpisodeEnding.InAndFine: key = "headline_in_fine"; break;
                 case EpisodeEnding.InAndFellOut: key = "headline_in_fell_out"; break;
-                default: key = "headline_none"; break;
+                default: key = TooLate().Count > 0 ? "headline_late" : "headline_none"; break;
             }
             var lines = new List<EpisodeLine>();
             if (_episode.Tape != null)
@@ -149,6 +149,8 @@ namespace Aphae.Core
             var out_ = Anywhere(RecordKind.Out);
             if (out_ != null)
                 basis.Add(out_);
+            if (_episode.Tape == null)
+                basis.AddRange(TooLate());
             string heading = Words.Say(key);
             lines.Add(new EpisodeLine(heading, basis));
             var more = _episode.Tape == null ? null : out_ != null ? WhoLetItOut(out_) : Ending == EpisodeEnding.InAndFine ? AtTheEnd(end) : WhatTheyFellOutOver();
@@ -180,7 +182,9 @@ namespace Aphae.Core
             var end = Anywhere(RecordKind.End);
             if (_episode.Tape == null)
             {
-                lines.Add(Line(Words.Say("wrap_none"), end));
+                var late = TooLate();
+                lines.Add(late.Count == 0 ? Line(Words.Say("wrap_none"), end)
+                    : new EpisodeLine(Words.With("names", Names(late)).With("when", Time(late[0])).Say("wrap_late"), late));
             }
             else
             {
@@ -204,6 +208,16 @@ namespace Aphae.Core
             };
         }
 
+        // Told to the booth when the episode had stopped waiting for a tape.
+        List<EpisodeRecord> TooLate()
+        {
+            var late = new List<EpisodeRecord>();
+            foreach (var record in _episode.Records)
+                if (record.Kind == RecordKind.Admission && !late.Exists(r => r.Who == record.Who))
+                    late.Add(record);
+            return late;
+        }
+
         // What was asked and what came of it. One that was still waiting came to nothing, and says so.
         EpisodeLine TheMove(EpisodeRecord record)
         {
@@ -217,8 +231,33 @@ namespace Aphae.Core
                 case ProducerOutcome.Backfired: came = "backfired"; break;
                 default: came = "nothing"; break;
             }
-            return Line(Words.With("who", deed.A).With("other", deed.B).With("focus", deed.Who).With("third", deed.PassedTo)
-                .With("when", Time(record)).Say($"move_{move}_{came}"), record);
+            string text = Words.With("who", deed.A).With("other", deed.B).With("focus", deed.Who).With("third", deed.PassedTo)
+                .With("when", Time(record)).Say($"move_{move}_{came}");
+            var from = new List<EpisodeRecord> { record };
+            // And what it turned, if that would have gone the other way without it.
+            foreach (Tip tip in System.Enum.GetValues(typeof(Tip)))
+            {
+                var tips = _since.FindAll(r => r.Kind == RecordKind.Tipped && r.Tip == tip && IsOf(deed, r.Memory));
+                if (tips.Count == 0)
+                    continue;
+                text += " " + Words.With("owner", Owner).With("names", Names(tips, others: tip == Tip.Blamed || tip == Tip.Told)).Say("tipped_" + tip.ToString().ToLowerInvariant());
+                from.AddRange(tips);
+            }
+            return new EpisodeLine(text, from);
+        }
+
+        // A move writes its memories in the same moment as its note.
+        static bool IsOf(ProducerNote deed, Memory memory)
+        {
+            if (Mathf.Abs(deed.Minutes - memory.Minutes) > 0.01f)
+                return false;
+            switch (memory.Kind)
+            {
+                case MemoryKind.ProducerTension: return deed.Move == ProducerMove.SeatRivals;
+                case MemoryKind.ProducerMadeUp: return deed.Outcome == ProducerOutcome.Backfired && (memory.Who == deed.A.Id || memory.Who == deed.B?.Id);
+                case MemoryKind.ProducerRumour: case MemoryKind.ProducerPassed: return deed.Move == ProducerMove.PlantRumour;
+                default: return deed.Move == ProducerMove.PickStar;
+            }
         }
 
         EpisodeLine TheTape()

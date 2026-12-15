@@ -205,6 +205,8 @@ namespace Aphae.Core
         void EachMinute()
         {
             NoteTellings();
+            if (Sim.Pace == null && Now >= At(Data.pace.from))
+                Sim.Pace = new EpisodePace(Sim, Data.pace);
             if (Phase == EpisodePhase.Morning || Phase == EpisodePhase.Midday)
                 WatchForTape();
             else if (Phase == EpisodePhase.Evening)
@@ -235,7 +237,7 @@ namespace Aphae.Core
                 Tape = lastOut;
                 Ask(known: true);
             }
-            else if (Now >= At(Data.call.latest))
+            else if (Now >= At(Data.call.latest) && !(_call.IsUnderWay && Now < At(Data.call.latest) + Data.call.grace))
             {
                 _call.Stop();
                 Phase = EpisodePhase.Evening;
@@ -474,6 +476,7 @@ namespace Aphae.Core
             foreach (var agent in Sim.Agents)
                 agent.QuietUntil = 0f;
             Sim.Brain = _brain;
+            Sim.Pace = null;
             Sim.Secrets.NobodyPassesOn = false;
             Sim.Secrets.Admitted -= OnAdmitted;
             Sim.Secrets.Exposed -= OnExposed;

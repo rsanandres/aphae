@@ -8,8 +8,8 @@ namespace Aphae.Core
     /// The lines agents say when no language model is writing for them.
     /// The pools are extracted from the Godot conversation script (see
     /// unity/Tools/extract_dialogue.py); the choice between pools is a port
-    /// of _heuristic_line. Left out: confessions, secrets, memory-driven,
-    /// romantic and mourning lines.
+    /// of _heuristic_line. Left out: confessions, secrets, lines that
+    /// quote a memory, romantic and mourning lines.
     /// </summary>
     public sealed class DialogueLines
     {
@@ -108,18 +108,19 @@ namespace Aphae.Core
                 if (speaker.Needs.Get(NeedType.Hunger) < 30f) needPools.Add(_data.hungry);
                 if (speaker.Needs.Get(NeedType.Productivity) < 30f) needPools.Add(_data.stressed);
 
-                float affinity = speaker.Relationships.With(listener.Name).Affinity;
+                // How they feel about the listener today: what they remember colours the long-run affinity.
+                string tone = SocialMemory.Tone(SocialMemory.Warmth(speaker, listener, sim.Clock.GameMinutes));
                 if (needPools.Count > 0 && sim.Chance(0.4f))
                 {
                     kind = "need";
                     line = sim.Pick(sim.Pick(needPools));
                 }
-                else if (affinity > 30f)
+                else if (tone == "positive")
                 {
                     kind = "positive";
                     line = sim.Pick(_data.positive);
                 }
-                else if (affinity < -20f)
+                else if (tone == "negative")
                 {
                     kind = "negative";
                     line = sim.Pick(_data.negative);

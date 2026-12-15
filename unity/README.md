@@ -46,7 +46,7 @@ post-processing and the render resolution. Every colour comes from
 ```
 Assets/Aphae/
   Core/     the sim, no scene objects: clock, office, needs, pathfinding,
-            agents, brain, relationships, conversations (ported from the
+            agents, brain, relationships, memories, conversations (ported from the
             Godot scripts; coordinates are the Godot world pixels)
   Game/     what you see and touch: looks, room, characters, camera, UI,
             effects, sound
@@ -63,6 +63,32 @@ from machine to machine. For a line-for-line replay, start the player with
 `--seed=N --fixed-step` (or tick `Fixed Step` on the `Game` object): the sim
 then takes sixty equal steps a second. Movement is not smoothed between
 those steps, so this is for replaying, not for normal play.
+
+## Memory and reasons
+
+Each agent remembers up to 12 things the others did to them
+(`Core/Memories.cs`): who, what, how it felt and when. A memory fades with
+game time, and a strong one fades more slowly. `Core/SocialMemory.cs` holds
+the rest: what each event is worth, and how it sways a choice.
+
+| What happened | Felt as | Half gone after |
+|---|---|---|
+| A talk ran to its end | +3 | 3 hours |
+| A talk in which the other was short with them | -3 | 3 hours |
+| Got to an object and someone had just taken it | -4 | 4 hours |
+| Walked over to someone who stayed at their desk, couch or coffee | -4 | 4 hours |
+| Walked over to someone already talking to another person | -5 | 5 hours |
+
+Memories only weigh on who to walk over to and which lines to say. They
+never overrule a need that sends someone to an object, and a lonely agent
+stops avoiding people. Looking them up draws no random number, so a run
+with a memory can be compared with the same seed without it.
+
+Every decision records a reason, and the agent panel shows the last three
+under "Why". A memory is named only when the choice would have been
+different without it. Memories hold a character's id; names and pronouns
+are read from the character data when the reason is written, with "they"
+where the data uses neither "she" nor "he".
 
 ## Tests and checks
 
@@ -104,7 +130,7 @@ conversation script. After editing the pools there, run
 
 ## Not in the slice
 
-The LLM backends, memory, goals, secrets, events, saves and the rest of
+The LLM backends, life summaries and reflections, goals, secrets, events, saves and the rest of
 the Godot roadmap systems; agent-to-agent avoidance; a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.
 

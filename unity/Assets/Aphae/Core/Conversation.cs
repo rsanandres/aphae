@@ -13,6 +13,8 @@ namespace Aphae.Core
         readonly ConversationManager _manager;
         readonly List<(string speaker, string line)> _history = new List<(string, string)>();
         float _lineTimer;
+        bool _aWasCold, _bWasCold;
+        bool _aSaidWhy, _bSaidWhy;
 
         public AgentSim A { get; }
         public AgentSim B { get; }
@@ -75,8 +77,29 @@ namespace Aphae.Core
             _history.Add((speaker.Name, line));
             CurrentSpeaker = speaker;
             _lineTimer = Config.ConversationLineDuration + Config.ConversationLineGap;
-            string tone = speaker.Relationships.With(listener.Name).Affinity < -20f ? "hostile" : "";
+            float now = _manager.Sim.Clock.GameMinutes;
+            string tone = SocialMemory.Tone(SocialMemory.Warmth(speaker, listener, now)) == "negative" ? "hostile" : "";
+            NoteManner(speaker, listener, kind, now);
             _manager.RaiseLine(this, speaker, listener, line, kind, tone);
+        }
+
+        // Keep track of who has been cold, and note once each when a memory is what set their manner.
+        void NoteManner(AgentSim speaker, AgentSim listener, string kind, float now)
+        {
+            bool isA = speaker == A;
+            if (kind == "negative")
+            {
+                if (isA) _aWasCold = true;
+                else _bWasCold = true;
+            }
+            if (isA ? _aSaidWhy : _bSaidWhy)
+                return;
+            var reason = SocialMemory.ForLine(speaker, listener, kind, now);
+            if (reason == null)
+                return;
+            speaker.Reasons.Add(reason);
+            if (isA) _aSaidWhy = true;
+            else _bSaidWhy = true;
         }
 
         void End()
@@ -86,6 +109,7 @@ namespace Aphae.Core
             float deltaB = B.Relationships.UpdateAfterInteraction(B, A, minutes);
             A.Needs.Restore(NeedType.Social, 20f);
             B.Needs.Restore(NeedType.Social, 20f);
+            SocialMemory.TalkEnded(_manager.Sim, A, B, _aWasCold, _bWasCold);
             Close((deltaA + deltaB) * 0.5f, completed: true);
         }
 
@@ -155,6 +179,8 @@ namespace Aphae.Core
             if (IsBusy(a) || IsBusy(b) || b.State == AgentState.Interacting)
             {
                 a.Needs.Restore(NeedType.Social, 5f);
+                if (!IsBusy(a))
+                    SocialMemory.TurnedAway(Sim, a, b, otherWasTalking: IsBusy(b));
                 return false;
             }
             a.Halt(); // the initiator lets go of anything they were using

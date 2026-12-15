@@ -79,7 +79,10 @@ namespace Aphae.Core
             Clock.TimeTick += _ =>
             {
                 foreach (var agent in _agents)
+                {
                     agent.Needs.Tick();
+                    agent.Memories.Fade(Clock.GameMinutes);
+                }
             };
 
             Brain = new HeuristicBrain(this).Decide;
@@ -205,7 +208,7 @@ namespace Aphae.Core
                 }
             }
             if (target != null)
-                agent.Execute(Decision.TalkTo(target));
+                agent.Execute(Decision.TalkTo(target).Because($"Curious about {target.Personality.Name}: we are nothing alike"));
             else
                 agent.RequestThink();
         }

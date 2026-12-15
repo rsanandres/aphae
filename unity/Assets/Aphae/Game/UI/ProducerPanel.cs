@@ -18,6 +18,7 @@ namespace Aphae.Game
 
         const float Margin = 6f, ButtonW = 78f, ButtonH = 18f, Gap = 4f;
         const float PanelW = 228f, PanelH = 286f, TopReserve = 28f;
+        const float ResultSeconds = 6f, ResultW = 228f;
         // Inspector on the left plus this panel on the right, with a gap between them.
         const float BothFitWidth = AgentInspector.Width + PanelW + Margin * 3f;
         static readonly Color ButtonFace = Palette.UiPanel;
@@ -48,8 +49,10 @@ namespace Aphae.Game
         Simulation _sim;
         ProducerMove _move = ProducerMove.SeatRivals;
         AgentSim _a, _b;
-        RectTransform _window;
-        TMP_Text _moves, _forecast, _history;
+        RectTransform _window, _result;
+        TMP_Text _moves, _forecast, _history, _resultLines;
+        float _resultUntil;
+        int _seenNotes;
         readonly List<MoveChip> _movesChips = new List<MoveChip>();
         readonly List<PersonChip> _people = new List<PersonChip>();
         RectTransform _peopleRoot;
@@ -79,8 +82,11 @@ namespace Aphae.Game
             _sim = sim;
             _a = null;
             _b = null;
+            _seenNotes = sim != null && sim.Producer != null ? sim.Producer.Notes.Count : 0;
+            _resultUntil = 0f;
             RebuildPeople();
             Refresh();
+            ApplyLayout();
         }
 
         public void SetOpen(bool open)
@@ -88,6 +94,7 @@ namespace Aphae.Game
             _window.gameObject.SetActive(open);
             if (open)
                 Refresh();
+            ApplyLayout();
         }
 
         public void Choose(ProducerMove move)
@@ -124,8 +131,12 @@ namespace Aphae.Game
                 return;
             if (_move != ProducerMove.PickStar && _b == null)
                 return;
+            int before = _sim.Producer.Notes.Count;
             _sim.Producer.Issue(_move, _a, _b);
+            if (_sim.Producer.Notes.Count > before)
+                SetOpen(false);
             Refresh();
+            ApplyLayout();
         }
 
         public void CancelMove()
@@ -138,8 +149,8 @@ namespace Aphae.Game
 
         void LateUpdate()
         {
-            ApplyLayout();
             Refresh();
+            ApplyLayout();
         }
 
         // --- Building. Every colour, size and anchor for this screen is below. ---
@@ -155,6 +166,14 @@ namespace Aphae.Game
             var buttonLabel = UiKit.MakeText("Label", ButtonRect, "Producer", 10f, Palette.UiText, TextAlignmentOptions.Center);
             UiKit.Stretch(buttonLabel.rectTransform, 4f, 0f, 4f, 0f);
             Wire(ButtonRect, () => SetOpen(!Open));
+
+            _result = Face("Result", root, Palette.UiPanel, false);
+            _result.sizeDelta = new Vector2(ResultW, 18f);
+            _resultLines = UiKit.MakeText("Lines", _result, "", 8f, Palette.UiText, TextAlignmentOptions.TopLeft);
+            _resultLines.textWrappingMode = TextWrappingModes.Normal;
+            _resultLines.overflowMode = TextOverflowModes.Truncate;
+            UiKit.Stretch(_resultLines.rectTransform, 4f, 3f, 4f, 3f);
+            _result.gameObject.SetActive(false);
 
             _window = Face("ProducerWindow", root, Palette.UiPanel, true);
             _window.sizeDelta = new Vector2(PanelW, PanelH);
@@ -198,8 +217,9 @@ namespace Aphae.Game
             Place(_history.rectTransform, 8f, -204f, PanelW - 16f, 74f);
 
             RebuildPeople();
-            ApplyLayout();
+            _seenNotes = _sim != null && _sim.Producer != null ? _sim.Producer.Notes.Count : 0;
             Refresh();
+            ApplyLayout();
         }
 
         void AddMove(ProducerMove move, string word, int index, System.Action<RectTransform> icon)
@@ -307,6 +327,20 @@ namespace Aphae.Game
             }
             PaintLive(_askRect, _sim.Producer.MovesLeft > 0, Palette.WarmYellow, Ink);
             PaintLive(_cancelRect, _sim.Producer.WaitingCount > 0, Palette.UiPanel, Palette.UiText);
+            TakeNewResult();
+        }
+
+        // The latest note, for about six seconds, unless the panel itself is open and already showing it.
+        void TakeNewResult()
+        {
+            if (_resultLines == null || _sim == null || _sim.Producer == null)
+                return;
+            var notes = _sim.Producer.Notes;
+            if (notes.Count <= _seenNotes)
+                return;
+            _seenNotes = notes.Count;
+            _resultLines.text = notes[notes.Count - 1].Text;
+            _resultUntil = Time.unscaledTime + ResultSeconds;
         }
 
         static void PaintLive(RectTransform face, bool live, Color on, Color ink)
@@ -356,13 +390,76 @@ namespace Aphae.Game
             _window.anchoredPosition = new Vector2(-Margin, panelBottom);
             _window.sizeDelta = new Vector2(PanelW, panelH);
 
+            var overlay = transform.parent != null ? transform.parent.GetComponentInChildren<ConfessionOverlay>(true) : null;
             var inspector = transform.parent != null ? transform.parent.GetComponentInChildren<AgentInspector>(true) : null;
             if (inspector != null)
             {
-                var overlay = transform.parent.GetComponentInChildren<ConfessionOverlay>(true);
                 bool caption = overlay != null && overlay.CaptionNeedsLeftClear(width, RightReserve);
                 inspector.HoldAside(Open && (width < BothFitWidth || caption));
             }
+            PlaceResult(overlay, height);
+        }
+
+        // One or two lines just above the button. A caption or the booth button pushes it up, and only while it is there.
+        void PlaceResult(ConfessionOverlay overlay, float screenHeight)
+        {
+            if (_result == null)
+                return;
+            bool show = _resultUntil > Time.unscaledTime && !Open;
+            if (_result.gameObject.activeSelf != show)
+                _result.gameObject.SetActive(show);
+            if (!show)
+                return;
+
+            float preferred = 12f;
+            if (_resultLines != null && !string.IsNullOrEmpty(_resultLines.text))
+                preferred = _resultLines.GetPreferredValues(_resultLines.text, ResultW - 8f, 0f).y;
+            float box = Mathf.Clamp(preferred + 6f, 16f, 34f);
+            var corner = new Vector2(1f, 0f);
+            UiKit.Anchor(_result, corner, corner, corner);
+            _result.sizeDelta = new Vector2(ResultW, box);
+            _result.anchoredPosition = new Vector2(-Margin, Margin + ButtonH + Gap);
+            if (overlay != null)
+                LiftAbove(_result, screenHeight, overlay.Caption, overlay.Prompt);
+        }
+
+        void LiftAbove(RectTransform strip, float screenHeight, params RectTransform[] blockers)
+        {
+            float limit = screenHeight - TopReserve - strip.sizeDelta.y;
+            for (int pass = 0; pass < 4; pass++)
+            {
+                if (strip.anchoredPosition.y >= limit - 0.5f)
+                    return;
+                var mine = WorldOf(strip);
+                float lift = 0f;
+                foreach (var blocker in blockers)
+                {
+                    if (blocker == null || !blocker.gameObject.activeInHierarchy)
+                        continue;
+                    var block = WorldOf(blocker);
+                    if (!mine.Overlaps(block))
+                        continue;
+                    float need = block.yMax - mine.yMin + 3f;
+                    if (need > lift)
+                        lift = need;
+                }
+                if (lift <= 0.5f)
+                    return;
+                float scale = Mathf.Abs(strip.lossyScale.y);
+                if (scale < 0.001f)
+                    return;
+                float next = Mathf.Min(limit, strip.anchoredPosition.y + lift / scale);
+                if (next <= strip.anchoredPosition.y + 0.5f)
+                    return;
+                strip.anchoredPosition = new Vector2(strip.anchoredPosition.x, next);
+            }
+        }
+
+        static Rect WorldOf(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
         }
 
         // A click must not leave the button selected, or the next Enter presses it again.

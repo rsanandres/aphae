@@ -13,6 +13,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using TMPro;
 using Object = UnityEngine.Object;
 
 namespace Aphae.Tests
@@ -97,6 +98,8 @@ namespace Aphae.Tests
             StringAssert.Contains("trust", panel.HistoryText.ToLowerInvariant());
             yield return Shoot("producer-backfire");
 
+            panel.SetOpen(true);
+            yield return null;
             var group = panel.GetComponent<CanvasGroup>();
             Assert.IsNotNull(group, "the close-up has nothing to hide the producer with");
             Assert.AreEqual(1f, group.alpha);
@@ -298,6 +301,78 @@ namespace Aphae.Tests
             left.xMax -= 1f;
             left.yMax -= 1f;
             return left.width > 1f && left.height > 1f && left.Overlaps(right);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AskClosesThePanelAndShowsTheResultAboveTheButton()
+        {
+            _root.Loop.StartRun();
+            _sim.EarlySocialHook = false;
+            _sim.Brain = _ => Decision.Idle;
+            _sim.Clock.SetSpeed(1);
+            var panel = _root.Producer;
+            var alice = Agent("alice");
+            var bob = Agent("bob");
+            _root.Inspector.Show(alice);
+            foreach (var agent in _sim.Agents)
+            {
+                agent.Needs.Set(NeedType.Hunger, 100f);
+                agent.Needs.Set(NeedType.Energy, 100f);
+            }
+            panel.SetOpen(true);
+            panel.Choose(ProducerMove.PlantRumour);
+            panel.Pick(alice);
+            panel.Pick(bob);
+            yield return null;
+
+            int before = _sim.Producer.Notes.Count;
+            panel.Ask();
+            yield return null;
+            Assert.Greater(_sim.Producer.Notes.Count, before, "Ask did not record a result");
+            Assert.IsFalse(panel.Open, "Ask left the panel open");
+            var strip = (RectTransform)panel.transform.Find("Result");
+            Assert.IsNotNull(strip, "the result strip was never built");
+            Assert.IsTrue(strip.gameObject.activeInHierarchy, "the result never came up");
+            string lines = strip.GetComponentInChildren<TMP_Text>().text;
+            Assert.IsFalse(string.IsNullOrEmpty(lines), "the result strip is blank");
+            StringAssert.Contains(lines, panel.HistoryText);
+
+            foreach (var shape in new[] { new Vector2(640f, 360f), new Vector2(360f, 640f) })
+            {
+                Fit(shape.x, shape.y);
+                _root.CloseUp.Overlay.ShowCaption("Alice", "This line stays up after the close-up.",
+                    _root.Inspector.Visible ? AgentInspector.Width : 0f, panel.RightReserve);
+                _root.CloseUp.Overlay.ShowPrompt(true);
+                Canvas.ForceUpdateCanvases();
+                panel.ApplyLayout();
+                string where = shape.x + "x" + shape.y;
+                Assert.IsTrue(strip.gameObject.activeInHierarchy, where + ": the strip vanished");
+                Assert.IsFalse(Hits(strip, panel.ButtonRect), where + ": the result covers the Producer button");
+                Assert.IsFalse(Hits(strip, _root.CloseUp.Overlay.Caption), where + ": the result covers the caption");
+                Assert.IsFalse(Hits(strip, _root.CloseUp.Overlay.Prompt), where + ": the result covers Confession in the booth");
+                Assert.GreaterOrEqual(World(strip).yMin, World(panel.ButtonRect).yMax - 2f, where + ": the result is not above the button");
+            }
+
+            Fit(360f, 640f);
+            string line = LongestSecretLine();
+            _root.CloseUp.Overlay.ShowCaption("Alice", line, _root.Inspector.Visible ? AgentInspector.Width : 0f, panel.RightReserve);
+            Canvas.ForceUpdateCanvases();
+            panel.ApplyLayout();
+            Assert.IsTrue(_root.Inspector.Visible, "the shut panel hid the info panel out from under the wide caption");
+            Assert.GreaterOrEqual(_root.CloseUp.Overlay.Caption.sizeDelta.x, 250f, "the wide caption shrank while the panel was shut");
+            Assert.IsFalse(Hits(strip, _root.CloseUp.Overlay.Caption), "the result covers the wide caption");
+            Assert.IsFalse(Hits(strip, _root.CloseUp.Overlay.Prompt), "the result covers the booth button under the wide caption");
+
+            panel.SetOpen(true);
+            yield return null;
+            StringAssert.Contains(lines, panel.HistoryText);
+            Assert.IsFalse(strip.gameObject.activeInHierarchy, "the strip stayed up over the open panel");
+
+            var field = typeof(SpeechBubbleLayer).GetField("Panels", BindingFlags.NonPublic | BindingFlags.Static);
+            var panels = (string[])field.GetValue(null);
+            CollectionAssert.Contains(panels, "Producer/Result");
+            CollectionAssert.Contains(panels, "Producer/ProducerWindow");
+            CollectionAssert.Contains(panels, "Producer/ProducerButton");
         }
 
         [UnityTest, Timeout(120000)]

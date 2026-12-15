@@ -1209,6 +1209,129 @@ namespace Aphae.Tests
             Assert.Greater(agreed, 15, "too few agreed moves to show a chat does not lose them");
         }
 
+        /// <summary>
+        /// Studio couches are used for half a minute, and a chat is shorter than that,
+        /// so one chat cannot show someone finishing the sit before the other arrives.
+        /// Two chats can. The agreed move is sent again, not rolled again.
+        /// </summary>
+        [Test]
+        public void OneWhoSatAndLeftBeforeTheOtherArrivesIsSentBackWithoutANewRoll()
+        {
+            float sit = StudioSitLength();
+            Assert.Less(sit, 90f, "this is the old 90 second sit, which outlasts one chat");
+            Simulation sim = null;
+            AgentSim alice = null, bob = null, clara = null;
+            OfficeObject aliceSeat = null, bobSeat = null;
+            for (int seed = 1; seed <= 40 && alice == null; seed++)
+            {
+                var office = new Office();
+                office.PlaceExisting(OfficeObject.CreateStation("nearA", "couch", "Near A", new Vector2(96f, 64f), new Vector2(96f, 88f), sit));
+                office.PlaceExisting(OfficeObject.CreateStation("nearB", "couch", "Near B", new Vector2(160f, 64f), new Vector2(160f, 88f), sit));
+                office.AddSeatNeighbour("nearA", "nearB");
+                sim = new Simulation(seed, office, spawnCast: false) { EarlySocialHook = false };
+                sim.Brain = _ => Decision.Idle;
+                sim.AddAgent(PersonalityProfile.Load("alice"), new Vector2(48f, 140f));
+                sim.AddAgent(PersonalityProfile.Load("bob"), new Vector2(260f, 140f));
+                sim.AddAgent(PersonalityProfile.Load("clara"), new Vector2(270f, 48f));
+                foreach (var agent in sim.Agents)
+                {
+                    agent.Needs.Set(NeedType.Hunger, 100f);
+                    agent.Needs.Set(NeedType.Energy, 100f);
+                }
+                SetTrust(sim, 100f);
+                var note = sim.Producer.Issue(ProducerMove.SeatRivals, Who(sim, "alice"), Who(sim, "bob"));
+                if (note.Text != "On their way to the seats.")
+                    continue;
+                alice = Who(sim, "alice");
+                bob = Who(sim, "bob");
+                clara = Who(sim, "clara");
+                aliceSeat = alice.TargetObject;
+                bobSeat = bob.TargetObject;
+            }
+            Assert.IsNotNull(alice, "a sure seat move never set off");
+            Assert.AreNotSame(aliceSeat, bobSeat);
+            alice.Position = aliceSeat.UsePoint;
+            Assert.IsTrue(sim.Conversations.TryStart(clara, bob), "the first chat never started");
+
+            bool sat = false, second = false, left = false;
+            for (float t = 0f; t < sit + 80f && !left; t += 0.25f)
+            {
+                sim.Tick(0.25f);
+                if (alice.UsingObject == aliceSeat)
+                    sat = true;
+                if (!second && sat && !sim.Conversations.IsBusy(bob))
+                {
+                    Assert.AreSame(aliceSeat, alice.UsingObject, "one chat already outlasted the studio sit");
+                    Assert.IsTrue(sim.Conversations.TryStart(clara, bob), "the second chat never started");
+                    second = true;
+                }
+                if (second && sat && alice.UsingObject == null)
+                    left = true;
+            }
+            Assert.IsTrue(sat, "they never sat");
+            Assert.IsTrue(second, "the second chat never happened");
+            Assert.IsTrue(left, "they were still sitting when the wait ended");
+            Assert.IsTrue(aliceSeat.IsAvailable, "the seat they left stayed reserved");
+            Assert.IsTrue(bobSeat.IsAvailable, "the seat the other never reached stayed reserved");
+            Assert.AreEqual(1, sim.Producer.WaitingCount, "the agreed move was dropped instead of put back to waiting");
+            Assert.AreEqual(AgentState.Talking, bob.State, "putting the move back pulled him out of the second chat");
+            Assert.AreNotEqual(AgentState.Walking, alice.State, "she was sent back to the seat she had already left");
+
+            bob.Needs.Set(NeedType.Hunger, 10f);
+            alice.Needs.Set(NeedType.Hunger, 10f);
+            for (float t = 0f; t < 40f && sim.Conversations.IsBusy(bob); t += 0.25f)
+                sim.Tick(0.25f);
+            Assert.IsFalse(sim.Conversations.IsBusy(bob), "the second chat did not end");
+            Assert.AreNotEqual(AgentState.Walking, bob.State, "a later chat sent him back to the sofa");
+            Assert.IsNull(bob.TargetObject, "a later chat still had him heading for the seat");
+            Assert.AreNotEqual(AgentState.Walking, alice.State, "a later chat sent her back to the sofa");
+            Assert.IsTrue(bobSeat.IsAvailable, "the second chat reserved the seat again");
+
+            alice.Memories.Add(new Memory(MemoryKind.ProducerRefused, "", -80f, sim.Clock.GameMinutes));
+            bob.Memories.Add(new Memory(MemoryKind.ProducerRefused, "", -80f, sim.Clock.GameMinutes));
+            float trust = sim.Producer.TrustOf(alice);
+            alice.Needs.Set(NeedType.Hunger, 100f);
+            alice.Needs.Set(NeedType.Energy, 100f);
+            bob.Needs.Set(NeedType.Hunger, 100f);
+            bob.Needs.Set(NeedType.Energy, 100f);
+            ProducerNote done = null;
+            for (float t = 0f; t < sit + 20f; t += 0.25f)
+            {
+                sim.Tick(0.25f);
+                var last = sim.Producer.Notes[sim.Producer.Notes.Count - 1];
+                if (last.Outcome == ProducerOutcome.Refused || last.Outcome == ProducerOutcome.Backfired)
+                {
+                    done = last;
+                    break;
+                }
+                if (last.Outcome == ProducerOutcome.Worked && last.Text.Contains("Sat together"))
+                {
+                    done = last;
+                    break;
+                }
+            }
+            Assert.IsNotNull(done, "the agreed move was never tried again");
+            Assert.AreEqual(ProducerOutcome.Worked, done.Outcome, done.Text);
+            StringAssert.Contains("Sat together", done.Text);
+            Assert.AreEqual(trust, sim.Producer.TrustOf(alice), 0.01f, "the put-back was rolled again and backfired");
+            Assert.AreEqual(1, sim.Producer.MovesLeft, "the put-back spent another move");
+        }
+
+        /// <summary>What a Studio couch keeps someone for. The set leaves it at the couch's own length unless a station says otherwise.</summary>
+        static float StudioSitLength()
+        {
+            float couch = OfficeObject.Create("couch", Vector2.zero).InteractionDuration;
+            var set = PlayableSetDefinition.Load("studio");
+            if (set == null || set.stations == null)
+                return couch;
+            foreach (var station in set.stations)
+            {
+                if (station.kind == "couch" && station.durationMinutes > 0f)
+                    return station.durationMinutes;
+            }
+            return couch;
+        }
+
         [Test]
         public void APairInsideAnActiveBoothIsNotGivenAndTheWaitDoesNotSpendTheCharge()
         {

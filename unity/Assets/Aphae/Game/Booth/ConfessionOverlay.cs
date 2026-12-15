@@ -93,7 +93,7 @@ namespace Aphae.Game
         }
 
         /// <summary>Show a line, clear of a panel that takes this much of the left side. An empty line hides the caption.</summary>
-        public void ShowCaption(string speaker, string line, float leftInUse)
+        public void ShowCaption(string speaker, string line, float leftInUse, float rightInUse = 0f)
         {
             bool show = !string.IsNullOrEmpty(line);
             if (_caption.gameObject.activeSelf != show)
@@ -101,9 +101,11 @@ namespace Aphae.Game
             _prompt.anchoredPosition = new Vector2(0f, BottomMargin);
             if (!show)
                 return;
-            float left = leftInUse + SideMargin, room = _rect.rect.width - left - SideMargin;
-            float width = Mathf.Min(CaptionWidth, room);
-            _caption.anchoredPosition = new Vector2(left + room * 0.5f, BottomMargin);
+            float left = leftInUse + SideMargin;
+            float right = rightInUse + SideMargin;
+            float room = _rect.rect.width - left - right;
+            float width = Mathf.Min(CaptionWidth, Mathf.Max(40f, room));
+            _caption.anchoredPosition = new Vector2(left + Mathf.Max(0f, room) * 0.5f, BottomMargin);
             _name.text = speaker;
             if (_line.text != line || !Mathf.Approximately(width, _shownWidth))
             {

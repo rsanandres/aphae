@@ -1,11 +1,11 @@
 {
   "movesPerDay": 2,
-  "needFirst": 40,
-  "recoverPerMinute": 0.02,
+  "needFirst": 70,
+  "recoverPerMinute": 0.00417,
   "evenTrust": 55,
   "refuseAtEven": 0.25,
   "backfireAtEven": 0.25,
-  "refusePerTrustPoint": 0.0045,
+  "refusePerTrustPoint": 0.005,
   "backfirePerTrustPoint": 0.0035,
   "memoryRefusePerPoint": 0.08,
   "memoryBackfirePerPoint": 0.05,
@@ -26,7 +26,11 @@
   "noNeighbouringSeats": "No two seats sit next to each other here.",
   "noMovesLeft": "No moves left today.",
   "waiting": "Not now. Hunger, tiredness, or a confession comes first.",
-  "returned": "The day ended first. The move is given back.",
+  "waitingSeats": "The neighbouring seats are taken.",
+  "goingToSit": "On their way to the seats.",
+  "expired": "The day ended. The move expired.",
+  "cancelled": "The move is cancelled. You have it back today.",
+  "severalThings": "More than one thing is behind it.",
   "pickOne": "Pick someone.",
   "pickTwo": "Pick two people.",
   "pickDifferent": "Pick two different people.",
@@ -40,7 +44,7 @@
   ],
   "bands": [
     {"id": "probably", "at": 0.5, "words": "will probably refuse"},
-    {"id": "may", "at": 0.32, "words": "may refuse"},
+    {"id": "may", "at": 0.32, "words": "is likely to refuse"},
     {"id": "might", "at": 0.15, "words": "might refuse"},
     {"id": "unlikely", "at": 0, "words": "is unlikely to refuse"}
   ],
@@ -51,20 +55,20 @@
     {"id": "unlikely", "text": "{Pronoun} is willing."}
   ],
   "memoryReasons": [
-    {"id": "ProducerRumour", "text": "{Pronoun} still remembers the rumour."},
-    {"id": "ProducerPassed", "text": "{Pronoun} still remembers the rumour."},
-    {"id": "ProducerRefused", "text": "{Pronoun} still remembers turning you down."},
-    {"id": "ProducerMadeUp", "text": "{Pronoun} still remembers seeing through you."},
-    {"id": "ProducerLeftOut", "text": "{Pronoun} still remembers the star."},
-    {"id": "ProducerTension", "text": "{Pronoun} still remembers being sat there."},
-    {"id": "ProducerBonded", "text": "{Pronoun} still remembers siding against you."},
-    {"id": "ProducerStar", "text": "{Pronoun} still remembers the star."}
+    {"id": "ProducerRumour", "text": "{Pronoun} still remembers the rumour.", "own": "I still remember the rumour."},
+    {"id": "ProducerPassed", "text": "{Pronoun} still remembers the rumour.", "own": "I still remember the rumour."},
+    {"id": "ProducerRefused", "text": "{Pronoun} still remembers turning you down.", "own": "I still remember turning you down."},
+    {"id": "ProducerMadeUp", "text": "{Pronoun} still remembers seeing through you.", "own": "I still remember seeing through you."},
+    {"id": "ProducerLeftOut", "text": "{Pronoun} still remembers the star.", "own": "I still remember the star."},
+    {"id": "ProducerTension", "text": "{Pronoun} still remembers being sat there.", "own": "I still remember being sat there."},
+    {"id": "ProducerBonded", "text": "{Pronoun} still remembers siding against you.", "own": "I still remember siding against you."},
+    {"id": "ProducerStar", "text": "{Pronoun} still remembers the star.", "own": "I still remember the star."}
   ],
   "voices": [
     {
       "id": "alice",
       "seatWorks": "We'll sit. Keep it short and keep it civil.",
-      "seatRefuses": "Not that pairing. I won't put them side by side.",
+      "seatRefuses": "No. I won't sit next to them.",
       "seatBackfire": "We're fine. Don't arrange us again.",
       "rumourWorks": "I'll keep that in mind, and I won't smile about it.",
       "rumourRefuses": "That doesn't sound like them. I'm not repeating it.",
@@ -91,7 +95,7 @@
     },
     {
       "id": "clara",
-      "seatWorks": "Side by side? The air between them has a color now.",
+      "seatWorks": "I'll sit. The air between us already has a color.",
       "seatRefuses": "I can't. That pairing feels like a clash, not a scene.",
       "seatBackfire": "Wait. I like them. What were we even mad about?",
       "rumourWorks": "Oh no. I believe you, and I wish I didn't.",

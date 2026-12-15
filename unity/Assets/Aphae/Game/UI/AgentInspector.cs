@@ -26,6 +26,18 @@ namespace Aphae.Game
 
         public AgentSim Agent => _agent;
         public bool Visible => _panel.gameObject.activeSelf;
+        public RectTransform Panel => _panel;
+        bool _heldAside;
+
+        /// <summary>Hide while a narrow screen is showing the producer panel. The selection stays.</summary>
+        public void HoldAside(bool hold)
+        {
+            _heldAside = hold;
+            if (hold)
+                _panel.gameObject.SetActive(false);
+            else if (_agent != null)
+                _panel.gameObject.SetActive(true);
+        }
         public string StateText => _state.text;
         public ReasonList Reasons => _reasons;
         public float ShownValue(NeedType need) => _shown[(int)need];
@@ -91,7 +103,7 @@ namespace Aphae.Game
         public void Show(AgentSim agent)
         {
             _agent = agent;
-            _panel.gameObject.SetActive(agent != null);
+            _panel.gameObject.SetActive(agent != null && !_heldAside);
             if (agent == null)
                 return;
             _name.text = agent.Name;

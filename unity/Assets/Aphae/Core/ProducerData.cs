@@ -41,16 +41,17 @@ namespace Aphae.Core
         {
             public string id;
             public string text;
+            public string own;
         }
 #pragma warning restore 0649
 
         public int movesPerDay = 2;
-        public float needFirst = 40f;
-        public float recoverPerMinute = 0.02f;
+        public float needFirst = 70f;
+        public float recoverPerMinute = 0.00417f;
         public float evenTrust = 55f;
         public float refuseAtEven = 0.25f;
         public float backfireAtEven = 0.25f;
-        public float refusePerTrustPoint = 0.0045f;
+        public float refusePerTrustPoint = 0.005f;
         public float backfirePerTrustPoint = 0.0035f;
         public float memoryRefusePerPoint = 0.08f;
         public float memoryBackfirePerPoint = 0.05f;
@@ -71,7 +72,11 @@ namespace Aphae.Core
         public string noNeighbouringSeats;
         public string noMovesLeft;
         public string waiting;
-        public string returned;
+        public string waitingSeats;
+        public string goingToSit;
+        public string expired;
+        public string cancelled;
+        public string severalThings;
         public string pickOne;
         public string pickTwo;
         public string pickDifferent;
@@ -132,6 +137,12 @@ namespace Aphae.Core
         public string TrustReason(string bandId) => Text(trustReasons, bandId, "{Pronoun} is thinking about it.");
 
         public string MemoryReason(MemoryKind kind) => Text(memoryReasons, kind.ToString(), "{Pronoun} remembers something.");
+
+        public string OwnReason(MemoryKind kind)
+        {
+            var line = Array.Find(memoryReasons, item => item.id == kind.ToString());
+            return line != null && !string.IsNullOrEmpty(line.own) ? line.own : "I remember it.";
+        }
 
         static string Text(KeyedLine[] lines, string id, string fallback)
         {

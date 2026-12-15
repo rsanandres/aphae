@@ -3,6 +3,7 @@ using System.Text;
 using Aphae.Core;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Aphae.Game
@@ -15,8 +16,10 @@ namespace Aphae.Game
     {
         // --- Look. Sizes are in the 640x360 HUD space. ---
 
-        const float ButtonX = 6f, ButtonY = 6f, ButtonW = 78f, ButtonH = 18f;
-        const float PanelX = 6f, PanelY = 28f, PanelW = 228f, PanelH = 286f;
+        const float Margin = 6f, ButtonW = 78f, ButtonH = 18f, Gap = 4f;
+        const float PanelW = 228f, PanelH = 286f, TopReserve = 28f;
+        // Inspector on the left plus this panel on the right, with a gap between them.
+        const float BothFitWidth = AgentInspector.Width + PanelW + Margin * 3f;
         static readonly Color ButtonFace = Palette.UiPanel;
         static readonly Color MoveOff = Palette.DarkGray;
         static readonly Color MoveOn = Palette.Cream;
@@ -57,6 +60,9 @@ namespace Aphae.Game
         public string MovesText => _moves != null ? _moves.text : "";
         public RectTransform ButtonRect { get; private set; }
         public RectTransform WindowRect => _window;
+
+        /// <summary>How much of the right edge the button, or the open panel, keeps clear for other UI.</summary>
+        public float RightReserve => (Open ? PanelW : ButtonW) + Margin * 2f;
 
         public static ProducerPanel Create(Transform parent, Simulation sim)
         {
@@ -119,7 +125,19 @@ namespace Aphae.Game
             Refresh();
         }
 
-        void LateUpdate() => Refresh();
+        public void CancelMove()
+        {
+            if (_sim == null || _sim.Producer == null)
+                return;
+            _sim.Producer.Cancel();
+            Refresh();
+        }
+
+        void LateUpdate()
+        {
+            ApplyLayout();
+            Refresh();
+        }
 
         // --- Building. Every colour, size and anchor for this screen is below. ---
 
@@ -130,19 +148,14 @@ namespace Aphae.Game
             UiKit.Stretch(root);
 
             ButtonRect = Face("ProducerButton", root, ButtonFace, true);
-            UiKit.Anchor(ButtonRect, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f));
-            ButtonRect.anchoredPosition = new Vector2(ButtonX, ButtonY);
             ButtonRect.sizeDelta = new Vector2(ButtonW, ButtonH);
             var buttonLabel = UiKit.MakeText("Label", ButtonRect, "Producer", 10f, Palette.UiText, TextAlignmentOptions.Center);
             UiKit.Stretch(buttonLabel.rectTransform, 4f, 0f, 4f, 0f);
-            var button = ButtonRect.gameObject.AddComponent<Button>();
-            button.targetGraphic = ButtonRect.GetComponent<Image>();
-            button.onClick.AddListener(() => SetOpen(!Open));
+            Wire(ButtonRect, () => SetOpen(!Open));
 
             _window = Face("ProducerWindow", root, Palette.UiPanel, true);
-            UiKit.Anchor(_window, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f));
-            _window.anchoredPosition = new Vector2(PanelX, PanelY);
             _window.sizeDelta = new Vector2(PanelW, PanelH);
+            _window.gameObject.AddComponent<RectMask2D>();
             _window.gameObject.SetActive(false);
 
             var title = UiKit.MakeText("Title", _window, "Producer", 11f, Palette.UiText, TextAlignmentOptions.MidlineLeft);
@@ -167,9 +180,12 @@ namespace Aphae.Game
             Place(ask, 8f, -168f, 64f, 18f);
             var askLabel = UiKit.MakeText("Label", ask, "Ask", 9f, Ink, TextAlignmentOptions.Center);
             UiKit.Stretch(askLabel.rectTransform, 2f, 0f, 2f, 0f);
-            var askButton = ask.gameObject.AddComponent<Button>();
-            askButton.targetGraphic = ask.GetComponent<Image>();
-            askButton.onClick.AddListener(Ask);
+            Wire(ask, Ask);
+            var cancel = Face("Cancel", _window, Palette.UiPanel, true);
+            Place(cancel, 78f, -168f, 64f, 18f);
+            var cancelLabel = UiKit.MakeText("Label", cancel, "Cancel", 9f, Palette.UiText, TextAlignmentOptions.Center);
+            UiKit.Stretch(cancelLabel.rectTransform, 2f, 0f, 2f, 0f);
+            Wire(cancel, CancelMove);
 
             var last = UiKit.MakeText("LastHeading", _window, "Last", 8f, Palette.UiTextDim, TextAlignmentOptions.MidlineLeft);
             Place(last.rectTransform, 8f, -190f, 80f, 12f);
@@ -179,6 +195,7 @@ namespace Aphae.Game
             Place(_history.rectTransform, 8f, -204f, PanelW - 16f, 74f);
 
             RebuildPeople();
+            ApplyLayout();
             Refresh();
         }
 
@@ -189,11 +206,9 @@ namespace Aphae.Game
             icon(face);
             var label = UiKit.MakeText("Label", face, word, 8f, Palette.UiText, TextAlignmentOptions.Bottom);
             UiKit.Stretch(label.rectTransform, 2f, 2f, 2f, 2f);
-            var button = face.gameObject.AddComponent<Button>();
-            button.targetGraphic = face.GetComponent<Image>();
             var chip = new MoveChip { Move = move, Face = face.GetComponent<Image>(), Label = label };
             _movesChips.Add(chip);
-            button.onClick.AddListener(() => Choose(move));
+            Wire(face, () => Choose(move));
         }
 
         // A place card: a slip of paper with two seats on it.
@@ -216,11 +231,11 @@ namespace Aphae.Game
         // A note: a folded slip. The dark square is the turned corner.
         static void Note(RectTransform parent)
         {
-            var slip = UiKit.MakePanel("Note", parent, Paper);
+            var slip = UiKit.MakePanel("Note", parent, Seat);
             UiKit.Anchor(slip, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
             slip.anchoredPosition = new Vector2(0f, -3f);
             slip.sizeDelta = new Vector2(16f, 14f);
-            var corner = UiKit.MakePanel("Corner", slip, Palette.MidGray);
+            var corner = UiKit.MakePanel("Corner", slip, Star);
             UiKit.Anchor(corner, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f));
             corner.anchoredPosition = Vector2.zero;
             corner.sizeDelta = new Vector2(5f, 5f);
@@ -251,12 +266,10 @@ namespace Aphae.Game
                 Place(face, 8f + col * 54f, -row * 18f, 50f, 16f);
                 var label = UiKit.MakeText("Label", face, agent.Name, 7f, Palette.UiText, TextAlignmentOptions.Center);
                 UiKit.Stretch(label.rectTransform, 1f, 0f, 1f, 0f);
-                var button = face.gameObject.AddComponent<Button>();
-                button.targetGraphic = face.GetComponent<Image>();
                 var chip = new PersonChip { Agent = agent, Face = face.GetComponent<Image>(), Label = label };
                 _people.Add(chip);
                 var picked = agent;
-                button.onClick.AddListener(() => Pick(picked));
+                Wire(face, () => Pick(picked));
             }
         }
 
@@ -297,6 +310,53 @@ namespace Aphae.Game
                 if (other == agent)
                     return true;
             return false;
+        }
+
+        /// <summary>
+        /// Button at the bottom right, panel opening upward from it.
+        /// On a screen too narrow for this panel and the info panel together, the info panel waits until this one closes.
+        /// </summary>
+        public void ApplyLayout()
+        {
+            var root = (RectTransform)transform;
+            float width = root.rect.width;
+            float height = root.rect.height;
+            if (width < 1f || height < 1f || ButtonRect == null || _window == null)
+                return;
+
+            var bottomRight = new Vector2(1f, 0f);
+            UiKit.Anchor(ButtonRect, bottomRight, bottomRight, bottomRight);
+            ButtonRect.anchoredPosition = new Vector2(-Margin, Margin);
+            ButtonRect.sizeDelta = new Vector2(ButtonW, ButtonH);
+
+            float panelBottom = Margin + ButtonH + Gap;
+            float room = height - TopReserve - panelBottom;
+            float panelH = Mathf.Min(PanelH, Mathf.Max(120f, room));
+            UiKit.Anchor(_window, bottomRight, bottomRight, bottomRight);
+            _window.anchoredPosition = new Vector2(-Margin, panelBottom);
+            _window.sizeDelta = new Vector2(PanelW, panelH);
+
+            var inspector = transform.parent != null ? transform.parent.GetComponentInChildren<AgentInspector>(true) : null;
+            if (inspector != null)
+                inspector.HoldAside(Open && width < BothFitWidth);
+        }
+
+        // A click must not leave the button selected, or the next Enter presses it again.
+        // No navigation, or W and D would move the selection while they pan the camera.
+        static void Wire(RectTransform face, UnityEngine.Events.UnityAction action)
+        {
+            var button = face.gameObject.GetComponent<Button>();
+            if (button == null)
+                button = face.gameObject.AddComponent<Button>();
+            button.targetGraphic = face.GetComponent<Image>();
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() =>
+            {
+                if (EventSystem.current != null)
+                    EventSystem.current.SetSelectedGameObject(null);
+                action();
+            });
         }
 
         static RectTransform Face(string name, Transform parent, Color color, bool raycast)

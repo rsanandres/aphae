@@ -20,6 +20,7 @@ namespace Aphae.Core
         Limited,
         Unavailable,
         Returned,
+        Expired,
     }
 
     /// <summary>What the player is told about one attempt, and the memory that decided it, if a single one did.</summary>
@@ -63,6 +64,12 @@ namespace Aphae.Core
             public string A;
             public string B;
             public int Day;
+            /// <summary>The roll already said yes. Memories and the sat-together line wait until both are in the seats.</summary>
+            public bool ToSit;
+            public string SeatA;
+            public string SeatB;
+            public string FocusId;
+            public Memory Decisive;
         }
 
         struct Picture
@@ -101,6 +108,7 @@ namespace Aphae.Core
 
         public int MovesPerDay => _data.movesPerDay;
         public int MovesLeft => Mathf.Max(0, _data.movesPerDay - _used);
+        public int WaitingCount => _queued.Count;
         public IReadOnlyList<ProducerNote> Notes => _notes;
         public string NoMovesLeft => _data.noMovesLeft;
         public string NoNeighbouringSeats => _data.noNeighbouringSeats;
@@ -159,7 +167,34 @@ namespace Aphae.Core
                 return _data.pickDifferent;
             var picture = PictureOf(move, a, b, null);
             var memory = MemoryThatChangesBand(move, a, b, picture);
-            return picture.Who.Name + " " + picture.BandWords + ". " + Clause(picture.Who, memory, picture.BandId);
+            return picture.Who.Name + " " + picture.BandWords + ". " + Because(move, a, b, picture, memory);
+        }
+
+        /// <summary>
+        /// Take back the latest move that is still waiting, including one on the way to its seats.
+        /// The charge returns today. A move the day ended on is not waiting, and is not returned.
+        /// </summary>
+        public bool Cancel()
+        {
+            if (_queued.Count == 0)
+                return false;
+            _queued.RemoveAt(_queued.Count - 1);
+            RefundOne();
+            Note(ProducerOutcome.Returned, _data.cancelled, null, null);
+            return true;
+        }
+
+        // Trust is the reason only when trust alone, with every producer memory left out, still lands on this person and band.
+        // One memory is named only when leaving that one out changes the person or the band.
+        // Two that matter only together are "more than one thing", the same shape as SocialMemory's several sore points.
+        string Because(ProducerMove move, AgentSim a, AgentSim b, Picture picture, Memory memory)
+        {
+            if (memory != null)
+                return Clause(picture.Who, memory, picture.BandId);
+            var trustOnly = PictureOf(move, a, b, item => Sours(item.Kind) || BlowsUp(item.Kind));
+            if (trustOnly.Who == picture.Who && trustOnly.BandId == picture.BandId)
+                return Clause(picture.Who, null, picture.BandId);
+            return string.IsNullOrEmpty(_data.severalThings) ? "More than one thing is behind it." : _data.severalThings;
         }
 
         public ProducerNote Issue(ProducerMove move, AgentSim a, AgentSim b)
@@ -171,13 +206,22 @@ namespace Aphae.Core
             if (move == ProducerMove.SeatRivals && !SeatRivalsAvailable)
                 return Note(ProducerOutcome.Unavailable, _data.noNeighbouringSeats, null, null);
             if (_used >= _data.movesPerDay)
+            {
+                if (_notes.Count > 0 && _notes[_notes.Count - 1].Outcome == ProducerOutcome.Limited)
+                    return _notes[_notes.Count - 1];
                 return Note(ProducerOutcome.Limited, _data.noMovesLeft, null, null);
+            }
 
             _used++;
-            if (HeldBack(move, a, b))
+            if (Held(a) || (b != null && NeedsTwo(move) && Held(b)))
             {
                 _queued.Add(new Queued { Move = move, A = a.Id, B = b != null ? b.Id : null, Day = _sim.Clock.Day });
                 return Note(ProducerOutcome.Waiting, _data.waiting, null, a);
+            }
+            if (move == ProducerMove.SeatRivals && !TryFreePair(out _, out _))
+            {
+                _queued.Add(new Queued { Move = move, A = a.Id, B = b.Id, Day = _sim.Clock.Day });
+                return Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a);
             }
             return Resolve(move, a, b);
         }
@@ -196,10 +240,22 @@ namespace Aphae.Core
                 {
                     _queued.RemoveAt(i);
                     RefundOne();
-                    Note(ProducerOutcome.Returned, _data.returned, null, null);
+                    Note(ProducerOutcome.Returned, _data.cancelled, null, null);
                     continue;
                 }
-                if (HeldBack(queued.Move, a, b))
+                if (queued.ToSit)
+                {
+                    if (BothSeated(a, b, queued))
+                    {
+                        _queued.RemoveAt(i);
+                        CompleteSeat(a, b, queued);
+                    }
+                    else
+                        i++;
+                    continue;
+                }
+                if (Held(a) || (b != null && NeedsTwo(queued.Move) && Held(b)) ||
+                    (queued.Move == ProducerMove.SeatRivals && !TryFreePair(out _, out _)))
                 {
                     i++;
                     continue;
@@ -355,12 +411,26 @@ namespace Aphae.Core
             if (outcome == ProducerOutcome.Worked)
             {
                 OfficeObject left, right;
-                TryFreePair(out left, out right);
+                if (!TryFreePair(out left, out right))
+                {
+                    _queued.Add(new Queued { Move = ProducerMove.SeatRivals, A = a.Id, B = b.Id, Day = _sim.Clock.Day });
+                    return Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a);
+                }
                 SendToSeat(a, left, "seatWorks", a == focus ? decisive : null);
                 SendToSeat(b, right, "seatWorks", b == focus ? decisive : null);
-                Remember(a, b.Id, MemoryKind.ProducerTension, _data.tension);
-                Remember(b, a.Id, MemoryKind.ProducerTension, _data.tension);
-                return Note(outcome, Quote("Sat together, and it got cold.", focus, "seatWorks", decisive), decisive, focus);
+                _queued.Add(new Queued
+                {
+                    Move = ProducerMove.SeatRivals,
+                    A = a.Id,
+                    B = b.Id,
+                    Day = _sim.Clock.Day,
+                    ToSit = true,
+                    SeatA = left.Id,
+                    SeatB = right.Id,
+                    FocusId = focus != null ? focus.Id : a.Id,
+                    Decisive = decisive,
+                });
+                return Note(ProducerOutcome.Waiting, _data.goingToSit, null, focus);
             }
             if (outcome == ProducerOutcome.Refused)
             {
@@ -385,7 +455,8 @@ namespace Aphae.Core
                 // Drawn either way, so a cast with nobody else does not move the later rolls.
                 bool pass = _rng.NextDouble() < _data.passOnChance;
                 var third = pass ? SomeoneElse(listener, subject) : null;
-                Say(listener, Spoken(listener, "rumourWorks", listener == focus ? decisive : null), listener == focus ? decisive : null);
+                string lineKey = third != null ? "rumourPass" : "rumourWorks";
+                Say(listener, Spoken(listener, lineKey, listener == focus ? decisive : null), listener == focus ? decisive : null);
                 if (third != null)
                 {
                     Remember(third, subject.Id, MemoryKind.ProducerPassed, _data.passed);
@@ -461,13 +532,10 @@ namespace Aphae.Core
         }
 
         string Spoken(AgentSim agent, string key, Memory decisive) =>
-            decisive != null ? Clause(agent, decisive, null) : _data.Line(agent.Id, key);
+            decisive != null ? _data.OwnReason(decisive.Kind) : _data.Line(agent.Id, key);
 
-        string Quote(string what, AgentSim who, string key, Memory decisive)
-        {
-            string line = decisive != null ? Clause(who, decisive, null) : _data.Line(who.Id, key);
-            return what + " " + who.Name + ": " + line;
-        }
+        string Quote(string what, AgentSim who, string key, Memory decisive) =>
+            what + " " + who.Name + ": " + Spoken(who, key, decisive);
 
         string Clause(AgentSim who, Memory memory, string bandId)
         {
@@ -479,11 +547,22 @@ namespace Aphae.Core
 
         // --- Waiting ---
 
-        bool HeldBack(ProducerMove move, AgentSim a, AgentSim b)
+        bool BothSeated(AgentSim a, AgentSim b, Queued queued)
         {
-            if (Held(a) || (b != null && NeedsTwo(move) && Held(b)))
-                return true;
-            return move == ProducerMove.SeatRivals && !TryFreePair(out _, out _);
+            var usedA = a != null ? a.UsingObject : null;
+            var usedB = b != null ? b.UsingObject : null;
+            if (usedA == null || usedB == null || usedA == usedB)
+                return false;
+            return (usedA.Id == queued.SeatA && usedB.Id == queued.SeatB) ||
+                   (usedA.Id == queued.SeatB && usedB.Id == queued.SeatA);
+        }
+
+        void CompleteSeat(AgentSim a, AgentSim b, Queued queued)
+        {
+            var focus = Find(queued.FocusId) ?? a;
+            Remember(a, b.Id, MemoryKind.ProducerTension, _data.tension);
+            Remember(b, a.Id, MemoryKind.ProducerTension, _data.tension);
+            Note(ProducerOutcome.Worked, Quote("Sat together, and it got cold.", focus, "seatWorks", queued.Decisive), queued.Decisive, focus);
         }
 
         bool Held(AgentSim agent)
@@ -494,8 +573,30 @@ namespace Aphae.Core
                 return true;
             if (agent.Needs.Get(NeedType.Energy) <= _data.needFirst)
                 return true;
+            if (EatingOrResting(agent))
+                return true;
             return Confessing(agent);
         }
+
+        // Already at the coffee machine or the couch, or walking there because that need is pressing.
+        // The brain itself heads off to eat or rest at needFirst and below.
+        bool EatingOrResting(AgentSim agent)
+        {
+            var used = agent.UsingObject;
+            if (FeedsOrRests(used))
+                return true;
+            if (agent.State != AgentState.Walking)
+                return false;
+            var target = agent.TargetObject;
+            if (!FeedsOrRests(target))
+                return false;
+            if (target.EffectOn(NeedType.Hunger) > 0f && agent.Needs.Get(NeedType.Hunger) <= _data.needFirst)
+                return true;
+            return target.EffectOn(NeedType.Energy) > 0f && agent.Needs.Get(NeedType.Energy) <= _data.needFirst;
+        }
+
+        static bool FeedsOrRests(OfficeObject obj) =>
+            obj != null && (obj.EffectOn(NeedType.Hunger) > 0f || obj.EffectOn(NeedType.Energy) > 0f);
 
         bool Confessing(AgentSim agent)
         {
@@ -517,8 +618,7 @@ namespace Aphae.Core
                 if (_queued[i].Day >= day)
                     continue;
                 _queued.RemoveAt(i);
-                RefundOne();
-                Note(ProducerOutcome.Returned, _data.returned, null, null);
+                Note(ProducerOutcome.Expired, _data.expired, null, null);
             }
             _used = 0;
         }
@@ -612,12 +712,15 @@ namespace Aphae.Core
 
         AgentSim SomeoneElse(AgentSim listener, AgentSim subject)
         {
+            var others = new List<AgentSim>();
             foreach (var agent in _sim.Agents)
             {
                 if (agent != listener && agent != subject)
-                    return agent;
+                    others.Add(agent);
             }
-            return null;
+            if (others.Count == 0)
+                return null;
+            return others[_rng.Next(others.Count)];
         }
 
         ProducerNote Note(ProducerOutcome outcome, string text, Memory memory, AgentSim who)

@@ -9,8 +9,10 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace Aphae.Tests
@@ -57,7 +59,10 @@ namespace Aphae.Tests
             Assert.IsFalse(panel.Open);
             var alice = Agent("alice");
             var bob = Agent("bob");
+            _root.Inspector.Show(alice);
             panel.SetOpen(true);
+            Fit(640f, 360f);
+            yield return null;
             panel.Choose(ProducerMove.PlantRumour);
             panel.Pick(alice);
             panel.Pick(bob);
@@ -199,6 +204,96 @@ namespace Aphae.Tests
             picture.Apply();
             RenderTexture.active = active;
             return picture;
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheOpenPanelDoesNotCoverTheOtherPanels()
+        {
+            _root.Loop.StartRun();
+            _sim.Brain = _ => Decision.Idle;
+            var panel = _root.Producer;
+            var alice = Agent("alice");
+            _root.Inspector.Show(alice);
+            panel.SetOpen(true);
+            panel.Choose(ProducerMove.PlantRumour);
+            yield return null;
+
+            foreach (var button in panel.GetComponentsInChildren<Button>(true))
+                Assert.AreEqual(Navigation.Mode.None, button.navigation.mode, button.name);
+            var ask = panel.transform.Find("ProducerWindow/Ask").gameObject;
+            EventSystem.current.SetSelectedGameObject(ask);
+            ExecuteEvents.Execute(ask, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+            Assert.IsNull(EventSystem.current.currentSelectedGameObject, "Enter would press Ask again");
+
+            var note = panel.transform.Find("ProducerWindow/MovePlantRumour/Note").GetComponent<Image>();
+            var face = panel.transform.Find("ProducerWindow/MovePlantRumour").GetComponent<Image>();
+            float apart = Mathf.Abs(note.color.r - face.color.r) + Mathf.Abs(note.color.g - face.color.g) + Mathf.Abs(note.color.b - face.color.b);
+            Assert.Greater(apart, 0.35f, "the note disappears into the selected chip");
+
+            CheckShape(panel, 640f, 360f, both: true);
+            CheckShape(panel, 554f, 415f, both: true);
+            CheckShape(panel, 480f, 480f, both: true);
+            CheckShape(panel, 780f, 334f, both: true);
+            CheckShape(panel, 360f, 640f, both: false);
+            yield return null;
+        }
+
+        void CheckShape(ProducerPanel panel, float width, float height, bool both)
+        {
+            Fit(width, height);
+            var hud = _root.Hud.transform;
+            var clock = (RectTransform)hud.Find("StatusBar");
+            var setButton = (RectTransform)hud.Find("SetButton");
+            _root.CloseUp.Overlay.ShowCaption("Alice", "This line stays up after the close-up.",
+                _root.Inspector.Visible ? AgentInspector.Width : 0f, panel.RightReserve);
+            var caption = _root.CloseUp.Overlay.Caption;
+            string shape = width + "x" + height;
+            if (both)
+            {
+                Assert.IsTrue(_root.Inspector.Visible, shape + ": the info panel hid on a screen wide enough for both");
+                Assert.IsFalse(Hits(panel.WindowRect, _root.Inspector.Panel), shape + ": the producer panel covers the info panel");
+                Assert.IsFalse(Hits(panel.ButtonRect, _root.Inspector.Panel), shape + ": the producer button covers the info panel");
+            }
+            else
+                Assert.IsFalse(_root.Inspector.Visible, shape + ": the info panel stayed up under the producer panel");
+            Assert.IsFalse(Hits(panel.WindowRect, clock), shape + ": the panel covers the clock");
+            Assert.IsFalse(Hits(panel.ButtonRect, clock), shape + ": the button covers the clock");
+            Assert.IsFalse(Hits(panel.WindowRect, setButton), shape + ": the panel covers the set button");
+            Assert.IsFalse(Hits(panel.ButtonRect, setButton), shape + ": the button covers the set button");
+            Assert.IsFalse(Hits(panel.WindowRect, caption), shape + ": the panel covers the caption");
+            Assert.IsFalse(Hits(panel.ButtonRect, caption), shape + ": the button covers the caption");
+        }
+
+        void Fit(float width, float height)
+        {
+            var scaler = _root.Hud.Canvas.GetComponent<CanvasScaler>();
+            scaler.enabled = false;
+            var hud = (RectTransform)_root.Hud.transform;
+            hud.anchorMin = hud.anchorMax = new Vector2(0.5f, 0.5f);
+            hud.pivot = new Vector2(0.5f, 0.5f);
+            hud.sizeDelta = new Vector2(width, height);
+            Canvas.ForceUpdateCanvases();
+            _root.Producer.ApplyLayout();
+        }
+
+        static bool Hits(RectTransform a, RectTransform b)
+        {
+            if (a == null || b == null || !a.gameObject.activeInHierarchy || !b.gameObject.activeInHierarchy)
+                return false;
+            var left = World(a);
+            var right = World(b);
+            left.xMin += 1f;
+            left.yMin += 1f;
+            left.xMax -= 1f;
+            left.yMax -= 1f;
+            return left.width > 1f && left.height > 1f && left.Overlaps(right);
+        }
+
+        static Rect World(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
         }
     }
 }

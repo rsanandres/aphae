@@ -37,8 +37,12 @@ namespace Aphae.Core
                     approachSim,
                     duration,
                     capacity);
-                if (obj != null)
-                    office.PlaceExisting(obj);
+                if (obj == null)
+                    continue;
+                if (obj.Type == OfficeObject.ConfessionBooth)
+                    obj.PrivateArea = new PrivateArea(set.WorldXZToSim(station.useWorldX, station.useWorldZ),
+                        new Vector2(station.facingX, -station.facingZ), approachSim, set.primitiveCharacterScale * set.grid.pixelsPerUnit);
+                office.PlaceExisting(obj);
             }
             if (set.seatPairs != null)
             {

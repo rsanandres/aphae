@@ -46,6 +46,16 @@ if [ -z "$VERSION" ]; then
   exit 1
 fi
 
+EXPECTED_ID="$(awk '
+  /^[[:space:]]*applicationIdentifier:[[:space:]]*$/ { in_id=1; next }
+  in_id && /^[[:space:]]*Standalone:[[:space:]]*/ { sub(/^[[:space:]]*Standalone:[[:space:]]*/, ""); print; exit }
+  in_id && /^  [^ ]/ { in_id=0 }
+' ProjectSettings/ProjectSettings.asset | tr -d '\r')"
+if [ -z "$EXPECTED_ID" ]; then
+  echo "Could not read Standalone applicationIdentifier from ProjectSettings/ProjectSettings.asset" >&2
+  exit 1
+fi
+
 EDITOR_VERSION="$(awk -F': ' '/^m_EditorVersion:/ {print $2; exit}' ProjectSettings/ProjectVersion.txt | tr -d '\r')"
 if [ -n "${UNITY_EDITOR:-}" ]; then
   UNITY="$UNITY_EDITOR"
@@ -84,7 +94,7 @@ echo "Building Aphae ${VERSION} (${TARGET}) with Unity ${EDITOR_VERSION}..."
   -projectPath "$SCRIPT_DIR" \
   -executeMethod "$METHOD" \
   -outputDir "$STAGING_DIR" \
-  -logFile "$LOG_FILE"
+  -logFile "$LOG_FILE" || { echo "Unity build failed, see $LOG_FILE" >&2; exit 1; }
 
 if [ "$TARGET" = "mac" ] || [ "$TARGET" = "all" ]; then
   APP="$STAGING_DIR/mac/Aphae.app"
@@ -109,6 +119,10 @@ if [ "$TARGET" = "mac" ] || [ "$TARGET" = "all" ]; then
   BUILT_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")"
   if [ "$BUILT_VER" != "$VERSION" ]; then
     echo "Info.plist version mismatch: got '$BUILT_VER', expected '$VERSION'" >&2
+    exit 1
+  fi
+  if [ "$BUILT_ID" != "$EXPECTED_ID" ]; then
+    echo "Info.plist bundle ID mismatch: got '$BUILT_ID', expected '$EXPECTED_ID'" >&2
     exit 1
   fi
 

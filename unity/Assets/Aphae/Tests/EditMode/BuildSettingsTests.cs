@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using Aphae.EditorTools;
 using NUnit.Framework;
 using UnityEditor;
@@ -12,7 +13,10 @@ namespace Aphae.Tests
         [Test]
         public void ProjectIdentityMatchesReleaseMetadata()
         {
-            Assert.AreEqual("0.3.0", PlayerSettings.bundleVersion);
+            Assert.IsFalse(string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion), "bundleVersion must be set in ProjectSettings.asset");
+            Assert.AreNotEqual("1.0", PlayerSettings.bundleVersion, "bundleVersion should not stay at Unity's default 1.0");
+            Assert.IsTrue(Regex.IsMatch(PlayerSettings.bundleVersion, @"^\d+\.\d+\.\d+$"),
+                $"bundleVersion should be semver major.minor.patch, got '{PlayerSettings.bundleVersion}'");
             Assert.AreEqual("rsanandres", PlayerSettings.companyName);
             Assert.AreEqual("Aphae", PlayerSettings.productName);
             Assert.AreEqual("com.rsanandres.aphae", PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Standalone));

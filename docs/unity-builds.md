@@ -2,6 +2,8 @@
 
 Aphae builds standalone zips for macOS (Universal: Apple silicon + Intel) and Windows (x64, Mono) from one script in `unity/`.
 
+The first Unity release is macOS only, with Windows listed as upcoming. The Windows build is made by the script, has not been run on a Windows PC yet, and is not ready for players.
+
 ## Requirements
 
 - Unity `6000.3.29f1` (matching `unity/ProjectSettings/ProjectVersion.txt`)
@@ -61,7 +63,9 @@ open /path/to/Aphae.app
 
 ### Windows (SmartScreen)
 
-Windows Defender SmartScreen shows a blue dialog: **Windows protected your PC** ("Microsoft Defender SmartScreen prevented an unrecognized app from starting").
+Status: the Windows build is made by `./build.sh windows` (and `./build.sh all`), has not been run on Windows yet, and is not ready for players. The first Unity release is macOS only, with Windows upcoming.
+
+Once Windows builds ship, Windows Defender SmartScreen shows a blue dialog: **Windows protected your PC** ("Microsoft Defender SmartScreen prevented an unrecognized app from starting").
 
 To open it:
 

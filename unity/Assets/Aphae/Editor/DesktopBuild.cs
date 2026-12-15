@@ -40,15 +40,16 @@ namespace Aphae.EditorTools
 
         /// <summary>
         /// Writes company name, bundle ID, Mono backend, Universal macOS arch, and the placeholder icon
-        /// into ProjectSettings. Leaves bundleVersion untouched unless it is still empty or "1.0".
+        /// into ProjectSettings. Reads bundleVersion from ProjectSettings.asset without modifying it.
         /// </summary>
         [MenuItem("Aphae/Build/Apply Desktop Identity")]
         public static void ApplyDesktopIdentity()
         {
+            if (string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion))
+                throw new InvalidOperationException("PlayerSettings.bundleVersion is empty. Set bundleVersion in ProjectSettings/ProjectSettings.asset.");
+
             PlayerSettings.companyName = CompanyName;
             PlayerSettings.productName = ProductName;
-            if (string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion) || PlayerSettings.bundleVersion == "1.0")
-                PlayerSettings.bundleVersion = "0.3.0";
 
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, BundleId);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);

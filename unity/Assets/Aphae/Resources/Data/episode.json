@@ -22,7 +22,7 @@
     "tellTrust": 5, "blameTrust": -5, "quietTrust": -15,
     "blameBothWays": -5, "blameTrustBetween": -10,
     "firstTalkAfter": 15, "talkGap": 45, "talksUntil": 170, "quietMinutes": 120, "tellTries": 4,
-    "probably": 0.5, "might": 0.25
+    "probably": 0.5, "might": 0.15
   },
   "known": {
     "air": {

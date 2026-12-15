@@ -470,8 +470,8 @@ namespace Aphae.Tests
             }
             if (way.StartsWith("set"))
             {
-                Assert.IsTrue(_root.Sets.IsOffice);
-                Assert.AreEqual(26f, Model.Distance, 0.001f, "the new set's own view");
+                Assert.AreEqual("velvet", _root.Sets.ActiveSetId);
+                Assert.AreEqual(_root.Sets.ActiveDefinition.camera.defaultDistance, Model.Distance, 0.001f, "the new set's own view");
                 Assert.AreEqual(0f, Model.Yaw, 0.001f);
                 _root.Sets.Activate("studio");
                 Quiet();
@@ -580,14 +580,14 @@ namespace Aphae.Tests
             Assert.IsFalse(CloseUp.Active, "cut in on a moving camera");
             string line = CloseUp.Overlay.LineText;
 
-            // Away and back, with the pan key down all the while.
-            foreach (bool office in new[] { true, false })
+            // Round all the sets and back, with the pan key down all the while.
+            foreach (string set in new[] { "velvet", PlayableSetController.OfficeSetId, "studio" })
             {
                 _keys.State = new KeyboardState(Key.D, Key.O);
                 yield return null;
                 _keys.State = new KeyboardState(Key.D);
                 yield return Frames(5);
-                Assert.AreEqual(office, _root.Sets.IsOffice);
+                Assert.AreEqual(set, _root.Sets.ActiveSetId);
                 Assert.IsFalse(CloseUp.Active);
             }
             Assert.AreSame(_sim, _root.ActiveSim);

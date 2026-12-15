@@ -172,8 +172,8 @@
     {"id": "emma", "col": 51, "row": 17}
   ],
   "stations": [
-    {"id": "microphone", "displayName": "Microphone", "kind": "desk", "pose": "Sing", "approachCol": 43, "approachRow": 13, "useWorldX": 4.0, "useWorldY": 0.44, "useWorldZ": 1.25, "facingX": 0.0, "facingZ": -1.0},
-    {"id": "piano", "displayName": "Piano", "kind": "desk", "pose": "Play", "approachCol": 44, "approachRow": 13, "useWorldX": 6.41, "useWorldY": 1.43, "useWorldZ": 1.59, "facingX": 0.0, "facingZ": 1.0},
+    {"id": "microphone", "displayName": "Microphone", "kind": "desk", "pose": "Sing", "approachCol": 43, "approachRow": 13, "useWorldX": 4.0, "useWorldY": 0.44, "useWorldZ": 1.2, "facingX": 0.0, "facingZ": -1.0},
+    {"id": "piano", "displayName": "Piano", "kind": "desk", "pose": "Play", "approachCol": 44, "approachRow": 13, "useWorldX": 6.41, "useWorldY": 1.43, "useWorldZ": 1.79, "facingX": 0.0, "facingZ": 1.0},
     {"id": "bar_stool_1", "displayName": "Bar stool", "kind": "coffee_machine", "pose": "Perch", "approachCol": 27, "approachRow": 18, "useWorldX": 1.1, "useWorldY": 1.42, "useWorldZ": -0.09, "facingX": 0.0, "facingZ": 1.0},
     {"id": "bar_stool_2", "displayName": "Bar stool", "kind": "coffee_machine", "pose": "Perch", "approachCol": 27, "approachRow": 18, "useWorldX": -0.7, "useWorldY": 1.42, "useWorldZ": -0.09, "facingX": 0.0, "facingZ": 1.0},
     {"id": "bar_stool_5", "displayName": "Bar stool", "kind": "coffee_machine", "pose": "Perch", "approachCol": 6, "approachRow": 18, "useWorldX": -6.1, "useWorldY": 1.42, "useWorldZ": -0.09, "facingX": 0.0, "facingZ": 1.0},

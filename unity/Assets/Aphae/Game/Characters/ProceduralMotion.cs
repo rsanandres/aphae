@@ -36,7 +36,7 @@ namespace Aphae.Game
         bool _speaking;
         CharacterPose _pose;
         // Eased limb angles (pitch about the local X axis; negative swings forward).
-        float _armL, _armR, _legL, _legR, _lean, _sink;
+        float _armL, _armR, _legL, _legR, _lean, _sink, _reach;
 
         public ProceduralMotion(Rig rig)
         {
@@ -63,7 +63,7 @@ namespace Aphae.Game
             float ease = 1f - Mathf.Exp(-PoseSharpness * realDelta);
 
             // Held pose targets.
-            float armL = 0f, armR = 0f, legL = 0f, legR = 0f, lean = 0f, sink = 0f, turn = 0f;
+            float armL = 0f, armR = 0f, legL = 0f, legR = 0f, lean = 0f, sink = 0f, turn = 0f, reach = 0f;
             switch (_pose)
             {
                 case CharacterPose.Sit:
@@ -107,14 +107,15 @@ namespace Aphae.Game
                 case CharacterPose.Play:
                     legL = legR = PerchLegDegrees;
                     // Each hand keeps its own time, and the head goes with the tune.
-                    armL = -64f + Mathf.Sin(_breath * 5f) * 7f;
-                    armR = -60f + Mathf.Sin(_breath * 7.5f + 1.3f) * 8f;
+                    armL = -78f + Mathf.Sin(_breath * 5f) * 6f;
+                    armR = -77f + Mathf.Sin(_breath * 7.5f + 1.3f) * 7f;
                     lean = 5f + Mathf.Sin(_breath * 2.5f) * 2f;
                     turn = Mathf.Sin(_breath * 1.25f) * 12f;
                     break;
                 case CharacterPose.Sing:
                     // One hand up to the microphone, the other for the long notes.
-                    armR = -95f;
+                    armR = -92f;
+                    reach = 38f;
                     armL = -30f + Mathf.Sin(_breath * 1.6f) * 28f;
                     lean = -2f + Mathf.Sin(_breath * 0.8f) * 3f;
                     turn = Mathf.Sin(_breath * 0.8f + 1f) * 10f;
@@ -141,9 +142,10 @@ namespace Aphae.Game
             _legR = Mathf.Lerp(_legR, legR, ease);
             _lean = Mathf.Lerp(_lean, lean, ease);
             _sink = Mathf.Lerp(_sink, sink, ease);
+            _reach = Mathf.Lerp(_reach, reach, ease);
 
             _rig.ArmLeft.localRotation = Quaternion.Euler(_armL, 0f, 0f);
-            _rig.ArmRight.localRotation = Quaternion.Euler(_armR, 0f, 0f);
+            _rig.ArmRight.localRotation = Quaternion.Euler(_armR, -_reach, 0f);
             _rig.LegLeft.localRotation = Quaternion.Euler(_legL, 0f, 0f);
             _rig.LegRight.localRotation = Quaternion.Euler(_legR, 0f, 0f);
 

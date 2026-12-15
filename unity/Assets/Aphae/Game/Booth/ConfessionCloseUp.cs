@@ -61,6 +61,8 @@ namespace Aphae.Game
         public CaptionQueue Captions => _captions;
         public CloseUpClearing Clearing => _clearing;
 
+        internal bool PersistSettings { get; set; } = true;
+
         /// <summary>The player's choice, saved like the other settings.</summary>
         public ConfessionCamera Mode
         {
@@ -68,7 +70,8 @@ namespace Aphae.Game
             set
             {
                 _mode = value;
-                PlayerPrefs.SetInt(PrefsKey, (int)value);
+                if (PersistSettings)
+                    PlayerPrefs.SetInt(PrefsKey, (int)value);
                 Refresh();
             }
         }

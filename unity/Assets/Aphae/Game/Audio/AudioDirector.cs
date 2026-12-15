@@ -18,16 +18,18 @@ namespace Aphae.Game
         float _music = 0.7f, _sfx = 0.8f, _murmurTarget, _murmurLevel;
         bool _ducked;
 
+        internal bool PersistSettings { get; set; } = true;
+
         public float MusicVolume
         {
             get => _music;
-            set { _music = Mathf.Clamp01(value); PlayerPrefs.SetFloat(MusicKey, _music); ApplyVolumes(); }
+            set { _music = Mathf.Clamp01(value); if (PersistSettings) PlayerPrefs.SetFloat(MusicKey, _music); ApplyVolumes(); }
         }
 
         public float SfxVolume
         {
             get => _sfx;
-            set { _sfx = Mathf.Clamp01(value); PlayerPrefs.SetFloat(SfxKey, _sfx); ApplyVolumes(); }
+            set { _sfx = Mathf.Clamp01(value); if (PersistSettings) PlayerPrefs.SetFloat(SfxKey, _sfx); ApplyVolumes(); }
         }
 
         public AudioSource Bed => _bed;

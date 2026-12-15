@@ -52,7 +52,7 @@ namespace Aphae.Game
                     : Mathf.Max(6.55f, 11.65f / _camera.aspect);
         }
 
-        void Next()
+        internal void Next()
         {
             if (_index == Sets.Length - 1)
             {
@@ -121,7 +121,7 @@ namespace Aphae.Game
             _room.transform.rotation = Quaternion.Euler(0, 180, 0);
         }
 
-        void ToggleLook()
+        internal void ToggleLook()
         {
             _paper = !_paper;
             if (IsVelvet)
@@ -172,7 +172,7 @@ namespace Aphae.Game
             Destroy(_stage);
         }
 
-        void ReturnToOffice()
+        internal void ReturnToOffice()
         {
             RemoveStage();
             _index = -1;

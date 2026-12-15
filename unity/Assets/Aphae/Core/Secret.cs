@@ -24,6 +24,9 @@ namespace Aphae.Core
     /// </summary>
     public sealed class Secret
     {
+        /// <summary>Who a telling is from when it was the producer's tape and not a person.</summary>
+        public const string Tape = "tape";
+
         readonly List<Telling> _tellings = new List<Telling>();
 
         public string Id { get; }

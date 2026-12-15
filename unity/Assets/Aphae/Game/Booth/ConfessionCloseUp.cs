@@ -204,7 +204,10 @@ namespace Aphae.Game
 
         Visit OnOffer() => _visits.Find(visit => IsHere(visit.Confession));
 
-        bool CutsByItself(Visit visit) => visit.MayCut && _mode == ConfessionCamera.Always && _root.Loop.IsPlaying;
+        bool CutsByItself(Visit visit) => visit.MayCut && _mode == ConfessionCamera.Always && _root.Loop.IsPlaying && !BehindACard;
+
+        // An episode's card is up, and the booth waits behind it.
+        bool BehindACard => _root.Episode != null && _root.Episode.CardUp;
 
         bool IsHere(Confession confession) => Holds(_sim.Secrets.InBooth, confession) && _root.ViewOf(confession.Agent) != null;
 
@@ -227,7 +230,7 @@ namespace Aphae.Game
                 CutTo(visit);
                 visit = null;
             }
-            _overlay.ShowPrompt(visit != null && _mode != ConfessionCamera.Never && _root.Loop.State != RunState.Title);
+            _overlay.ShowPrompt(visit != null && _mode != ConfessionCamera.Never && _root.Loop.State != RunState.Title && !BehindACard);
             ShowCaption();
         }
 

@@ -31,6 +31,11 @@ namespace Aphae.Game
             return canvas.worldCamera != null ? canvas.worldCamera : fallback;
         }
 
+        /// <summary>Cmd, Ctrl, Alt or Shift is down, so a key is part of a shortcut and not a press of its own.</summary>
+        public static bool HasModifier(UnityEngine.InputSystem.Keyboard keyboard) =>
+            keyboard.shiftKey.isPressed || keyboard.ctrlKey.isPressed || keyboard.altKey.isPressed ||
+            keyboard.leftMetaKey.isPressed || keyboard.rightMetaKey.isPressed;
+
         public static RectTransform MakeRect(string name, Transform parent)
         {
             var go = new GameObject(name, typeof(RectTransform));

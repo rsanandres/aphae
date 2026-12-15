@@ -3,6 +3,22 @@ using System.Collections.Generic;
 
 namespace Aphae.Core
 {
+    /// <summary>A line written for one talk, in place of one from the pools.</summary>
+    public readonly struct ScriptLine
+    {
+        public readonly AgentSim Speaker;
+        public readonly string Text;
+        /// <summary>"positive", "neutral" or "negative", as the pools are called. A negative one is remembered as a cold word.</summary>
+        public readonly string Kind;
+
+        public ScriptLine(AgentSim speaker, string text, string kind)
+        {
+            Speaker = speaker;
+            Text = text;
+            Kind = kind;
+        }
+    }
+
     /// <summary>
     /// Two agents talking: four exchanges of one line each way, shown one
     /// at a time on game time. Port of the heuristic path through
@@ -20,7 +36,9 @@ namespace Aphae.Core
         public AgentSim B { get; }
         /// <summary>Lines spoken so far.</summary>
         public int Turn { get; private set; }
-        public int TotalLines => Config.ConversationTurns * 2;
+        public int TotalLines => Script != null ? Script.Count : Config.ConversationTurns * 2;
+        /// <summary>What they say, if it was written for them. Set while <see cref="ConversationManager.Started"/> is raised.</summary>
+        internal IReadOnlyList<ScriptLine> Script;
         public bool Finished { get; private set; }
         public IReadOnlyList<(string speaker, string line)> History => _history;
         public AgentSim CurrentSpeaker { get; private set; }
@@ -62,6 +80,11 @@ namespace Aphae.Core
 
         void SpeakNext()
         {
+            if (Script != null)
+            {
+                SpeakScript(Script[Turn]);
+                return;
+            }
             AgentSim speaker = Turn % 2 == 0 ? A : B;
             AgentSim listener = Turn % 2 == 0 ? B : A;
             string line = _manager.Lines.Pick(_manager.Sim, speaker, listener, out string kind);
@@ -81,6 +104,17 @@ namespace Aphae.Core
             string tone = SocialMemory.Tone(SocialMemory.Warmth(speaker, listener, now)) == "negative" ? "hostile" : "";
             NoteManner(speaker, listener, kind, now);
             _manager.RaiseLine(this, speaker, listener, line, kind, tone);
+        }
+
+        void SpeakScript(ScriptLine said)
+        {
+            _history.Add((said.Speaker.Name, said.Text));
+            CurrentSpeaker = said.Speaker;
+            _lineTimer = Config.ConversationLineDuration + Config.ConversationLineGap;
+            bool cold = said.Kind == "negative";
+            if (cold && said.Speaker == A) _aWasCold = true;
+            if (cold && said.Speaker == B) _bWasCold = true;
+            _manager.RaiseLine(this, said.Speaker, said.Speaker == A ? B : A, said.Text, said.Kind, cold ? "hostile" : "");
         }
 
         // Keep track of who has been cold, and note once each when a memory is what set their manner.
@@ -176,7 +210,7 @@ namespace Aphae.Core
         {
             if (a == null || b == null || a == b || Sim.Privacy.IsConfessing(b)) // not a snub, so it leaves no memory
                 return false;
-            if (IsBusy(a) || IsBusy(b) || b.State == AgentState.Interacting)
+            if (IsBusy(a) || IsBusy(b) || b.State == AgentState.Interacting || b.KeepsToThemselves)
             {
                 a.Needs.Restore(NeedType.Social, 5f);
                 if (!IsBusy(a))

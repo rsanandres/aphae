@@ -49,6 +49,8 @@ namespace Aphae.Game
                 _setLabel.text = string.IsNullOrEmpty(name) ? "Set" : "Set: " + name;
         }
 
+        public void ShowSetButton(bool show) => _setLabel.transform.parent.gameObject.SetActive(show);
+
         public void Rebind(Simulation sim)
         {
             _sim = sim;

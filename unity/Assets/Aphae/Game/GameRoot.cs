@@ -148,6 +148,18 @@ namespace Aphae.Game
                 else
                     Floating.Spawn(between, $"x {Mathf.RoundToInt(affinityDelta)}", Palette.Friction);
             };
+            // A whisper shows only its harmless first words. In the booth, what is said is for the player.
+            Sim.Secrets.Whispered += (speaker, _, line) => Bubbles.Show(ViewOf(speaker), line, Config.ConversationLineDuration);
+            Sim.Secrets.BoothLine += (confession, line, seconds) =>
+            {
+                ViewOf(confession.Agent).SetSpeaking(true);
+                Bubbles.Show(ViewOf(confession.Agent), line, seconds);
+            };
+            Sim.Secrets.ConfessionEnded += confession =>
+            {
+                ViewOf(confession.Agent).SetSpeaking(false);
+                Bubbles.Hide(ViewOf(confession.Agent)); // pulled away: the rest stays unsaid
+            };
         }
 
         /// <summary>Start the office over: a fresh seed, 08:00 on day one, everyone rested.</summary>

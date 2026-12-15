@@ -13,6 +13,7 @@ namespace Aphae.Core
     public sealed class Simulation
     {
         readonly List<AgentSim> _agents = new List<AgentSim>();
+        readonly StartingTrust _startingTrust = StartingTrust.Load();
         System.Random _rng;
         float _thinkTimer;
         int _thinkIndex;
@@ -23,6 +24,8 @@ namespace Aphae.Core
         public NavGrid Nav { get; }
         public IPathfinder Pathfinder { get; }
         public ConversationManager Conversations { get; }
+        /// <summary>Who is hiding what, who has been told, and the confession booth.</summary>
+        public Secrets Secrets { get; }
         public IReadOnlyList<AgentSim> Agents => _agents;
         /// <summary>How many think ticks have been handed out so far.</summary>
         public int ThinkCount { get; private set; }
@@ -56,7 +59,7 @@ namespace Aphae.Core
             ("clara", new Vector2(240f, 110f)),
         };
 
-        public Simulation(int seed, Office office = null, bool spawnCast = true)
+        public Simulation(int seed, Office office = null, bool spawnCast = true, SecretPool secrets = null)
         {
             Seed = seed;
             _rng = new System.Random(seed);
@@ -87,6 +90,7 @@ namespace Aphae.Core
 
             Brain = new HeuristicBrain(this).Decide;
             Conversations = new ConversationManager(this, DialogueLines.Load());
+            Secrets = new Secrets(this, secrets ?? SecretPool.Load());
             if (spawnCast)
             {
                 foreach (var (id, position) in DefaultCast)
@@ -105,7 +109,13 @@ namespace Aphae.Core
         public AgentSim AddAgent(PersonalityProfile personality, Vector2 position)
         {
             var agent = new AgentSim(this, personality, position);
+            foreach (var other in _agents)
+            {
+                _startingTrust.Apply(agent, other);
+                _startingTrust.Apply(other, agent);
+            }
             _agents.Add(agent);
+            Secrets.Join(agent);
             return agent;
         }
 
@@ -172,6 +182,7 @@ namespace Aphae.Core
             foreach (var agent in _agents)
                 agent.Tick(simDelta);
             Conversations.Tick(simDelta);
+            Secrets.Tick(simDelta);
         }
 
         // One agent thinks per interval, in turn.

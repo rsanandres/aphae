@@ -36,7 +36,7 @@ namespace Aphae.Core
 
             // Nothing pressing: personality decides how the time is spent.
             if (value > 70f)
-                return IdleDecision(agent, objects, nearby);
+                return _sim.Secrets.BoothVisit(agent) ?? IdleDecision(agent, objects, nearby);
 
             string feeling = FeelingOf(urgent, value);
             if (urgent == NeedType.Social && nearby.Count > 0)

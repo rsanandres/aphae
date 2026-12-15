@@ -40,6 +40,35 @@ Pass `--keep-staging` to keep the unzipped staging folders under `unity/Builds/s
 
 `unity/build.sh` always invokes Unity directly in `-batchmode` against `unity/` and never attaches to or kills other running Unity Editors.
 
+## Release steps
+
+Tagging does not build or publish a release. To publish a macOS Unity release, for example v0.3.0:
+
+1. From a clean checkout of the exact commit, build the Mac zip:
+
+   ```sh
+   cd unity && ./build.sh mac
+   ```
+
+   The zip is `unity/Builds/aphae-<version>-macos-universal.zip`. The version comes from `bundleVersion`, which is 0.3.0 on main, so the file is `unity/Builds/aphae-0.3.0-macos-universal.zip`.
+
+2. Unzip that archive and run `--build-check` on the unzipped app. The binary is `Aphae.app/Contents/MacOS/Aphae` (productName is Aphae). `--build-check` takes an optional folder and exits non-zero if a check fails. Confirm the exit code is 0:
+
+   ```sh
+   rm -rf /tmp/aphae-release-check
+   ditto -x -k unity/Builds/aphae-0.3.0-macos-universal.zip /tmp/aphae-release-check
+   /tmp/aphae-release-check/Aphae.app/Contents/MacOS/Aphae --build-check
+   echo $?
+   ```
+
+3. Tag that exact commit and push the tag:
+
+   ```sh
+   git tag v0.3.0 && git push origin v0.3.0
+   ```
+
+4. Create the GitHub release by hand for that tag and attach only the Mac zip. Do not attach the Windows zip. Windows stays upcoming.
+
 ## Opening unsigned builds
 
 These builds are not signed or notarized yet, so macOS and Windows will warn on first launch.

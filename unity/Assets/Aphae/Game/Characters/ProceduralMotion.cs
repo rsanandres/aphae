@@ -62,13 +62,20 @@ namespace Aphae.Game
             float ease = 1f - Mathf.Exp(-PoseSharpness * realDelta);
 
             // Held pose targets.
-            float armL = 0f, armR = 0f, legL = 0f, legR = 0f, lean = 0f, sink = 0f;
+            float armL = 0f, armR = 0f, legL = 0f, legR = 0f, lean = 0f, sink = 0f, turn = 0f;
             switch (_pose)
             {
                 case CharacterPose.Sit:
                     legL = legR = -82f;
                     armL = armR = -18f;
                     lean = -6f;
+                    if (_speaking)
+                    {
+                        // Talking with the hands: above the waist only, so they stay in the seat.
+                        armR = -52f + Mathf.Sin(_breath * 4.2f) * 24f;
+                        armL = -34f + Mathf.Sin(_breath * 3.1f + 2f) * 16f;
+                        turn = Mathf.Sin(_breath * 1.7f) * 7f;
+                    }
                     break;
                 case CharacterPose.Type:
                     legL = legR = -82f;
@@ -117,7 +124,7 @@ namespace Aphae.Game
             _rig.Body.localRotation = Quaternion.Euler(_lean, 0f, swing * RollDegrees * _gait);
 
             // The head turns toward whatever has the character's attention, and nods when speaking.
-            float yawTarget = 0f;
+            float yawTarget = turn;
             if (_lookAt.HasValue)
             {
                 Vector3 local = _rig.Body.parent.InverseTransformPoint(_lookAt.Value);

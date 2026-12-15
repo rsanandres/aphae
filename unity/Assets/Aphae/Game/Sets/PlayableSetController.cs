@@ -124,6 +124,7 @@ namespace Aphae.Game
                 _paper = false;
             else
                 return;
+            PlayerPrefs.SetString(LookKey(_definition), name);
             _stage?.SetPaper(_paper);
             _root.Hud?.ShowBanner(name);
             _root.Shell?.RefreshLook();
@@ -168,7 +169,7 @@ namespace Aphae.Game
             }
             ActiveSetId = setId;
             _definition = def;
-            _paper = def.defaultLook == "Paper";
+            _paper = SavedLook(def) == "Paper";
             if (!_sims.TryGetValue(setId, out var sim))
             {
                 sim = PlayableSetBuilder.CreateSimulation(def, _root.RunSeed);
@@ -199,6 +200,15 @@ namespace Aphae.Game
             return 0;
         }
 
+        // Each set keeps the look the player picked for it, next to the office's own saved look.
+        static string LookKey(PlayableSetDefinition def) => "aphae.look." + def.id;
+
+        static string SavedLook(PlayableSetDefinition def)
+        {
+            string saved = PlayerPrefs.GetString(LookKey(def), def.defaultLook);
+            return def.supportedLooks != null && Array.IndexOf(def.supportedLooks, saved) >= 0 ? saved : def.defaultLook;
+        }
+
         static List<string> DataSetIds()
         {
             var assets = Resources.LoadAll<TextAsset>("Data/sets");
@@ -223,6 +233,7 @@ namespace Aphae.Game
             if (_stage != null)
                 Destroy(_stage.gameObject);
             _stage = PlayableSetStage.Create(transform, def, _root.CameraRig.Camera, _assets);
+            _stage.SetPaper(_paper);
         }
 
         void ShowOfficePresentation()

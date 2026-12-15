@@ -46,6 +46,7 @@ namespace Aphae.Game
         /// <summary>The simulation currently on screen. The office sim stays on <see cref="Sim"/>.</summary>
         public Simulation ActiveSim { get; private set; }
         public PlayableSetController Sets { get; private set; }
+        public ConfessionCloseUp CloseUp { get; private set; }
         public Transform AgentsRoot { get; private set; }
         public bool AllowFurnitureDrag => Sets == null || Sets.AllowFurnitureDrag;
 
@@ -114,6 +115,7 @@ namespace Aphae.Game
             new GameObject("Set Gallery").AddComponent<SetGallery>().Init(this, assets, keyLight);
             CameraRig.Model.Snap();
             Sets = PlayableSetController.Create(this, assets, visuals, keyLight, FindFirstObjectByType<Volume>());
+            CloseUp = ConfessionCloseUp.Create(this);
             // Create refreshes while this property is still empty, so the title still thinks it is the office.
             Shell.Refresh(instant: true);
 
@@ -146,6 +148,7 @@ namespace Aphae.Game
             if (Audio != null && ActiveSim != null)
                 Audio.SetMurmur(ActiveSim.Conversations.Active.Count > 0);
             WireConversations();
+            CloseUp?.Rebind(ActiveSim);
         }
 
         /// <summary>Lights and post after the gallery. Does not move the camera.</summary>

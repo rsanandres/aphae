@@ -33,6 +33,8 @@ namespace Aphae.Game
         int _order;
 
         public int VisibleCount => _bubbles.Count;
+        /// <summary>Someone whose line is shown elsewhere. Their bubble keeps its time but is not drawn.</summary>
+        public AgentView Muted;
 
         public string TextFor(string agentName)
         {
@@ -162,7 +164,7 @@ namespace Aphae.Game
         void Position(Bubble bubble)
         {
             Vector3 screen = _camera.WorldToScreenPoint(bubble.Speaker.Visual.BubbleAnchor.position);
-            bool visible = screen.z > 0f;
+            bool visible = screen.z > 0f && bubble.Speaker != Muted;
             if (bubble.Frame.gameObject.activeSelf != visible)
                 bubble.Frame.gameObject.SetActive(visible);
             if (!visible)

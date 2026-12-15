@@ -22,6 +22,7 @@ namespace Aphae.Game
         RectTransform _settingsBody;
         TMP_Text _prompt, _seedLabel;
         readonly List<UnityEngine.UI.Image> _lookButtons = new List<UnityEngine.UI.Image>();
+        readonly List<UnityEngine.UI.Image> _confessionButtons = new List<UnityEngine.UI.Image>(); // in ConfessionCamera order
         string _lookKey = "";
         Coroutine _fade;
         bool _settingsOpen;
@@ -118,7 +119,7 @@ namespace Aphae.Game
 
         void BuildSettings()
         {
-            var panel = MakeMenuPanel("Settings", new Vector2(230f, 216f), "SETTINGS", out _settings);
+            var panel = MakeMenuPanel("Settings", new Vector2(230f, 252f), "SETTINGS", out _settings);
 
             MakeLabel(panel, "Music", 46f);
             MusicSlider = MakeSlider(panel, 46f, _root.Audio != null ? _root.Audio.MusicVolume : 0.7f, v => { if (_root.Audio != null) _root.Audio.MusicVolume = v; });
@@ -135,9 +136,22 @@ namespace Aphae.Game
             _root.Styles.StyleChanged += _ => HighlightLook();
             SyncLookChoices();
 
+            MakeLabel(panel, "Confession camera", 140f, 200f);
+            string[] choices = { "Always cut", "Ask", "Never" };
+            for (int i = 0; i < choices.Length; i++)
+            {
+                var mode = (ConfessionCamera)i;
+                var button = MakeSmallButton(panel, choices[i], new Vector2(14f + i * 68f, 155f), new Vector2(64f, 18f), () =>
+                {
+                    _root.CloseUp.Mode = mode;
+                    HighlightConfessionCamera();
+                });
+                _confessionButtons.Add(button.GetComponent<UnityEngine.UI.Image>());
+            }
+
             _seedLabel = UiKit.MakeText("Seed", panel, $"Seed {_root.RunSeed}", 8f, Palette.UiTextDim, TextAlignmentOptions.Center);
-            PlaceFromTop(_seedLabel.rectTransform, 146f, new Vector2(210f, 12f));
-            BackButton = MakeButton(panel, "Back", 170f, () => OpenSettings(false));
+            PlaceFromTop(_seedLabel.rectTransform, 182f, new Vector2(210f, 12f));
+            BackButton = MakeButton(panel, "Back", 206f, () => OpenSettings(false));
         }
 
         RectTransform MakeMenuPanel(string panelName, Vector2 size, string heading, out CanvasGroup group)
@@ -204,12 +218,12 @@ namespace Aphae.Game
             return button;
         }
 
-        void MakeLabel(RectTransform panel, string label, float top)
+        void MakeLabel(RectTransform panel, string label, float top, float width = 48f)
         {
             var text = UiKit.MakeText("Label " + label, panel, label, 9f, Palette.UiTextDim, TextAlignmentOptions.MidlineLeft);
             UiKit.Anchor(text.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
             text.rectTransform.anchoredPosition = new Vector2(14f, -top);
-            text.rectTransform.sizeDelta = new Vector2(48f, 14f);
+            text.rectTransform.sizeDelta = new Vector2(width, 14f);
             text.characterSpacing = 4f;
         }
 
@@ -328,6 +342,14 @@ namespace Aphae.Game
                 _lookButtons[i].color = i == _root.Styles.CurrentIndex ? Palette.Teal : Palette.DarkGray;
         }
 
+        void HighlightConfessionCamera()
+        {
+            if (_root.CloseUp == null)
+                return;
+            for (int i = 0; i < _confessionButtons.Count; i++)
+                _confessionButtons[i].color = i == (int)_root.CloseUp.Mode ? Palette.Teal : Palette.DarkGray;
+        }
+
         // --- Behaviour ---
 
         public void OpenSettings(bool open)
@@ -364,6 +386,7 @@ namespace Aphae.Game
                 _root.CameraRig.Model.IdleOrbit = state == RunState.Title && officeTitle;
             }
             SyncLookChoices();
+            HighlightConfessionCamera();
             _dim.blocksRaycasts = state == RunState.Paused;
             if (_root.Drag != null)
             {

@@ -11,7 +11,9 @@ namespace Aphae.Game
     /// </summary>
     public sealed class AgentInspector : MonoBehaviour
     {
-        const float BarSharpness = 6f;
+        const float BarSharpness = 6f, Margin = 6f, PanelWidth = 190f;
+        /// <summary>How much of the left side the open panel takes up.</summary>
+        public const float Width = Margin + PanelWidth;
 
         Simulation _sim;
         RectTransform _panel;
@@ -43,8 +45,8 @@ namespace Aphae.Game
             _sim = sim;
             _panel = UiKit.MakePanel("Panel", transform, Palette.UiPanel);
             UiKit.Anchor(_panel, Vector2.zero, Vector2.zero, Vector2.zero);
-            _panel.anchoredPosition = new Vector2(6f, 6f);
-            _panel.sizeDelta = new Vector2(190f, 116f + ReasonList.Height);
+            _panel.anchoredPosition = new Vector2(Margin, Margin);
+            _panel.sizeDelta = new Vector2(PanelWidth, 116f + ReasonList.Height);
             // Clicks stop at the panel; otherwise one lands on the floor behind it and deselects the agent it shows.
             _panel.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
 

@@ -124,8 +124,11 @@ namespace Aphae.Tests
             foreach (var move in new[] { ProducerMove.SeatRivals, ProducerMove.PlantRumour })
             {
                 panel.Choose(move);
-                panel.Pick(sim.Agents[0]);
-                panel.Pick(sim.Agents[1]);
+                if (move == ProducerMove.SeatRivals) // the next move keeps the two people picked
+                {
+                    panel.Pick(sim.Agents[0]);
+                    panel.Pick(sim.Agents[1]);
+                }
                 yield return null;
                 StringAssert.Contains("refuse", panel.ForecastText, move.ToString());
                 panel.Ask();
@@ -194,7 +197,10 @@ namespace Aphae.Tests
                     Assert.Greater(high, at.y + 1f, what + " has sunk into the seat");
                     if (pose.IsSeated())
                         foreach (var shoe in view.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Shoe"))
+                        {
                             Assert.IsTrue(RestsOnSomething(shoe.bounds), $"{what}: a shoe at {shoe.bounds.min.y:0.00} rests on nothing");
+                            Assert.Less(shoe.bounds.size.y, 0.2f, what + ": a shoe is tipped, not flat");
+                        }
                     if (pose == CharacterPose.Play)
                         Assert.IsTrue(HandIsOver(view, "Keyboard"), what + ": hands off the keys");
                     if (pose == CharacterPose.Sing)

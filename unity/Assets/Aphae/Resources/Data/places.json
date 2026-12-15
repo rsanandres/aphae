@@ -30,6 +30,7 @@
     "I've been meaning to reorganize my desk. One of these days.",
     "Any exciting plans for after work, {listener}?",
     "I think someone left something in the microwave again.",
+    "How long have you been working here, {listener}? Feels like forever sometimes.",
     "I wonder what's for lunch. Do you meal prep, {listener}?",
     "The plant by the window is looking rough. Someone should water it.",
     "Working late again? We should probably both go home, {listener}.",
@@ -78,6 +79,7 @@
           "It's a slow one in here today, isn't it?",
           "They're playing this one again? I don't mind it.",
           "Careful, this table wobbles.",
+          "How long have you been coming here, {listener}? Feels like forever sometimes.",
           "Have you been up on the stage yet, {listener}?"
         ],
         "neutral_late": [

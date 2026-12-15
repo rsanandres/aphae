@@ -134,7 +134,7 @@ namespace Aphae.Tests
             foreach (var (name, x, z) in new[]
             {
                 ("piano", 6.4f, 3f), ("piano bench", 6.41f, 1.49f), ("microphone stand", 4.3f, 0.72f),
-                ("counter", -3.4f, 1.47f), ("counter, left end", 1.9f, 1.47f), ("behind the bar", -3.4f, 3.1f), ("booth", -8.53f, -3.32f),
+                ("counter", -3.4f, 1.47f), ("counter, left end", 1.9f, 1.47f), ("behind the bar", -3.4f, 3.1f), ("booth", -8.5f, -3.32f),
                 ("left table", 6.445f, -3.165f), ("middle table", 0.805f, -3.165f), ("right table", -5.675f, -3.165f),
                 ("first bar stool", 1.1f, -0.33f), ("last bar stool", -7.9f, -0.33f),
             })
@@ -183,6 +183,61 @@ namespace Aphae.Tests
             var area = BoothPrivacy.AreaOf(office.Objects.Single(o => o.Type == OfficeObject.ConfessionBooth));
             var near = office.Objects.Where(o => o.Type != OfficeObject.ConfessionBooth && area.Contains(o.UsePoint)).Select(o => o.Id);
             CollectionAssert.AreEquivalent(new[] { "bar_stool_5", "bar_stool_6", "table_3b" }, near.ToArray());
+        }
+
+        /// <summary>The close-up shows the whole of their hair, not a curtain through it.</summary>
+        [Test]
+        public void TheWidestHairFitsBetweenTheCurtains()
+        {
+            var set = Velvet();
+            var seat = set.FindStation("confession_booth");
+            float hair = 0.35f * set.primitiveCharacterScale;
+            foreach (var drape in set.props.Where(p => p.name.StartsWith("Booth drape")))
+                Assert.Greater(Mathf.Abs(drape.x - seat.useWorldX) - drape.size[0] * 0.5f, hair + 0.03f, drape.name);
+            // The front curtains are nearer the camera, so what they leave open looks wider.
+            // CloseUpShot films from 2.33 in front of someone drawn at scale 1.
+            float camera = 2.33f * set.primitiveCharacterScale;
+            foreach (var drape in set.props.Where(p => p.name.StartsWith("Booth front drape")))
+            {
+                float nearer = seat.useWorldZ - drape.z;
+                float gap = Mathf.Abs(drape.x - seat.useWorldX) - drape.size[0] * 0.5f;
+                Assert.Greater(gap * camera / (camera - nearer), hair, drape.name);
+            }
+        }
+
+        /// <summary>The booth is tall and near the front. Whoever stopped right behind it could not be seen at all.</summary>
+        [Test]
+        public void NobodyCanStandOutOfSightBehindTheBooth()
+        {
+            var set = Velvet();
+            var office = PlayableSetBuilder.CreateOffice(set);
+            var grid = new NavGrid(office.Bounds);
+            grid.Rebuild(office.Obstacles(), office.StaticBlockedCells);
+            var walls = set.props.Where(p => p.name == "Booth back" || p.name == "Booth roof" || p.name == "Booth floor").ToArray();
+            float left = walls.Min(p => p.x - p.size[0] / 2f), right = walls.Max(p => p.x + p.size[0] / 2f);
+            float front = walls.Min(p => p.z - p.size[2] / 2f), back = walls.Max(p => p.z + p.size[2] / 2f);
+            float top = walls.Max(p => p.y + p.size[1] / 2f);
+            var cam = set.camera;
+            double pitch = cam.defaultPitch * Math.PI / 180.0;
+            float eyeX = -cam.focusX, eyeY = cam.focusY + cam.defaultDistance * (float)Math.Sin(pitch), eyeZ = cam.focusZ - cam.defaultDistance * (float)Math.Cos(pitch);
+            float face = 0.83f * set.primitiveCharacterScale;
+            for (int row = 0; row < grid.Rows; row++)
+            {
+                for (int col = 0; col < grid.Columns; col++)
+                {
+                    var cell = new Vector2Int(col, row);
+                    if (!grid.IsFree(cell))
+                        continue;
+                    Vector2 at = set.SimToWorldXZ(grid.CentreOf(cell));
+                    bool hidden = false;
+                    for (float t = 0f; t < 1f; t += 0.002f)
+                    {
+                        float x = Mathf.Lerp(at.x, eyeX, t), y = Mathf.Lerp(face, eyeY, t), z = Mathf.Lerp(at.y, eyeZ, t);
+                        hidden |= x > left && x < right && y < top && z > front && z < back;
+                    }
+                    Assert.IsFalse(hidden, $"someone standing at {cell} is behind the booth");
+                }
+            }
         }
 
         [Test]

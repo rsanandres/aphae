@@ -3,6 +3,7 @@ using Aphae.Core;
 using Aphae.EditorTools;
 using Aphae.Game;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -158,50 +159,46 @@ namespace Aphae.Tests
 
     public class ProjectSetupTests
     {
+        // The scene asset this test saved, once it has: a name nothing else has, so the test
+        // never writes over a scene of the project's own, and teardown removes only this.
+        string _savedScene;
+
+        [TearDown]
+        public void CloseTheScenes()
+        {
+            if (_savedScene == null)
+                return; // the test never got as far as saving a scene, so there is nothing of its own to remove
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            AssetDatabase.DeleteAsset(_savedScene);
+            _savedScene = null;
+        }
+
         // Setup opens the office scene on its own, which closes every other loaded scene without
         // asking. A clean active scene is not enough: one loaded beside it can hold unsaved work.
         [Test]
         public void SetupDoesNothingWhileAnyLoadedSceneHasUnsavedChanges()
         {
-            Scene active = SceneManager.GetActiveScene();
-            Assume.That(!active.isDirty, "the open scene has unsaved changes of its own");
+            // A second scene cannot be opened beside an untitled one, and a batch run starts in one.
+            Scene active = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            string path = AssetDatabase.GenerateUniqueAssetPath("Assets/ProjectSetupTest.unity");
+            Assert.IsTrue(EditorSceneManager.SaveScene(active, path));
+            _savedScene = path;
+            Scene extra = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            SceneManager.SetActiveScene(active);
 
-            // Unity's batch runner starts in an untitled scene. Unity requires a
-            // saved scene before it will allow another one to open alongside it.
-            bool bootstrap = Application.isBatchMode && SceneManager.sceneCount == 1 &&
-                string.IsNullOrEmpty(active.path);
-            if (bootstrap)
-                active = EditorSceneManager.OpenScene("Assets/Scenes/Office.unity");
-            Assume.That(!string.IsNullOrEmpty(active.path), "a second scene cannot be opened beside an untitled one");
+            var work = new GameObject("Unsaved Work");
+            SceneManager.MoveGameObjectToScene(work, extra);
+            EditorSceneManager.MarkSceneDirty(extra);
+            Assert.IsTrue(extra.isDirty);
+            Assert.IsFalse(active.isDirty, "only the scene beside the active one is unsaved");
 
-            Scene extra = default;
-            try
-            {
-                extra = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
-                var work = new GameObject("Unsaved Work");
-                SceneManager.MoveGameObjectToScene(work, extra);
-                // NewScene can activate the additive scene. Exercise the intended
-                // case with a clean foreground and unsaved work in the background.
-                Assert.IsTrue(SceneManager.SetActiveScene(active));
-                EditorSceneManager.MarkSceneDirty(extra);
-                Assert.IsTrue(extra.isDirty);
-                Assert.IsFalse(active.isDirty, "only the scene beside the active one is unsaved");
+            string log = ProjectSetup.Run();
 
-                string log = ProjectSetup.Run();
-
-                StringAssert.Contains("NOTHING SET UP", log);
-                Assert.IsTrue(extra.IsValid() && extra.isLoaded, "the unsaved scene is still open");
-                Assert.IsTrue(extra.isDirty, "and still unsaved");
-                Assert.AreEqual(1, extra.rootCount, "with its work in it");
-                Assert.AreEqual(active, SceneManager.GetActiveScene(), "and the scene in front has not been swapped");
-            }
-            finally
-            {
-                if (extra.IsValid())
-                    EditorSceneManager.CloseScene(extra, true);
-                if (bootstrap)
-                    EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            }
+            StringAssert.Contains("NOTHING SET UP", log);
+            Assert.IsTrue(extra.IsValid() && extra.isLoaded, "the unsaved scene is still open");
+            Assert.IsTrue(extra.isDirty, "and still unsaved");
+            Assert.AreEqual(1, extra.rootCount, "with its work in it");
+            Assert.AreEqual(active, SceneManager.GetActiveScene(), "and the scene in front has not been swapped");
         }
     }
 }

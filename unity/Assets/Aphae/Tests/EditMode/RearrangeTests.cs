@@ -55,6 +55,41 @@ namespace Aphae.Tests
             Assert.AreEqual(version, sim.Pathfinder.Version, "no re-path for a move that did not happen");
         }
 
+        [Test]
+        public void ADropIsJudgedAtTheMomentOfReleaseAndACancelNeverMoves()
+        {
+            using var stage = new TestStage();
+            var sim = new Simulation(3);
+            var office = stage.BuildOffice(sim);
+            var drag = FurnitureDrag.Create(stage.Root.transform, sim, office, stage.Styles, stage.Camera, null);
+            var desk = sim.Office.Objects[0];
+            var bob = sim.AgentNamed("Bob");
+            Vector2 start = desk.Position, target = new Vector2(160f, 128f);
+
+            bob.Position = new Vector2(160f, 130f);
+            Assert.IsTrue(drag.Begin(office.ViewOf(desk)));
+            drag.MoveTo(target);
+            Assert.IsFalse(drag.CandidateValid, "Bob is standing there");
+            bob.Position = new Vector2(40f, 150f);
+            Assert.IsTrue(drag.End(), "he stepped away just before the release");
+            Assert.AreEqual(target, desk.Position);
+
+            Assert.IsTrue(drag.Begin(office.ViewOf(desk)));
+            drag.MoveTo(start);
+            Vector2 candidate = drag.Candidate;
+            Assert.IsTrue(drag.CandidateValid);
+            bob.Position = candidate;
+            Assert.IsFalse(drag.End(), "he stepped in just before the release");
+
+            bob.Position = new Vector2(40f, 150f);
+            Assert.IsTrue(drag.Begin(office.ViewOf(desk)));
+            drag.MoveTo(start);
+            Assert.IsTrue(drag.CandidateValid);
+            drag.Cancel();
+            Assert.IsFalse(drag.IsDragging);
+            Assert.AreEqual(target, desk.Position, "a cancelled drag moves nothing, however good the spot");
+        }
+
         // "New day" in the game is a scene reload, which an EditMode test cannot drive. What this
         // guards is the other half: nothing static carries over from one simulation to the next.
         [Test]

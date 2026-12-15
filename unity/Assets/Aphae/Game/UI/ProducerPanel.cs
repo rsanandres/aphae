@@ -156,6 +156,9 @@ namespace Aphae.Game
             ApplyLayout();
         }
 
+        /// <summary>The wrap takes the whole screen. A line from before it must not come back with the HUD.</summary>
+        public void DismissResult() => ClearResult();
+
         // --- Building. Every colour, size and anchor for this screen is below. ---
 
         void Build(Simulation sim)

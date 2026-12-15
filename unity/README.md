@@ -256,12 +256,15 @@ play in the same simulation.
 - What people remember of a move weighs on what they do about the tape: who
   is kind, who asks, who gets told or blamed. It counts as much as it still
   hurts or pleases by then. Air on the choice card says so if it shifts the
-  chance by enough. Warn never does, because it seldom matters there. The wrap names a move only if the same roll without that
-  memory would have gone the other way. The weights are under `moves` in
+  chance by enough. Warn never does, because it seldom matters there. The
+  wrap names a move only if the same roll without that memory would have gone
+  the other way. The weights are under `moves` in
   `episode.json`.
 - From 11:00 the day picks up (`Core/Episode/EpisodePace.cs`, numbers under
   `pace`). Whoever has finished something decides what is next within a
-  minute, instead of waiting for their turn. Nobody stops someone with a need
+  minute, instead of waiting for their turn. Nobody strolls twice within ten
+  minutes (`strollMinutes`), so nobody paces while what they need is taken.
+  Nobody stops someone with a need
   below 60 for a chat. In a chat people first bring up what has happened: the
   tape, then the producer's moves, then how somebody treated them. Never to
   that person's face, and never about a secret that is still in. The lines

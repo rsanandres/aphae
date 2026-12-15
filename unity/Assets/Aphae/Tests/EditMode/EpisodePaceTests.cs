@@ -59,6 +59,77 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void NobodyStrollsAgainSoSoonButAnythingElseStillCallsThemAway()
+        {
+            var left = new HashSet<string>();
+            int strolls = 0, stood = 0;
+            for (int seed = 1; seed <= 10; seed++)
+            {
+                var episode = EpisodeStage.New(seed);
+                var sim = episode.Sim;
+                float gap = episode.Data.pace.strollMinutes;
+                var last = new Dictionary<AgentSim, float>();
+                var wants = new HashSet<AgentSim>();
+                bool paced = false;
+                var brain = sim.Brain;
+                sim.Brain = agent =>
+                {
+                    var decision = brain(agent);
+                    if (decision.Action == ActionType.Wander && paced)
+                        wants.Add(agent);
+                    return decision;
+                };
+                sim.ActionStarted += (who, decision) =>
+                {
+                    if (last.TryGetValue(who, out float at) && sim.Clock.GameMinutes < at + gap)
+                        left.Add(decision.Object?.Type == OfficeObject.ConfessionBooth ? "booth" : decision.Action == ActionType.TalkToAgent ? "chat" : "need");
+                };
+                EpisodeStage.Until(episode, () =>
+                {
+                    paced = PaceOf.GetValue(sim) != null;
+                    foreach (var agent in wants)
+                    {
+                        if (agent.State != AgentState.Walking || agent.Action != ActionType.Wander)
+                        {
+                            stood++;
+                            continue;
+                        }
+                        strolls++;
+                        if (last.TryGetValue(agent, out float at))
+                            Assert.GreaterOrEqual(sim.Clock.GameMinutes, at + gap - 0.1f, $"seed {seed}, {sim.Clock.TimeString}: {agent.Name} strolls again");
+                        last[agent] = sim.Clock.GameMinutes;
+                    }
+                    wants.Clear();
+                    return EpisodeStage.AtChoice(episode);
+                }, "the choice");
+            }
+            Assert.Greater(strolls, 0);
+            Assert.Greater(stood, 0, "nobody ever had to stand still");
+            CollectionAssert.IsSupersetOf(left, new[] { "chat", "need", "booth" });
+        }
+
+        [Test]
+        public void SomeoneWhoHasJustStrolledStillComesWhenCalled()
+        {
+            var sim = Still();
+            Paced(sim);
+            sim.Brain = _ => Decision.Wander.Because("Nothing pressing: stretching my legs");
+            foreach (var agent in sim.Agents)
+                foreach (var need in NeedTypes.Core)
+                    agent.Needs.Set(need, 100f);
+            while (sim.Clock.GameMinutes < EpisodeData.Minutes("08:09"))
+                sim.Tick(1f / 60f);
+            var standing = sim.Agents.Where(a => a.State == AgentState.Idle).Take(2).ToArray();
+            Assert.AreEqual(2, standing.Length, "they should be standing by now");
+            Assert.IsTrue(standing.All(a => a.Reasons.Latest.Text == "Nothing pressing"), standing[0].Reasons.Latest.Text);
+            // An errand of the episode and a producer's call are both this.
+            standing[0].Execute(Decision.TalkTo(standing[1]));
+            Assert.AreEqual(AgentState.Walking, standing[0].State);
+            standing[1].Execute(Decision.GoTo(sim.Office.Objects.First(o => o.Type == "coffee_machine")));
+            Assert.AreEqual(AgentState.Walking, standing[1].State);
+        }
+
+        [Test]
         public void AnEpisodeHasItFromElevenUntilItLetsGo()
         {
             var episode = EpisodeStage.New(1);

@@ -29,6 +29,9 @@ namespace Aphae.Core
         /// <summary>Someone idle this long decides what is next without waiting for their turn.</summary>
         internal float IdleMinutes => _data.idleMinutes;
 
+        /// <summary>Nobody sets off on a stroll again this soon after the last, or they would pace up and down while what they need is taken. Anything else they still do at once.</summary>
+        internal float StrollMinutes => _data.strollMinutes;
+
         /// <summary>They have to eat, rest or work first, so nobody stops them for a chat. Not if it is company they are short of.</summary>
         internal bool CannotWait(AgentSim agent)
         {

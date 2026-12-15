@@ -3,7 +3,7 @@
   "choice": "15:00",
   "end": "22:00",
   "call": { "first": "10:30", "second": "13:40", "leaveSeated": "14:30", "latest": "20:00", "grace": 15, "retryMinutes": 4 },
-  "pace": { "from": "11:00", "idleMinutes": 1, "leaveBelow": 60, "newsStrength": 1.5, "newsTimes": 2 },
+  "pace": { "from": "11:00", "idleMinutes": 1, "strollMinutes": 10, "leaveBelow": 60, "newsStrength": 1.5, "newsTimes": 2 },
   "air": {
     "kindBase": 0.27, "kindPerAgreeableness": 0.8, "kindPerFeeling": 0.04, "kindPerAffinity": 0.003,
     "kindLeast": 0.1, "kindMost": 0.9, "probably": 0.6,

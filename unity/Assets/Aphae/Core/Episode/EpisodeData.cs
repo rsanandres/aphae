@@ -112,6 +112,8 @@ namespace Aphae.Core
             public string from = "11:00";
             /// <summary>Someone who has finished what they were doing decides what is next after this long.</summary>
             public float idleMinutes = 1f;
+            /// <summary>And takes a stroll no more often than this.</summary>
+            public float strollMinutes = 10f;
             /// <summary>Nobody stops someone with a need below this for a chat.</summary>
             public float leaveBelow = 60f;
             /// <summary>A memory weaker than this is not worth telling, and no kind of story is told more often than that.</summary>

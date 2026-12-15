@@ -7,7 +7,8 @@ namespace Aphae.Core
     /// admitted something. Whoever cannot get there is tried again later,
     /// after the others. Anyone talking or using something in front of the
     /// booth is left to finish (Core/BoothPrivacy.cs); that is a wait and not
-    /// a failed try.
+    /// a failed try. So are two people who agreed to sit together for the
+    /// producer, unless the choice is close and there is nobody else.
     /// </summary>
     sealed class BoothCall
     {
@@ -57,7 +58,7 @@ namespace Aphae.Core
                 return;
             AgentSim next = null;
             foreach (var agent in _order)
-                if (IsFree(agent) && Hides(agent) && (next == null || _tries[agent] < _tries[next]))
+                if (IsFree(agent) && Hides(agent) && !IsExpected(agent) && (next == null || _tries[agent] < _tries[next]))
                     next = agent;
             if (next == null)
                 return;
@@ -80,6 +81,10 @@ namespace Aphae.Core
             var secret = _episode.Sim.Secrets.HiddenBy(agent);
             return secret != null && !secret.Admitted;
         }
+
+        // On the way to a seat they agreed to. Somebody else is asked meanwhile.
+        bool IsExpected(AgentSim agent) =>
+            _episode.Now < _episode.At(_episode.Data.call.leaveSeated) && _episode.Sim.Producer != null && _episode.Sim.Producer.IsOnTheWayToSit(agent);
 
         static bool IsFree(AgentSim agent) => agent.CanThink || agent.State == AgentState.Walking;
     }

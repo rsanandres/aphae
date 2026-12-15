@@ -741,7 +741,7 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void ARivalsMoveThatHangsHoldsUpNeitherTheChoiceNorTheEndAndIsNotCalledDone()
+        public void ARivalsMoveStoppedForAChatHoldsUpNeitherTheChoiceNorTheEnd()
         {
             int hung = 0;
             foreach (string at in new[] { "13:00", "14:55", "21:50" })
@@ -782,6 +782,99 @@ namespace Aphae.Tests
                         Assert.IsFalse(sim.Agents.Any(x => x.Memories.All.Any(m => m.Kind == MemoryKind.ProducerTension)), "nobody sat together");
                 }
             Assert.Greater(hung, 10, "hardly any were stopped on the way");
+        }
+
+        /// <summary>Two people who have just agreed to sit together and are on the way, or null if they would not.</summary>
+        static (AgentSim a, AgentSim b)? OnTheWayToSit(Episode episode)
+        {
+            var sim = episode.Sim;
+            for (int i = 0; i < 2; i++)
+            {
+                AgentSim a = sim.Agents[(sim.Seed + i) % 5], b = sim.Agents[(sim.Seed + i + 2) % 5];
+                sim.Producer.Issue(ProducerMove.SeatRivals, a, b);
+                if (sim.Producer.IsOnTheWayToSit(a) && sim.Producer.IsOnTheWayToSit(b) && a.State == AgentState.Walking && b.State == AgentState.Walking)
+                    return (a, b);
+            }
+            return null;
+        }
+
+        static Episode BeforeTheCall(int seed, bool second)
+        {
+            var episode = Still(seed);
+            if (second)
+            {
+                EpisodeStage.Until(episode, () => episode.Tape != null, "a tape");
+                var out_ = episode.Tape.Secret;
+                foreach (var other in Others(episode).Take(3))
+                    Confide(episode, out_, other);
+            }
+            StepTo(episode, second ? "13:39" : "10:29");
+            return episode;
+        }
+
+        [Test]
+        public void NobodyOnTheWayToAnAgreedSeatIsCalledToTheBooth([Values(false, true)] bool second)
+        {
+            int agreed = 0;
+            for (int seed = 1; seed <= 80; seed++)
+            {
+                var episode = BeforeTheCall(seed, second);
+                int sentBefore = episode.TimesSent;
+                var pair = OnTheWayToSit(episode);
+                if (pair == null)
+                    continue;
+                agreed++;
+                var sim = episode.Sim;
+                EpisodeStage.Until(episode, () => episode.TimesSent > sentBefore, "someone sent");
+                var sent = episode.Records.Last(r => r.Kind == RecordKind.Sent).Who;
+                Assert.IsFalse(sim.Producer.IsOnTheWayToSit(sent), $"seed {seed}: {sent.Name} was called away from the seat");
+                Assert.Less(sim.Clock.GameMinutes, EpisodeData.Minutes(second ? "13:45" : "10:35"), $"seed {seed}: the booth waited for the seats");
+                AtChoice(episode);
+                Assert.AreEqual("15:00", sim.Clock.TimeString, $"seed {seed}");
+                Assert.IsTrue(sim.Producer.Notes.Any(n => n.Move == ProducerMove.SeatRivals && n.Outcome == ProducerOutcome.Worked), $"seed {seed}: the move was lost");
+            }
+            Assert.Greater(agreed, 10, "hardly any agreed to sit");
+        }
+
+        [Test]
+        public void SeatsNobodyReachesDoNotKeepTheBoothEmpty([Values(false, true)] bool second, [Values(false, true)] bool onlyThem)
+        {
+            int agreed = 0;
+            for (int seed = 1; seed <= 80; seed++)
+            {
+                var episode = BeforeTheCall(seed, second);
+                var pair = OnTheWayToSit(episode);
+                if (pair == null)
+                    continue;
+                agreed++;
+                var sim = episode.Sim;
+                var (a, b) = pair.Value;
+                if (onlyThem) // nobody else has anything left to admit
+                    foreach (var secret in sim.Secrets.All.Where(s => s.Owner != a.Id && s.Owner != b.Id))
+                        typeof(Secret).GetProperty(nameof(Secret.Admitted)).SetValue(secret, true);
+                a.Execute(Decision.Idle); // and goes no further, so the move never ends
+                int before = episode.TimesSent;
+                EpisodeStage.Until(episode, () => episode.TimesSent > before, "someone sent");
+                Assert.AreEqual(onlyThem ? "14:30" : second ? "13:40" : "10:30", sim.Clock.TimeString, $"seed {seed}");
+                AtChoice(episode);
+                Assert.AreEqual("15:00", sim.Clock.TimeString, $"seed {seed}");
+                Assert.IsFalse(episode.WasKnown, $"seed {seed}");
+            }
+            Assert.Greater(agreed, 10, "hardly any agreed to sit");
+        }
+
+        [Test]
+        public void AMoveTakenBackFreesThemForTheBooth()
+        {
+            var episode = Enumerable.Range(1, 40).Select(seed => BeforeTheCall(seed, false)).First(e => OnTheWayToSit(e) != null);
+            var sim = episode.Sim;
+            var (a, b) = (sim.Agents.First(sim.Producer.IsOnTheWayToSit), sim.Agents.Last(sim.Producer.IsOnTheWayToSit));
+            sim.Producer.Cancel();
+            Assert.IsFalse(sim.Producer.IsOnTheWayToSit(a) || sim.Producer.IsOnTheWayToSit(b));
+            foreach (var secret in sim.Secrets.All.Where(s => s.Owner != a.Id && s.Owner != b.Id))
+                typeof(Secret).GetProperty(nameof(Secret.Admitted)).SetValue(secret, true);
+            EpisodeStage.Until(episode, () => episode.TimesSent > 0, "someone sent");
+            Assert.AreEqual("10:30", sim.Clock.TimeString);
         }
 
         [Test]

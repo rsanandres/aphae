@@ -254,6 +254,10 @@ namespace Aphae.Core
             return move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out _);
         }
 
+        /// <summary>They agreed to sit with somebody, and the two are not both in their seats yet. Sending them elsewhere loses the move.</summary>
+        public bool IsOnTheWayToSit(AgentSim agent) =>
+            agent != null && _queued.Exists(queued => queued.ToSit && (queued.A == agent.Id || queued.B == agent.Id));
+
         /// <summary>Try anything that was waiting. Hunger, tiredness and a confession still come first.</summary>
         public void Tick(float simDelta)
         {

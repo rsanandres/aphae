@@ -19,6 +19,8 @@ namespace Aphae.Core
             public string first = "10:30";
             /// <summary>From when to send someone if every tape there is has got out.</summary>
             public string second = "13:40";
+            /// <summary>Until then, whoever agreed to a seat in a producer's move is let get there first.</summary>
+            public string leaveSeated = "14:30";
             /// <summary>The choice waits until then, at the latest, for a tape.</summary>
             public string latest = "20:00";
             /// <summary>How long past the time of the choice someone already confessing is waited for.</summary>

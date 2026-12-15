@@ -17,17 +17,17 @@ Seeds 1 to 100:
 
 | Ending | All | Air | Bury | Warn |
 |---|---|---|---|---|
-| Out, and people stood by them | 31% | 58% | 16% | 18% |
-| Out, and on their own | 14% | 42% | 0% | 0% |
-| Still in, and nobody fell out | 35% | 0% | 45% | 59% |
-| Still in, but someone did | 21% | 0% | 39% | 23% |
+| Out, and people stood by them | 26% | 52% | 15% | 12% |
+| Out, and on their own | 16% | 48% | 0% | 0% |
+| Still in, and nobody fell out | 35% | 0% | 46% | 59% |
+| Still in, but someone did | 23% | 0% | 39% | 29% |
 
 All three choices together, other seeds:
 
 | Seeds | Stood by | On their own | Nobody fell out | Fell out |
 |---|---|---|---|---|
-| 101 to 200 | 33% | 15% | 31% | 21% |
-| 1001 to 1100 | 29% | 17% | 32% | 22% |
+| 101 to 200 | 32% | 15% | 35% | 18% |
+| 1001 to 1100 | 29% | 17% | 33% | 22% |
 
 Being left alone only comes from airing it.
 
@@ -36,15 +36,15 @@ between the tape and the choice.
 
 | Seeds | Stood by | On their own | Nobody fell out | Fell out |
 |---|---|---|---|---|
-| 1 to 100 | 37% | 12% | 31% | 20% |
-| 101 to 200 | 32% | 16% | 30% | 22% |
-| 1001 to 1100 | 32% | 13% | 31% | 25% |
+| 1 to 100 | 32% | 14% | 33% | 21% |
+| 101 to 200 | 28% | 16% | 32% | 24% |
+| 1001 to 1100 | 32% | 12% | 31% | 25% |
 
 ## Whose tape it is
 
 | Seeds | Alice | Bob | Clara | Dave | Emma |
 |---|---|---|---|---|---|
-| 1 to 100 | 15 | 22 | 19 | 17 | 27 |
+| 1 to 100 | 14 | 23 | 19 | 17 | 27 |
 | 101 to 200 | 18 | 25 | 20 | 12 | 25 |
 | 1001 to 1100 | 13 | 21 | 23 | 17 | 26 |
 
@@ -55,13 +55,14 @@ Before the cast was shuffled, Emma had it in about 40 of 100 and Bob in 8.
 - The first secret is admitted at 08:55 in the middle seed, from 08:28 to
   10:45.
 - Someone had to be sent in 1, 1 and 0 of 100 seeds.
-- The tape was still in at 15:00 in 99, 99 and 100 of 100 seeds. There was
-  another one to use in the two where it was not, so nobody was sent a second
-  time and no choice was about a secret everyone knew. Tests set those two up.
-- At the choice nobody else knew in 47 of 100, one person did in 48, and
-  two in 5.
-- A warned owner tells people in 39% of seeds, blames someone in 31% and goes
-  quiet in 30%.
+- The tape was still in at 15:00 in 100, 99 and 100 of 100 seeds. There
+  was another one to use in the one where it was not, so nobody was sent a
+  second time and no choice was about a secret everyone knew. Tests set those
+  two up.
+- At the choice nobody else knew in 50 of 100, one person did in 44, and
+  two in 6.
+- A warned owner tells people in 38% of seeds, blames someone in 31% and goes
+  quiet in 31%.
 - Every episode is 14.00 minutes long at 1x, and the cards come on top.
   No seed got stuck.
 
@@ -75,9 +76,9 @@ only one seed in ten is longer than.
 | From | Without | With, Air | With, Bury | With, Warn |
 |---|---|---|---|---|
 | 08:00 to 11:00 | 20, 36 | 20, 36 | 20, 36 | 20, 36 |
-| 11:00 to 15:00 | 144, 206 | 35, 53 | 35, 53 | 35, 53 |
-| 15:00 to 19:00 | 66 to 85, 91 to 150 | 28, 46 | 28, 44 | 32, 51 |
-| 19:00 to 22:00 | 72 to 81, 100 to 138 | 34, 51 | 33, 47 | 34, 53 |
+| 11:00 to 15:00 | 144, 206 | 38, 58 | 38, 58 | 38, 58 |
+| 15:00 to 19:00 | 66 to 85, 91 to 150 | 27, 42 | 31, 43 | 33, 50 |
+| 19:00 to 22:00 | 72 to 81, 100 to 138 | 34, 50 | 32, 47 | 30, 50 |
 
 With moves, and with the other two hundred seeds, the middle seed stays at 40
 or less everywhere.
@@ -89,6 +90,15 @@ or less everywhere.
 - The morning is left alone because it has enough talk in it, and because
   going to the booth is settled there. With the same pace from 08:00, Bob had
   the tape in 46 of 100.
+- `strollMinutes` is there because people paced. When what they need is taken
+  they take a stroll, and with a decision every minute they took another and
+  another. Strolls per person per hour from 11:00 to 15:00, seeds 1 to 100:
+
+| | Strolls | Longest row of them | Longest anyone stands still |
+|---|---|---|---|
+| main | 0.38 | 5 | 118 min |
+| Without `strollMinutes` | 2.39 | 26 | 17 min |
+| As it is | 1.09 | 6 | 20 min |
 
 ## What the moves do
 
@@ -97,21 +107,22 @@ something done between the tape and the choice, against nothing done.
 
 | Done | Another ending | Someone stands elsewhere | The wrap says a move decided something | The choice card speaks of one |
 |---|---|---|---|---|
-| One extra random draw | 69 | 173 | 0 | 0 of 100 |
-| Two moves, any | 80 | 146 | 63 | 43 of 100 |
-| Two moves, on the owner | 85 | 170 | 95 | 77 of 100 |
-| Two rumours about the owner | 77 | 168 | 113 | 91 of 100 |
-| The owner put off a friend | 48 | 117 | 58 | 53 of 100 |
+| One extra random draw | 61 | 149 | 0 | 0 of 100 |
+| Two moves, any | 70 | 160 | 58 | 45 of 100 |
+| Two moves, on the owner | 74 | 175 | 105 | 78 of 100 |
+| Two rumours about the owner | 63 | 151 | 114 | 90 of 100 |
+| The owner put off a friend | 47 | 132 | 67 | 54 of 100 |
 
 Any small thing sends the rest of a day with this much talk in it another way,
 so the first two columns say little about the moves. The third does: there the
 same roll is made again without the memory, and nothing else is changed. It is
-lowest for Warn, 3 to 5 of 100, so the Warn card never speaks of a move.
+lowest for Warn, 2 to 8 of 100, so the Warn card never speaks of a move.
 
 ### Which way they push
 
 `DoRumoursMakeItHarsher`, run once on seeds 3001 to 3500, Air and Bury, 1000
-episodes a row. The pass mark was set before the run. A harsh ending is "on
+episodes a row. The pass mark was set before the run. It was run before `strollMinutes`, the Warn
+wording and the fix to the late question, and not again. A harsh ending is "on
 their own" or "still in, but someone did".
 
 | Done | Harsh endings | Air | Bury |

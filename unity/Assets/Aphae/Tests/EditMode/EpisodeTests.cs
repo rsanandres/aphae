@@ -888,6 +888,37 @@ namespace Aphae.Tests
             Assert.Greater(agreed, 10, "hardly any agreed to sit");
         }
 
+        // Neither one sits. The booth waits until 14:30, and the choice is still at 15:00.
+        // One person held up once can push the choice to 15:02, and that case stays in SeatsNobodyReachesDoNotKeepTheBoothEmpty.
+        [Test]
+        public void APairThatNeverSitsLeavesTheChoiceAtThree([Values(false, true)] bool second)
+        {
+            int agreed = 0;
+            for (int seed = 1; seed <= 80; seed++)
+            {
+                var episode = BeforeTheCall(seed, second);
+                var pair = OnTheWayToSit(episode);
+                if (pair == null)
+                    continue;
+                agreed++;
+                var sim = episode.Sim;
+                var (a, b) = pair.Value;
+                foreach (var secret in sim.Secrets.All.Where(s => s.Owner != a.Id && s.Owner != b.Id))
+                    typeof(Secret).GetProperty(nameof(Secret.Admitted)).SetValue(secret, true);
+                a.Execute(Decision.Idle);
+                b.Execute(Decision.Idle);
+                sim.Brain = _ => Decision.Idle;
+                int before = episode.TimesSent;
+                EpisodeStage.Until(episode, () => episode.TimesSent > before, "someone sent");
+                Assert.IsFalse(sim.Producer.Notes.Any(n => n.Move == ProducerMove.SeatRivals && n.Outcome == ProducerOutcome.Worked), $"seed {seed}: they sat");
+                Assert.AreEqual("14:30", sim.Clock.TimeString, $"seed {seed}");
+                AtChoice(episode);
+                Assert.AreEqual("15:00", sim.Clock.TimeString, $"seed {seed}");
+                Assert.IsFalse(episode.WasKnown, $"seed {seed}");
+            }
+            Assert.Greater(agreed, 10, "hardly any agreed to sit");
+        }
+
         [Test]
         public void AMoveTakenBackFreesThemForTheBooth()
         {

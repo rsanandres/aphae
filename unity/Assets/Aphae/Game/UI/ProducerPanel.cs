@@ -91,6 +91,8 @@ namespace Aphae.Game
 
         public void SetOpen(bool open)
         {
+            if (open)
+                ClearResult();
             _window.gameObject.SetActive(open);
             if (open)
                 Refresh();
@@ -331,7 +333,7 @@ namespace Aphae.Game
             TakeNewResult();
         }
 
-        // The latest note, for about six seconds, unless the panel itself is open and already showing it.
+        // The latest note, for about six seconds, while the panel is shut. Opening clears it.
         void TakeNewResult()
         {
             if (_resultLines == null || _sim == null || _sim.Producer == null)
@@ -340,8 +342,18 @@ namespace Aphae.Game
             if (notes.Count <= _seenNotes)
                 return;
             _seenNotes = notes.Count;
+            // Already under Last, or a Cancel made in the panel. Closing must not put it above the button.
+            if (Open)
+                return;
             _resultLines.text = notes[notes.Count - 1].Text;
             _strip.Show(ResultSeconds);
+        }
+
+        void ClearResult()
+        {
+            _strip = default;
+            if (_resultLines != null)
+                _resultLines.text = "";
         }
 
         static void PaintLive(RectTransform face, bool live, Color on, Color ink)

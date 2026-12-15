@@ -376,6 +376,52 @@ namespace Aphae.Tests
         }
 
         [UnityTest, Timeout(120000)]
+        public IEnumerator ALineFromTheOpenPanelDoesNotAppearWhenItCloses()
+        {
+            _root.Loop.StartRun();
+            _sim.EarlySocialHook = false;
+            _sim.Brain = _ => Decision.Idle;
+            _sim.Clock.SetSpeed(1);
+            var panel = _root.Producer;
+            var alice = Agent("alice");
+            var bob = Agent("bob");
+            foreach (var agent in _sim.Agents)
+            {
+                agent.Needs.Set(NeedType.Hunger, 100f);
+                agent.Needs.Set(NeedType.Energy, 100f);
+            }
+            panel.SetOpen(true);
+            panel.Choose(ProducerMove.PlantRumour);
+            panel.Pick(alice);
+            panel.Pick(bob);
+            panel.Ask();
+            yield return null;
+            var strip = (RectTransform)panel.transform.Find("Result");
+            Assert.IsTrue(strip.gameObject.activeInHierarchy, "Ask did not show the result");
+            string lines = strip.GetComponentInChildren<TMP_Text>().text;
+            StringAssert.Contains(lines, panel.HistoryText);
+
+            panel.SetOpen(true);
+            yield return null;
+            Assert.IsFalse(strip.gameObject.activeInHierarchy, "the line stayed up over the open panel");
+            panel.SetOpen(false);
+            yield return null;
+            Assert.IsFalse(strip.gameObject.activeInHierarchy, "a line already read under Last came back when the panel closed");
+            StringAssert.Contains(lines, panel.HistoryText);
+
+            panel.SetOpen(true);
+            alice.Needs.Set(NeedType.Hunger, 0f);
+            int before = _sim.Producer.Notes.Count;
+            _sim.Producer.Issue(ProducerMove.PlantRumour, alice, bob);
+            Assert.Greater(_sim.Producer.Notes.Count, before, "the waiting move left no note");
+            Assert.IsTrue(_sim.Producer.Cancel(), "nothing was waiting to cancel");
+            yield return null;
+            panel.SetOpen(false);
+            yield return null;
+            Assert.IsFalse(strip.gameObject.activeInHierarchy, "a Cancel made in the panel showed when it closed");
+        }
+
+        [UnityTest, Timeout(120000)]
         public IEnumerator AskAndCancelLookOffWhenTheyHaveNothingToDo()
         {
             _root.Loop.StartRun();

@@ -63,7 +63,7 @@ namespace Aphae.Tests
         {
             if (midday == Midday.Nothing)
                 return episode;
-            if (midday == Midday.RumoursAboutOwner || midday == Midday.OwnerPutOffAFriend)
+            if (midday == Midday.RumoursAboutOwner || midday == Midday.OwnerPutOffAFriend || midday == Midday.StarForOwner)
                 return WithAPlan(episode, midday);
             var rng = new System.Random(seed * 31 + 17);
             EpisodeStage.Until(episode, () => episode.Tape != null, "a tape");
@@ -91,7 +91,7 @@ namespace Aphae.Tests
             return episode;
         }
 
-        enum Midday { Nothing, Nudge, Moves, MovesOnOwner, MovesOnOthers, RumoursAboutOwner, OwnerPutOffAFriend }
+        enum Midday { Nothing, Nudge, Moves, MovesOnOwner, MovesOnOthers, RumoursAboutOwner, OwnerPutOffAFriend, StarForOwner }
 
         // Two rumours with a plan behind them, at 14:00 and 14:15. One of them believed is enough to see it work.
         static Episode WithAPlan(Episode episode, Midday midday)
@@ -110,6 +110,11 @@ namespace Aphae.Tests
                 EpisodeStage.Until(episode, () => EpisodeStage.AtChoice(episode) || sim.Clock.GameMinutes >= EpisodeData.Minutes(at[i]), at[i]);
                 if (EpisodeStage.AtChoice(episode))
                     break;
+                if (midday == Midday.StarForOwner)
+                {
+                    sim.Producer.Issue(ProducerMove.PickStar, owner, null);
+                    break;
+                }
                 if (midday == Midday.RumoursAboutOwner)
                     sim.Producer.Issue(ProducerMove.PlantRumour, two[i], owner);
                 else
@@ -143,6 +148,51 @@ namespace Aphae.Tests
                     $"the wrap names a move in {named.Sum()} (Air {named[0]}, Bury {named[1]}, Warn {named[2]}); the choice card spoke of one in {mentioned[0]} of {Seeds}");
                 TestContext.WriteLine("    " + string.Join(", ", other.GroupBy(o => o.ending).OrderBy(g => g.Key).Select(g => $"{g.Key} {100f * g.Count() / other.Count:0}%")));
             }
+        }
+
+        /// <summary>
+        /// Whether rumours about the owner make an evening harsher, on average.
+        /// The seeds, the measure and the pass mark were settled before the one
+        /// run there was: not to be run again on other seeds until it passes.
+        /// </summary>
+        [Test, Explicit("a measurement; run it by name")]
+        public void DoRumoursMakeItHarsher() => Direction(3001, 500);
+
+        static void Direction(int first, int seeds)
+        {
+            var choices = new[] { EpisodeChoice.Air, EpisodeChoice.Bury };
+            bool Harsh(EpisodeEnding ending) => ending == EpisodeEnding.OutAndAlone || ending == EpisodeEnding.InAndFellOut;
+            var harsh = new Dictionary<Midday, double[]>(); // the share of a seed's two episodes
+            foreach (var midday in new[] { Midday.Nothing, Midday.Nudge, Midday.RumoursAboutOwner, Midday.StarForOwner })
+            {
+                var all = Outcomes(midday, first, seeds, choices);
+                harsh[midday] = Enumerable.Range(0, seeds).Select(i => choices.Select((_, c) => Harsh(all[c * seeds + i].ending) ? 1.0 : 0.0).Average()).ToArray();
+                for (int c = 0; c < choices.Length; c++)
+                {
+                    var these = all.Skip(c * seeds).Take(seeds).ToList();
+                    int Stands(string how) => these.Sum(o => o.stands.Split(',').Count(x => x.EndsWith(" " + how)));
+                    TestContext.WriteLine($"{midday}, {choices[c]}: " + string.Join(", ", these.GroupBy(o => o.ending).OrderBy(g => g.Key).Select(g => $"{g.Key} {100.0 * g.Count() / seeds:0.0}%")) +
+                        $"; of the four others, for {Stands("for") / (double)seeds:0.00}, against {Stands("against") / (double)seeds:0.00}");
+                }
+                TestContext.WriteLine($"{midday}: harsh {100 * harsh[midday].Average():0.0}%");
+            }
+            var rng = new System.Random(20261215);
+            (double mean, double low, double high) Against(Midday what, Midday than)
+            {
+                var difference = harsh[what].Zip(harsh[than], (a, b) => 100 * (a - b)).ToArray();
+                var means = Enumerable.Range(0, 10000).Select(_ => Enumerable.Range(0, seeds).Sum(__ => difference[rng.Next(seeds)]) / seeds).OrderBy(x => x).ToArray();
+                return (difference.Average(), means[250], means[9749]);
+            }
+            var nothing = Against(Midday.RumoursAboutOwner, Midday.Nothing);
+            var draw = Against(Midday.RumoursAboutOwner, Midday.Nudge);
+            TestContext.WriteLine($"rumours against nothing: {nothing.mean:+0.0;-0.0} points, 95% from {nothing.low:0.0} to {nothing.high:0.0}");
+            TestContext.WriteLine($"rumours against one extra draw: {draw.mean:+0.0;-0.0} points, 95% from {draw.low:0.0} to {draw.high:0.0}");
+            foreach (var (what, than) in new[] { (Midday.Nudge, Midday.Nothing), (Midday.StarForOwner, Midday.Nothing) })
+            {
+                var other = Against(what, than);
+                TestContext.WriteLine($"for information, {what} against {than}: {other.mean:+0.0;-0.0} points, 95% from {other.low:0.0} to {other.high:0.0}");
+            }
+            TestContext.WriteLine(nothing.mean >= 5 && nothing.low > 0 && draw.low > 0 ? "PASSES" : "DOES NOT PASS");
         }
 
         static readonly (string from, string to)[] PartsOfTheDay = { ("08:00", "11:00"), ("11:00", "15:00"), ("15:00", "19:00"), ("19:00", "22:00") };
@@ -358,11 +408,11 @@ namespace Aphae.Tests
             TestContext.WriteLine(text.ToString());
         }
 
-        static List<(EpisodeEnding ending, string stands, bool named, bool mentioned)> Outcomes(Midday midday)
+        static List<(EpisodeEnding ending, string stands, bool named, bool mentioned)> Outcomes(Midday midday, int first = 1, int seeds = Seeds, EpisodeChoice[] choices = null)
         {
             var all = new List<(EpisodeEnding, string, bool, bool)>();
-            foreach (var choice in new[] { EpisodeChoice.Air, EpisodeChoice.Bury, EpisodeChoice.Warn })
-                for (int seed = 1; seed <= Seeds; seed++)
+            foreach (var choice in choices ?? new[] { EpisodeChoice.Air, EpisodeChoice.Bury, EpisodeChoice.Warn })
+                for (int seed = first; seed < first + seeds; seed++)
                 {
                     var episode = New(seed);
                     var memories = new List<(AgentSim who, Memory memory)>();

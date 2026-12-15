@@ -17,11 +17,17 @@ namespace Aphae.Tests
     {
         const string Folder = "/tmp/aphae-pr31-shots";
 
+        const string ModeKey = "aphae.confession_camera";
+
         GameRoot _root;
+        int _savedMode;
+        bool _hadMode;
 
         [UnitySetUp]
         public IEnumerator Load()
         {
+            _hadMode = PlayerPrefs.HasKey(ModeKey);
+            _savedMode = PlayerPrefs.GetInt(ModeKey, (int)ConfessionCamera.Ask);
             QualitySettings.vSyncCount = 0;
             Time.captureDeltaTime = 1f / 60f;
             yield return SceneManager.LoadSceneAsync("Office");
@@ -33,58 +39,49 @@ namespace Aphae.Tests
         {
             Time.captureDeltaTime = 0f;
             Time.timeScale = 1f;
+            // TearDown still runs when the test fails, so Always comes back with everything else.
+            if (_hadMode)
+                PlayerPrefs.SetInt(ModeKey, _savedMode);
+            else
+                PlayerPrefs.DeleteKey(ModeKey);
+            PlayerPrefs.Save();
         }
 
         [UnityTest, Timeout(180000)]
         public IEnumerator StudioLineSurvivesPauseAndACloseUp()
         {
-            // Always is saved on this machine. Put back the value this test found, including after a failure.
-            const string modeKey = "aphae.confession_camera";
-            bool hadMode = PlayerPrefs.HasKey(modeKey);
-            int savedMode = PlayerPrefs.GetInt(modeKey, (int)ConfessionCamera.Ask);
-            try
-            {
-                _root.Loop.StartRun();
-                Rest();
-                Ask("alice", "bob");
-                var strip = Strip();
-                Assert.IsTrue(strip.gameObject.activeInHierarchy, "the studio result never came up");
-                yield return Shoot("studio", 1280, 720);
-                yield return Shoot("studio", 1024, 768);
+            _root.Loop.StartRun();
+            Rest();
+            Ask("alice", "bob");
+            var strip = Strip();
+            Assert.IsTrue(strip.gameObject.activeInHierarchy, "the studio result never came up");
+            yield return Shoot("studio", 1280, 720);
+            yield return Shoot("studio", 1024, 768);
 
-                _root.Loop.Pause();
-                yield return Until(() => _root.Shell.PauseVisible, "the pause menu");
-                yield return null;
-                Assert.IsFalse(strip.gameObject.activeInHierarchy, "the line stayed up over the pause menu");
-                _root.Loop.Resume();
-                yield return Until(() => !_root.Shell.PauseVisible, "the pause menu to go");
-                yield return null;
-                Assert.IsTrue(strip.gameObject.activeInHierarchy, "unpausing lost the line");
+            _root.Loop.Pause();
+            yield return Until(() => _root.Shell.PauseVisible, "the pause menu");
+            yield return null;
+            Assert.IsFalse(strip.gameObject.activeInHierarchy, "the line stayed up over the pause menu");
+            _root.Loop.Resume();
+            yield return Until(() => !_root.Shell.PauseVisible, "the pause menu to go");
+            yield return null;
+            Assert.IsTrue(strip.gameObject.activeInHierarchy, "unpausing lost the line");
 
-                _root.CloseUp.Mode = ConfessionCamera.Always;
-                var alice = Agent("alice");
-                var booth = Booth();
-                alice.Position = booth.UsePoint;
-                alice.Execute(Decision.GoTo(booth));
-                yield return Until(() => _root.CloseUp.Active, "the close-up");
-                int before = _root.ActiveSim.Producer.Notes.Count;
-                _root.ActiveSim.Producer.Issue(ProducerMove.PlantRumour, Agent("clara"), Agent("bob"));
-                Assert.Greater(_root.ActiveSim.Producer.Notes.Count, before, "nothing landed during the close-up");
-                yield return null;
-                Assert.IsFalse(strip.gameObject.activeInHierarchy, "a result showed during the close-up");
-                _root.CloseUp.Leave();
-                yield return null;
-                Assert.IsFalse(_root.CloseUp.Active);
-                Assert.IsTrue(strip.gameObject.activeInHierarchy, "the result never showed once the close-up ended");
-            }
-            finally
-            {
-                if (hadMode)
-                    PlayerPrefs.SetInt(modeKey, savedMode);
-                else
-                    PlayerPrefs.DeleteKey(modeKey);
-                PlayerPrefs.Save();
-            }
+            _root.CloseUp.Mode = ConfessionCamera.Always;
+            var alice = Agent("alice");
+            var booth = Booth();
+            alice.Position = booth.UsePoint;
+            alice.Execute(Decision.GoTo(booth));
+            yield return Until(() => _root.CloseUp.Active, "the close-up");
+            int before = _root.ActiveSim.Producer.Notes.Count;
+            _root.ActiveSim.Producer.Issue(ProducerMove.PlantRumour, Agent("clara"), Agent("bob"));
+            Assert.Greater(_root.ActiveSim.Producer.Notes.Count, before, "nothing landed during the close-up");
+            yield return null;
+            Assert.IsFalse(strip.gameObject.activeInHierarchy, "a result showed during the close-up");
+            _root.CloseUp.Leave();
+            yield return null;
+            Assert.IsFalse(_root.CloseUp.Active);
+            Assert.IsTrue(strip.gameObject.activeInHierarchy, "the result never showed once the close-up ended");
         }
 
         [UnityTest, Timeout(180000)]

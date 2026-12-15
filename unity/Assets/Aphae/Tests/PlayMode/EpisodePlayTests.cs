@@ -266,6 +266,23 @@ namespace Aphae.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheKeyThatLeavesTheTitleDoesNothingElse()
+        {
+            yield return Tap(Key.Space);
+            Assert.IsTrue(_root.Loop.IsPlaying);
+            Assert.AreEqual(1, _root.ActiveSim.Clock.SpeedIndex, "the same Space stopped the clock");
+            yield return Tap(Key.Space);
+            Assert.AreEqual(0, _root.ActiveSim.Clock.SpeedIndex, "and the next one no longer does");
+            yield return Scene();
+            string set = _root.Sets.ActiveSetId;
+            yield return Tap(Key.O);
+            Assert.IsTrue(_root.Loop.IsPlaying);
+            Assert.AreEqual(set, _root.Sets.ActiveSetId, "the same O changed the set");
+            yield return Tap(Key.O);
+            Assert.AreNotEqual(set, _root.Sets.ActiveSetId, "and the next one no longer does");
+        }
+
+        [UnityTest]
         public IEnumerator TheOpeningHoldsTheClockAndTheKeysAndCanBeSkipped()
         {
             yield return null;

@@ -20,6 +20,12 @@ namespace Aphae.Core
             public float NotBefore, Until;
             public int Tries = 4, Times = 1;
             public string Reason;
+            /// <summary>Whether there is still a point to it. Null where there always is.</summary>
+            public Func<bool> Holds;
+            /// <summary>The move without which it would not be this person, as they set off. Null where that cannot be said.</summary>
+            public Func<AgentSim, Memory> TipFor;
+            public Tip TipWas;
+            public Memory TippedBy;
 
             public AgentSim Walker, Target;
             public Conversation Talk;
@@ -34,6 +40,7 @@ namespace Aphae.Core
         readonly List<Errand> _errands = new List<Errand>();
         readonly List<(float at, AgentSim who, string line)> _remarks = new List<(float, AgentSim, string)>();
         Action _spoken;
+        bool _eveningLookedAt;
 
         /// <summary>What a warned person decided to do, once that is settled.</summary>
         public WarnAnswer? Answer { get; private set; }
@@ -49,7 +56,26 @@ namespace Aphae.Core
         Secret Secret => _episode.Tape.Secret;
         float Now => _episode.Now;
         EpisodeWords Words => _episode.Words;
-        bool Roll(float chance) => _episode.Rng.NextDouble() < chance;
+        double Roll() => _episode.Rng.NextDouble();
+
+        // --- What the producer's moves left behind ---
+
+        // Only moves that are about a person leave a memory of one.
+        internal static bool IsFromMove(Memory memory) => Secrets.IsProducerMove(memory.Kind);
+
+        // How someone feels about someone because of the moves alone, at the strength it still has.
+        float MoveFeeling(AgentSim agent, AgentSim about, Predicate<Memory> without) =>
+            agent.Memories.FeelingAbout(about.Id, Now, memory => !IsFromMove(memory) || (without != null && without(memory)));
+
+        // The strongest memory of a move without which the same roll, or the same pick, would have gone another way.
+        Memory Decisive(AgentSim agent, Func<Predicate<Memory>, bool> goesAnotherWay) =>
+            agent.Memories.Strongest(Now, memory => IsFromMove(memory) && goesAnotherWay(other => other == memory));
+
+        void RecordTip(Tip tip, AgentSim who, AgentSim other, Memory memory)
+        {
+            if (memory != null)
+                _episode.Record(new EpisodeRecord { Kind = RecordKind.Tipped, Tip = tip, Who = who, Other = other, Memory = memory });
+        }
 
         internal List<AgentSim> Others()
         {
@@ -65,19 +91,21 @@ namespace Aphae.Core
         internal EpisodeData.Sides SidesNow => _episode.WasKnown ? _data.known.air : _data.air;
 
         /// <summary>How likely someone is to be kind if the tape is played.</summary>
-        internal float KindChance(AgentSim agent)
+        internal float KindChance(AgentSim agent, Predicate<Memory> without = null)
         {
             var n = SidesNow;
             float chance = n.kindBase + (agent.Personality.Agreeableness - 0.5f) * n.kindPerAgreeableness +
-                agent.Memories.FeelingAbout(Owner.Id, Now) * n.kindPerFeeling + agent.Relationships.With(Owner.Name).Affinity * n.kindPerAffinity;
+                agent.Memories.FeelingAbout(Owner.Id, Now, without) * n.kindPerFeeling + MoveFeeling(agent, Owner, without) * _data.moves.perKind + agent.Relationships.With(Owner.Name).Affinity * n.kindPerAffinity;
             return Mathf.Clamp(chance, n.kindLeast, n.kindMost);
         }
 
         /// <summary>How likely each answer to a warning is: tell, blame, quiet. They add up to 1.</summary>
-        internal float[] WarnChances()
+        internal float[] WarnChances(Predicate<Memory> without = null)
         {
             bool known = Knowers().Count > 0;
             var weights = new[] { Weigh(_data.warn.tell, known), Weigh(_data.warn.blame, known), Weigh(_data.warn.quiet, known) };
+            // Somebody they were put off today is that much easier to blame.
+            weights[1] += Mathf.Max(0f, -MoveFeeling(Owner, WouldBlame(without), without)) * _data.moves.perBlame;
             float total = weights[0] + weights[1] + weights[2];
             for (int i = 0; i < 3; i++)
                 weights[i] /= total;
@@ -87,6 +115,9 @@ namespace Aphae.Core
         float Weigh(EpisodeData.Weight w, bool someoneKnows) => Mathf.Max(0.01f,
             w.start + (Owner.Personality.Neuroticism - 0.5f) * w.perNeuroticism + (_episode.Desk.TrustOf(Owner) - 50f) / 50f * w.perProducerTrust +
             (someoneKnows ? w.someoneKnows : w.nobodyKnows));
+
+        static WarnAnswer AnswerTo(double roll, float[] chances) =>
+            roll < chances[0] ? Aphae.Core.WarnAnswer.Tell : roll < chances[0] + chances[1] ? Aphae.Core.WarnAnswer.Blame : Aphae.Core.WarnAnswer.Quiet;
 
         internal List<AgentSim> Knowers() => Others().FindAll(agent => Secret.KnownBy(agent.Id));
 
@@ -101,35 +132,39 @@ namespace Aphae.Core
             return best;
         }
 
-        float OwnersTrust(AgentSim agent) => Owner.Relationships.With(agent.Name).Trust;
-        float OwnersLiking(AgentSim agent) => Owner.Relationships.With(agent.Name).Affinity + Owner.Memories.FeelingAbout(agent.Id, Now) * 6f;
+        float OwnersTrust(AgentSim agent, Predicate<Memory> without = null) =>
+            Owner.Relationships.With(agent.Name).Trust + MoveFeeling(Owner, agent, without) * _data.moves.perTrust;
+        float OwnersLiking(AgentSim agent, Predicate<Memory> without) => Owner.Relationships.With(agent.Name).Affinity + Owner.Memories.FeelingAbout(agent.Id, Now, without) * 6f;
 
         /// <summary>The person the owner trusts most who could still be told.</summary>
-        internal AgentSim NextToTell() => Best(Others().FindAll(agent => Secrets.CanHear(Secret, agent)), OwnersTrust);
+        internal AgentSim NextToTell(Predicate<Memory> without = null) =>
+            Best(Others().FindAll(agent => Secrets.CanHear(Secret, agent)), agent => OwnersTrust(agent, without));
 
         /// <summary>Whoever the owner would blame: of those who know, the one they trust least. With nobody to blame, the one they like least.</summary>
-        internal AgentSim WouldBlame()
+        internal AgentSim WouldBlame(Predicate<Memory> without = null)
         {
             var knowers = Knowers();
-            return knowers.Count > 0 ? Best(knowers, agent => -OwnersTrust(agent)) : Best(Others(), agent => -OwnersLiking(agent));
+            return knowers.Count > 0 ? Best(knowers, agent => -OwnersTrust(agent, without)) : Best(Others(), agent => -OwnersLiking(agent, without));
         }
 
         /// <summary>
         /// Who would ask about the gap: of those who do not know what it was and
-        /// are not about to be told, the one who trusts the producer least.
+        /// are not about to be told, the one who trusts the producer least. Being put off the owner by a
+        /// move counts like less trust.
         /// </summary>
-        internal AgentSim WouldAsk()
+        internal AgentSim WouldAsk(Predicate<Memory> without = null)
         {
             var next = NextToTell();
             var people = _episode.WasKnown ? Others() : Others().FindAll(agent => agent != next && !Secret.KnownBy(agent.Id));
-            return Best(people, agent => -_episode.Desk.TrustOf(agent));
+            return Best(people, agent => -_episode.Desk.TrustOf(agent) - MoveFeeling(agent, Owner, without) * _data.moves.perTrust);
         }
 
         /// <summary>How likely that person is to ask.</summary>
-        internal float AskChance()
+        internal float AskChance(Predicate<Memory> without = null)
         {
-            var asks = WouldAsk();
-            return asks == null ? 0f : Mathf.Clamp01(_data.bury.askChance + (50f - _episode.Desk.TrustOf(asks)) / 50f * _data.bury.askPerDistrust);
+            var asks = WouldAsk(without);
+            return asks == null ? 0f : Mathf.Clamp01(_data.bury.askChance + (50f - _episode.Desk.TrustOf(asks)) / 50f * _data.bury.askPerDistrust -
+                MoveFeeling(asks, Owner, without) * _data.moves.perAsk);
         }
 
         // --- The choice ---
@@ -174,7 +209,15 @@ namespace Aphae.Core
             var n = SidesNow;
             var others = Others();
             // Everyone makes up their mind from how things stood before it played.
-            var kind = others.ConvertAll(agent => Roll(KindChance(agent)));
+            var kind = new List<bool>();
+            var tips = new List<Memory>();
+            foreach (var agent in others)
+            {
+                double roll = Roll();
+                bool isKind = roll < KindChance(agent);
+                kind.Add(isKind);
+                tips.Add(Decisive(agent, without => roll < KindChance(agent, without) != isKind));
+            }
             _sim.Secrets.Air(Secret);
             _episode.NoteTellings();
             int visits = 0;
@@ -193,6 +236,7 @@ namespace Aphae.Core
                     Remember(Owner, other, MemoryKind.TurnedOnMe, n.unkindToThem);
                     ChangeTrust(Owner, other, n.unkindTrust);
                 }
+                RecordTip(kind[i] ? Tip.For : Tip.Against, other, Owner, tips[i]);
                 _remarks.Add((Now + 3f + i * 6f, other, Words.Say(other, kind[i] ? "kind" : "unkind")));
                 // And then they say it to their face.
                 bool isKind = kind[i];
@@ -223,7 +267,10 @@ namespace Aphae.Core
             else
                 _errands.Add(ConfideIn(Now + n.tellAfter, end, 1));
             var asks = WouldAsk();
-            if (Roll(AskChance()))
+            double roll = Roll();
+            if (roll < AskChance())
+            {
+                var tip = Decisive(asks, without => WouldAsk(without) != asks || roll >= AskChance(without));
                 _errands.Add(new Errand
                 {
                     // Anyone who has been told by then has nothing to ask.
@@ -244,17 +291,18 @@ namespace Aphae.Core
                         if (!_episode.WasKnown)
                             Remember(who, to, MemoryKind.DodgedMe, n.askToOwner);
                         _episode.ChangeProducerTrust(who, n.askProducerTrust);
+                        RecordTip(Tip.Asked, who, to, tip);
                     },
                 });
+            }
             return Exchange("say_bury", Known("answer_bury"), _episode.WasKnown ? _data.known.buryTrust : n.producerTrust);
         }
 
         EpisodeCard Warn()
         {
             var n = _data.warn;
-            var chances = WarnChances();
-            double roll = _episode.Rng.NextDouble();
-            Answer = roll < chances[0] ? WarnAnswer.Tell : roll < chances[0] + chances[1] ? WarnAnswer.Blame : WarnAnswer.Quiet;
+            double roll = Roll();
+            Answer = AnswerTo(roll, WarnChances());
             switch (Answer)
             {
                 case WarnAnswer.Tell:
@@ -264,6 +312,7 @@ namespace Aphae.Core
                     return Exchange("say_warn", Known("answer_tell"), n.tellTrust);
                 case WarnAnswer.Blame:
                     var blamed = WouldBlame();
+                    var tip = Decisive(Owner, without => WouldBlame(without) != blamed || AnswerTo(roll, WarnChances(without)) != WarnAnswer.Blame);
                     Words.With("other", blamed);
                     _errands.Add(new Errand
                     {
@@ -285,6 +334,7 @@ namespace Aphae.Core
                             Remember(to, who, MemoryKind.BlamedMe, n.blameBothWays);
                             ChangeTrust(who, to, n.blameTrustBetween);
                             ChangeTrust(to, who, n.blameTrustBetween);
+                            RecordTip(Tip.Blamed, who, to, tip);
                         },
                     });
                     return Exchange("say_warn", "answer_blame", n.blameTrust);
@@ -300,6 +350,8 @@ namespace Aphae.Core
         {
             Who = () => Owner,
             To = () => Secret.Exposed ? null : NextToTell(),
+            // With several to tell, another order is not another outcome.
+            TipFor = to => times > 1 ? null : Decisive(Owner, without => NextToTell(without) != to),
             NotBefore = from,
             Until = until,
             Times = times,
@@ -315,6 +367,7 @@ namespace Aphae.Core
                 _sim.Secrets.Confide(Secret, who, to);
                 _episode.NoteTellings();
             },
+            TipWas = Tip.Told,
         };
 
         // It is out already, so nobody is told anything. They hear it from the right person this time.
@@ -324,7 +377,7 @@ namespace Aphae.Core
             return new Errand
             {
                 Who = () => Owner,
-                To = () => Best(Others().FindAll(agent => !seen.Contains(agent.Id)), OwnersTrust),
+                To = () => Best(Others().FindAll(agent => !seen.Contains(agent.Id)), agent => OwnersTrust(agent)),
                 NotBefore = from,
                 Until = until,
                 Times = times,
@@ -355,10 +408,65 @@ namespace Aphae.Core
                 _episode.Record(new EpisodeRecord { Kind = RecordKind.Trust, Who = agent, Other = other, Amount = relationship.Trust - before });
         }
 
+        // --- Late in the evening ---
+
+        // One more scene about the tape, out of what was recorded. Without anything to go on there is none.
+        Errand LateScene()
+        {
+            EpisodeRecord told = null, asked = null;
+            foreach (var record in _episode.Records)
+            {
+                if (record.Minutes < _episode.ChoiceMinutes)
+                    continue;
+                if (record.Kind == RecordKind.Telling && record.Who == Owner) told = record;
+                if (record.Kind == RecordKind.Memory && record.Memory.Kind == MemoryKind.DodgedMe) asked = record;
+            }
+            if (Answer == WarnAnswer.Quiet && !Owner.KeepsToThemselves)
+                return Scene(Owner, Best(Others(), agent => OwnersTrust(agent)), "late_quiet", "neutral");
+            if (_episode.Choice != EpisodeChoice.Bury || _episode.WasKnown)
+                return null;
+            if (told != null && !HasPassedItOn(told.Other))
+                return Scene(Owner, told.Other, "late_kept", "positive", () => !HasPassedItOn(told.Other));
+            if (asked != null && !Secret.KnownBy(asked.Who.Id))
+                return Scene(asked.Who, Owner, "late_asks", "neutral", () => !Secret.KnownBy(asked.Who.Id));
+            return null;
+        }
+
+        bool HasPassedItOn(AgentSim agent)
+        {
+            foreach (var telling in Secret.Tellings)
+                if (telling.From == agent.Id)
+                    return true;
+            return false;
+        }
+
+        Errand Scene(AgentSim who, AgentSim to, string key, string manner, Func<bool> holds = null) => new Errand
+        {
+            Holds = holds, // it may take until the end of the evening, and people talk
+            Who = () => who,
+            To = () => to,
+            NotBefore = Now,
+            Until = _episode.At(_data.evening.until),
+            Tries = 12,
+            Reason = "reason_" + key,
+            Script = (a, b) => new[]
+            {
+                new ScriptLine(a, Words.Say(a, key), manner),
+                new ScriptLine(b, Words.Say(b, key + "_reply"), manner),
+            },
+        };
+
         // --- Errands ---
 
         public void EachMinute()
         {
+            if (!_eveningLookedAt && Now >= _episode.At(_data.evening.from))
+            {
+                _eveningLookedAt = true;
+                var scene = LateScene();
+                if (scene != null)
+                    _errands.Add(scene);
+            }
             for (int i = _remarks.Count - 1; i >= 0; i--)
             {
                 if (Now < _remarks[i].at || _remarks[i].who.State == AgentState.Talking)
@@ -376,6 +484,8 @@ namespace Aphae.Core
         {
             if (errand.Talk != null)
                 return true;
+            if (errand.Holds?.Invoke() == false)
+                return false;
             if (errand.Walker != null)
             {
                 if (errand.Walker.State == AgentState.Walking && errand.Walker.Action == ActionType.TalkToAgent && errand.Walker.TargetAgent == errand.Target)
@@ -394,6 +504,7 @@ namespace Aphae.Core
             if (!MayLeave(who, Now - errand.NotBefore) || !IsApproachable(to))
                 return true;
             errand.Target = to;
+            errand.TippedBy = errand.TipFor?.Invoke(to);
             errand.Walker = who;
             Words.With("other", to);
             who.Execute(Decision.TalkTo(to).Because(Words.Say(errand.Reason)));
@@ -402,7 +513,7 @@ namespace Aphae.Core
 
         bool MayLeave(AgentSim agent, float waited) => !agent.KeepsToThemselves && !_sim.Privacy.IsConfessing(agent) &&
             !_errands.Exists(e => e.Walker == agent) &&
-            (agent.CanThink || agent.State == AgentState.Walking || (agent.State == AgentState.Interacting && waited >= PullAwayAfter));
+            (agent.CanThink || agent.State == AgentState.Walking || (agent.State == AgentState.Interacting && waited >= PullAwayAfter && _sim.Pace?.CannotWait(agent) != true));
 
         // Walking up to someone busy would only get them turned down.
         bool IsApproachable(AgentSim agent) => !agent.KeepsToThemselves && !_sim.Privacy.IsConfessing(agent) &&
@@ -413,6 +524,11 @@ namespace Aphae.Core
             var errand = _errands.Find(e => e.Walker == talk.A && e.Target == talk.B);
             if (errand == null)
                 return;
+            if (errand.Holds?.Invoke() == false)
+            {
+                _errands.Remove(errand); // they just talk
+                return;
+            }
             errand.Talk = talk;
             Words.With("other", talk.B);
             talk.Script = errand.Script(talk.A, talk.B);
@@ -432,6 +548,7 @@ namespace Aphae.Core
                 return;
             }
             errand.Done?.Invoke(talk.A, talk.B);
+            RecordTip(errand.TipWas, talk.A, talk.B, errand.TippedBy);
             errand.NotBefore = Now + _data.warn.talkGap;
             if (--errand.Times <= 0)
                 _errands.Remove(errand);

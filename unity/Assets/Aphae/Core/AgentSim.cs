@@ -89,6 +89,11 @@ namespace Aphae.Core
                 Needs.SetDecayRate(need, Config.NeedDecayBase(need) * personality.DecayMultiplier(need));
         }
 
+        /// <summary>How long they have been standing idle, in game minutes.</summary>
+        internal float IdleFor { get; private set; }
+
+        float _strolledAt = float.NegativeInfinity;
+
         /// <summary>Until then, in game minutes, they turn down every chat. Only an episode sets it.</summary>
         internal float QuietUntil;
         public bool KeepsToThemselves => _sim.Clock.GameMinutes < QuietUntil;
@@ -101,8 +106,17 @@ namespace Aphae.Core
         {
             if (!CanThink)
                 return;
+            IdleFor = 0f;
             SetState(AgentState.Deciding);
-            Execute(_sim.Brain != null ? _sim.Brain(this) : Decision.Idle);
+            var decision = _sim.Brain != null ? _sim.Brain(this) : Decision.Idle;
+            if (_sim.Pace != null && decision.Action == ActionType.Wander)
+            {
+                if (_sim.Clock.GameMinutes < _strolledAt + _sim.Pace.StrollMinutes)
+                    decision = Decision.Idle.Because(decision.Memory == null ? decision.Reason?.Split(':')[0] : decision.Reason, decision.Memory); // not "stretching my legs"
+                else
+                    _strolledAt = _sim.Clock.GameMinutes;
+            }
+            Execute(decision);
         }
 
         public void Execute(Decision decision)
@@ -199,6 +213,7 @@ namespace Aphae.Core
         /// <summary>Advance by game-scaled seconds.</summary>
         public void Tick(float simDelta)
         {
+            IdleFor = State == AgentState.Idle ? IdleFor + simDelta : 0f;
             switch (State)
             {
                 case AgentState.Idle:

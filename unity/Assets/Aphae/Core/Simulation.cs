@@ -38,6 +38,8 @@ namespace Aphae.Core
 
         /// <summary>Decides what a free agent does next. The heuristic brain by default.</summary>
         public Func<AgentSim, Decision> Brain;
+        /// <summary>Keeps an episode from going quiet. Null in free play.</summary>
+        internal EpisodePace Pace;
         /// <summary>
         /// In the first round of thinks, each agent who is still idle at
         /// their turn seeks out the colleague least like them who is not
@@ -208,7 +210,11 @@ namespace Aphae.Core
             }
 
             foreach (var agent in _agents)
+            {
                 agent.Tick(simDelta);
+                if (Pace != null && agent.IdleFor >= Pace.IdleMinutes)
+                    agent.RequestThink();
+            }
             Conversations.Tick(simDelta);
             Secrets.Tick(simDelta);
             Producer?.Tick(simDelta);

@@ -66,7 +66,34 @@ namespace Aphae.Core
                 text += " " + Words.With("names", EpisodeWords.Names(kind)).Say("air_kind");
             if (unkind.Count > 0)
                 text += " " + Words.With("names", EpisodeWords.Names(unkind)).Say(kind.Count > 0 ? "air_unkind" : "air_unkind_only"); // on its own it has to say what they wouldn't do
-            return kind.Count + unkind.Count > 0 ? text : text + " " + Words.Say("air_unsure");
+            if (kind.Count + unkind.Count == 0)
+                text += " " + Words.Say("air_unsure");
+            return text + AirAfterTheMoves(kind, unkind);
+        }
+
+        // Whoever one of the player's moves has shifted enough, from the same chances. It never contradicts the sentence before it.
+        string AirAfterTheMoves(List<AgentSim> kind, List<AgentSim> unkind)
+        {
+            var groups = new Dictionary<string, List<AgentSim>>();
+            string strongest = null;
+            float most = 0f;
+            foreach (var other in Fallout.Others())
+            {
+                float shift = Fallout.KindChance(other) - Fallout.KindChance(other, EpisodeFallout.IsFromMove);
+                if (System.Math.Abs(shift) < _episode.Data.moves.mention || (shift < 0f ? kind : unkind).Contains(other))
+                    continue;
+                var memory = other.Memories.Strongest(_episode.Now, m => m.Who == _episode.Owner.Id && EpisodeFallout.IsFromMove(m) && m.Strength > 0f == shift > 0f);
+                string key = shift > 0f ? "air_move_for" : memory.Kind == MemoryKind.ProducerRumour || memory.Kind == MemoryKind.ProducerPassed ? "air_move_rumour" : "air_move_against";
+                if (!groups.TryGetValue(key, out var group))
+                    groups[key] = group = new List<AgentSim>();
+                group.Add(other);
+                if (System.Math.Abs(shift) > most)
+                {
+                    most = System.Math.Abs(shift);
+                    strongest = key;
+                }
+            }
+            return strongest == null ? "" : " " + Words.With("names", EpisodeWords.Names(groups[strongest])).Say(strongest);
         }
 
         internal string BuryLikely()
@@ -107,8 +134,11 @@ namespace Aphae.Core
                 case WarnAnswer.Tell: return Known("warn_tell");
                 case WarnAnswer.Quiet: return "warn_quiet";
                 default:
-                    // Why that person: it has to be the true reason.
+                    // Why that person: it has to be the true reason. A move seldom decides anything here, so
+                    // where one did pick the person, the card only says who.
                     int knowers = Fallout.Knowers().Count;
+                    if (!_episode.WasKnown && knowers > 1 && Fallout.WouldBlame() != Fallout.WouldBlame(EpisodeFallout.IsFromMove))
+                        return "warn_blame_plain";
                     return _episode.WasKnown ? "warn_blame_known" : knowers == 0 ? "warn_blame_nobody" : knowers == 1 ? "warn_blame_one" : "warn_blame_some";
             }
         }

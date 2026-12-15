@@ -1,0 +1,266 @@
+using System;
+using System.Collections.Generic;
+using Aphae.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+
+namespace Aphae.Game
+{
+    /// <summary>
+    /// Switches the live simulation between the code office and every data set.
+    /// Play starts on the default set. A booth is a station in that set's file.
+    /// </summary>
+    public sealed class PlayableSetController : MonoBehaviour
+    {
+        public const string DefaultSetId = "studio";
+        public const string OfficeSetId = "office";
+
+        GameRoot _root;
+        StyleAssets _assets;
+        VisualLibrary _visuals;
+        Light _sun;
+        Volume _volume;
+        PlayableSetStage _stage;
+        PlayableSetDefinition _definition;
+        bool _paper;
+        readonly Dictionary<string, Simulation> _sims = new Dictionary<string, Simulation>();
+
+        public string ActiveSetId { get; private set; } = OfficeSetId;
+        public bool IsOffice => ActiveSetId == OfficeSetId;
+        public bool AllowFurnitureDrag => IsOffice || (_definition != null && _definition.allowFurnitureDrag);
+        public PlayableSetDefinition ActiveDefinition => _definition;
+        public string CurrentLookName => _paper ? "Paper" : "Night";
+
+        public static PlayableSetController Create(GameRoot root, StyleAssets assets, VisualLibrary visuals, Light sun, Volume volume)
+        {
+            var go = new GameObject("Playable Sets");
+            go.transform.SetParent(root.transform, false);
+            var controller = go.AddComponent<PlayableSetController>();
+            controller._root = root;
+            controller._assets = assets;
+            controller._visuals = visuals;
+            controller._sun = sun;
+            controller._volume = volume;
+            if (root.Hud != null)
+                root.Hud.SetToggleRequested += controller.Toggle;
+            controller.Activate(DefaultSetId);
+            return controller;
+        }
+
+        public void Toggle()
+        {
+            var ids = DataSetIds();
+            if (ids.Count == 0)
+            {
+                Activate(OfficeSetId);
+                return;
+            }
+            if (IsOffice)
+            {
+                Activate(ids[0]);
+                return;
+            }
+            int index = ids.IndexOf(ActiveSetId);
+            Activate(index < 0 || index >= ids.Count - 1 ? OfficeSetId : ids[index + 1]);
+        }
+
+        public void Activate(string setId, bool snapCamera = true)
+        {
+            _root.Drag?.Cancel();
+            if (setId == OfficeSetId || string.IsNullOrEmpty(setId))
+                ActivateOffice(snapCamera);
+            else
+                ActivateData(setId, snapCamera);
+            _root.Hud?.SetActiveSetName(IsOffice ? "Office" : (_definition != null && !string.IsNullOrEmpty(_definition.displayName) ? _definition.displayName : setId));
+            if (_root.Shell != null)
+                _root.Shell.Refresh(instant: true);
+        }
+
+        /// <summary>
+        /// Put the lights and the post stack back after the gallery, without
+        /// moving the camera or rewriting the saved look.
+        /// </summary>
+        public void RestorePresentation()
+        {
+            if (IsOffice)
+                ShowOfficePresentation();
+            else if (_stage != null)
+                ShowDataPresentation();
+        }
+
+        public void HandleLookKeys(Keyboard keyboard)
+        {
+            if (_definition?.supportedLooks == null || keyboard == null)
+                return;
+            if (keyboard.tabKey.wasPressedThisFrame)
+            {
+                var looks = _definition.supportedLooks;
+                if (looks.Length == 0)
+                    return;
+                int next = (LookIndex() + 1) % looks.Length;
+                SelectLook(looks[next]);
+                return;
+            }
+            if (keyboard.digit1Key.wasPressedThisFrame)
+                SelectLookAt(0);
+            else if (keyboard.digit2Key.wasPressedThisFrame)
+                SelectLookAt(1);
+        }
+
+        public void SelectLook(string name)
+        {
+            if (_definition?.supportedLooks == null || string.IsNullOrEmpty(name))
+                return;
+            bool listed = false;
+            foreach (string look in _definition.supportedLooks)
+                if (look == name)
+                    listed = true;
+            if (!listed)
+                return;
+            if (name == "Paper")
+                _paper = true;
+            else if (name == "Night")
+                _paper = false;
+            else
+                return;
+            _stage?.SetPaper(_paper);
+            _root.Hud?.ShowBanner(name);
+            _root.Shell?.RefreshLook();
+        }
+
+        /// <summary>Play, Home, and a return to this set all use the camera saved in its data.</summary>
+        public void ApplySavedView(bool snap)
+        {
+            if (_definition == null)
+            {
+                _root.CameraRig.FrameOffice(snap);
+                return;
+            }
+            var cam = _definition.camera;
+            var focus = new Vector3(cam.focusX, cam.focusY, cam.focusZ);
+            _root.CameraRig.ApplyFraming(
+                cam.defaultYaw, cam.defaultPitch, cam.defaultDistance, focus, cam.fieldOfView,
+                new Vector2(cam.panHalfExtentX, cam.panHalfExtentZ), cam.followDistance,
+                cam.minDistance, cam.maxDistance, snap);
+            _root.CameraRig.HomeBookmark = new CameraBookmark(_definition.id, cam.defaultYaw, cam.defaultPitch, cam.defaultDistance, focus);
+        }
+
+        void ActivateOffice(bool snapCamera)
+        {
+            ActiveSetId = OfficeSetId;
+            _definition = null;
+            if (_stage != null)
+                _stage.gameObject.SetActive(false);
+            ShowOfficePresentation();
+            _root.CameraRig.FrameOffice(snapCamera);
+            RebuildViews(_root.Sim, placement: null, scale: 1f);
+        }
+
+        void ActivateData(string setId, bool snapCamera)
+        {
+            var def = _definition != null && _definition.id == setId ? _definition : PlayableSetDefinition.Load(setId);
+            if (def == null)
+            {
+                Debug.LogError($"[set] no data for '{setId}', staying in the office");
+                ActivateOffice(snapCamera);
+                return;
+            }
+            ActiveSetId = setId;
+            _definition = def;
+            _paper = def.defaultLook == "Paper";
+            if (!_sims.TryGetValue(setId, out var sim))
+            {
+                sim = PlayableSetBuilder.CreateSimulation(def, _root.RunSeed);
+                _sims[setId] = sim;
+            }
+            EnsureStage(def);
+            ShowDataPresentation();
+            float scale = def.primitiveCharacterScale > 0f ? def.primitiveCharacterScale : 1f;
+            RebuildViews(sim, _stage, scale);
+            ApplySavedView(snapCamera);
+        }
+
+        void SelectLookAt(int index)
+        {
+            var looks = _definition.supportedLooks;
+            if (looks == null || index < 0 || index >= looks.Length)
+                return;
+            SelectLook(looks[index]);
+        }
+
+        int LookIndex()
+        {
+            var looks = _definition.supportedLooks;
+            string name = CurrentLookName;
+            for (int i = 0; i < looks.Length; i++)
+                if (looks[i] == name)
+                    return i;
+            return 0;
+        }
+
+        static List<string> DataSetIds()
+        {
+            var assets = Resources.LoadAll<TextAsset>("Data/sets");
+            var ids = new List<string>(assets.Length);
+            foreach (var asset in assets)
+            {
+                if (asset != null && !string.IsNullOrEmpty(asset.name))
+                    ids.Add(asset.name);
+            }
+            ids.Sort(StringComparer.Ordinal);
+            return ids;
+        }
+
+        void EnsureStage(PlayableSetDefinition def)
+        {
+            if (_stage != null && _stage.SetId == def.id)
+            {
+                _stage.gameObject.SetActive(true);
+                _stage.SetPaper(_paper);
+                return;
+            }
+            if (_stage != null)
+                Destroy(_stage.gameObject);
+            _stage = PlayableSetStage.Create(transform, def, _root.CameraRig.Camera, _assets);
+        }
+
+        void ShowOfficePresentation()
+        {
+            if (_sun != null)
+                _sun.enabled = true;
+            if (_volume != null)
+                _volume.enabled = true;
+            _root.Office.gameObject.SetActive(true);
+            _root.Styles.Apply(_root.Styles.CurrentIndex);
+        }
+
+        void ShowDataPresentation()
+        {
+            _root.Office.gameObject.SetActive(false);
+            if (_sun != null)
+                _sun.enabled = false;
+            if (_volume != null)
+                _volume.enabled = false;
+            _stage.gameObject.SetActive(true);
+            _stage.ApplyLook();
+        }
+
+        void RebuildViews(Simulation sim, IStationPlacement placement, float scale)
+        {
+            var root = _root.AgentsRoot;
+            for (int i = root.childCount - 1; i >= 0; i--)
+                Destroy(root.GetChild(i).gameObject);
+
+            var views = new List<AgentView>(sim.Agents.Count);
+            foreach (var agent in sim.Agents)
+            {
+                var view = AgentView.Create(root, _root.Styles, sim, placement == null ? _root.Office : null, agent, _visuals);
+                if (placement != null)
+                    view.ApplySetPlacement(placement, scale);
+                views.Add(view);
+            }
+            _root.RebindPlayableWorld(sim, views);
+        }
+    }
+}

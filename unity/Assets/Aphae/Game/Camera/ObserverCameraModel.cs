@@ -31,7 +31,10 @@ namespace Aphae.Game
         public float Distance { get; private set; } = DefaultDistance;
         public Vector3 Focus { get; private set; } = new Vector3(0f, FocusHeight, 0f);
 
-        readonly Vector2 _halfExtents;
+        Vector2 _halfExtents;
+        float _minDistance = MinDistance, _maxDistance = MaxDistance;
+        /// <summary>How close Follow pulls the camera. Sets can override the office default.</summary>
+        public float FollowDistanceLimit = FollowDistance;
         Func<Vector3> _followTarget;
         float _distanceBeforeFollow;
 
@@ -54,7 +57,7 @@ namespace Aphae.Game
         /// <summary>Positive steps zoom in. Each step is ten percent of the distance.</summary>
         public void Zoom(float steps)
         {
-            TargetDistance = Mathf.Clamp(TargetDistance * Mathf.Pow(0.9f, steps), MinDistance, MaxDistance);
+            TargetDistance = Mathf.Clamp(TargetDistance * Mathf.Pow(0.9f, steps), _minDistance, _maxDistance);
         }
 
         /// <summary>
@@ -79,7 +82,7 @@ namespace Aphae.Game
             if (!IsFollowing)
                 _distanceBeforeFollow = TargetDistance;
             _followTarget = target;
-            TargetDistance = Mathf.Min(TargetDistance, FollowDistance);
+            TargetDistance = Mathf.Min(TargetDistance, FollowDistanceLimit);
         }
 
         public void Release()
@@ -100,12 +103,22 @@ namespace Aphae.Game
             TargetFocus = new Vector3(0f, FocusHeight, 0f);
         }
 
+        public void SetPanExtents(Vector2 halfExtents) => _halfExtents = halfExtents;
+
+        /// <summary>Zoom limits from the set on screen. The office uses the built-in pair.</summary>
+        public void SetDistanceLimits(float minDistance, float maxDistance)
+        {
+            _minDistance = minDistance > 0f ? minDistance : MinDistance;
+            _maxDistance = maxDistance > _minDistance ? maxDistance : MaxDistance;
+            TargetDistance = Mathf.Clamp(TargetDistance, _minDistance, _maxDistance);
+        }
+
         public void SetView(float yaw, float pitch, float distance, Vector3 focus)
         {
             _followTarget = null;
             TargetYaw = Mathf.Repeat(yaw + 180f, 360f) - 180f;
             TargetPitch = Mathf.Clamp(pitch, MinPitch, MaxPitch);
-            TargetDistance = Mathf.Clamp(distance, MinDistance, MaxDistance);
+            TargetDistance = Mathf.Clamp(distance, _minDistance, _maxDistance);
             TargetFocus = ClampFocus(focus);
         }
 

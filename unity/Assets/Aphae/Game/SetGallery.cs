@@ -175,12 +175,10 @@ namespace Aphae.Game
         {
             RemoveStage();
             _index = -1;
-            _sun.enabled = true;
-            _volume.enabled = true;
             _office.CameraRig.Camera.enabled = true;
             _office.gameObject.SetActive(true);
             _office.Audio.ResumeAmbience();
-            _office.Styles.Apply(_office.Styles.CurrentIndex);
+            _office.RestorePresentation();
         }
     }
 }

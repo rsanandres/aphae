@@ -85,6 +85,9 @@ namespace Aphae.Tests
         public IEnumerator EntryRestoresPopBaselineAndCancelsDrag()
         {
             yield return TapKey(Key.Space);
+            yield return null;
+            _root.Sets.Activate(PlayableSetController.OfficeSetId);
+            yield return null;
             var furniture = Object.FindFirstObjectByType<ObjectView>();
             Assert.IsTrue(_root.Drag.Begin(furniture));
             var target = _root.AgentViews[0].transform;
@@ -122,6 +125,8 @@ namespace Aphae.Tests
         public IEnumerator EveryLookSurvivesFullCycleAndVelvetSwap()
         {
             yield return TapKey(Key.Space);
+            _root.Sets.Activate(PlayableSetController.OfficeSetId);
+            yield return null;
             _root.Audio.SetMurmur(true);
             yield return new WaitForSecondsRealtime(.5f);
             var camera = _root.CameraRig.Camera;

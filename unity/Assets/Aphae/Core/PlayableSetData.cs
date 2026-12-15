@@ -1,0 +1,295 @@
+using System;
+using UnityEngine;
+
+namespace Aphae.Core
+{
+    /// <summary>
+    /// One playable room, loaded from Resources/Data/sets/&lt;id&gt;.json.
+    /// A later set is another file of this shape: mask, seats, use points,
+    /// camera limits and looks. No new code.
+    /// </summary>
+    [Serializable]
+    public sealed class PlayableSetDefinition
+    {
+        public string id = "";
+        public string displayName = "";
+        public string visualAsset = "";
+        public string paperVisualAsset = "";
+        public float roomRotationY = 180f;
+        public bool allowFurnitureDrag;
+        public string defaultLook = "Night";
+        public string[] supportedLooks = new[] { "Night", "Paper" };
+        public float primitiveCharacterScale = 1f;
+        public string[] hiddenPreviewGroups = Array.Empty<string>();
+
+        public SetGridConfig grid = new SetGridConfig();
+        public SetCameraConfig camera = new SetCameraConfig();
+        public SetLookConfig nightLook = new SetLookConfig();
+        public SetLookConfig paperLook = new SetLookConfig();
+        public SetFloorZone[] floorZones = Array.Empty<SetFloorZone>();
+        public SetBlockedRect[] blockedRects = Array.Empty<SetBlockedRect>();
+        public string[] blockedRows = Array.Empty<string>();
+        public SetSpawnPoint[] spawns = Array.Empty<SetSpawnPoint>();
+        public SetStationData[] stations = Array.Empty<SetStationData>();
+        /// <summary>Floor cells an agent can be sent to, with no interaction. The red chair and the booth entrance are these. A booth someone can use is a station.</summary>
+        public SetWalkTarget[] walkTargets = Array.Empty<SetWalkTarget>();
+
+        public static PlayableSetDefinition Load(string setId)
+        {
+            if (string.IsNullOrEmpty(setId))
+                return null;
+            var asset = Resources.Load<TextAsset>("Data/sets/" + setId);
+            return asset != null ? FromJson(asset.text) : null;
+        }
+
+        public static PlayableSetDefinition FromJson(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+                return null;
+            PlayableSetDefinition def;
+            try
+            {
+                def = JsonUtility.FromJson<PlayableSetDefinition>(json);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+            if (def == null)
+                return null;
+            def.Normalize();
+            return def;
+        }
+
+        void Normalize()
+        {
+            grid ??= new SetGridConfig();
+            camera ??= new SetCameraConfig();
+            nightLook ??= new SetLookConfig();
+            paperLook ??= new SetLookConfig();
+            supportedLooks ??= new[] { "Night", "Paper" };
+            hiddenPreviewGroups ??= Array.Empty<string>();
+            floorZones ??= Array.Empty<SetFloorZone>();
+            blockedRects ??= Array.Empty<SetBlockedRect>();
+            blockedRows ??= Array.Empty<string>();
+            spawns ??= Array.Empty<SetSpawnPoint>();
+            stations ??= Array.Empty<SetStationData>();
+            walkTargets ??= Array.Empty<SetWalkTarget>();
+        }
+
+        public Rect FloorBounds => new Rect(
+            grid.marginPixels,
+            grid.marginPixels,
+            grid.columns * grid.cellSizePixels,
+            grid.rows * grid.cellSizePixels);
+
+        public Vector2 CellToSim(int col, int row)
+        {
+            return new Vector2(
+                grid.marginPixels + (col + 0.5f) * grid.cellSizePixels,
+                grid.marginPixels + (row + 0.5f) * grid.cellSizePixels);
+        }
+
+        public Vector2Int SimToCell(Vector2 sim)
+        {
+            return new Vector2Int(
+                Mathf.Clamp(Mathf.FloorToInt((sim.x - grid.marginPixels) / grid.cellSizePixels), 0, grid.columns - 1),
+                Mathf.Clamp(Mathf.FloorToInt((sim.y - grid.marginPixels) / grid.cellSizePixels), 0, grid.rows - 1));
+        }
+
+        /// <summary>Same mapping as the office view when this floor uses its margin and pixels per unit.</summary>
+        public Vector2 SimToWorldXZ(Vector2 sim)
+        {
+            float ppu = grid.pixelsPerUnit > 0f ? grid.pixelsPerUnit : Config.TileSize;
+            float worldX = grid.floorOriginX + (sim.x - grid.marginPixels) / ppu;
+            float worldZ = grid.floorOriginZ - (sim.y - grid.marginPixels) / ppu;
+            return new Vector2(worldX, worldZ);
+        }
+
+        public Vector2 WorldXZToSim(float worldX, float worldZ)
+        {
+            float ppu = grid.pixelsPerUnit > 0f ? grid.pixelsPerUnit : Config.TileSize;
+            float simX = grid.marginPixels + (worldX - grid.floorOriginX) * ppu;
+            float simY = grid.marginPixels + (grid.floorOriginZ - worldZ) * ppu;
+            return new Vector2(simX, simY);
+        }
+
+        public float FloorElevationAt(Vector2 sim)
+        {
+            Vector2Int cell = SimToCell(sim);
+            float elevation = grid.floorElevation;
+            foreach (var zone in floorZones)
+            {
+                if (cell.x >= zone.minCol && cell.x <= zone.maxCol &&
+                    cell.y >= zone.minRow && cell.y <= zone.maxRow &&
+                    zone.elevation > elevation)
+                {
+                    elevation = zone.elevation;
+                }
+            }
+            return elevation;
+        }
+
+        public bool[] BuildBlockedMask()
+        {
+            int cols = Mathf.Max(1, grid.columns);
+            int rows = Mathf.Max(1, grid.rows);
+            var mask = new bool[cols * rows];
+
+            foreach (var rect in blockedRects)
+            {
+                int c0 = Mathf.Clamp(rect.minCol, 0, cols - 1);
+                int c1 = Mathf.Clamp(rect.maxCol, 0, cols - 1);
+                int r0 = Mathf.Clamp(rect.minRow, 0, rows - 1);
+                int r1 = Mathf.Clamp(rect.maxRow, 0, rows - 1);
+                for (int r = r0; r <= r1; r++)
+                    for (int c = c0; c <= c1; c++)
+                        mask[r * cols + c] = true;
+            }
+
+            if (blockedRows != null)
+            {
+                int maxRows = Mathf.Min(rows, blockedRows.Length);
+                for (int r = 0; r < maxRows; r++)
+                {
+                    string line = blockedRows[r];
+                    if (string.IsNullOrEmpty(line))
+                        continue;
+                    int maxCols = Mathf.Min(cols, line.Length);
+                    for (int c = 0; c < maxCols; c++)
+                    {
+                        if (line[c] == '#')
+                            mask[r * cols + c] = true;
+                    }
+                }
+            }
+
+            return mask;
+        }
+
+        public SetStationData FindStation(string stationId)
+        {
+            if (string.IsNullOrEmpty(stationId))
+                return null;
+            foreach (var station in stations)
+                if (station.id == stationId)
+                    return station;
+            return null;
+        }
+    }
+
+    [Serializable]
+    public sealed class SetGridConfig
+    {
+        public int columns = 75;
+        public int rows = 40;
+        public float cellSizePixels = NavGrid.CellSize;
+        public float pixelsPerUnit = Config.TileSize;
+        public float marginPixels = Config.OfficeMargin;
+        public float floorOriginX = -9.375f;
+        public float floorOriginZ = 5.0f;
+        public float floorElevation;
+    }
+
+    [Serializable]
+    public sealed class SetCameraConfig
+    {
+        public float defaultYaw;
+        public float defaultPitch = 42f;
+        public float defaultDistance = 26f;
+        public float minDistance = 6f;
+        public float maxDistance = 34f;
+        public float followDistance = 13f;
+        public float focusX;
+        public float focusY = 0.5f;
+        public float focusZ;
+        public float panHalfExtentX = 10f;
+        public float panHalfExtentZ = 6f;
+        public float fieldOfView = 30f;
+    }
+
+    [Serializable]
+    public sealed class SetLookConfig
+    {
+        public float[] backgroundColor = new[] { 0.14f, 0.10f, 0.22f };
+        public float[] ambientSky = new[] { 0.64f, 0.68f, 0.95f };
+        public float[] ambientEquator = new[] { 0.44f, 0.37f, 0.55f };
+        public float[] ambientGround = new[] { 0.32f, 0.21f, 0.26f };
+        public float[] keyRotation = new[] { 48f, 32f, 0f };
+        public float[] keyColor = new[] { 1f, 0.84f, 0.73f };
+        public float keyIntensity = 0.86f;
+        public float keyShadowStrength = 0.65f;
+        public float[] warmPosition = new[] { -5f, 4f, 2f };
+        public float[] warmColor = new[] { 1f, 0.86f, 0.70f };
+        public float warmIntensity = 18f;
+        public float warmRange = 10f;
+        public float[] coolPosition = new[] { 4f, 5f, 1f };
+        public float[] coolColor = new[] { 0.52f, 0.73f, 1f };
+        public float coolIntensity = 24f;
+        public float coolRange = 10f;
+
+        public static Color ToColor(float[] rgb, Color fallback)
+        {
+            if (rgb == null || rgb.Length < 3)
+                return fallback;
+            return new Color(rgb[0], rgb[1], rgb[2], rgb.Length >= 4 ? rgb[3] : 1f);
+        }
+    }
+
+    [Serializable]
+    public sealed class SetFloorZone
+    {
+        public string name = "";
+        public int minCol;
+        public int minRow;
+        public int maxCol;
+        public int maxRow;
+        public float elevation;
+    }
+
+    [Serializable]
+    public sealed class SetBlockedRect
+    {
+        public string name = "";
+        public int minCol;
+        public int minRow;
+        public int maxCol;
+        public int maxRow;
+    }
+
+    [Serializable]
+    public sealed class SetSpawnPoint
+    {
+        public string id = "";
+        public string displayName = "";
+        public int col;
+        public int row;
+    }
+
+    [Serializable]
+    public sealed class SetStationData
+    {
+        public string id = "";
+        public string displayName = "";
+        public string kind = "couch";
+        public string pose = "Sit";
+        public int approachCol;
+        public int approachRow;
+        public float useWorldX;
+        public float useWorldY;
+        public float useWorldZ;
+        public float facingX;
+        public float facingZ = -1f;
+        public float durationMinutes;
+        public int maxOccupants = 1;
+    }
+
+    /// <summary>A place to walk to that is not a seat or a machine.</summary>
+    [Serializable]
+    public sealed class SetWalkTarget
+    {
+        public string id = "";
+        public int col;
+        public int row;
+    }
+}

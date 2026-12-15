@@ -20,6 +20,8 @@ namespace Aphae.Tests
         {
             yield return SceneManager.LoadSceneAsync("Office");
             _root = Object.FindFirstObjectByType<GameRoot>();
+            // Play opens on the Studio. This test drives the old office and its booth.
+            _root.Sets.Activate(PlayableSetController.OfficeSetId);
             _root.Loop.StartRun();
             _root.Sim.EarlySocialHook = false;
             _root.Sim.Brain = _ => Decision.Idle;

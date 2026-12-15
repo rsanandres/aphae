@@ -1,0 +1,210 @@
+using Aphae.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Aphae.Game
+{
+    /// <summary>
+    /// The visible set: the gallery model, Night or Paper light, and the
+    /// floor mapping agents stand on. It does not change the saved office look.
+    /// </summary>
+    public sealed class PlayableSetStage : MonoBehaviour, IStationPlacement
+    {
+        PlayableSetDefinition _def;
+        StyleAssets _assets;
+        Camera _camera;
+        Light _key, _warm, _cool;
+        GameObject _room;
+        string _loadedAsset = "";
+        bool _paper;
+
+        public string SetId => _def != null ? _def.id : "";
+
+        public static PlayableSetStage Create(Transform parent, PlayableSetDefinition def, Camera camera, StyleAssets assets)
+        {
+            var go = new GameObject("Playable Set " + def.id);
+            go.transform.SetParent(parent, false);
+            var stage = go.AddComponent<PlayableSetStage>();
+            stage._def = def;
+            stage._camera = camera;
+            stage._assets = assets;
+            stage._paper = def.defaultLook == "Paper";
+            stage.BuildLights();
+            stage.LoadRoom();
+            stage.ApplyLook();
+            return stage;
+        }
+
+        public void SetPaper(bool paper)
+        {
+            _paper = paper;
+            string next = AssetFor(paper);
+            if (next != _loadedAsset)
+                LoadRoom();
+            ApplyLook();
+        }
+
+        public void ApplyLook()
+        {
+            var look = _paper ? _def.paperLook : _def.nightLook;
+            if (_assets != null && _assets.pipeline != null)
+            {
+                _assets.pipeline.renderScale = 1f;
+                _assets.pipeline.msaaSampleCount = 4;
+                _assets.outlineFeature?.SetActive(false);
+                _assets.quantizeFeature?.SetActive(false);
+                _assets.ambientOcclusionFeature?.SetActive(true);
+            }
+            RenderSettings.fog = false;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = SetLookConfig.ToColor(look.ambientSky, Color.white);
+            RenderSettings.ambientEquatorColor = SetLookConfig.ToColor(look.ambientEquator, Color.gray);
+            RenderSettings.ambientGroundColor = SetLookConfig.ToColor(look.ambientGround, new Color(0.32f, 0.21f, 0.26f));
+            if (_camera != null)
+            {
+                _camera.clearFlags = CameraClearFlags.SolidColor;
+                _camera.backgroundColor = SetLookConfig.ToColor(look.backgroundColor, new Color(0.14f, 0.1f, 0.22f));
+            }
+            // The office day tint would grade the set. White leaves the model's own colors.
+            Shader.SetGlobalVector("_AphaeTint", Color.white);
+
+            if (_key != null)
+            {
+                Vector3 euler = ToVector3(look.keyRotation, new Vector3(48f, 32f, 0f));
+                _key.transform.rotation = Quaternion.Euler(euler);
+                _key.color = SetLookConfig.ToColor(look.keyColor, new Color(1f, 0.84f, 0.73f));
+                _key.intensity = look.keyIntensity;
+                _key.shadowStrength = look.keyShadowStrength;
+            }
+            PlaceFill(_warm, look.warmPosition, look.warmColor, look.warmIntensity, look.warmRange, new Color(1f, 0.86f, 0.7f));
+            PlaceFill(_cool, look.coolPosition, look.coolColor, look.coolIntensity, look.coolRange, new Color(0.52f, 0.73f, 1f));
+        }
+
+        public bool TryGetUsePose(OfficeObject station, out Vector3 position, out Vector3 forward, out CharacterPose pose)
+        {
+            position = default;
+            forward = Vector3.forward;
+            pose = CharacterPose.Idle;
+            var data = station != null ? _def.FindStation(station.Id) : null;
+            if (data == null)
+                return false;
+            // The Studio mesh is mirrored in X from the sim. Seats are stored in sim space.
+            Vector3 placed = Present(new Vector3(data.useWorldX, data.useWorldY, data.useWorldZ));
+            position = placed;
+            forward = Present(new Vector3(data.facingX, 0f, data.facingZ));
+            if (forward.sqrMagnitude < 1e-6f)
+                forward = Vector3.forward;
+            else
+                forward.Normalize();
+            pose = data.pose == "Type" ? CharacterPose.Type
+                : data.pose == "Sip" ? CharacterPose.Sip
+                : data.pose == "Walk" ? CharacterPose.Walk
+                : data.pose == "Talk" ? CharacterPose.Talk
+                : CharacterPose.Sit;
+            return true;
+        }
+
+        public Vector3 ToWorld(Vector2 sim, float extraHeight)
+        {
+            Vector2 xz = _def.SimToWorldXZ(sim);
+            var placed = Present(new Vector3(xz.x, _def.FloorElevationAt(sim) + extraHeight, xz.y));
+            return placed;
+        }
+
+        public Vector3 Direction(Vector2 simDirection) => Present(new Vector3(simDirection.x, 0f, -simDirection.y));
+
+        /// <summary>
+        /// A room turned 180 degrees to face the camera has its X axis opposite the sim.
+        /// Walking stays in sim space; only the picture is mirrored.
+        /// </summary>
+        Vector3 Present(Vector3 simWorld) =>
+            _def != null && Mathf.Abs(Mathf.DeltaAngle(_def.roomRotationY, 180f)) < 1f
+                ? new Vector3(-simWorld.x, simWorld.y, simWorld.z)
+                : simWorld;
+
+        void BuildLights()
+        {
+            _key = AddLight("Key");
+            _key.type = LightType.Directional;
+            _key.shadows = LightShadows.Soft;
+            _warm = AddLight("Warm");
+            _warm.type = LightType.Point;
+            _cool = AddLight("Cool");
+            _cool.type = LightType.Point;
+        }
+
+        Light AddLight(string label)
+        {
+            var go = new GameObject(label);
+            go.transform.SetParent(transform, false);
+            return go.AddComponent<Light>();
+        }
+
+        string AssetFor(bool paper) =>
+            paper && !string.IsNullOrEmpty(_def.paperVisualAsset) ? _def.paperVisualAsset : _def.visualAsset;
+
+        void LoadRoom()
+        {
+            if (_room != null)
+            {
+                _room.SetActive(false);
+                Destroy(_room);
+                _room = null;
+            }
+            _loadedAsset = AssetFor(_paper);
+            var prefab = Resources.Load<GameObject>(_loadedAsset);
+            if (prefab == null)
+            {
+                Debug.LogError($"[set] missing visual '{_loadedAsset}'");
+                return;
+            }
+            _room = Instantiate(prefab, transform);
+            _room.transform.localRotation = Quaternion.Euler(0f, _def.roomRotationY, 0f);
+            foreach (var collider in _room.GetComponentsInChildren<Collider>(true))
+                collider.enabled = false;
+            foreach (var light in _room.GetComponentsInChildren<Light>(true))
+                light.enabled = false;
+            foreach (var camera in _room.GetComponentsInChildren<Camera>(true))
+                camera.enabled = false;
+            if (_def.hiddenPreviewGroups == null)
+                return;
+            foreach (string name in _def.hiddenPreviewGroups)
+            {
+                var hidden = FindNamed(_room.transform, name);
+                if (hidden != null)
+                    hidden.gameObject.SetActive(false);
+            }
+        }
+
+        static Transform FindNamed(Transform root, string name)
+        {
+            if (root.name == name)
+                return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var found = FindNamed(root.GetChild(i), name);
+                if (found != null)
+                    return found;
+            }
+            return null;
+        }
+
+        static void PlaceFill(Light light, float[] position, float[] color, float intensity, float range, Color fallback)
+        {
+            if (light == null)
+                return;
+            light.transform.position = ToVector3(position, light.transform.position);
+            light.color = SetLookConfig.ToColor(color, fallback);
+            light.intensity = intensity;
+            light.range = range;
+        }
+
+        /// <summary>Screen positions stay in the view. Core only stores the numbers.</summary>
+        static Vector3 ToVector3(float[] xyz, Vector3 fallback)
+        {
+            if (xyz == null || xyz.Length < 3)
+                return fallback;
+            return new Vector3(xyz[0], xyz[1], xyz[2]);
+        }
+    }
+}

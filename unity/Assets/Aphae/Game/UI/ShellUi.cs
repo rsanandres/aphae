@@ -19,8 +19,10 @@ namespace Aphae.Game
         GameRoot _root;
         GameLoop _loop;
         CanvasGroup _title, _pause, _settings, _dim;
+        RectTransform _settingsBody;
         TMP_Text _prompt, _seedLabel;
         readonly List<UnityEngine.UI.Image> _lookButtons = new List<UnityEngine.UI.Image>();
+        string _lookKey = "";
         Coroutine _fade;
         bool _settingsOpen;
 
@@ -49,9 +51,14 @@ namespace Aphae.Game
             shell.Build();
             shell._loop.StateChanged += (from, _) =>
             {
-                // Leaving the title: the idle orbit hands over to the whole-room view.
+                // Leaving the title: a data set keeps the view saved in its file.
                 if (from == RunState.Title && root.CameraRig != null)
-                    root.CameraRig.Model.Reframe();
+                {
+                    if (root.Sets != null && !root.Sets.IsOffice)
+                        root.Sets.ApplySavedView(true);
+                    else
+                        root.CameraRig.Model.Reframe();
+                }
                 shell.Refresh(instant: false);
             };
             shell.Refresh(instant: true);
@@ -64,6 +71,7 @@ namespace Aphae.Game
         {
             // A scrim in the palette's darkest colour, never pure black.
             var dim = UiKit.MakePanel("Dim", transform, Palette.Outline);
+            dim.GetComponent<UnityEngine.UI.Image>().raycastTarget = true; // the kit leaves clicks off, so the scrim never caught them
             UiKit.Stretch(dim);
             _dim = dim.gameObject.AddComponent<CanvasGroup>();
             _dim.blocksRaycasts = false;
@@ -123,16 +131,9 @@ namespace Aphae.Game
             });
 
             MakeLabel(panel, "Look", 94f);
-            var styles = _root.Styles;
-            for (int i = 0; i < styles.Presets.Count; i++)
-            {
-                int index = i;
-                var button = MakeSmallButton(panel, styles.Presets[i].Name, new Vector2(64f + (i % 2) * 80f, 92f + (i / 2) * 22f), new Vector2(76f, 18f),
-                    () => styles.Apply(index));
-                _lookButtons.Add(button.GetComponent<UnityEngine.UI.Image>());
-            }
-            styles.StyleChanged += _ => HighlightLook();
-            HighlightLook();
+            _settingsBody = panel;
+            _root.Styles.StyleChanged += _ => HighlightLook();
+            SyncLookChoices();
 
             _seedLabel = UiKit.MakeText("Seed", panel, $"Seed {_root.RunSeed}", 8f, Palette.UiTextDim, TextAlignmentOptions.Center);
             PlaceFromTop(_seedLabel.rectTransform, 146f, new Vector2(210f, 12f));
@@ -262,8 +263,67 @@ namespace Aphae.Game
             rect.sizeDelta = size;
         }
 
+        public void RefreshLook() => HighlightLook();
+
+        void SyncLookChoices()
+        {
+            if (_settingsBody == null)
+                return;
+            string key = LookKey();
+            if (key == _lookKey && _lookButtons.Count > 0)
+                return;
+            _lookKey = key;
+            for (int i = _lookButtons.Count - 1; i >= 0; i--)
+            {
+                if (_lookButtons[i] != null)
+                    Destroy(_lookButtons[i].gameObject);
+            }
+            _lookButtons.Clear();
+
+            bool dataSet = _root.Sets != null && !_root.Sets.IsOffice && _root.Sets.ActiveDefinition != null;
+            if (dataSet)
+            {
+                var looks = _root.Sets.ActiveDefinition.supportedLooks;
+                for (int i = 0; i < looks.Length; i++)
+                {
+                    string name = looks[i];
+                    var button = MakeSmallButton(_settingsBody, name, new Vector2(64f + (i % 2) * 80f, 92f + (i / 2) * 22f), new Vector2(76f, 18f),
+                        () => _root.Sets.SelectLook(name));
+                    _lookButtons.Add(button.GetComponent<UnityEngine.UI.Image>());
+                }
+            }
+            else
+            {
+                var styles = _root.Styles;
+                for (int i = 0; i < styles.Presets.Count; i++)
+                {
+                    int index = i;
+                    var button = MakeSmallButton(_settingsBody, styles.Presets[i].Name, new Vector2(64f + (i % 2) * 80f, 92f + (i / 2) * 22f), new Vector2(76f, 18f),
+                        () => styles.Apply(index));
+                    _lookButtons.Add(button.GetComponent<UnityEngine.UI.Image>());
+                }
+            }
+            HighlightLook();
+        }
+
+        string LookKey()
+        {
+            if (_root.Sets == null || _root.Sets.IsOffice || _root.Sets.ActiveDefinition == null)
+                return "office";
+            return "data:" + string.Join(",", _root.Sets.ActiveDefinition.supportedLooks);
+        }
+
         void HighlightLook()
         {
+            bool dataSet = _root.Sets != null && !_root.Sets.IsOffice && _root.Sets.ActiveDefinition != null;
+            if (dataSet)
+            {
+                var looks = _root.Sets.ActiveDefinition.supportedLooks;
+                string current = _root.Sets.CurrentLookName;
+                for (int i = 0; i < _lookButtons.Count; i++)
+                    _lookButtons[i].color = i < looks.Length && looks[i] == current ? Palette.Teal : Palette.DarkGray;
+                return;
+            }
             for (int i = 0; i < _lookButtons.Count; i++)
                 _lookButtons[i].color = i == _root.Styles.CurrentIndex ? Palette.Teal : Palette.DarkGray;
         }
@@ -299,13 +359,17 @@ namespace Aphae.Game
             if (_root.CameraRig != null)
             {
                 _root.CameraRig.InputEnabled = playing;
-                _root.CameraRig.Model.IdleOrbit = state == RunState.Title;
+                // The Studio has no wall cutaway, so the title must not swing around to the back wall.
+                bool officeTitle = _root.Sets == null || _root.Sets.IsOffice;
+                _root.CameraRig.Model.IdleOrbit = state == RunState.Title && officeTitle;
             }
+            SyncLookChoices();
+            _dim.blocksRaycasts = state == RunState.Paused;
             if (_root.Drag != null)
             {
                 if (!playing)
                     _root.Drag.Cancel();
-                _root.Drag.InputEnabled = playing;
+                _root.Drag.InputEnabled = playing && _root.AllowFurnitureDrag;
             }
             // After the drag: ending one hands input back to selection, which a menu must not have.
             if (_root.Selection != null)
@@ -347,6 +411,8 @@ namespace Aphae.Game
             if (title > 0f) _title.gameObject.SetActive(true);
             if (pause > 0f) _pause.gameObject.SetActive(true);
             if (settings > 0f) _settings.gameObject.SetActive(true);
+            if (pause > 0f || settings > 0f)
+                _dim.blocksRaycasts = true;
             yield return Ease.Tween(FadeSeconds, t =>
             {
                 _title.alpha = Mathf.Lerp(title0, title, t);

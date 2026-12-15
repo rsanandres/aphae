@@ -213,9 +213,14 @@ edge filter to keep faces and floorboards clean.
 At 16 pixels per unit, the 18.75 × 10 floor spans 300 × 160 simulation
 pixels or 75 × 40 four-pixel navigation cells. The cast includes seated
 and elevated poses, so head heights are relative to the set floor.
-These groups are independent of VisualLibrary and agent IDs. Gameplay
-integration still needs walkable masks, use points, agent mapping,
-animation rigs, expressions, seating and tests for bubbles and selection.
+These groups are independent of VisualLibrary and agent IDs. Press Play
+and all five personalities start in the Studio. The old office still starts
+Alice, Bob and Clara. The Studio walk mask, seats, use points and camera
+are `Resources/Data/sets/studio.json`. Velvet, Arcade, Pool and the Story
+room stay gallery-only until each gets a data file of the same shape; that
+does not need new code. The confession booth is a station in that file:
+someone sits in the red chair, facing the room, and confesses. O, or the
+set button, cycles every playable set that has data, and the old office.
 
 ### Rebuild and verify gallery models
 

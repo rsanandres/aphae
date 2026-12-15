@@ -15,6 +15,7 @@ namespace Aphae.Game
         Camera _camera;
         AgentSelection _selection;
         RectTransform _rect;
+        bool _outlinePending = true;
         readonly List<(AgentView view, TMP_Text label)> _labels = new List<(AgentView, TMP_Text)>();
 
         public static WorldLabels Create(Transform canvas, Camera camera, IReadOnlyList<AgentView> views, AgentSelection selection)
@@ -31,12 +32,50 @@ namespace Aphae.Game
             {
                 var label = UiKit.MakeText("Label " + view.Agent.Name, go.transform, view.Agent.Name, 8f, Palette.UiText, TextAlignmentOptions.Center);
                 label.rectTransform.sizeDelta = new Vector2(90f, 12f);
-                label.fontStyle = FontStyles.Bold;
-                label.outlineWidth = 0.2f;
-                label.outlineColor = Palette.Outline;
                 labels._labels.Add((view, label));
             }
+            labels.TryApplyOutlines();
             return labels;
+        }
+
+        /// <summary>Drop the old names and follow a new cast, after a set change.</summary>
+        public void Rebuild(IReadOnlyList<AgentView> views)
+        {
+            foreach (var (_, label) in _labels)
+                if (label != null)
+                    Destroy(label.gameObject);
+            _labels.Clear();
+            foreach (var view in views)
+            {
+                var label = UiKit.MakeText("Label " + view.Agent.Name, transform, view.Agent.Name, 8f, Palette.UiText, TextAlignmentOptions.Center);
+                label.rectTransform.sizeDelta = new Vector2(90f, 12f);
+                _labels.Add((view, label));
+            }
+            _outlinePending = true;
+            TryApplyOutlines();
+        }
+
+        /// <summary>
+        /// The title screen hides the HUD, so a label built then has not had Awake
+        /// and has no canvas renderer yet. Outline waits until the tag is active.
+        /// </summary>
+        void TryApplyOutlines()
+        {
+            if (!isActiveAndEnabled)
+                return;
+            foreach (var (_, label) in _labels)
+            {
+                if (label == null || !label.isActiveAndEnabled)
+                    return;
+                label.fontStyle = FontStyles.Bold;
+                if (label.fontSharedMaterial == null && TMP_Settings.instance != null && TMP_Settings.defaultFontAsset != null)
+                    label.font = TMP_Settings.defaultFontAsset;
+                if (label.fontSharedMaterial == null)
+                    return;
+                label.outlineWidth = 0.2f;
+                label.outlineColor = Palette.Outline;
+            }
+            _outlinePending = false;
         }
 
         /// <summary>The Godot build's mood glyphs: asleep on their feet, hungry, behind on work.</summary>
@@ -58,6 +97,8 @@ namespace Aphae.Game
 
         void LateUpdate()
         {
+            if (_outlinePending)
+                TryApplyOutlines();
             foreach (var (view, label) in _labels)
             {
                 Vector3 screen = _camera.WorldToScreenPoint(view.Visual.BubbleAnchor.position);
@@ -67,7 +108,7 @@ namespace Aphae.Game
                 if (!visible)
                     continue;
 
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(_rect, screen, null, out Vector2 local);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(_rect, screen, UiKit.EventCamera(_rect, _camera), out Vector2 local);
                 label.rectTransform.anchoredPosition = local + new Vector2(0f, 2f);
                 bool emphasised = view.Selected || (_selection != null && _selection.Hovered == view);
                 string glyph = MoodGlyph(view.Agent.Needs);

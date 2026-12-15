@@ -11,7 +11,7 @@ namespace Aphae.Game
     public sealed class OfficeView : MonoBehaviour
     {
         // The window sky blends in this many steps between day and night. Each distinct colour is
-        // its own cached material, so blending every frame made a new one per frame all evening.
+        // its own cached material, so blending freely made a new one each game minute: about 300 a look.
         const float SkySteps = 64f;
 
         Simulation _sim;

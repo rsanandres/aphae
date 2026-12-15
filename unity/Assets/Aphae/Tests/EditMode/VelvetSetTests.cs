@@ -201,6 +201,31 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void NobodyIsSentToASeatInsideAConfession()
+        {
+            var set = Velvet();
+            set.stations = set.stations.Where(s => s.id == "bar_stool_1" || s.id == "bar_stool_6" || s.id == "confession_booth").ToArray();
+            var sim = PlayableSetBuilder.CreateSimulation(set, 1);
+            sim.EarlySocialHook = false;
+            OfficeObject At(string id) => sim.Office.Objects.First(o => o.Id == id);
+            AgentSim alice = sim.Agents[0], bob = sim.Agents[1];
+            alice.Position = At("bar_stool_1").UsePoint;
+            bob.Position = set.CellToSim(20, 22);
+            alice.Execute(Decision.GoTo(At("bar_stool_1")));
+            for (int i = 0; i < 60 && alice.UsingObject == null; i++)
+                sim.Tick(Frame);
+            Assert.AreSame(At("bar_stool_1"), alice.UsingObject);
+            alice.Execute(Decision.Idle); // so this is the stool used last
+            bob.Execute(Decision.GoTo(At("confession_booth")));
+            Assert.IsTrue(sim.Privacy.IsConfessing(bob));
+            Assert.IsTrue(sim.Privacy.IsOffLimits(alice, At("bar_stool_6").UsePoint), "the other stool is in the booth's private area");
+
+            alice.Needs.Set(NeedType.Energy, 1f);
+            Decision decision = sim.Brain(alice);
+            Assert.AreSame(At("bar_stool_1"), decision.Object, "the only stool that is not in there, used last or not");
+        }
+
+        [Test]
         public void WithNoOtherSeatFreeTheNearestWillDo()
         {
             var set = Velvet();

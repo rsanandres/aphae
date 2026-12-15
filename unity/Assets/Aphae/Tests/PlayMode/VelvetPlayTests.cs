@@ -55,6 +55,12 @@ namespace Aphae.Tests
                 .Min(hand => Mathf.Sqrt(target.SqrDistance(hand.bounds.center)) - hand.bounds.extents.y);
         }
 
+        /// <summary>The sole is level with the top of a prop that is under the middle of the shoe.</summary>
+        static bool RestsOnSomething(Bounds shoe) =>
+            Stage.transform.Find("Props").GetComponentsInChildren<Renderer>().Select(r => r.bounds).Any(b =>
+                Mathf.Abs(b.max.y - shoe.min.y) < 0.05f &&
+                b.Contains(new Vector3(shoe.center.x, b.center.y, shoe.center.z)));
+
         static bool HandIsOver(AgentView view, string part)
         {
             var target = Stage.GetComponentsInChildren<Transform>().First(t => t.name == part).GetComponentInChildren<Renderer>().bounds;
@@ -157,6 +163,9 @@ namespace Aphae.Tests
                     float floor = pose.IsSeated() ? 0f : data.useWorldY;
                     Assert.Greater(low, floor - 0.12f, what + ": feet through the floor");
                     Assert.Greater(high, at.y + 1f, what + " has sunk into the seat");
+                    if (pose.IsSeated())
+                        foreach (var shoe in view.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Shoe"))
+                            Assert.IsTrue(RestsOnSomething(shoe.bounds), $"{what}: a shoe at {shoe.bounds.min.y:0.00} rests on nothing");
                     if (pose == CharacterPose.Play)
                         Assert.IsTrue(HandIsOver(view, "Keyboard"), what + ": hands off the keys");
                     if (pose == CharacterPose.Sing)

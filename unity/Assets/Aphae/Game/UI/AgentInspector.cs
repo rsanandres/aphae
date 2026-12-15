@@ -92,7 +92,7 @@ namespace Aphae.Game
             _panel.gameObject.SetActive(agent != null);
             if (agent == null)
                 return;
-            _name.text = agent.Name;
+            _name.text = VelvetCharacter.DisplayName(agent);
             _traits.text = agent.Personality.PersonalitySummary();
             for (int i = 0; i < _shown.Length; i++)
                 _shown[i] = agent.Needs.Get(NeedTypes.All[i]);

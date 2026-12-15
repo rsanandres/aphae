@@ -1,7 +1,7 @@
 {
   "name": "Clara",
-  "description": "The office's creative spirit — a designer who sees beauty in everything and can't help but redecorate the workspace. Warm and empathetic but easily overwhelmed.",
-  "backstory": "Clara studied fine arts before pivoting to UX design. She believes good design makes people happier and treats the office like her canvas. She's everyone's emotional support but forgets to take care of herself.",
+  "description": "Pip is a warm, dramatic frog singer. She throws herself into every performance and every friendship, then gets easily overwhelmed.",
+  "backstory": "Pip sang at Velvet before joining the office cast. She treats meetings as rehearsals and still checks whether everyone feels included.",
   "color": [
     0.9,
     0.5,
@@ -24,7 +24,7 @@
     "Brings plants to the office constantly",
     "Gets emotional about color palettes"
   ],
-  "speech_style": "Enthusiastic and expressive. Uses lots of exclamation marks and creative metaphors. Says 'oh my gosh' frequently. Tends to ramble when excited.",
+  "speech_style": "Musical, expressive and heartfelt, with dramatic pauses; anxious thoughts tumble out when overwhelmed.",
   "voice_lines": [
     "Oh my gosh, this corner has ENERGY today — like a sunrise with deadlines!",
     "I can't explain it, it's a texture thing. You'd get it if you saw the mood board."

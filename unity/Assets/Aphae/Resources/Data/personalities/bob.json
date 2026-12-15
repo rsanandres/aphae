@@ -1,7 +1,7 @@
 {
   "name": "Bob",
-  "description": "A laid-back developer who prefers coding in peace but secretly craves social connection. He's the office's go-to for tech problems.",
-  "backstory": "Bob taught himself to code at 12 and has been building things ever since. He joined the company for the interesting problems but stays for the people, though he'd never admit it.",
+  "description": "Dot is a laid-back bluebird in a hat and dark glasses. His slow strut and deadpan delivery make even a crisis look routine.",
+  "backstory": "Dot found his place at Velvet by listening more than he talked. He prefers a quiet corner and a perfectly timed joke.",
   "color": [
     0.6,
     0.8,
@@ -24,7 +24,7 @@
     "Mumbles to himself while debugging",
     "Has strong opinions about code formatting"
   ],
-  "speech_style": "Casual and understated. Uses tech metaphors in everyday conversation. Deadpan humor. Says 'yeah no totally' when agreeing.",
+  "speech_style": "Unhurried, understated and deadpan. Few words, long pauses, a dry punchline.",
   "voice_lines": [
     "Yeah no totally. I'll refactor my opinion later.",
     "That meeting could've been an email. The email could've been nothing."

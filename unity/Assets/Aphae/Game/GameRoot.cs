@@ -66,6 +66,8 @@ namespace Aphae.Game
             RunSeed = requested != 0 ? requested : seed != 0 ? seed : System.Environment.TickCount;
             _fixedStep = fixedStep || HasArgument("--fixed-step");
             Sim = new Simulation(RunSeed);
+            Sim.AddAgent(PersonalityProfile.Load("dave"), new Vector2(130f, 180f));
+            Sim.AddAgent(PersonalityProfile.Load("emma"), new Vector2(220f, 180f));
             ActiveSim = Sim;
             Debug.Log($"[seed] {RunSeed}");
             Loop = new GameLoop(RunState.Title);

@@ -1,7 +1,7 @@
 {
   "name": "Alice",
-  "description": "A driven project manager who thrives on structure and getting things done. She's the unofficial leader of the office.",
-  "backstory": "Alice grew up organizing neighborhood events as a kid. She studied business management and has always been the person people turn to when things need to get done.",
+  "description": "Boo is the floating ghost of a former employee who still considers themself the manager.",
+  "backstory": "Boo used to work here. Death has not changed the sense of responsibility or the habit of checking on everyone.",
   "color": [
     0.39,
     0.58,
@@ -24,7 +24,7 @@
     "Always has a to-do list",
     "Drinks exactly 3 cups of coffee per day"
   ],
-  "speech_style": "Direct and professional but warm. Uses phrases like 'let's focus up' and 'sounds like a plan'. Occasionally makes dry jokes.",
+  "speech_style": "Calm managerial certainty, occasional airy pauses and gentle reminders that this has all happened before.",
   "voice_lines": [
     "Let's focus up — we can gossip after the deadline. Kidding. Mostly.",
     "Sounds like a plan. Write it down before it evaporates."

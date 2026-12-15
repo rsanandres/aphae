@@ -30,7 +30,7 @@ namespace Aphae.Game
             UiKit.Stretch(labels._rect);
             foreach (var view in views)
             {
-                var label = UiKit.MakeText("Label " + view.Agent.Name, go.transform, view.Agent.Name, 8f, Palette.UiText, TextAlignmentOptions.Center);
+                var label = UiKit.MakeText("Label " + view.Agent.Name, go.transform, VelvetCharacter.DisplayName(view.Agent), 8f, Palette.UiText, TextAlignmentOptions.Center);
                 label.rectTransform.sizeDelta = new Vector2(90f, 12f);
                 labels._labels.Add((view, label));
             }
@@ -47,7 +47,7 @@ namespace Aphae.Game
             _labels.Clear();
             foreach (var view in views)
             {
-                var label = UiKit.MakeText("Label " + view.Agent.Name, transform, view.Agent.Name, 8f, Palette.UiText, TextAlignmentOptions.Center);
+                var label = UiKit.MakeText("Label " + view.Agent.Name, transform, VelvetCharacter.DisplayName(view.Agent), 8f, Palette.UiText, TextAlignmentOptions.Center);
                 label.rectTransform.sizeDelta = new Vector2(90f, 12f);
                 _labels.Add((view, label));
             }
@@ -112,7 +112,7 @@ namespace Aphae.Game
                 label.rectTransform.anchoredPosition = local + new Vector2(0f, 2f);
                 bool emphasised = view.Selected || (_selection != null && _selection.Hovered == view);
                 string glyph = MoodGlyph(view.Agent.Needs);
-                label.text = glyph.Length > 0 ? $"{view.Agent.Name} <color=#{ColorUtility.ToHtmlStringRGB(Palette.Red)}>{glyph}</color>" : view.Agent.Name;
+                label.text = glyph.Length > 0 ? $"{VelvetCharacter.DisplayName(view.Agent)} <color=#{ColorUtility.ToHtmlStringRGB(Palette.Red)}>{glyph}</color>" : VelvetCharacter.DisplayName(view.Agent);
                 label.alpha = emphasised ? 1f : 0.65f;
             }
         }

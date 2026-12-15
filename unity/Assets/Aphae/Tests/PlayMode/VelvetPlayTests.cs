@@ -47,6 +47,21 @@ namespace Aphae.Tests
             }
         }
 
+        /// <summary>From the skin of the closest hand to a named part of the room.</summary>
+        static float Nearest(AgentView view, string part)
+        {
+            var target = Stage.GetComponentsInChildren<Transform>().First(t => t.name == part).GetComponentInChildren<Renderer>().bounds;
+            return view.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Hand")
+                .Min(hand => Mathf.Sqrt(target.SqrDistance(hand.bounds.center)) - hand.bounds.extents.y);
+        }
+
+        static bool HandIsOver(AgentView view, string part)
+        {
+            var target = Stage.GetComponentsInChildren<Transform>().First(t => t.name == part).GetComponentInChildren<Renderer>().bounds;
+            return view.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Hand").Select(hand => hand.bounds.center)
+                .Any(at => at.y > target.center.y && at.y < target.max.y + 0.3f && target.Contains(new Vector3(at.x, target.center.y, at.z)));
+        }
+
         static PlayableSetStage Stage => Object.FindFirstObjectByType<PlayableSetStage>();
 
         void Open()
@@ -142,6 +157,10 @@ namespace Aphae.Tests
                     float floor = pose.IsSeated() ? 0f : data.useWorldY;
                     Assert.Greater(low, floor - 0.12f, what + ": feet through the floor");
                     Assert.Greater(high, at.y + 1f, what + " has sunk into the seat");
+                    if (pose == CharacterPose.Play)
+                        Assert.IsTrue(HandIsOver(view, "Keyboard"), what + ": hands off the keys");
+                    if (pose == CharacterPose.Sing)
+                        Assert.Less(Nearest(view, "Microphone stand"), 0.1f, what + ": no hand at the microphone");
                     view.Agent.Execute(Decision.Idle);
                     yield return null;
                 }

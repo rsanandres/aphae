@@ -14,6 +14,8 @@ namespace Aphae.Game
         public struct Rig
         {
             public Transform Body, Head, ArmLeft, ArmRight, LegLeft, LegRight;
+            /// <summary>Optional: without them the shoes point the way the legs do.</summary>
+            public Transform AnkleLeft, AnkleRight;
         }
 
         // Tunables (exposed so they can be adjusted live).
@@ -27,6 +29,7 @@ namespace Aphae.Game
         public float SettleTime = 0.3f;
         public float PoseSharpness = 10f;
         public float HeadTurnLimit = 60f;
+        public float PerchLegDegrees = -60f;
 
         readonly Rig _rig;
         readonly Vector3 _bodyRest, _headRest;
@@ -35,7 +38,7 @@ namespace Aphae.Game
         bool _speaking;
         CharacterPose _pose;
         // Eased limb angles (pitch about the local X axis; negative swings forward).
-        float _armL, _armR, _legL, _legR, _lean, _sink;
+        float _armL, _armR, _legL, _legR, _lean, _sink, _reach, _ankle;
 
         public ProceduralMotion(Rig rig)
         {
@@ -62,7 +65,7 @@ namespace Aphae.Game
             float ease = 1f - Mathf.Exp(-PoseSharpness * realDelta);
 
             // Held pose targets.
-            float armL = 0f, armR = 0f, legL = 0f, legR = 0f, lean = 0f, sink = 0f, turn = 0f;
+            float armL = 0f, armR = 0f, legL = 0f, legR = 0f, lean = 0f, sink = 0f, turn = 0f, reach = 0f, ankle = 0f;
             switch (_pose)
             {
                 case CharacterPose.Sit:
@@ -89,6 +92,38 @@ namespace Aphae.Game
                     float lift = Mathf.SmoothStep(0f, 1f, Mathf.Sin(_breath * 1.4f) * 0.5f + 0.5f);
                     armR = -45f - lift * 75f;
                     break;
+                case CharacterPose.Perch:
+                    // The seat is high, so the legs reach down to a footrest. A sip every now and then.
+                    legL = legR = PerchLegDegrees;
+                    ankle = -PerchLegDegrees; // flat on the footrest
+                    float sip = Mathf.SmoothStep(0f, 1f, Mathf.Sin(_breath * 0.8f) * 2f - 1f);
+                    armL = -38f;
+                    armR = -45f - sip * 75f;
+                    lean = 3f;
+                    if (_speaking)
+                    {
+                        armR = -52f + Mathf.Sin(_breath * 4.2f) * 24f;
+                        armL = -34f + Mathf.Sin(_breath * 3.1f + 2f) * 16f;
+                        turn = Mathf.Sin(_breath * 1.7f) * 7f;
+                    }
+                    break;
+                case CharacterPose.Play:
+                    legL = legR = PerchLegDegrees;
+                    ankle = -PerchLegDegrees; // flat on the footrest
+                    // Each hand keeps its own time, and the head goes with the tune.
+                    armL = -78f + Mathf.Sin(_breath * 5f) * 6f;
+                    armR = -77f + Mathf.Sin(_breath * 7.5f + 1.3f) * 7f;
+                    lean = 5f + Mathf.Sin(_breath * 2.5f) * 2f;
+                    turn = Mathf.Sin(_breath * 1.25f) * 12f;
+                    break;
+                case CharacterPose.Sing:
+                    // One hand up to the microphone, the other for the long notes.
+                    armR = -92f;
+                    reach = 38f;
+                    armL = -30f + Mathf.Sin(_breath * 1.6f) * 28f;
+                    lean = -2f + Mathf.Sin(_breath * 0.8f) * 3f;
+                    turn = Mathf.Sin(_breath * 0.8f + 1f) * 10f;
+                    break;
                 case CharacterPose.Talk:
                     if (_speaking)
                     {
@@ -111,11 +146,17 @@ namespace Aphae.Game
             _legR = Mathf.Lerp(_legR, legR, ease);
             _lean = Mathf.Lerp(_lean, lean, ease);
             _sink = Mathf.Lerp(_sink, sink, ease);
+            _reach = Mathf.Lerp(_reach, reach, ease);
+            _ankle = Mathf.Lerp(_ankle, ankle, ease);
 
             _rig.ArmLeft.localRotation = Quaternion.Euler(_armL, 0f, 0f);
-            _rig.ArmRight.localRotation = Quaternion.Euler(_armR, 0f, 0f);
+            _rig.ArmRight.localRotation = Quaternion.Euler(_armR, -_reach, 0f);
             _rig.LegLeft.localRotation = Quaternion.Euler(_legL, 0f, 0f);
             _rig.LegRight.localRotation = Quaternion.Euler(_legR, 0f, 0f);
+            if (_rig.AnkleLeft != null)
+                _rig.AnkleLeft.localRotation = Quaternion.Euler(_ankle, 0f, 0f);
+            if (_rig.AnkleRight != null)
+                _rig.AnkleRight.localRotation = Quaternion.Euler(_ankle, 0f, 0f);
 
             // Two bobs per stride while walking; a slow breath when still.
             float bob = Mathf.Abs(Mathf.Cos(_phase)) * BobHeight * _gait;

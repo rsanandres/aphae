@@ -56,7 +56,7 @@ This one is early and has no download yet.
 
 ![Close-up of Alice confessing in the red booth chair, with a caption](unity/docs/screenshots/confession.jpg)
 
-Five characters live in the Studio. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and switch the set between Night and Paper. An older test office lets you move the furniture.
+Five characters live in the Studio. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and switch the set between Night and Paper. Press O for Velvet, a piano bar where the same five sing, play the piano and drink at the bar, and O again for an older test office where you can move the furniture.
 
 | The panel you get by clicking Dave | The Studio in Paper |
 |:--:|:--:|
@@ -66,7 +66,7 @@ Five characters live in the Studio. They talk, remember how they were treated, p
 
 You're the producer for one day, which takes about 17 minutes. Someone tells the booth a secret, and at 15:00 you choose: air the tape, bury it or warn them. You also get two smaller moves to use at any point in the day, like asking two people to sit together or starting a rumour. There are four endings. Suggestions, interviews, goals, life events, saves and Ollama support are still missing. The people are stand-ins for an animal cast that can't move yet, which is why Alice confesses to ghost problems.
 
-You can look around these sets and a Story room, but nobody lives in them yet.
+G takes you around the sets as they were first drawn, with a Story room too. Nobody lives in the Arcade, the Pool or the Story room yet, and the animals in Velvet are only posed.
 
 | Velvet | Arcade | Pool |
 |:--:|:--:|:--:|

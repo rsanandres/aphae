@@ -207,7 +207,7 @@ namespace Aphae.Game
                 Bubbles.Show(view, line, Config.ConversationLineDuration);
         }
 
-        // In the booth, what is said is for the player. The studio booth is not one of these.
+        // In the booth, what is said is for the player, over whoever is speaking.
         void OnBoothLine(Confession confession, string line, float seconds)
         {
             var view = ViewOf(confession.Agent);

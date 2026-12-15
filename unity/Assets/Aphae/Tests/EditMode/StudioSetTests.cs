@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
 using Aphae.Core;
-using Aphae.Game;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -10,15 +9,15 @@ namespace Aphae.Tests
     public class StudioSetTests
     {
         [Test]
-        public void StudioIsTheOnlyPlayableSetAndTheBoothIsJustAWalk()
+        public void StudioLoadsFivePeopleAndPlacesTheBooth()
         {
             var studio = PlayableSetDefinition.Load("studio");
             Assert.IsNotNull(studio);
+            Assert.AreEqual("studio", studio.id);
             Assert.IsNull(PlayableSetDefinition.Load("velvet"));
             Assert.IsNull(PlayableSetDefinition.Load("arcade"));
             Assert.IsNull(PlayableSetDefinition.Load("pool"));
             Assert.IsNull(PlayableSetDefinition.Load("office"));
-            Assert.AreEqual(PlayableSetController.DefaultSetId, "studio");
 
             Assert.IsTrue(PlayableSetBuilder.ValidateReachability(studio, out string error), error);
 
@@ -224,7 +223,8 @@ namespace Aphae.Tests
                     waypoint++;
                     continue;
                 }
-                float t = Mathf.Clamp01(Vector2.Dot(after - cursor, seg) / (segLen * segLen));
+                Vector2 delta = after - cursor;
+                float t = Mathf.Clamp01((delta.x * seg.x + delta.y * seg.y) / (segLen * segLen));
                 Vector2 closest = cursor + seg * t;
                 float dist = Vector2.Distance(closest, after);
                 bool onThisSegment = t < 1f - 1e-4f && dist <= slop;

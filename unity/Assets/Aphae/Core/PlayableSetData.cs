@@ -31,7 +31,7 @@ namespace Aphae.Core
         public string[] blockedRows = Array.Empty<string>();
         public SetSpawnPoint[] spawns = Array.Empty<SetSpawnPoint>();
         public SetStationData[] stations = Array.Empty<SetStationData>();
-        /// <summary>Floor cells an agent can be sent to, with no interaction. The booth is one of these.</summary>
+        /// <summary>Floor cells an agent can be sent to, with no interaction. The red chair and the booth entrance are these. The booth object is placed by the builder.</summary>
         public SetWalkTarget[] walkTargets = Array.Empty<SetWalkTarget>();
 
         public static PlayableSetDefinition Load(string setId)
@@ -233,13 +233,6 @@ namespace Aphae.Core
             if (rgb == null || rgb.Length < 3)
                 return fallback;
             return new Color(rgb[0], rgb[1], rgb[2], rgb.Length >= 4 ? rgb[3] : 1f);
-        }
-
-        public static Vector3 ToVector3(float[] xyz, Vector3 fallback)
-        {
-            if (xyz == null || xyz.Length < 3)
-                return fallback;
-            return new Vector3(xyz[0], xyz[1], xyz[2]);
         }
     }
 

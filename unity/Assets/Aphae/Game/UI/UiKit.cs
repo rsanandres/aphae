@@ -19,6 +19,18 @@ namespace Aphae.Game
             return canvas;
         }
 
+        /// <summary>
+        /// Overlay canvases map a screen point with a null camera. A canvas drawn
+        /// by a camera needs that camera, or the point lands away from the head.
+        /// </summary>
+        public static Camera EventCamera(RectTransform rect, Camera fallback)
+        {
+            var canvas = rect != null ? rect.GetComponentInParent<Canvas>() : null;
+            if (canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay)
+                return null;
+            return canvas.worldCamera != null ? canvas.worldCamera : fallback;
+        }
+
         public static RectTransform MakeRect(string name, Transform parent)
         {
             var go = new GameObject(name, typeof(RectTransform));

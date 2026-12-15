@@ -108,7 +108,7 @@ namespace Aphae.Game
                 if (!visible)
                     continue;
 
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(_rect, screen, null, out Vector2 local);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(_rect, screen, UiKit.EventCamera(_rect, _camera), out Vector2 local);
                 label.rectTransform.anchoredPosition = local + new Vector2(0f, 2f);
                 bool emphasised = view.Selected || (_selection != null && _selection.Hovered == view);
                 string glyph = MoodGlyph(view.Agent.Needs);

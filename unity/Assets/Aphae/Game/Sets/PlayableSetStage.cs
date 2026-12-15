@@ -70,7 +70,7 @@ namespace Aphae.Game
 
             if (_key != null)
             {
-                Vector3 euler = SetLookConfig.ToVector3(look.keyRotation, new Vector3(48f, 32f, 0f));
+                Vector3 euler = ToVector3(look.keyRotation, new Vector3(48f, 32f, 0f));
                 _key.transform.rotation = Quaternion.Euler(euler);
                 _key.color = SetLookConfig.ToColor(look.keyColor, new Color(1f, 0.84f, 0.73f));
                 _key.intensity = look.keyIntensity;
@@ -88,8 +88,10 @@ namespace Aphae.Game
             var data = station != null ? _def.FindStation(station.Id) : null;
             if (data == null)
                 return false;
-            position = new Vector3(data.useWorldX, data.useWorldY, data.useWorldZ);
-            forward = new Vector3(data.facingX, 0f, data.facingZ);
+            // The Studio mesh is mirrored in X from the sim. Seats are stored in sim space.
+            Vector3 placed = Present(new Vector3(data.useWorldX, data.useWorldY, data.useWorldZ));
+            position = placed;
+            forward = Present(new Vector3(data.facingX, 0f, data.facingZ));
             if (forward.sqrMagnitude < 1e-6f)
                 forward = Vector3.forward;
             else
@@ -105,10 +107,20 @@ namespace Aphae.Game
         public Vector3 ToWorld(Vector2 sim, float extraHeight)
         {
             Vector2 xz = _def.SimToWorldXZ(sim);
-            return new Vector3(xz.x, _def.FloorElevationAt(sim) + extraHeight, xz.y);
+            var placed = Present(new Vector3(xz.x, _def.FloorElevationAt(sim) + extraHeight, xz.y));
+            return placed;
         }
 
-        public Vector3 Direction(Vector2 simDirection) => new Vector3(simDirection.x, 0f, -simDirection.y);
+        public Vector3 Direction(Vector2 simDirection) => Present(new Vector3(simDirection.x, 0f, -simDirection.y));
+
+        /// <summary>
+        /// A room turned 180 degrees to face the camera has its X axis opposite the sim.
+        /// Walking stays in sim space; only the picture is mirrored.
+        /// </summary>
+        Vector3 Present(Vector3 simWorld) =>
+            _def != null && Mathf.Abs(Mathf.DeltaAngle(_def.roomRotationY, 180f)) < 1f
+                ? new Vector3(-simWorld.x, simWorld.y, simWorld.z)
+                : simWorld;
 
         void BuildLights()
         {
@@ -181,10 +193,18 @@ namespace Aphae.Game
         {
             if (light == null)
                 return;
-            light.transform.position = SetLookConfig.ToVector3(position, light.transform.position);
+            light.transform.position = ToVector3(position, light.transform.position);
             light.color = SetLookConfig.ToColor(color, fallback);
             light.intensity = intensity;
             light.range = range;
+        }
+
+        /// <summary>Screen positions stay in the view. Core only stores the numbers.</summary>
+        static Vector3 ToVector3(float[] xyz, Vector3 fallback)
+        {
+            if (xyz == null || xyz.Length < 3)
+                return fallback;
+            return new Vector3(xyz[0], xyz[1], xyz[2]);
         }
     }
 }

@@ -42,6 +42,21 @@ namespace Aphae.Game
             return null;
         }
 
+        /// <summary>Place every bubble from the camera as it is right now.</summary>
+        public void Relayout()
+        {
+            foreach (var bubble in _bubbles)
+                Position(bubble);
+        }
+
+        public RectTransform FrameFor(AgentView speaker)
+        {
+            foreach (var bubble in _bubbles)
+                if (bubble.Speaker == speaker)
+                    return bubble.Frame;
+            return null;
+        }
+
         public static SpeechBubbleLayer Create(Transform canvas, Simulation sim, Camera camera)
         {
             var go = new GameObject("SpeechBubbles", typeof(RectTransform));
@@ -152,13 +167,43 @@ namespace Aphae.Game
                 bubble.Frame.gameObject.SetActive(visible);
             if (!visible)
                 return;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(_rect, screen, null, out Vector2 local);
+            // A camera-space canvas (a frame grab) needs that camera. Null is only right for overlay.
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                _rect, screen, UiKit.EventCamera(_rect, _camera), out Vector2 local);
             Vector2 half = _rect.rect.size * 0.5f;
             Vector2 size = bubble.Frame.sizeDelta;
             local.y += Lift + 10f; // clear of the name label
             local.x = Mathf.Clamp(local.x, -half.x + size.x * 0.5f + SideMargin, half.x - size.x * 0.5f - SideMargin);
             local.y = Mathf.Clamp(local.y, -half.y + BottomMargin, half.y - TopMargin - size.y);
             bubble.Frame.anchoredPosition = local;
+            DropBelow("StatusBar", bubble);
+            DropBelow("SetButton", bubble);
+            local = bubble.Frame.anchoredPosition;
+            local.y = Mathf.Clamp(local.y, -half.y + BottomMargin, half.y - TopMargin - size.y);
+            bubble.Frame.anchoredPosition = local;
+        }
+
+        /// <summary>Keep the bubble under the clock and the set label when a head is in that corner.</summary>
+        void DropBelow(string chromeName, Bubble bubble)
+        {
+            var chrome = _rect.parent != null ? _rect.parent.Find(chromeName) as RectTransform : null;
+            if (chrome == null || !chrome.gameObject.activeInHierarchy)
+                return;
+            var bubbleCorners = new Vector3[4];
+            var chromeCorners = new Vector3[4];
+            bubble.Frame.GetWorldCorners(bubbleCorners);
+            chrome.GetWorldCorners(chromeCorners);
+            float bubbleLeft = bubbleCorners[0].x;
+            float bubbleRight = bubbleCorners[2].x;
+            float bubbleTop = bubbleCorners[1].y;
+            float chromeLeft = chromeCorners[0].x;
+            float chromeRight = chromeCorners[2].x;
+            float chromeBottom = chromeCorners[0].y;
+            if (bubbleLeft >= chromeRight || bubbleRight <= chromeLeft || bubbleTop <= chromeBottom + 2f)
+                return;
+            float drop = bubbleTop - chromeBottom + 4f;
+            Vector3 localDrop = _rect.InverseTransformVector(new Vector3(0f, -drop, 0f));
+            bubble.Frame.anchoredPosition += new Vector2(0f, localDrop.y);
         }
     }
 }

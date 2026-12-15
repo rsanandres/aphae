@@ -251,6 +251,8 @@ play in the same simulation.
   after the choice, and their backfires cost the same trust the choice does.
   The wrap says what each one was and what came of it. One that is still
   waiting at 15:00 or 22:00 holds nothing up.
+- Two people on their way to seats they agreed to are not called to the booth.
+  Somebody else is. From 14:30, with nobody else left, they are called anyway.
 - The closing cards are made of `EpisodeRecord`s: memories, tellings, changes
   of trust, times and moves. Every line carries the records it states, and
   `EpisodeTests` checks them against the simulation.

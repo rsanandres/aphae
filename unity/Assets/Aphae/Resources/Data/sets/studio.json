@@ -20,9 +20,9 @@
     "floorElevation": 0
   },
   "camera": {
-    "defaultYaw": -18,
-    "defaultPitch": 34,
-    "defaultDistance": 16.5,
+    "defaultYaw": 0,
+    "defaultPitch": 42,
+    "defaultDistance": 26,
     "minDistance": 6,
     "maxDistance": 34,
     "followDistance": 13,

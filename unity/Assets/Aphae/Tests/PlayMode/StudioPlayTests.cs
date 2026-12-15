@@ -32,9 +32,9 @@ namespace Aphae.Tests
                 Assert.AreEqual(5, root.AgentViews.Count);
 
                 root.Loop.StartRun();
-                Assert.AreEqual(-18f, root.CameraRig.Model.Yaw, 0.05f, "Play kept the saved yaw");
-                Assert.AreEqual(34f, root.CameraRig.Model.Pitch, 0.05f, "Play kept the saved pitch");
-                Assert.AreEqual(16.5f, root.CameraRig.Model.Distance, 0.05f, "Play kept the saved distance");
+                Assert.AreEqual(0f, root.CameraRig.Model.Yaw, 0.05f, "Play kept the saved yaw");
+                Assert.AreEqual(42f, root.CameraRig.Model.Pitch, 0.05f, "Play kept the saved pitch");
+                Assert.AreEqual(26f, root.CameraRig.Model.Distance, 0.05f, "Play kept the saved distance");
                 var sim = root.ActiveSim;
                 sim.EarlySocialHook = false;
                 sim.Brain = _ => Decision.Idle;
@@ -122,6 +122,91 @@ namespace Aphae.Tests
                 if (taken != null)
                     taken.Release();
                 QualitySettings.vSyncCount = vsync;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheWideViewHoldsTheBoothDesksSofaAndCoffeeBar()
+        {
+            int vsync = QualitySettings.vSyncCount;
+            QualitySettings.vSyncCount = 0;
+            Camera camera = null;
+            RenderTexture taken = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Office");
+                var root = Object.FindFirstObjectByType<GameRoot>();
+                root.Loop.StartRun();
+                AssertSavedWideView(root, "Play");
+
+                root.CameraRig.Model.SetView(40f, 25f, 10f, Vector3.zero);
+                root.CameraRig.Model.Snap();
+                Assert.IsTrue(root.CameraRig.HomeBookmark.HasValue, "Home has no saved view");
+                root.CameraRig.GoTo(root.CameraRig.HomeBookmark.Value, snap: true);
+                AssertSavedWideView(root, "Home");
+
+                root.Sets.Activate(PlayableSetController.OfficeSetId);
+                root.Sets.Activate(PlayableSetController.DefaultSetId);
+                AssertSavedWideView(root, "coming back");
+                yield return null;
+
+                camera = root.CameraRig.Camera;
+                taken = new RenderTexture(1280, 720, 24);
+                camera.targetTexture = taken;
+                Assert.AreEqual(16f / 9f, camera.aspect, 0.02f, "the wide view is 16:9");
+
+                var stage = Object.FindFirstObjectByType<PlayableSetStage>();
+                var def = root.Sets.ActiveDefinition;
+                AssertInFrame(camera, stage, def, "booth", 2.4f, "booth_back", "booth_left_wall", "booth_right_wall", "red_chair");
+                AssertInFrame(camera, stage, def, "writer desk", 1.25f, "writer1_desk", "writer1_chair");
+                AssertInFrame(camera, stage, def, "writer desk", 1.25f, "writer2_desk", "writer2_chair");
+                AssertInFrame(camera, stage, def, "sofa", 1.1f, "lounge_back", "lounge_seats", "lounge_arm_l", "lounge_arm_r");
+                AssertInFrame(camera, stage, def, "coffee bar", 1.45f, "coffee_bar");
+            }
+            finally
+            {
+                if (camera != null)
+                    camera.targetTexture = null;
+                if (taken != null)
+                    taken.Release();
+                QualitySettings.vSyncCount = vsync;
+            }
+        }
+
+        static void AssertSavedWideView(GameRoot root, string when)
+        {
+            Assert.AreEqual(0f, root.CameraRig.Model.Yaw, 0.05f, when);
+            Assert.AreEqual(42f, root.CameraRig.Model.Pitch, 0.05f, when);
+            Assert.AreEqual(26f, root.CameraRig.Model.Distance, 0.05f, when);
+        }
+
+        static void AssertInFrame(Camera camera, PlayableSetStage stage, PlayableSetDefinition def, string label, float top, params string[] rects)
+        {
+            int c0 = int.MaxValue, r0 = int.MaxValue, c1 = int.MinValue, r1 = int.MinValue;
+            foreach (string name in rects)
+            {
+                SetBlockedRect rect = null;
+                foreach (var candidate in def.blockedRects)
+                    if (candidate.name == name)
+                        rect = candidate;
+                Assert.IsNotNull(rect, name);
+                c0 = Mathf.Min(c0, rect.minCol);
+                r0 = Mathf.Min(r0, rect.minRow);
+                c1 = Mathf.Max(c1, rect.maxCol);
+                r1 = Mathf.Max(r1, rect.maxRow);
+            }
+            var grid = def.grid;
+            foreach (int col in new[] { c0, c1 + 1 })
+            foreach (int row in new[] { r0, r1 + 1 })
+            foreach (float height in new[] { 0.05f, top })
+            {
+                var sim = new Vector2(
+                    grid.marginPixels + col * grid.cellSizePixels,
+                    grid.marginPixels + row * grid.cellSizePixels);
+                Vector3 vp = camera.WorldToViewportPoint(stage.ToWorld(sim, height));
+                Assert.Greater(vp.z, 0f, label);
+                Assert.That(vp.x, Is.InRange(0.02f, 0.98f), $"{label} x {vp.x}");
+                Assert.That(vp.y, Is.InRange(0.02f, 0.98f), $"{label} y {vp.y}");
             }
         }
 

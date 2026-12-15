@@ -2,24 +2,64 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Project
+## Which version to work on
+
+Aphae is a game where AI characters with distinct personalities share a place and the player watches what happens between them. This repo holds two versions.
+
+- **Unity, in `unity/`, is the main version.** New features and fixes go there unless the task names Godot.
+- **Godot, at the repo root, is the older version** that features are ported from. The web demo and the downloads still run it, so it has to keep working and its tests have to stay green. Work on it needs to be asked for. Do not delete it, and do not port Unity work back to it unless asked.
+
+## Tests
+
+Run these from the repo root, for the version you changed.
+
+| Version | Tests | Command |
+|---|---|---|
+| Unity | Core, no Unity needed (.NET 10) | `dotnet test unity/CoreTests/Aphae.Tests` |
+| Unity | Edit Mode | `unity test unity --mode EditMode -o editmode-results.xml` |
+| Unity | Play Mode | `unity test unity --mode PlayMode -o playmode-results.xml` |
+| Godot | Headless suite | `GODOT=/path/to/godot bash tools/run_tests.sh` |
+| Godot | Soak (seeded replay check and metrics report) | `GODOT=/path/to/godot bash tools/run_soak.sh` |
+
+- The `unity test` commands need this project's Editor closed. With it open, use the Test Runner window, or `unity command test run --mode editor` for Edit Mode.
+- CI runs the Core tests (`unity-core.yml`) and the Godot suite and soak (`ci.yml`). It does not run Edit Mode or Play Mode, and Core does not cover the Game or Editor code, so run those two yourself.
+
+## Unity version (`unity/`)
+
+Unity 6000.3.29f1, URP forward renderer. Play starts in the Studio with five characters. They have needs, conversations, memories, secrets and a confession booth. O switches to the older test office, which has three characters, four looks (toon, flat diorama, pixelated, clay) and no booth. G opens the set gallery. See `unity/README.md` for controls, layout, the rules of each system, how to add a look, and what is not ported yet.
+
+- The sim is in `unity/Assets/Aphae/Core` with no scene objects, kept in Godot world pixels. Views in `unity/Assets/Aphae/Game` read it and never drive it.
+- The Studio and the gallery sets are Blender models in `unity/Assets/Resources/Gallery`. The test office, the UI and the effects are built from code at runtime. So are the characters, unless `Assets/Settings/VisualLibrary.asset` lists a model for them.
+- A playable set is a data file in `unity/Assets/Aphae/Resources/Data/sets`. A set without one can only be looked at, in the gallery.
+- Colours of things built from code come from `Game/Palette.cs`. The Studio's light colours are in `studio.json`, and the gallery's are in `Game/SetGallery.cs`.
+- Shaders reach builds through `Assets/Settings/StyleAssets.asset`, never `Shader.Find`.
+- Each system has a test file in `unity/Assets/Aphae/Tests/EditMode`. Play Mode tests are in `Tests/PlayMode`.
+- `Resources/Data/dialogue.json` is generated from the Godot data. After editing `resources/dialogue/conversation.json`, run `python3 unity/Tools/extract_dialogue.py` (CI fails if they differ).
+- Looks change shared render assets while playing, and `Editor/StyleStateGuard.cs` restores them. If a build complains, run `Aphae > Set Up 3D Project`.
+
+When building gameplay, feel, audio, shell, or live features in the Unity project under `unity/`, load the `craft-game-floors` skill; if it isn't installed, ask the user whether to run `unity skill install <client>` (ask: never run it without a yes).
+
+## Godot version (repo root)
+
+Everything below is about the Godot version only.
+
+### Project
 
 Aphae — AI Agent Office Simulation. A top-down 2D pixel art game where AI agents with distinct personalities live together in an office. The player observes and rearranges the environment as emergent social behavior unfolds. Built with Godot 4.6 (GDScript) with bundled LLM (GDLlama) + Ollama fallback.
 
-## Build & Development
+### Build & Development
 
 - **Engine**: Godot 4.6 (GDScript)
 - **LLM Backend**: Bundled (GDLlama GDExtension) → Ollama → heuristic fallback
 - Open project in Godot editor: `godot --editor project.godot`
 - Run from CLI: `godot --path /path/to/aphae`
 - Parse check: `godot --headless -e --quit-after 5`
-- Test suite: `GODOT=/path/to/godot bash tools/run_tests.sh`
-- Soak (seeded replay check + metrics report): `GODOT=/path/to/godot bash tools/run_soak.sh`
+- Test suite and soak: see [Tests](#tests)
 - Replay any run: every run prints `[seed] N`; pass `-- --seed=N`. A line-for-line replay also needs `--heuristic` and the engine flag `--fixed-fps 60`
 
-## Architecture
+### Architecture
 
-### Autoloads (27 singletons, load order matters)
+#### Autoloads (27 singletons, load order matters)
 - `EventBus` — Global signal bus (~40 signals)
 - `TimeManager` — Game clock (1 real sec = 1 game minute at 1x), pause/1x/2x/3x
 - `Config` — Constants (need decay rates, speeds, thresholds)
@@ -48,7 +88,7 @@ Aphae — AI Agent Office Simulation. A top-down 2D pixel art game where AI agen
 - `ProducerEconomy` — Seasons, episodes, the Influence balance, and the Catalog
 - `AmbientMode` — Keeps the office living while the window is unfocused; builds the away digest
 
-### Key Directories
+#### Key Directories
 - `autoloads/` — Singleton scripts + LLM backend modules
 - `scenes/agents/` — Agent scene, needs, brain, memory, relationships
 - `scenes/objects/` — InteractableObject base + 9 object types
@@ -62,7 +102,7 @@ Aphae — AI Agent Office Simulation. A top-down 2D pixel art game where AI agen
 - `scripts/utils/` — SpriteFactory, Palette, PromptBuilder, AudioGenerator, EpisodeRecap, SimSeed (the run seed, applied in `EventBus._init`), SoakReport (repeat rate, conclusion rate, stance spread, fingerprint)
 - `resources/` — Personalities (JSON), prompts (TXT), events (JSON), achievements (JSON)
 
-### Agent Systems
+#### Agent Systems
 - **Needs**: energy, hunger, social, productivity, health — decay over game time
 - **Brain**: LLM-powered with heuristic fallback (200+ diverse dialogue lines)
 - **Memory**: Scored retrieval, emotional metadata, narrative threads, life summaries (max 300). Agents also remember their own confessionals as REFLECTIONs (`agent.gd::_on_confessional_recorded`), so what they said on camera feeds back into later decisions
@@ -74,30 +114,17 @@ Aphae — AI Agent Office Simulation. A top-down 2D pixel art game where AI agen
 - **State machine**: IDLE → DECIDING → WALKING → INTERACTING / TALKING → IDLE
 - **Sprites**: 6-frame procedural pixel art (2 idle + 4 walk cycle)
 
-### Objects (113 placeable types)
+#### Objects (113 placeable types)
 13 bespoke scripts (desk, couch, coffee_machine, water_cooler, whiteboard, bookshelf, plant, radio, bed, karaoke_machine, arcade_cabinet, meditation_pod, aquarium) + **100 data-defined objects** in `resources/objects.json` across 8 categories (food, comfort, work, fun, decor, wellness, tech, weird). One generic class (`scenes/objects/data_object.gd`) serves the whole catalog; sprites come from `SpriteFactory.create_archetype_sprite` (9 parameterized archetypes + per-id seeded accents). `ObjectFactory.create(id)` prefers a bespoke script when one exists. Decor entries (occupants 0) are passive auras, never used directly. Heuristic brains use catalog objects via `_find_need_satisfying` — any nearby available object restoring the urgent need ≥5. Objects carry `tags`; `SynergyManager` matches tag pairs (bespoke tags live in its `BESPOKE_TAGS`) — rules match in file order, specific before generic.
 
-### Keyboard Shortcuts
+#### Keyboard Shortcuts
 Space=pause, 1/2/3=speed, Tab=god mode, F5=save, F9=load, F12=screenshot, L=narrative log, R=relationships, C=confessional cam, E=episode recap, Esc=close overlays
 
-### Save/Load
+#### Save/Load
 5 save slots at `user://saves/slot_N.json` with `.bak` backup. Auto-save every 5 game-days. Every episode wrap also banks a snapshot to `user://saves/history/slot_N_SxEy.json` (capped at 6 per slot; `SaveManager.list_snapshots`/`load_snapshot`, "Rewind..." in the load picker) — a season history beside the slot, which itself only holds the present. Legacy migration from single-file save. Save v4 adds confessionals, v6 goals, v7 secrets, v8 the mole case, v9 the impact log and the episode star; these restores sit outside the version gate, so older saves still load — a pre-v6 save simply has no goal block and agents re-derive theirs from personality on spawn.
 
-### Episode Recap
+#### Episode Recap
 `EpisodeRecap` (`scripts/utils/`) assembles a shareable Markdown recap from Narrator storylines + ConfessionalDirector quips. Pure synchronous read — storylines already carry LLM summaries, so it needs no LLM call. Viewable with **E**, exports to `user://recaps/`, and shown on the game-over overlay.
 
-### Audio
+#### Audio
 Procedural fallback (AudioGenerator) when WAV/OGG files missing. File-based audio takes priority when present. Music crossfade between tracks.
-
-## Unity port (`unity/`)
-
-A 3D vertical-slice port lives in `unity/` (Unity 6000.3 LTS, URP forward renderer): a diorama of the office with an observer camera and four switchable art looks (toon, flat diorama, pixelated, clay). Godot at the repo root stays the main version. See `unity/README.md` for controls, layout and how to add a look.
-
-- The sim is in `unity/Assets/Aphae/Core` with no scene objects, ported from the Godot scripts and kept in Godot world pixels; views in `unity/Assets/Aphae/Game` read it and never drive it
-- Everything visible is built from code at runtime; every colour comes from `Game/Palette.cs`; shaders reach builds through `Assets/Settings/StyleAssets.asset`, never `Shader.Find`
-- EditMode tests: the Test Runner window, or with the Editor open `unity command test run --mode editor`. Each system has a test file in `unity/Assets/Aphae/Tests/EditMode`
-- Without Unity, the Core tests run with .NET 10: `dotnet test unity/CoreTests/Aphae.Tests` (CI: `unity-core.yml`). The Game and Editor code is not covered there
-- `Resources/Data/dialogue.json` is generated: after editing `resources/dialogue/conversation.json`, run `python3 unity/Tools/extract_dialogue.py` (CI fails if they differ)
-- Looks change shared render assets while playing; `Editor/StyleStateGuard.cs` restores them. If a build complains, run `Aphae > Set Up 3D Project`
-
-When building gameplay, feel, audio, shell, or live features in the Unity project under `unity/`, load the `craft-game-floors` skill; if it isn't installed, ask the user whether to run `unity skill install <client>` (ask: never run it without a yes).

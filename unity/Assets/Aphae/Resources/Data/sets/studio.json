@@ -48,7 +48,7 @@
     "warmRange": 10,
     "coolPosition": [4, 5, 1],
     "coolColor": [0.52, 0.73, 1],
-    "coolIntensity": 24,
+    "coolIntensity": 5,
     "coolRange": 10
   },
   "paperLook": {
@@ -121,7 +121,11 @@
     {"id": "confession_booth", "displayName": "Confession booth", "kind": "confession_booth", "pose": "Sit", "approachCol": 65, "approachRow": 10, "useWorldX": 7.0, "useWorldY": 1.3, "useWorldZ": 3.2, "facingX": 0, "facingZ": -1}
   ],
   "walkTargets": [
-    {"id": "red_chair", "col": 65, "row": 10},
+    {"id": "red_chair", "col": 61, "row": 10},
     {"id": "booth_entrance", "col": 65, "row": 13}
+  ],
+  "seatPairs": [
+    {"a": "lounge_left", "b": "lounge_center"},
+    {"a": "lounge_center", "b": "lounge_right"}
   ]
 }

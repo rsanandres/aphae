@@ -9,6 +9,7 @@ namespace Aphae.Game
     /// Speech bubbles on the overlay canvas: one per speaker, sitting above
     /// their head, clamped to the screen, at most four at once. Screen
     /// space keeps them the same size at any zoom and crisp in every look.
+    /// Where they would cover each other, <see cref="BubbleLayout"/> moves them.
     /// Port of scenes/ui/speech_bubble_layer.gd.
     /// </summary>
     public sealed class SpeechBubbleLayer : MonoBehaviour
@@ -24,15 +25,24 @@ namespace Aphae.Game
             public TMP_Text Label;
             public float Remaining; // game-scaled seconds
             public int Order;
+            public readonly BubbleLayout.Item Spot = new BubbleLayout.Item();
         }
+
+        static readonly string[] Panels = { "StatusBar", "SetButton", "AgentInspector/Panel", "Confession/ConfessionPrompt", "Confession/ConfessionCaption", "Producer/ProducerButton", "Producer/ProducerWindow" };
 
         Simulation _sim;
         Camera _camera;
         RectTransform _rect;
         readonly List<Bubble> _bubbles = new List<Bubble>();
+        readonly BubbleLayout _layout = new BubbleLayout();
+        readonly List<BubbleLayout.Item> _spots = new List<BubbleLayout.Item>();
+        readonly List<Rect> _panels = new List<Rect>();
+        readonly Vector3[] _corners = new Vector3[4];
         int _order;
 
         public int VisibleCount => _bubbles.Count;
+        /// <summary>Someone whose line is shown elsewhere. Their bubble keeps its time but is not drawn.</summary>
+        public AgentView Muted;
 
         public string TextFor(string agentName)
         {
@@ -45,8 +55,42 @@ namespace Aphae.Game
         /// <summary>Place every bubble from the camera as it is right now.</summary>
         public void Relayout()
         {
+            _spots.Clear();
             foreach (var bubble in _bubbles)
+            {
+                if (bubble.Speaker == null)
+                    continue; // dropped at the end of this frame
                 Position(bubble);
+                if (!bubble.Frame.gameObject.activeSelf)
+                    continue; // not drawn, so it needs no room
+                bubble.Spot.Wanted = bubble.Frame.anchoredPosition;
+                bubble.Spot.Size = bubble.Frame.sizeDelta;
+                _spots.Add(bubble.Spot);
+            }
+            Vector2 half = _rect.rect.size * 0.5f;
+            var bounds = Rect.MinMaxRect(-half.x + SideMargin, -half.y + BottomMargin, half.x - SideMargin, half.y - TopMargin);
+            FindPanels();
+            _layout.Arrange(_spots, bounds, _panels);
+            foreach (var bubble in _bubbles)
+                if (_spots.Contains(bubble.Spot))
+                    bubble.Frame.anchoredPosition = bubble.Spot.Place;
+        }
+
+        // What else is on screen that a bubble should not be pushed onto, or under.
+        void FindPanels()
+        {
+            _panels.Clear();
+            if (_spots.Count < 2 || _rect.parent == null)
+                return;
+            foreach (string path in Panels)
+            {
+                var panel = _rect.parent.Find(path) as RectTransform;
+                if (panel == null || !panel.gameObject.activeInHierarchy)
+                    continue;
+                panel.GetWorldCorners(_corners);
+                Vector2 low = _rect.InverseTransformPoint(_corners[0]), high = _rect.InverseTransformPoint(_corners[2]);
+                _panels.Add(Rect.MinMaxRect(low.x, low.y, high.x, high.y));
+            }
         }
 
         public RectTransform FrameFor(AgentView speaker)
@@ -110,7 +154,7 @@ namespace Aphae.Game
                         oldest = b;
                 Drop(oldest);
             }
-            Position(bubble);
+            Relayout();
         }
 
         public void Hide(AgentView speaker)
@@ -154,15 +198,14 @@ namespace Aphae.Game
                 bubble.Remaining -= simDelta;
                 if (bubble.Remaining <= 0f || bubble.Speaker == null)
                     Drop(bubble);
-                else
-                    Position(bubble);
             }
+            Relayout();
         }
 
         void Position(Bubble bubble)
         {
             Vector3 screen = _camera.WorldToScreenPoint(bubble.Speaker.Visual.BubbleAnchor.position);
-            bool visible = screen.z > 0f;
+            bool visible = screen.z > 0f && bubble.Speaker != Muted;
             if (bubble.Frame.gameObject.activeSelf != visible)
                 bubble.Frame.gameObject.SetActive(visible);
             if (!visible)
@@ -170,6 +213,7 @@ namespace Aphae.Game
             // A camera-space canvas (a frame grab) needs that camera. Null is only right for overlay.
             RectTransformUtility.ScreenPointToLocalPointInRectangle(
                 _rect, screen, UiKit.EventCamera(_rect, _camera), out Vector2 local);
+            bubble.Spot.SpeakerX = local.x;
             Vector2 half = _rect.rect.size * 0.5f;
             Vector2 size = bubble.Frame.sizeDelta;
             local.y += Lift + 10f; // clear of the name label

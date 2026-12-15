@@ -11,7 +11,9 @@ namespace Aphae.Game
     /// </summary>
     public sealed class AgentInspector : MonoBehaviour
     {
-        const float BarSharpness = 6f;
+        const float BarSharpness = 6f, Margin = 6f, PanelWidth = 190f;
+        /// <summary>How much of the left side the open panel takes up.</summary>
+        public const float Width = Margin + PanelWidth;
 
         Simulation _sim;
         RectTransform _panel;
@@ -24,6 +26,18 @@ namespace Aphae.Game
 
         public AgentSim Agent => _agent;
         public bool Visible => _panel.gameObject.activeSelf;
+        public RectTransform Panel => _panel;
+        bool _heldAside;
+
+        /// <summary>Hide while a narrow screen is showing the producer panel. The selection stays.</summary>
+        public void HoldAside(bool hold)
+        {
+            _heldAside = hold;
+            if (hold)
+                _panel.gameObject.SetActive(false);
+            else if (_agent != null)
+                _panel.gameObject.SetActive(true);
+        }
         public string StateText => _state.text;
         public ReasonList Reasons => _reasons;
         public float ShownValue(NeedType need) => _shown[(int)need];
@@ -43,8 +57,8 @@ namespace Aphae.Game
             _sim = sim;
             _panel = UiKit.MakePanel("Panel", transform, Palette.UiPanel);
             UiKit.Anchor(_panel, Vector2.zero, Vector2.zero, Vector2.zero);
-            _panel.anchoredPosition = new Vector2(6f, 6f);
-            _panel.sizeDelta = new Vector2(190f, 116f + ReasonList.Height);
+            _panel.anchoredPosition = new Vector2(Margin, Margin);
+            _panel.sizeDelta = new Vector2(PanelWidth, 116f + ReasonList.Height);
             // Clicks stop at the panel; otherwise one lands on the floor behind it and deselects the agent it shows.
             _panel.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
 
@@ -89,7 +103,7 @@ namespace Aphae.Game
         public void Show(AgentSim agent)
         {
             _agent = agent;
-            _panel.gameObject.SetActive(agent != null);
+            _panel.gameObject.SetActive(agent != null && !_heldAside);
             if (agent == null)
                 return;
             _name.text = VelvetCharacter.DisplayName(agent);

@@ -11,7 +11,7 @@ namespace Aphae.Core
         public readonly AgentSim Agent;
         /// <summary>Why, in a few plain words. Null if whoever decided did not say.</summary>
         public readonly string Reason;
-        /// <summary>The memory that changed the choice, or null when something else drove it.</summary>
+        /// <summary>The memory without which the choice would have been different, or null when there is no such single one.</summary>
         public readonly Memory Memory;
 
         Decision(ActionType action, OfficeObject obj, AgentSim agent, string reason = null, Memory memory = null)
@@ -56,6 +56,8 @@ namespace Aphae.Core
         public Relationships Relationships { get; } = new Relationships();
         /// <summary>What the others have done to them lately.</summary>
         public Memories Memories { get; } = new Memories();
+        /// <summary>The day it is for them, from 1.</summary>
+        public int Day => _sim.Clock.Day;
         /// <summary>Why they did the last few things they did.</summary>
         public ReasonLog Reasons { get; } = new ReasonLog();
 
@@ -103,6 +105,7 @@ namespace Aphae.Core
         {
             // Whatever was in use is given up first, or its seat would stay taken for good.
             LeaveObjectInUse();
+            decision = _sim.Privacy.Allow(this, decision);
             Action = decision.Action;
             TargetObject = decision.Object;
             TargetAgent = decision.Agent;
@@ -159,6 +162,22 @@ namespace Aphae.Core
             SetState(AgentState.Idle);
         }
 
+        // Someone set off to confess after this walk began. True when there is nothing left to walk to.
+        bool MakeWayForAConfession()
+        {
+            bool talk = Action == ActionType.TalkToAgent && TargetAgent != null;
+            if (talk ? !_sim.Privacy.IsConfessing(TargetAgent) : !_sim.Privacy.IsOffLimits(this, _destination))
+                return false;
+            if (Action == ActionType.Wander)
+                NavigateTo(_sim.Space.ClearSpot(this, _destination));
+            else
+            {
+                Halt();
+                SetState(AgentState.Idle);
+            }
+            return State != AgentState.Walking;
+        }
+
         // Nobody stays standing on someone or on a use point, however they came to stop there.
         void StepAsideIfCrowded()
         {
@@ -192,6 +211,8 @@ namespace Aphae.Core
 
         void Walk(float simDelta)
         {
+            if (MakeWayForAConfession())
+                return;
             if (Action == ActionType.TalkToAgent && TargetAgent != null)
             {
                 // The other person may be walking too: stop when close with room for both, and keep heading for where they are now.
@@ -219,7 +240,9 @@ namespace Aphae.Core
             }
 
             // Someone got there first: stop beside them, not on them.
+            // A seat reserved for this person is not someone else getting there first.
             if (Action == ActionType.GoToObject && TargetObject != null && !TargetObject.IsAvailable &&
+                !TargetObject.IsOccupiedBy(this) &&
                 Vector2.Distance(Position, TargetObject.UsePoint) <= PersonalSpace.SettleDistance)
             {
                 Arrive();
@@ -280,17 +303,20 @@ namespace Aphae.Core
 
         void StartInteraction()
         {
+            // A producer move reserves the seat for this person while they walk. That is still their seat.
+            bool mine = TargetObject != null && TargetObject.IsOccupiedBy(this);
             // Someone may have taken the seat, or the furniture may have moved away, while we walked.
-            if (!_sim.Office.Contains(TargetObject) || !TargetObject.IsAvailable ||
+            if (!_sim.Office.Contains(TargetObject) || (!TargetObject.IsAvailable && !mine) ||
                 Vector2.Distance(Position, TargetObject.UsePoint) > Config.AgentArriveDistance * 2f)
             {
-                if (_sim.Office.Contains(TargetObject) && !TargetObject.IsAvailable)
+                if (_sim.Office.Contains(TargetObject) && !TargetObject.IsAvailable && !mine)
                     SocialMemory.SeatLost(_sim, this, TargetObject);
                 TargetObject = null;
                 SetState(AgentState.Idle);
                 return;
             }
-            TargetObject.Occupy(this);
+            if (!mine)
+                TargetObject.Occupy(this);
             InteractDuration = TargetObject.InteractionDuration;
             InteractTimer = 0f;
             Face(TargetObject.Position);
@@ -360,6 +386,8 @@ namespace Aphae.Core
             TargetAgent = null;
             _path = null;
             Action = ActionType.Idle;
+            if (State == AgentState.Walking || State == AgentState.Interacting)
+                SetState(AgentState.Idle);
         }
 
         // Free the seat of an object left before its time, and say so: the view lit its screen

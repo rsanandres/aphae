@@ -119,6 +119,43 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void SeatedAndSpeakingMovesArmsAndHeadButNotTheSeat()
+        {
+            var character = PrimitiveCharacter.Create(_stage.Root.transform, _stage.Styles, "dave", Color.gray);
+            var rig = character.Rig;
+            // How far each part swings over three seconds, after it has settled.
+            (float arm, float head, float leg, float body) Swing(bool speaking)
+            {
+                character.SetPose(CharacterPose.Sit);
+                character.SetSpeaking(speaking);
+                for (int i = 0; i < 90; i++)
+                    character.Tick(1f / 60f, 1f / 60f);
+                Quaternion arm = rig.ArmRight.localRotation, head = rig.Head.localRotation, leg = rig.LegLeft.localRotation, body = rig.Body.localRotation;
+                float a = 0f, h = 0f, l = 0f, b = 0f;
+                for (int i = 0; i < 180; i++)
+                {
+                    character.Tick(1f / 60f, 1f / 60f);
+                    a = Mathf.Max(a, Quaternion.Angle(arm, rig.ArmRight.localRotation));
+                    h = Mathf.Max(h, Quaternion.Angle(head, rig.Head.localRotation));
+                    l = Mathf.Max(l, Quaternion.Angle(leg, rig.LegLeft.localRotation));
+                    b = Mathf.Max(b, Quaternion.Angle(body, rig.Body.localRotation));
+                }
+                return (a, h, l, b);
+            }
+
+            var talking = Swing(true);
+            Assert.Greater(talking.arm, 20f, "talking with the hands");
+            Assert.Greater(talking.head, 5f);
+            Assert.Less(talking.leg, 0.5f, "the legs stay where they are");
+            Assert.Less(talking.body, 0.5f, "and so do the hips");
+            Assert.AreEqual(-82f, Mathf.DeltaAngle(0f, rig.LegRight.localEulerAngles.x), 1f, "still seated");
+
+            var silent = Swing(false);
+            Assert.Less(silent.arm, 0.5f, "the hands rest when the line ends");
+            Assert.Less(silent.leg, 0.5f);
+        }
+
+        [Test]
         public void AViewStandsWhereItsAgentIsAndSitsAtTheDeskItUses()
         {
             var view = View(0);

@@ -28,8 +28,9 @@ namespace Aphae.Core
 
         public Decision Decide(AgentSim agent)
         {
-            var objects = _sim.Office.Objects;
+            var objects = _sim.Privacy.Open(agent, _sim.Office.Objects);
             var nearby = _sim.AgentsNear(agent.Position, Config.AgentSenseRadius, agent);
+            nearby.RemoveAll(_sim.Privacy.IsConfessing);
             NeedType urgent = agent.Needs.MostUrgent();
             float value = agent.Needs.Get(urgent);
             var personality = agent.Personality;
@@ -148,14 +149,13 @@ namespace Aphae.Core
             {
                 var grudge = SocialMemory.KeepsAway(agent, nearby[0], now);
                 if (grudge != null)
-                    return Decision.Wander.Because(SocialMemory.Avoiding(nearby[0], grudge, now), grudge);
+                    return Decision.Wander.Because(grudge.Text, grudge.Memory);
             }
             var first = PickSocialTarget(agent, nearby, out float spare);
-            var target = SocialMemory.Reconsider(agent, nearby, first, spare, now, out var cause);
-            if (cause == null)
-                return Decision.TalkTo(target).Because($"{feeling}: going over to {target.Personality.Name}");
-            return Decision.TalkTo(target).Because(
-                cause.Who == target.Id ? SocialMemory.Seeking(target, cause, now) : SocialMemory.Avoiding(first, cause, now), cause);
+            var target = SocialMemory.Reconsider(agent, nearby, first, spare, now, out var why);
+            return why == null
+                ? Decision.TalkTo(target).Because($"{feeling}: going over to {target.Personality.Name}")
+                : Decision.TalkTo(target).Because(why.Text, why.Memory);
         }
 
         /// <summary>

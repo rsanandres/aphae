@@ -143,12 +143,12 @@ namespace Aphae.Core
         }
 
         // The memory on their mind most that has been neither hidden nor admitted yet; the latest of equals.
-        Memory StrongestUnused(File file, float now, float age)
+        Memory StrongestUnused(File file, float now, float age, Memory without = null)
         {
             Memory best = null;
             foreach (var memory in file.Agent.Memories.All)
             {
-                if (Mathf.Abs(memory.Strength) < StrongMemory || Mathf.Abs(memory.StrengthAt(now)) < SocialMemory.Threshold || now - memory.Minutes < age || file.Used.Contains(memory) ||
+                if (memory == without || IsProducerMove(memory.Kind) || Mathf.Abs(memory.Strength) < StrongMemory || Mathf.Abs(memory.StrengthAt(now)) < SocialMemory.Threshold || now - memory.Minutes < age || file.Used.Contains(memory) ||
                     _pool.For(memory.Kind) == null || AgentOf(memory.Who) == null)
                     continue;
                 if (best == null || Mathf.Abs(memory.StrengthAt(now)) >= Mathf.Abs(best.StrengthAt(now)))
@@ -257,20 +257,26 @@ namespace Aphae.Core
         /// </summary>
         internal Decision? BoothVisit(AgentSim agent)
         {
-            var booth = HeuristicBrain.FindAvailable(agent, _sim.Office.Objects, OfficeObject.ConfessionBooth);
+            var booth = HeuristicBrain.FindAvailable(agent, _sim.Privacy.Open(agent, _sim.Office.Objects), OfficeObject.ConfessionBooth);
             var file = FileOf(agent);
             float now = _sim.Clock.GameMinutes;
             if (booth == null || file == null || now < file.NextVisit)
                 return null;
+            // Drawn whether or not there is something to say, so that a memory never moves the numbers on by itself.
+            bool inTheMood = Chance(BoothChance);
             var plan = Unsaid(file, now);
-            if ((plan.secret == null && plan.memory == null) || !Chance(BoothChance))
+            if ((plan.secret == null && plan.memory == null) || !inTheMood)
                 return null;
             file.Plan = plan;
             if (plan.memory == null)
                 return Decision.GoTo(booth).Because("A secret to get off my chest: going to the confession booth");
             var who = AgentOf(plan.memory.Who);
-            return Decision.GoTo(booth).Because(
-                $"To the confession booth about {who.Personality.Name}: {SocialMemory.Describe(plan.memory, who, now)}", plan.memory);
+            string about = $"To the confession booth about {who.Personality.Name}: ";
+            // Another like it would have them say the very same thing, so neither one is the reason.
+            var next = StrongestUnused(file, now, 0f, without: plan.memory);
+            if (next != null && next.Kind == plan.memory.Kind && next.Who == plan.memory.Who && next.Object == plan.memory.Object)
+                return Decision.GoTo(booth).Because(about + SocialMemory.DescribeRepeated(plan.memory, who));
+            return Decision.GoTo(booth).Because(about + SocialMemory.Describe(plan.memory, who, now), plan.memory);
         }
 
         // Their oldest secret the camera has not heard, or failing that what is on their mind most.
@@ -297,6 +303,25 @@ namespace Aphae.Core
             _inBooth.Add(confession);
             ConfessionStarted?.Invoke(confession);
             BoothLine?.Invoke(confession, Pick(_pool.BoothOpeners), Confession.OpenerSeconds);
+        }
+
+        // A producer move is made up for the show. It can sour a mood. It is not a secret, and it never becomes one.
+        static bool IsProducerMove(MemoryKind kind)
+        {
+            switch (kind)
+            {
+                case MemoryKind.ProducerTension:
+                case MemoryKind.ProducerMadeUp:
+                case MemoryKind.ProducerRumour:
+                case MemoryKind.ProducerPassed:
+                case MemoryKind.ProducerStar:
+                case MemoryKind.ProducerLeftOut:
+                case MemoryKind.ProducerBonded:
+                case MemoryKind.ProducerRefused:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         static bool Remembers(AgentSim agent, Memory memory)

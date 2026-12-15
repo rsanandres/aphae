@@ -21,7 +21,7 @@ namespace Aphae.Game
         public AgentView Hovered { get; private set; }
         /// <summary>Set false while something else owns the mouse (dragging furniture, menus).</summary>
         public bool InputEnabled = true;
-        /// <summary>The frame on which Escape was used to deselect, so nothing else acts on the same press.</summary>
+        /// <summary>The frame on which Escape was used up, so nothing else acts on the same press.</summary>
         public int EscapeHandledFrame { get; private set; } = -1;
 
         public event Action<AgentView> Changed;
@@ -82,14 +82,17 @@ namespace Aphae.Game
 
         public void Deselect() => Select(null);
 
+        /// <summary>Something else has acted on this press of Escape.</summary>
+        public void TakeEscape() => EscapeHandledFrame = Time.frameCount;
+
         void Update()
         {
             if (!InputEnabled)
                 return;
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && Selected != null)
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && Selected != null && EscapeHandledFrame != Time.frameCount)
             {
-                EscapeHandledFrame = Time.frameCount;
+                TakeEscape();
                 Deselect();
             }
 

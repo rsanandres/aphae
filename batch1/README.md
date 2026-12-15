@@ -74,7 +74,7 @@ At 0674e88 the active leaf, cushion or lens passed its rotation to the joined ob
 
 ```sh
 old=$(mktemp -d)
-git archive 0674e88:batch1 | tar -x -C "$old"
+git -C .. archive 0674e88:batch1 | tar -x -C "$old"
 cp verify.py "$old/"
 (cd "$old" && /tmp/velvet-env/bin/python verify.py)
 ```

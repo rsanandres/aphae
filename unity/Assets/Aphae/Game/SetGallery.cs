@@ -14,6 +14,8 @@ namespace Aphae.Game
         UnityEngine.Rendering.Volume _volume;
         Camera _camera;
         GameObject _stage;
+        GameObject _room;
+        bool IsVelvet => _index >= 0 && Sets[_index] == "Velvet";
         int _index = -1;
         bool _paper;
 
@@ -37,7 +39,9 @@ namespace Aphae.Game
                 ToggleLook();
 
             if (_index >= 0)
-                _camera.orthographicSize = Mathf.Max(6.55f, 11.65f / _camera.aspect);
+                _camera.orthographicSize = IsVelvet
+                    ? Mathf.Max(4.95f, 8.8f / _camera.aspect)
+                    : Mathf.Max(6.55f, 11.65f / _camera.aspect);
         }
 
         void Next()
@@ -58,22 +62,17 @@ namespace Aphae.Game
             string set = Sets[++_index];
             _stage = new GameObject(set);
             _stage.transform.SetParent(transform, false);
-            var room = Instantiate(Resources.Load<GameObject>("Gallery/" + set), _stage.transform);
-            // glTFast mirrors X. Turn the Blender front toward the office camera.
-            room.transform.rotation = Quaternion.Euler(0, 180, 0);
-            if (set == "Velvet")
-            {
-                Cast("Pip", "Happy", new Vector3(-4.6f, .44f, 1.5f), -10);
-                Cast("Mona", "Angry", new Vector3(.62f, 1.3f, 2.95f), -8);
-                Cast("Dot", "Smug", new Vector3(-2.45f, 0, -.85f), -8);
-                Cast("Peel", "Shocked", new Vector3(.9f, 0, -4.1f), 12);
-                Cast("Boo", "Sad", new Vector3(-2.5f, 0, -4.1f), -36);
-            }
+            LoadRoom();
 
             _camera = Child<Camera>("Gallery camera");
             _camera.orthographic = true;
             _camera.transform.rotation = Quaternion.Euler(32, -15, 0);
             _camera.transform.position = Vector3.up * 1.66f - _camera.transform.forward * 32;
+            if (IsVelvet)
+            {
+                // The cast studies use a tighter 17.6-wide orthographic shot.
+                _camera.transform.SetPositionAndRotation(new Vector3(3, 16, -31), Quaternion.Euler(24.414f, -9.254f, 0));
+            }
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _key = Child<Light>("Key");
             _key.type = LightType.Directional;
@@ -102,22 +101,23 @@ namespace Aphae.Game
             return go.AddComponent<T>();
         }
 
-        void Cast(string id, string expression, Vector3 position, float yaw)
+        void LoadRoom()
         {
-            var actor = PrefabCharacter.Create(_stage.transform, Resources.Load<GameObject>("Gallery/" + id));
-            actor.transform.SetPositionAndRotation(position, Quaternion.Euler(0, 180 + yaw, 0));
-            foreach (var mesh in actor.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                mesh.transform.localScale = Vector3.one;
-                mesh.gameObject.SetActive(mesh.name == "Body" || mesh.name == expression);
-                if (mesh.name == "Body")
-                    actor.BubbleAnchor.position = position + Vector3.up * (mesh.bounds.max.y - position.y + .05f);
-            }
+            // Velvet has separate Blender palettes with the same posed cast.
+            string asset = IsVelvet && _paper ? "VelvetPaper" : Sets[_index];
+            _room = Instantiate(Resources.Load<GameObject>("Gallery/" + asset), _stage.transform);
+            _room.transform.rotation = Quaternion.Euler(0, 180, 0);
         }
 
         void ToggleLook()
         {
             _paper = !_paper;
+            if (IsVelvet)
+            {
+                _room.SetActive(false);
+                Destroy(_room);
+                LoadRoom();
+            }
             ApplyLook();
         }
 
@@ -125,7 +125,8 @@ namespace Aphae.Game
         {
             _assets.pipeline.renderScale = 1;
             _assets.pipeline.msaaSampleCount = 4;
-            _assets.outlineFeature.SetActive(_paper);
+            // The office depth outline catches floor gaps and small facial features.
+            _assets.outlineFeature.SetActive(false);
             _assets.quantizeFeature.SetActive(false);
             _assets.ambientOcclusionFeature.SetActive(true);
             RenderSettings.fog = false;
@@ -133,12 +134,24 @@ namespace Aphae.Game
             RenderSettings.ambientEquatorColor = _paper ? Color.gray : new Color(.44f, .37f, .55f);
             RenderSettings.ambientGroundColor = new Color(.32f, .21f, .26f);
             _camera.backgroundColor = _paper ? new Color(.92f, .83f, .73f) : new Color(.14f, .1f, .22f);
-            Shader.SetGlobalFloat("_AphaeOutlineThickness", 1f);
             _warm.intensity = _paper ? 7 : 18;
             _cool.intensity = _paper ? 6 : 24;
-            _key.shadowStrength = .65f;
+            _key.shadowStrength = _paper ? .28f : .65f;
             _key.color = new Color(1, .84f, .73f);
-            _key.intensity = _paper ? 1.48f : .86f;
+            _key.intensity = _paper ? 1.18f : .86f;
+
+            if (IsVelvet)
+            {
+                _camera.backgroundColor = new Color(.41f, .39f, .53f);
+                // The Paper materials already emit about half their base color.
+                // Keep the front fill clear of the singer's eyes.
+                _warm.transform.position = new Vector3(-4.7f, 5.6f, -.6f);
+                _cool.transform.position = new Vector3(2, 5.5f, 1.2f);
+                _key.intensity = _paper ? .45f : .64f;
+                _warm.intensity = _paper ? 1 : 8;
+                _cool.intensity = _paper ? 1 : 12;
+                RenderSettings.ambientSkyColor = _paper ? Color.gray : new Color(.48f, .53f, .74f);
+            }
         }
 
         void RemoveStage()

@@ -114,25 +114,25 @@ the gallery. **Escape** goes straight back. The existing office controls
 and four looks resume with the same simulation. The gallery suspends the
 office hierarchy. These sets have no navigation, collision or seating.
 
-SetGallery loads one set at a time from Resources/Gallery. The Office GLB
-is the Story room study. The live office still uses OfficeView. The GLBs
-come from design-tests/export_sets.py at 340a6a9 run with Blender 5.3.1.
-The mesh counts match the 4.3 notes (Studio 487, Velvet 451, Arcade 424,
-Pool 412, Story room 462). Export excludes lights and cameras, so the
-orthographic camera, key and two fills are Unity approximations. Paper
-uses the office outline feature. Only Velvet has cast look references.
+SetGallery loads one room at a time from Resources/Gallery using glTFast.
+Office.glb is the Story room study. The live office still uses OfficeView.
+The sources are in design-tests at 340a6a9. Studio, Office and Pool use
+export_sets.py with Blender 5.3.1. Arcade replaces each cabinet sprite
+with a nine-bar sound wave in the original screen color.
 
-The five characters come from batch1 at dca6e88. Dot was adapted from
-the bird model into an owl by replacing the hat with ear tufts and adding
-pale facial discs. Keep Body and one named expression active. The other
-five expressions arrive at zero scale. SetGallery restores unit scale and
-disables unused meshes. The bartender is elevated for visibility behind
-the counter. All five are static, independent of agent IDs and VisualLibrary.
+Velvet.glb and VelvetPaper.glb come from styles/Night.blend and
+styles/Paper.blend. They preserve the authored palettes and static poses
+of Pip at the mic, Mona behind the bar, Dot in dark glasses, and Peel
+and Boo at the table. Two hanging lamps move sideways for visibility.
+The study's dialogue card is omitted. Both exports have 535 meshes,
+five head anchors and no zero-scale nodes. The closer camera uses the
+17.6-unit framing from the studies. The other four sets share the wide
+camera and use lighting changes for Paper. Gallery looks skip the office
+edge filter to keep faces and floorboards clean.
 
 At 16 pixels per unit, the 18.75 × 10 floor spans 300 × 160 simulation
-pixels or 75 × 40 four-pixel navigation cells. Cast heights span 1.82–2.20
-units, taller than the primitive office cast. Each BubbleAnchor sits 0.05
-units above the imported body bounds. For gameplay, beep boop i code will
-need walkable masks, object footprints and use points, agent-to-cast
-mapping, expression triggers, rigs and seated poses, plus bubble and
-selection tests at gallery scale.
+pixels or 75 × 40 four-pixel navigation cells. The cast includes seated
+and elevated poses, so head heights are relative to the set floor.
+These groups are independent of VisualLibrary and agent IDs. Gameplay
+integration still needs walkable masks, use points, agent mapping,
+animation rigs, expressions, seating and tests for bubbles and selection.

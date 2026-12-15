@@ -16,7 +16,7 @@ namespace Aphae.Game
         const string PromptText = "Confession in the booth", RecText = "REC";
         static readonly Vector2 PromptSize = new Vector2(150f, 20f);
         const float PromptTextSize = 9f, LineSize = 14f, NameSize = 10f, RecSize = 8f, RecDot = 5f;
-        const float BottomMargin = 12f, SideMargin = 12f, CaptionWidth = 430f, Padding = 9f, HeaderHeight = 15f;
+        const float BottomMargin = 12f, SideMargin = 12f, CaptionWidth = 430f, PromptGap = 5f, Padding = 9f, HeaderHeight = 15f;
         static Color CaptionFill => Palette.WithAlpha(Palette.Outline, 0.88f);
 
         RectTransform _rect, _prompt, _caption;
@@ -98,18 +98,22 @@ namespace Aphae.Game
             bool show = !string.IsNullOrEmpty(line);
             if (_caption.gameObject.activeSelf != show)
                 _caption.gameObject.SetActive(show);
+            _prompt.anchoredPosition = new Vector2(0f, BottomMargin);
             if (!show)
                 return;
             float left = leftInUse + SideMargin, room = _rect.rect.width - left - SideMargin;
             float width = Mathf.Min(CaptionWidth, room);
             _caption.anchoredPosition = new Vector2(left + room * 0.5f, BottomMargin);
             _name.text = speaker;
-            if (_line.text == line && Mathf.Approximately(width, _shownWidth))
-                return;
-            _line.text = line;
-            _shownWidth = width;
-            float height = _line.GetPreferredValues(line, width - Padding * 2f, 0f).y;
-            _caption.sizeDelta = new Vector2(width, height + HeaderHeight + Padding * 2f);
+            if (_line.text != line || !Mathf.Approximately(width, _shownWidth))
+            {
+                _line.text = line;
+                _shownWidth = width;
+                float height = _line.GetPreferredValues(line, width - Padding * 2f, 0f).y;
+                _caption.sizeDelta = new Vector2(width, height + HeaderHeight + Padding * 2f);
+            }
+            // Someone else may sit down before this has been read: their button goes above it.
+            _prompt.anchoredPosition += new Vector2(0f, _caption.sizeDelta.y + PromptGap);
         }
     }
 }

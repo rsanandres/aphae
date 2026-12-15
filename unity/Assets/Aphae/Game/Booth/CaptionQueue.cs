@@ -17,6 +17,7 @@ namespace Aphae.Game
 
         sealed class Line
         {
+            public object Owner;
             public string Name, Text;
             public bool Admission;
             public float Reading; // real seconds still needed
@@ -28,24 +29,29 @@ namespace Aphae.Game
         public static float ReadingSeconds(string text) => LeadSeconds + (text ?? "").Length / CharactersPerSecond;
 
         public bool Busy => _lines.Count > 0;
+        /// <summary>Whose line is showing: whatever was passed to Say, or null.</summary>
+        public object Owner => Busy ? _lines[0].Owner : null;
         public string Name => Busy ? _lines[0].Name : "";
         public string Text => Busy ? _lines[0].Text : "";
 
-        public void Say(string name, string text, bool admission, float gameSeconds)
+        public bool Has(object owner) => _lines.Exists(line => line.Owner == owner);
+
+        public void Say(object owner, string name, string text, bool admission, float gameSeconds)
         {
             // An opener nobody has seen yet makes way. What they came to say never does.
             if (admission)
                 for (int i = _lines.Count - 1; i > 0; i--)
                     if (!_lines[i].Admission)
                         _lines.RemoveAt(i);
-            _lines.Add(new Line { Name = name, Text = text, Admission = admission, Reading = ReadingSeconds(text), Spoken = gameSeconds });
+            _lines.Add(new Line { Owner = owner, Name = name, Text = text, Admission = admission, Reading = ReadingSeconds(text), Spoken = gameSeconds });
         }
 
-        /// <summary>They have stopped talking: lines now stay only until they have been read.</summary>
-        public void StopTalking()
+        /// <summary>They have stopped talking: their lines now stay only until they have been read.</summary>
+        public void StopTalking(object owner)
         {
             foreach (var line in _lines)
-                line.Spoken = 0f;
+                if (line.Owner == owner)
+                    line.Spoken = 0f;
         }
 
         public void Clear() => _lines.Clear();

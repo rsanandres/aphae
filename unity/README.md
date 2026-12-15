@@ -25,7 +25,7 @@ Open `unity/` in Unity 6000.3 and press Play in `Assets/Scenes/Office.unity`.
 | Left-drag furniture | Move it (green ghost: allowed, red: not) |
 | Space, `,` and `.` | Pause time, slower, faster |
 | 1 2 3 4, Tab | Switch look |
-| Escape | Let go of the selected agent, then the pause menu |
+| Escape | Leave a confession close-up, let go of the selected agent, then the pause menu |
 
 ## The four office looks
 
@@ -140,6 +140,49 @@ none. A camera or UI listens to `Simulation.Secrets`:
 been told. Without a model the booth is invisible; the lines show in the
 speech bubble.
 
+### The close-up
+
+When someone on screen confesses, the camera can cut to their face.
+Settings > Confession camera says when:
+
+| Choice | What happens |
+|---|---|
+| Always cut | The camera cuts to them by itself |
+| Ask (the default) | A button, "Confession in the booth", cuts to them when clicked. It goes away when they are done |
+| Never | Only the speech bubble |
+
+- **Getting out.** The view comes back when the confession ends. Moving the
+  camera, selecting someone, changing set, a menu, the gallery or Escape
+  gets out sooner, and the input then acts on the player's own view. Pause
+  and speed keys do not. The camera never cuts back in by itself for the
+  same confession, but the button is there to look again.
+- **Caption.** The line shows at the bottom, in place of the bubble. Each
+  one stays long enough to read in real time at every game speed, so at 3x
+  the last one often finishes over the normal view. If someone else sits
+  down before it has been read, "Always cut" waits so that nobody's face is
+  shown over another person's words, and both admissions get their time.
+- **When it waits.** "Always cut" does not cut in while the player is moving
+  the camera or dragging furniture. Someone already talking when the set
+  comes on screen is only offered.
+
+The code is in `Game/Booth`:
+
+| File | What it does |
+|---|---|
+| `ConfessionCloseUp` | The rules: when to cut, offer, leave and come back |
+| `CloseUpShot` | Where the camera goes, and what it hides on the way |
+| `CaptionQueue` | How long each line stays |
+| `ConfessionOverlay` | How the button and the caption look, and nothing else |
+
+A set needs nothing extra: a station of kind `confession_booth` is enough,
+facing any way. The head comes from the character's `BubbleAnchor` and the
+direction from the station. Anything standing between the camera and the
+person, such as a prop or someone walking by, is not drawn during the shot.
+An animated character gets pose `Sit` with `Speaking` on while they talk.
+
+To save pictures of all this, run the PlayMode test `TakeFrames` with
+`APHAE_SHOTS` set to a folder.
+
 ## Tests and checks
 
 - EditMode tests: Window > General > Test Runner, or with the Editor
@@ -180,7 +223,7 @@ conversation script. After editing the pools there, run
 
 ## Not in the slice
 
-The LLM backends, life summaries and reflections, goals, events, the confession booth's own model and camera (the sim side is there, see above), saves and the rest of
+The LLM backends, life summaries and reflections, goals, events, saves and the rest of
 the Godot roadmap systems; agent-to-agent avoidance while walking
 (nobody settles on anyone, see `Core/PersonalSpace.cs`); a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.
@@ -222,6 +265,7 @@ room stay gallery-only until each gets a data file of the same shape; that
 does not need new code. The confession booth is a station in that file:
 someone sits in the red chair, facing the room, and confesses. O, or the
 set button, cycles every playable set that has data, and the old office.
+Each set keeps the look last picked for it, Night or Paper.
 
 ### Rebuild and verify gallery models
 

@@ -45,22 +45,29 @@ namespace Aphae.Game
             return new CloseUpShot(anchor, view.transform.forward, anchor.y - hip, aspect);
         }
 
-        /// <summary>The part of the picture in front of the person, as planes to test against.</summary>
-        public void Corridor(float aspect, Plane[] planes)
+        /// <summary>The part of the picture in front of the person, as planes to test against and the box around it.</summary>
+        public Bounds Corridor(float aspect, Plane[] planes)
         {
             // A view matrix looks down -Z; the transform looks down +Z.
             Matrix4x4 view = Matrix4x4.Scale(new Vector3(1f, 1f, -1f)) * Matrix4x4.TRS(Position, Rotation, Vector3.one).inverse;
             float far = Mathf.Max(_distance - Size * ReachInFront, NearClip * 2f);
             GeometryUtility.CalculateFrustumPlanes(Matrix4x4.Perspective(FieldOfView, aspect, NearClip, far) * view, planes);
+            var box = new Bounds(Position, Vector3.zero);
+            float up = far * Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad), side = up * aspect;
+            foreach (float x in new[] { -side, side })
+            foreach (float y in new[] { -up, up })
+                box.Encapsulate(Position + Rotation * new Vector3(x, y, far));
+            return box;
         }
 
         /// <summary>True when something this size would be in the picture in front of the person.</summary>
-        public bool Blocks(Bounds bounds, Plane[] corridor)
+        public bool Blocks(Bounds bounds, Plane[] corridor, Bounds box)
         {
             // A room or a booth made as one piece is around them, not in front of them.
             if (bounds.Contains(Face))
                 return false;
-            if (GeometryUtility.TestPlanesAABB(corridor, bounds))
+            // The planes alone also catch big things that only pass below or behind, such as a floor.
+            if (box.Intersects(bounds) && GeometryUtility.TestPlanesAABB(corridor, bounds))
                 return true;
             // Nearer than the corridor reaches, only the face itself has to be clear.
             float spread = Size * 0.15f;
@@ -104,19 +111,24 @@ namespace Aphae.Game
                 people.UnionWith(parts);
             }
             foreach (var renderer in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
-                if (!people.Contains(renderer))
+            {
+                // Dust from someone's footsteps can drift past the lens, and the bounds of particles say little.
+                if (renderer is ParticleSystemRenderer)
+                    Hide(renderer, true);
+                else if (!people.Contains(renderer))
                     _scenery.Add(renderer);
+            }
         }
 
         /// <summary>False when part of the set has been swapped out, so Begin has to run again.</summary>
         public bool Apply(in CloseUpShot shot, float aspect)
         {
-            shot.Corridor(aspect, _corridor);
+            Bounds box = shot.Corridor(aspect, _corridor);
             foreach (var renderer in _scenery)
             {
                 if (renderer == null)
                     return false;
-                Hide(renderer, shot.Blocks(renderer.bounds, _corridor));
+                Hide(renderer, shot.Blocks(renderer.bounds, _corridor, box));
             }
             // A person goes or stays whole: half of someone is worse than either.
             foreach (var (view, parts) in _others)
@@ -125,7 +137,7 @@ namespace Aphae.Game
                     return false;
                 bool blocks = false;
                 foreach (var part in parts)
-                    blocks |= part != null && part.gameObject.activeInHierarchy && shot.Blocks(part.bounds, _corridor);
+                    blocks |= part != null && part.gameObject.activeInHierarchy && shot.Blocks(part.bounds, _corridor, box);
                 foreach (var part in parts)
                     if (part != null)
                         Hide(part, blocks);

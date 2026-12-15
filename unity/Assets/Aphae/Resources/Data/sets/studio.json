@@ -48,7 +48,7 @@
     "warmRange": 10,
     "coolPosition": [4, 5, 1],
     "coolColor": [0.52, 0.73, 1],
-    "coolIntensity": 24,
+    "coolIntensity": 5,
     "coolRange": 10
   },
   "paperLook": {

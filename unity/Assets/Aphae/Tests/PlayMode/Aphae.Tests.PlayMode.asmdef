@@ -6,6 +6,7 @@
         "Aphae.Core",
         "Unity.InputSystem",
         "Unity.InputSystem.TestFramework",
+        "Unity.TextMeshPro",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ],

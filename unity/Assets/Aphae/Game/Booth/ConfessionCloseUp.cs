@@ -47,10 +47,8 @@ namespace Aphae.Game
         ConfessionCamera _mode;
         Visit _shown;
         AgentView _subject;
-        AgentView _captioned;
         Vector3 _anchor, _forward;
         float _size;
-        float _steeredAt = float.NegativeInfinity;
         readonly List<Visit> _visits = new List<Visit>();
         readonly CaptionQueue _captions = new CaptionQueue();
         readonly CloseUpClearing _clearing = new CloseUpClearing();
@@ -106,7 +104,7 @@ namespace Aphae.Game
             foreach (var layer in new Component[] { root.Labels, root.Bubbles, root.Floating, root.Inspector })
                 _roomUi.Add(layer.gameObject.AddComponent<CanvasGroup>());
 
-            root.CameraRig.Model.Moving += OnCameraMoving;
+            root.CameraRig.Model.Moving += Leave;
             root.Selection.Changed += _ => Leave();
             root.Loop.StateChanged += (_, state) =>
             {
@@ -154,7 +152,8 @@ namespace Aphae.Game
             visit.Line = line;
             visit.Admission = confession.Speaking;
             visit.LineLeft = seconds;
-            if (visit == _shown)
+            // A cut that is still waiting already has its caption, so nothing they say can be missed.
+            if (visit == _shown || CutsByItself(visit))
                 Say(visit);
         }
 
@@ -164,12 +163,10 @@ namespace Aphae.Game
             if (visit == null)
                 return;
             _visits.Remove(visit);
+            _captions.StopTalking(visit);
+            // Back on time. What has not been read yet finishes over the player's own view.
             if (visit == _shown)
-            {
-                // Back on time. What has not been read yet finishes over the player's own view.
-                _captions.StopTalking();
                 CutBack();
-            }
             Refresh();
         }
 
@@ -185,12 +182,6 @@ namespace Aphae.Game
             Refresh();
         }
 
-        void OnCameraMoving()
-        {
-            _steeredAt = Time.unscaledTime;
-            Leave();
-        }
-
         /// <summary>The player has had enough: back to their view, and no cutting in again for this confession.</summary>
         public void Leave()
         {
@@ -204,9 +195,9 @@ namespace Aphae.Game
 
         // --- The cut ---
 
-        // One thing at a time: while the last person's words are still up, the next one waits,
-        // so nobody's face is ever shown over somebody else's confession.
-        Visit OnOffer() => _captions.Busy ? null : _visits.Find(visit => IsHere(visit.Confession));
+        Visit OnOffer() => _visits.Find(visit => IsHere(visit.Confession));
+
+        bool CutsByItself(Visit visit) => visit.MayCut && _mode == ConfessionCamera.Always && _root.Loop.IsPlaying;
 
         bool IsHere(Confession confession)
         {
@@ -219,8 +210,10 @@ namespace Aphae.Game
         void Refresh()
         {
             var visit = _shown == null ? OnOffer() : null;
-            if (visit != null && visit.MayCut && _mode == ConfessionCamera.Always && _root.Loop.IsPlaying &&
-                !_root.Drag.IsDragging && Time.unscaledTime - _steeredAt > SteeringSeconds)
+            // The last person's words may still be up. Cutting now would put this face over them.
+            bool wordsMatch = visit == null || !_captions.Busy || _captions.Owner == visit;
+            if (visit != null && CutsByItself(visit) && wordsMatch &&
+                !_root.Drag.IsDragging && Time.time - _root.CameraRig.SteeredAt > SteeringSeconds)
             {
                 CutTo(visit);
                 visit = null;
@@ -247,7 +240,7 @@ namespace Aphae.Game
             _camera.enabled = true;
             Aim();
             SnapWalls();
-            if (visit.LineLeft > 0f)
+            if (visit.LineLeft > 0f && !_captions.Has(visit))
                 Say(visit);
         }
 
@@ -301,8 +294,7 @@ namespace Aphae.Game
 
         void Say(Visit visit)
         {
-            _captioned = _subject;
-            _captions.Say(visit.Confession.Agent.Name, visit.Line, visit.Admission, visit.LineLeft);
+            _captions.Say(visit, visit.Confession.Agent.Name, visit.Line, visit.Admission, visit.LineLeft);
             ShowCaption();
         }
 
@@ -310,7 +302,7 @@ namespace Aphae.Game
         {
             bool inspector = !Active && _root.Inspector.Visible;
             _overlay.ShowCaption(_captions.Name, _captions.Text, inspector ? AgentInspector.Width : 0f);
-            _root.Bubbles.Muted = _captions.Busy ? _captioned : null;
+            _root.Bubbles.Muted = _captions.Owner is Visit visit ? _root.ViewOf(visit.Confession.Agent) : null;
         }
 
         void Update()
@@ -330,7 +322,7 @@ namespace Aphae.Game
                     continue;
                 visit.LineLeft -= gameDelta;
                 // They gesture while they have something to say, and as long as the close-up is still showing it.
-                _root.ViewOf(visit.Confession.Agent).SetSpeaking(visit.LineLeft > 0f || (visit == _shown && _captions.Busy));
+                _root.ViewOf(visit.Confession.Agent).SetSpeaking(visit.LineLeft > 0f || (visit == _shown && _captions.Has(visit)));
             }
             Refresh();
         }

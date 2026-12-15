@@ -204,11 +204,11 @@ namespace Aphae.Core
         /// <summary>
         /// The initiator has reached the other agent. Fails (with a small
         /// social top-up for trying) if either is already talking or the
-        /// other is busy using something.
+        /// other is busy using something. Someone confessing is left alone.
         /// </summary>
         public bool TryStart(AgentSim a, AgentSim b)
         {
-            if (a == null || b == null || a == b)
+            if (a == null || b == null || a == b || Sim.Privacy.IsConfessing(b)) // not a snub, so it leaves no memory
                 return false;
             if (IsBusy(a) || IsBusy(b) || b.State == AgentState.Interacting || b.KeepsToThemselves)
             {

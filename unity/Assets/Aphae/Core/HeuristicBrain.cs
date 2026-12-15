@@ -28,8 +28,9 @@ namespace Aphae.Core
 
         public Decision Decide(AgentSim agent)
         {
-            var objects = _sim.Office.Objects;
+            var objects = _sim.Privacy.Open(agent, _sim.Office.Objects);
             var nearby = _sim.AgentsNear(agent.Position, Config.AgentSenseRadius, agent);
+            nearby.RemoveAll(_sim.Privacy.IsConfessing);
             NeedType urgent = agent.Needs.MostUrgent();
             float value = agent.Needs.Get(urgent);
             var personality = agent.Personality;

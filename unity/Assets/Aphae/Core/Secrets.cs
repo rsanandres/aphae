@@ -293,7 +293,7 @@ namespace Aphae.Core
         /// </summary>
         internal Decision? BoothVisit(AgentSim agent)
         {
-            var booth = HeuristicBrain.FindAvailable(agent, _sim.Office.Objects, OfficeObject.ConfessionBooth);
+            var booth = HeuristicBrain.FindAvailable(agent, _sim.Privacy.Open(agent, _sim.Office.Objects), OfficeObject.ConfessionBooth);
             var file = FileOf(agent);
             float now = _sim.Clock.GameMinutes;
             if (booth == null || file == null || now < file.NextVisit)

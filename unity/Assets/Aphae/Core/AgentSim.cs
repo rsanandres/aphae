@@ -109,6 +109,7 @@ namespace Aphae.Core
         {
             // Whatever was in use is given up first, or its seat would stay taken for good.
             LeaveObjectInUse();
+            decision = _sim.Privacy.Allow(this, decision);
             Action = decision.Action;
             TargetObject = decision.Object;
             TargetAgent = decision.Agent;
@@ -165,6 +166,22 @@ namespace Aphae.Core
             SetState(AgentState.Idle);
         }
 
+        // Someone set off to confess after this walk began. True when there is nothing left to walk to.
+        bool MakeWayForAConfession()
+        {
+            bool talk = Action == ActionType.TalkToAgent && TargetAgent != null;
+            if (talk ? !_sim.Privacy.IsConfessing(TargetAgent) : !_sim.Privacy.IsOffLimits(this, _destination))
+                return false;
+            if (Action == ActionType.Wander)
+                NavigateTo(_sim.Space.ClearSpot(this, _destination));
+            else
+            {
+                Halt();
+                SetState(AgentState.Idle);
+            }
+            return State != AgentState.Walking;
+        }
+
         // Nobody stays standing on someone or on a use point, however they came to stop there.
         void StepAsideIfCrowded()
         {
@@ -198,6 +215,8 @@ namespace Aphae.Core
 
         void Walk(float simDelta)
         {
+            if (MakeWayForAConfession())
+                return;
             if (Action == ActionType.TalkToAgent && TargetAgent != null)
             {
                 // The other person may be walking too: stop when close with room for both, and keep heading for where they are now.

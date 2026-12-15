@@ -1,16 +1,14 @@
 name: release-builds
 
-# Produces the Windows and Linux builds Steam's depots will take.
-# Manual trigger, or push a v* tag. macOS is deliberately absent: it needs
-# signing/notarization secrets and is not worth blocking the other two on.
+# Manual Godot Windows and Linux check.
+# Does not run on tags and does not publish a GitHub release.
+# Unity releases are built and uploaded by hand. See docs/unity-builds.md.
 
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
 
 permissions:
-  contents: write   # lets the job publish a GitHub Release on v* tags
+  contents: read
 
 jobs:
   export:
@@ -84,18 +82,3 @@ jobs:
           name: Aphae-linux
           path: build/linux/
           retention-days: 7
-
-      - name: Zip builds for the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          cd build/windows && zip -qr ../../Aphae-windows.zip . && cd ../..
-          cd build/linux && zip -qr ../../Aphae-linux.zip . && cd ../..
-
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        # A tag becomes a public, downloadable release - the repo's storefront.
-        # Uses the built-in token; no external service involved.
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "${GITHUB_REF_NAME}"             Aphae-windows.zip Aphae-linux.zip             --repo "${GITHUB_REPOSITORY}"             --title "Aphae ${GITHUB_REF_NAME}"             --generate-notes

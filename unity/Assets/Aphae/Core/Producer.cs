@@ -105,6 +105,16 @@ namespace Aphae.Core
         // HeuristicBrain heads off to eat or rest while a need is at or below this, which is above needFirst.
         const float BrainHeadsOffAt = 70f;
 
+        /// <summary>Where this is played, if the set names a place: office answers stay out of it.</summary>
+        internal PlaceLines Place;
+
+        /// <summary>What someone says about a move, in words that fit the place.</summary>
+        public string Answer(string id, string key)
+        {
+            string line = _data.Line(id, key);
+            return Place != null ? Place.FitAnswer(id, key, line) : line;
+        }
+
         public Producer(Simulation sim)
         {
             _sim = sim;
@@ -612,7 +622,7 @@ namespace Aphae.Core
         }
 
         string Spoken(AgentSim agent, string key, Memory decisive) =>
-            decisive != null ? _data.OwnReason(decisive.Kind) : _data.Line(agent.Id, key);
+            decisive != null ? _data.OwnReason(decisive.Kind) : Answer(agent.Id, key);
 
         string Quote(string what, AgentSim who, string key, Memory decisive) =>
             what + " " + who.Name + ": " + Spoken(who, key, decisive);

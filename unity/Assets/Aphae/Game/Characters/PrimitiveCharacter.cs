@@ -71,7 +71,8 @@ namespace Aphae.Game
             foreach (var leg in new[] { legL, legR })
             {
                 Build.Capsule(s, leg, "Leg", 0.07f, 0.3f, new Vector3(0f, -0.14f, 0f), pants);
-                Build.Box(s, leg, "Shoe", new Vector3(0.13f, 0.07f, 0.19f), new Vector3(0f, -0.265f, 0.03f), Palette.Outline);
+                var ankle = Build.Group("Ankle", leg, new Vector3(0f, -0.23f, 0f));
+                Build.Box(s, ankle, "Shoe", new Vector3(0.13f, 0.07f, 0.19f), new Vector3(0f, -0.035f, 0.03f), Palette.Outline);
             }
 
             // Everything above the hips rides on the body, which bobs and leans.
@@ -94,7 +95,7 @@ namespace Aphae.Game
             BuildHair(s, head, look);
 
             BubbleAnchor = Build.Group("Bubble Anchor", t, new Vector3(0f, 1.26f, 0f));
-            Rig = new ProceduralMotion.Rig { Body = body, Head = head, ArmLeft = armL, ArmRight = armR, LegLeft = legL, LegRight = legR };
+            Rig = new ProceduralMotion.Rig { Body = body, Head = head, ArmLeft = armL, ArmRight = armR, LegLeft = legL, LegRight = legR, AnkleLeft = legL.Find("Ankle"), AnkleRight = legR.Find("Ankle") };
             _motion = new ProceduralMotion(Rig);
         }
 

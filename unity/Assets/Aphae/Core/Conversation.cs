@@ -168,7 +168,7 @@ namespace Aphae.Core
         readonly List<Conversation> _active = new List<Conversation>();
 
         public Simulation Sim { get; }
-        public DialogueLines Lines { get; }
+        public DialogueLines Lines { get; internal set; }
         public IReadOnlyList<Conversation> Active => _active;
         /// <summary>Conversations that ran to their last line.</summary>
         public int CompletedCount { get; private set; }

@@ -44,10 +44,7 @@ namespace Aphae.Core
         string WhoKnows()
         {
             if (_episode.WasKnown)
-            {
-                var leak = Fallout.LetOutBy();
-                return Words.With("other", leak).Say(leak == _episode.Owner ? "known_by_owner" : "known_by_cast");
-            }
+                return Words.Say("known_by_owner");
             var knowers = Fallout.Knowers();
             return knowers.Count == 0 ? Words.Say("knows_nobody")
                 : Words.With("names", EpisodeWords.Names(knowers)).Say(knowers.Count == 1 ? "knows_one" : "knows_some");

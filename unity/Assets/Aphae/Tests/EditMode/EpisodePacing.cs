@@ -21,6 +21,24 @@ namespace Aphae.Tests
                 Table(first);
         }
 
+        [Test, Explicit("a measurement; run it by name")]
+        public void WhoseTape()
+        {
+            foreach (int first in new[] { 1, 101, 1001 })
+            {
+                var owners = new List<string>();
+                int sent = 0;
+                for (int seed = first; seed < first + Seeds; seed++)
+                {
+                    var episode = EpisodeStage.New(seed);
+                    EpisodeStage.Until(episode, () => episode.Tape != null, "a tape");
+                    owners.Add(episode.Owner.Id);
+                    sent += episode.TimesSent > 0 ? 1 : 0;
+                }
+                TestContext.WriteLine($"seeds {first} to {first + Seeds - 1}: " + string.Join(", ", owners.GroupBy(o => o).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}")) + $"; sent {sent}");
+            }
+        }
+
         static void Table(int first)
         {
             var endings = new[] { EpisodeEnding.OutAndStoodBy, EpisodeEnding.OutAndAlone, EpisodeEnding.InAndFine, EpisodeEnding.InAndFellOut, EpisodeEnding.NoTape };

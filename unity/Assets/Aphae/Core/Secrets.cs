@@ -186,7 +186,7 @@ namespace Aphae.Core
                 Tell(own, teller, listener);
                 return;
             }
-            if (trust <= PassTrustGate)
+            if (trust <= PassTrustGate || NobodyPassesOn)
                 return;
             var heard = _all.Find(secret => !secret.Exposed && secret.KnownBy(teller.Id) && MayHear(secret, listener));
             if (heard == null)
@@ -251,6 +251,9 @@ namespace Aphae.Core
         }
 
         // --- What an episode can do ---
+
+        /// <summary>While an episode runs, only its owner tells a secret: no card has words for anyone else doing it.</summary>
+        internal bool NobodyPassesOn;
 
         /// <summary>Somebody tells a secret they know, without the chance and the trust it usually takes. False if the listener may not hear it.</summary>
         internal bool Confide(Secret secret, AgentSim teller, AgentSim listener)

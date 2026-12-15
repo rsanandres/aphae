@@ -104,6 +104,7 @@ namespace Aphae.Core
                 _trustAtStart[agent.Id] = Desk.TrustOf(agent);
 
             _brain = sim.Brain;
+            sim.Secrets.NobodyPassesOn = true;
             sim.Brain = Think;
             sim.Secrets.Admitted += OnAdmitted;
             sim.Secrets.Exposed += OnExposed;
@@ -116,6 +117,47 @@ namespace Aphae.Core
             foreach (var agent in sim.Agents)
                 _cards.Enqueue(Intro(agent));
             NextCard();
+        }
+
+        /// <summary>
+        /// The simulation an episode starts from: the set with its cast in a
+        /// shuffled order, each starting where another of them might have. Who
+        /// is free to go to the booth first varies with the seed that way.
+        /// Free play starts from the set as it is written.
+        /// </summary>
+        public static Simulation Stage(PlayableSetDefinition set, int seed)
+        {
+            var rng = new System.Random(unchecked(seed * 1566083941 + 6151));
+            rng.Next(); // the first sample follows the seed too closely
+            int[] Shuffled()
+            {
+                var order = new int[set.spawns.Length];
+                for (int i = 0; i < order.Length; i++)
+                {
+                    int j = rng.Next(i + 1);
+                    order[i] = order[j];
+                    order[j] = i;
+                }
+                return order;
+            }
+            int[] people = Shuffled(), places = Shuffled();
+            var written = set.spawns;
+            var shuffled = new SetSpawnPoint[written.Length];
+            for (int i = 0; i < shuffled.Length; i++)
+                shuffled[i] = new SetSpawnPoint
+                {
+                    id = written[people[i]].id, displayName = written[people[i]].displayName,
+                    col = written[places[i]].col, row = written[places[i]].row,
+                };
+            set.spawns = shuffled;
+            try
+            {
+                return PlayableSetBuilder.CreateSimulation(set, seed);
+            }
+            finally
+            {
+                set.spawns = written; // the definition may be shared with free play
+            }
         }
 
         internal float Now => Sim.Clock.GameMinutes;
@@ -430,6 +472,7 @@ namespace Aphae.Core
             foreach (var agent in Sim.Agents)
                 agent.QuietUntil = 0f;
             Sim.Brain = _brain;
+            Sim.Secrets.NobodyPassesOn = false;
             Sim.Secrets.Admitted -= OnAdmitted;
             Sim.Secrets.Exposed -= OnExposed;
             Sim.Remembered -= OnRemembered;

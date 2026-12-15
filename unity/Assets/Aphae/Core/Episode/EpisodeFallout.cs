@@ -110,16 +110,18 @@ namespace Aphae.Core
         /// <summary>Whoever the owner would blame: of those who know, the one they trust least. With nobody to blame, the one they like least.</summary>
         internal AgentSim WouldBlame()
         {
-            if (_episode.WasKnown && LetOutBy() is AgentSim leak && leak != Owner)
-                return leak;
             var knowers = Knowers();
             return knowers.Count > 0 ? Best(knowers, agent => -OwnersTrust(agent)) : Best(Others(), agent => -OwnersLiking(agent));
         }
 
-        /// <summary>Who would ask about the gap: of those who do not know what it was, the one who trusts the producer least.</summary>
+        /// <summary>
+        /// Who would ask about the gap: of those who do not know what it was and
+        /// are not about to be told, the one who trusts the producer least.
+        /// </summary>
         internal AgentSim WouldAsk()
         {
-            var people = _episode.WasKnown ? Others() : Others().FindAll(agent => !Secret.KnownBy(agent.Id));
+            var next = NextToTell();
+            var people = _episode.WasKnown ? Others() : Others().FindAll(agent => agent != next && !Secret.KnownBy(agent.Id));
             return Best(people, agent => -_episode.Desk.TrustOf(agent));
         }
 
@@ -128,14 +130,6 @@ namespace Aphae.Core
         {
             var asks = WouldAsk();
             return asks == null ? 0f : Mathf.Clamp01(_data.bury.askChance + (50f - _episode.Desk.TrustOf(asks)) / 50f * _data.bury.askPerDistrust);
-        }
-
-        /// <summary>Who told the person that made it public. Null when it was the tape, or it is not out.</summary>
-        internal AgentSim LetOutBy()
-        {
-            if (!Secret.Exposed || Secret.Tellings.Count < Secrets.ExposureCount)
-                return null;
-            return _episode.Agent(Secret.Tellings[Secrets.ExposureCount - 1].From);
         }
 
         // --- The choice ---
@@ -228,10 +222,12 @@ namespace Aphae.Core
                 _errands.Add(TalkItOver(Now + n.tellAfter, end, 1));
             else
                 _errands.Add(ConfideIn(Now + n.tellAfter, end, 1));
+            var asks = WouldAsk();
             if (Roll(AskChance()))
                 _errands.Add(new Errand
                 {
-                    Who = WouldAsk,
+                    // Anyone who has been told by then has nothing to ask.
+                    Who = () => _episode.WasKnown || !Secret.KnownBy(asks.Id) ? asks : null,
                     To = () => Owner,
                     NotBefore = Now + n.askAfter,
                     Until = end,

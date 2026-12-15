@@ -11,7 +11,7 @@ namespace Aphae.Tests
         const int TooManySteps = (int)(15 * 60 / Episode.StepMinutes);
 
         public static Simulation Set(int seed, string set = null) =>
-            PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load(set ?? EpisodeData.Load().set), seed);
+            Episode.Stage(PlayableSetDefinition.Load(set ?? EpisodeData.Load().set), seed);
 
         public static Episode New(int seed, EpisodeData data = null, IProducerDesk desk = null) => new Episode(Set(seed), data, desk);
 

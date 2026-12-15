@@ -100,13 +100,10 @@ namespace Aphae.Core
                 return null;
             var out_ = Find(RecordKind.Out);
             if (out_ != null && _episode.Choice != EpisodeChoice.Air)
-                return Moment(out_, out_.Who == Owner ? "moment_out_owner" : "moment_out_cast");
+                return Moment(out_, "moment_out_owner");
             var blame = Find(RecordKind.Memory, MemoryKind.BlamedThem);
             if (blame != null)
                 return Moment(blame, "moment_blame");
-            var caught = Find(RecordKind.Memory, MemoryKind.LeakedMine);
-            if (caught != null)
-                return Moment(caught, "moment_caught");
             // Whoever minded most is the one to show, or with nobody against, whoever was kindest.
             EpisodeRecord strongest = null;
             foreach (var record in _since)
@@ -167,7 +164,7 @@ namespace Aphae.Core
             // With no one's name on the telling, it was the tape.
             if (out_.Who == null)
                 return Line(Words.Say("out_by_you"), out_);
-            return Line(Words.With("who", out_.Who).With("other", out_.Other).Say(out_.Who == Owner ? "out_by_owner" : "out_by_cast"), out_);
+            return Line(Words.With("who", out_.Who).With("other", out_.Other).Say("out_by_owner"), out_);
         }
 
         EpisodeCard Wrap()
@@ -231,7 +228,7 @@ namespace Aphae.Core
             var from = new List<EpisodeRecord>(told) { choice };
             Words.With("when", Time(choice));
             if (out_ != null)
-                return Line(Words.With("who", out_.Who).With("other", out_.Other).With("when", Time(out_)).Say(out_.Who == Owner ? "wrap_known_owner" : "wrap_known_cast"), out_);
+                return Line(Words.With("who", out_.Who).With("other", out_.Other).With("when", Time(out_)).Say("wrap_known_owner"), out_);
             return new EpisodeLine(told.Count == 0 ? Words.Say("wrap_before_nobody") : Words.With("names", Names(told, others: true)).Say("wrap_before"), from);
         }
 
@@ -285,13 +282,14 @@ namespace Aphae.Core
         // Where the secret had got to, when that is not told already.
         EpisodeLine AtTheEnd(EpisodeRecord end)
         {
-            var passed = _since.FindAll(r => r.Kind == RecordKind.Telling && r.Who != null && r.Who != Owner);
-            if (passed.Count > 0)
-                return Line(Words.With("who", passed[0].Who).With("other", passed[0].Other).With("when", Time(passed[0])).Say("wrap_passed_on"), passed[0]);
             if (_episode.Tape.Secret.Exposed)
                 return null;
-            int knew = (int)end.Amount;
-            return Line(knew == 0 ? Words.Say("wrap_in_nobody") : Words.With("count", knew).Say(knew == 1 ? "wrap_in_one" : "wrap_in_some"), end);
+            var knew = new List<EpisodeRecord>();
+            foreach (var record in _episode.Records)
+                if (record.Kind == RecordKind.Telling)
+                    knew.Add(record);
+            string text = knew.Count == 0 ? Words.Say("wrap_in_nobody") : Words.With("names", Names(knew, others: true)).Say("wrap_in_some");
+            return new EpisodeLine(text, new List<EpisodeRecord>(knew) { end });
         }
 
         List<EpisodeLine> HowTheyFeel()
@@ -303,7 +301,7 @@ namespace Aphae.Core
                     continue;
                 float change = record.Amount - _episode.TrustAtStart(record.Who);
                 string how = change >= _episode.Data.feelChange ? "up" : change <= -_episode.Data.feelChange ? "down" : "same";
-                lines.Add(new EpisodeLine(Words.With("who", record.Who).Say("feel_" + how) + "\n" + Words.Say(record.Who, "feel_" + how), new[] { record }, record.Who));
+                lines.Add(new EpisodeLine(Words.Say("feel_" + how) + "\n" + Words.Say(record.Who, "feel_" + how), new[] { record }, record.Who));
             }
             return lines;
         }

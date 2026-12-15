@@ -48,9 +48,11 @@ namespace Aphae.Tests
         {
             Time.captureDeltaTime = 0f;
             Time.timeScale = 1f;
-            // Always is a leak from this suite. The other tests read a missing key as Ask.
-            int restore = _hadMode && _savedMode != (int)ConfessionCamera.Always ? _savedMode : (int)ConfessionCamera.Ask;
-            PlayerPrefs.SetInt(ModeKey, restore);
+            // TearDown still runs when the test fails, so Always comes back with everything else.
+            if (_hadMode)
+                PlayerPrefs.SetInt(ModeKey, _savedMode);
+            else
+                PlayerPrefs.DeleteKey(ModeKey);
             PlayerPrefs.Save();
         }
 

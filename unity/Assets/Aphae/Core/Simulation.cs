@@ -24,6 +24,8 @@ namespace Aphae.Core
         public NavGrid Nav { get; }
         public IPathfinder Pathfinder { get; }
         public ConversationManager Conversations { get; }
+        /// <summary>Where there is room to stand.</summary>
+        public PersonalSpace Space { get; }
         /// <summary>Who is hiding what, who has been told, and the confession booth.</summary>
         public Secrets Secrets { get; }
         public IReadOnlyList<AgentSim> Agents => _agents;
@@ -67,6 +69,7 @@ namespace Aphae.Core
 
             Nav = new NavGrid(Office.Bounds);
             Pathfinder = new GridPathfinder(Nav);
+            Space = new PersonalSpace(this);
             RebuildNav();
             Office.ObjectAdded += _ => RebuildNav();
             Office.ObjectMoved += _ => RebuildNav();
@@ -106,9 +109,10 @@ namespace Aphae.Core
                 yield return agent.Position;
         }
 
+        /// <summary>Someone joins at a position, or at the nearest place with room if it is taken.</summary>
         public AgentSim AddAgent(PersonalityProfile personality, Vector2 position)
         {
-            var agent = new AgentSim(this, personality, position);
+            var agent = new AgentSim(this, personality, Space.ClearSpot(null, position));
             foreach (var other in _agents)
             {
                 _startingTrust.Apply(agent, other);

@@ -181,7 +181,8 @@ conversation script. After editing the pools there, run
 ## Not in the slice
 
 The LLM backends, life summaries and reflections, goals, events, the confession booth's own model and camera (the sim side is there, see above), saves and the rest of
-the Godot roadmap systems; agent-to-agent avoidance; a real AudioMixer
+the Godot roadmap systems; agent-to-agent avoidance while walking
+(nobody settles on anyone, see `Core/PersonalSpace.cs`); a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.
 
 ## Set gallery

@@ -55,7 +55,9 @@ namespace Aphae.Core
         public static Simulation CreateSimulation(PlayableSetDefinition set, int seed)
         {
             var office = CreateOffice(set);
-            var sim = new Simulation(seed, office, spawnCast: false);
+            var place = PlaceLines.Load(set.place);
+            var sim = new Simulation(seed, office, spawnCast: false, secrets: SecretPool.Load().At(place));
+            sim.Conversations.Lines = sim.Conversations.Lines.At(place);
 
             foreach (var spawn in set.spawns)
             {

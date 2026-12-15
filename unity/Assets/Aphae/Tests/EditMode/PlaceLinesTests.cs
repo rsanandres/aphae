@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Aphae.Core;
+using NUnit.Framework;
+
+namespace Aphae.Tests
+{
+    /// <summary>Lines and secrets marked by place: what stays in the office, and what a bar adds.</summary>
+    public class PlaceLinesTests
+    {
+        // What gives an office away. Goals and quirks count too: they come from the characters' working lives.
+        static readonly Regex OfficeTalk = new Regex(
+            @"\b(office|desks?|microwave|whiteboard|meetings?|spreadsheet|break room|coffee machine|screen|couch|deadlines?|promotion|budget|projects?|contracts|fridge|code files)\b|\{goal\}|\{quirk\}|\{l_quirk\}",
+            RegexOptions.IgnoreCase);
+
+        static readonly string[] Own = PersonalityProfile.CastIds;
+
+        static string[] Pool(DialogueLines lines, string name) => lines.Pools().Single(p => p.Key == name).Value;
+
+        [Test]
+        public void NothingSayableInTheBarBelongsInAnOffice()
+        {
+            var bar = PlaceLines.Load("bar");
+            foreach (var pool in DialogueLines.Load().At(bar).Pools())
+                foreach (string line in pool.Value)
+                    Assert.IsFalse(OfficeTalk.IsMatch(line), $"{pool.Key}: {line}");
+            var secrets = SecretPool.Load().At(bar);
+            foreach (string id in Own)
+            {
+                foreach (string line in bar.Own(id))
+                    Assert.IsFalse(OfficeTalk.IsMatch(line), $"{id}: {line}");
+                foreach (var secret in secrets.For(id))
+                    Assert.IsFalse(OfficeTalk.IsMatch(secret.text), $"{id}: {secret.text}");
+            }
+        }
+
+        [Test]
+        public void EnoughIsLeftToSayInEveryPool()
+        {
+            var bar = PlaceLines.Load("bar");
+            var office = DialogueLines.Load();
+            foreach (var pool in office.At(bar).Pools())
+            {
+                int least = pool.Key == "neutral_late" ? 2 : pool.Key.StartsWith("trait_") ? 5 : 12;
+                Assert.GreaterOrEqual(pool.Value.Length, least, pool.Key);
+                Assert.AreEqual(pool.Value.Length, pool.Value.Distinct().Count(), pool.Key + " says something twice");
+            }
+            foreach (string id in Own)
+            {
+                Assert.GreaterOrEqual(bar.Own(id).Count, 5, id);
+                Assert.GreaterOrEqual(SecretPool.Load().At(bar).For(id).Count, 3, id);
+            }
+        }
+
+        [Test]
+        public void EveryMarkIsOfSomethingThatIsStillThere()
+        {
+            var bar = PlaceLines.Load("bar");
+            var lines = new HashSet<string>(DialogueLines.Load().Pools().SelectMany(p => p.Value));
+            foreach (string marked in bar.OfficeOnly)
+                Assert.IsTrue(lines.Contains(marked), "not in dialogue.json any more: " + marked);
+            var secrets = new HashSet<string>(SecretPool.Load().Characters.SelectMany(c => c.secrets).Select(s => s.id));
+            foreach (string marked in bar.OfficeOnlySecrets)
+                Assert.IsTrue(secrets.Contains(marked), "not in secrets.json any more: " + marked);
+        }
+
+        [Test]
+        public void WithoutAPlaceNothingChanges()
+        {
+            Assert.IsNull(PlaceLines.Load(""));
+            Assert.IsNull(PlaceLines.Load("submarine"));
+            var lines = DialogueLines.Load();
+            Assert.AreSame(lines, lines.At(null));
+            var secrets = SecretPool.Load();
+            Assert.AreSame(secrets, secrets.At(null));
+            Assert.AreEqual("", PlayableSetDefinition.Load("studio").place, "the Studio says what it always said");
+        }
+
+        [Test]
+        public void APlaceDropsItsMarksAndAddsItsOwn()
+        {
+            var place = PlaceLines.FromJson(
+                @"{""office_only"":[""My desk.""],""places"":[{""id"":""pond"",""lines"":{""neutral"":[""Nice pond.""]},""characters"":[{""id"":""bob"",""lines"":[""Splash.""]}]}]}", "pond");
+            var lines = DialogueLines.FromJson(@"{""neutral"":[""Hello."",""My desk.""],""tired"":[""My desk.""]}").At(place);
+            CollectionAssert.AreEqual(new[] { "Hello.", "Nice pond." }, Pool(lines, "neutral"));
+            CollectionAssert.AreEqual(new[] { "Hello.", "Nice pond." }, Pool(lines, "tired"), "an emptied pool borrows the neutral lines");
+            CollectionAssert.AreEqual(new[] { "Splash." }, place.Own("bob"));
+            Assert.AreEqual(0, place.Own("alice").Count);
+        }
+
+        [Test]
+        public void ANightInVelvetIsAllBarTalkAndEverybodyHasTheirOwn()
+        {
+            var bar = PlaceLines.Load("bar");
+            var own = new HashSet<string>();
+            int added = 0;
+            var fromPlace = new HashSet<string>(DialogueLines.Load().At(bar).Pools().SelectMany(p => p.Value).Except(DialogueLines.Load().Pools().SelectMany(p => p.Value)));
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                var sim = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("velvet"), seed);
+                void Check(string line) => Assert.IsFalse(OfficeTalk.IsMatch(line), line);
+                sim.Conversations.LineSpoken += (_, speaker, listener, line, __, ___) =>
+                {
+                    Check(line);
+                    if (bar.Own(speaker.Id).Any(l => l.Replace("{listener}", listener.Name) == line))
+                        own.Add(speaker.Id);
+                    foreach (var other in sim.Agents)
+                        if (other != speaker)
+                            Assert.IsFalse(bar.Own(other.Id).Any(l => l.Replace("{listener}", listener.Name) == line), $"{speaker.Name} said {other.Name}'s line");
+                    if (fromPlace.Any(l => l.Replace("{listener}", listener.Name) == line))
+                        added++;
+                };
+                sim.Secrets.BoothLine += (_, line, __) => Check(line);
+                sim.Secrets.Whispered += (_, __, line) => Check(line);
+                for (int i = 0; i < 60 * 1440 * 4; i++)
+                    sim.Tick(1f / 60f);
+            }
+            CollectionAssert.AreEquivalent(Own, own);
+            Assert.Greater(added, 10);
+        }
+    }
+}

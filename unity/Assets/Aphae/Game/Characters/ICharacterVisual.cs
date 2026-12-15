@@ -10,6 +10,16 @@ namespace Aphae.Game
         Type,  // seated at a desk, hands on the keyboard
         Sip,   // standing with a cup
         Talk,
+        Perch, // on a high stool with a drink, feet on the footrest
+        Play,  // on the bench at the piano
+        Sing,  // standing at the microphone
+    }
+
+    public static class CharacterPoses
+    {
+        /// <summary>Poses held on a seat: a set gives the place of the hips for these, and of the feet for the others.</summary>
+        public static bool IsSeated(this CharacterPose pose) =>
+            pose == CharacterPose.Sit || pose == CharacterPose.Type || pose == CharacterPose.Perch || pose == CharacterPose.Play;
     }
 
     /// <summary>

@@ -1,0 +1,197 @@
+{
+  "office_only": [
+    "I need to find that couch before I collapse at my desk.",
+    "I think the couch is calling my name. Do you hear it too?",
+    "I wonder if anyone would notice if I napped under my desk.",
+    "My stomach just growled so loud I think the whole office heard it.",
+    "I keep thinking about what's in the break room fridge.",
+    "I'm so hungry I'd eat whatever's been in the microwave for a week.",
+    "Who decided we only get one lunch break? I need at least three.",
+    "Have you tried the coffee machine snacks? Asking for a very hungry friend.",
+    "I've been staring at my screen but all I see is sandwiches.",
+    "I would sell my desk for a burrito right now.",
+    "I'm so behind on everything. The deadlines are piling up.",
+    "There's this project I keep putting off and it's eating at me.",
+    "I'm stressed about {goal}. It's all I can think about.",
+    "My productivity today has been absolutely abysmal.",
+    "I keep staring at my tasks and none of them are getting done.",
+    "I think I need to step back and reprioritize. Everything feels urgent.",
+    "My desk is covered in notes and I can't make sense of any of them.",
+    "I keep switching between tasks and finishing none of them.",
+    "If I don't make progress on {goal} soon, I'm going to lose it.",
+    "Remember when we worked on that project together? Good times, {listener}.",
+    "That was a brilliant point you made in the meeting, {listener}.",
+    "I love that you're someone who {l_quirk}. Don't ever stop.",
+    "I'm working on {goal} and I'd love your input, {listener}.",
+    "{greeting}, {listener}. Getting much done today?",
+    "Another day at the office, huh?",
+    "The office is kind of quiet today, isn't it?",
+    "Did you see the new thing on the whiteboard? Interesting stuff.",
+    "I've been meaning to reorganize my desk. One of these days.",
+    "Any exciting plans for after work, {listener}?",
+    "I think someone left something in the microwave again.",
+    "I wonder what's for lunch. Do you meal prep, {listener}?",
+    "The plant by the window is looking rough. Someone should water it.",
+    "Working late again? We should probably both go home, {listener}.",
+    "The office is kind of eerie this late. You're braver than I am, {listener}.",
+    "Sometimes I think we should completely rethink how this office works.",
+    "I can't relax until everything on my desk is sorted.",
+    "I made a spreadsheet for our project. Want a copy?",
+    "You're having a tough day? Here, take my spot by the coffee machine."
+  ],
+  "office_only_secrets": [
+    "boo_practice",
+    "dawn_tabs",
+    "damp_plants",
+    "lily_pad_mural",
+    "stress_balls",
+    "budget_purr",
+    "committees"
+  ],
+  "places": [
+    {
+      "id": "bar",
+      "lines": {
+        "tired": [
+          "If this stool had a back, I'd be asleep already.",
+          "One more slow song and I'm done for."
+        ],
+        "hungry": [
+          "I've eaten all the olives, {listener}. All of them.",
+          "Is a lemon slice a meal? Asking for me.",
+          "Do they do food here, or just tiny umbrellas?"
+        ],
+        "stressed": [
+          "I still haven't learned the second verse.",
+          "I'm up next and I've forgotten how songs work.",
+          "I've been tuning up all day and I'm no closer."
+        ],
+        "positive": [
+          "I saved you a stool, {listener}.",
+          "You should sing next, {listener}. I'd clap the loudest."
+        ],
+        "negative": [
+          "This stool's taken, {listener}.",
+          "I was listening to the music."
+        ],
+        "neutral": [
+          "It's a slow one in here today, isn't it?",
+          "They're playing this one again? I don't mind it.",
+          "Careful, this table wobbles.",
+          "Have you been up on the stage yet, {listener}?"
+        ],
+        "neutral_late": [
+          "Nearly closing time, {listener}. One more song?",
+          "It gets good in here once it's late."
+        ]
+      },
+      "characters": [
+        {
+          "id": "alice",
+          "lines": [
+            "Let's focus up. The second set starts in ten.",
+            "I made a set list. It's alphabetical. You're welcome.",
+            "Last call is last call, {listener}. I respect that.",
+            "Three coffees, one song, home by midnight. Sounds like a plan.",
+            "Somebody has to count the coasters. It's me. I'm somebody.",
+            "I'm not bossing the band around. I'm giving notes."
+          ],
+          "secrets": [
+            {
+              "id": "empty_stools",
+              "text": "I give the empty stools a little pep talk before we open. They are the only ones who never interrupt."
+            },
+            {
+              "id": "request_slips",
+              "text": "All those request slips asking for a calmer second half? My handwriting. Every one."
+            }
+          ]
+        },
+        {
+          "id": "bob",
+          "lines": [
+            "Yeah no totally. I only know the one song.",
+            "I like this stool. It doesn't ask follow-up questions.",
+            "I'd clap, but I'm holding a drink. On the inside, I'm clapping.",
+            "The piano's a bit out of tune. So am I. It works.",
+            "Good corner, this. Low light, low expectations.",
+            "I know a joke about a bar. It's mostly the walking in."
+          ],
+          "secrets": [
+            {
+              "id": "one_finger",
+              "text": "I only play the piano with one finger. I just move my shoulders a lot, and nobody's said anything."
+            },
+            {
+              "id": "good_joke",
+              "text": "I told a joke up there once and nobody laughed. I laughed about it at home. For an hour. It was a good joke."
+            }
+          ]
+        },
+        {
+          "id": "clara",
+          "lines": [
+            "Oh my gosh, the curtain! That red has a whole story!",
+            "When the lights go low I want to cry, in a good way!",
+            "I've been humming in three keys and none of them are speaking to me!",
+            "Sing with me, {listener}! Just the chorus! Just the whole song!",
+            "Every glass in here catches the light like a tiny stage!",
+            "What if nobody claps? What if EVERYBODY claps?"
+          ],
+          "secrets": [
+            {
+              "id": "mic_off",
+              "text": "The first time I sang here the microphone was off! I did the whole song! I took a bow! Nobody told me, and I never asked!"
+            },
+            {
+              "id": "curtain_hug",
+              "text": "I hug the curtain before I go on. It's velvet, it's very supportive, and I think it knows."
+            }
+          ]
+        },
+        {
+          "id": "dave",
+          "lines": [
+            "Well actually, happy hour was forty minutes. I timed it.",
+            "Two in three requests are for the same song. I counted.",
+            "That was almost in tune, {listener}. Don't let it go to your head.",
+            "I'm not sulking. This is how I look at a piano.",
+            "The olives are decorative. Ask me how I know.",
+            "Statistically, nobody needs a fourth verse."
+          ],
+          "secrets": [
+            {
+              "id": "sad_song",
+              "text": "That sad song I complain about? I'm the one who requests it. Twice a night. The data is not what it looks like."
+            },
+            {
+              "id": "tapping_foot",
+              "text": "My foot was tapping. I told people it was a cramp. It was not a cramp."
+            }
+          ]
+        },
+        {
+          "id": "emma",
+          "lines": [
+            "Is there a rule about which stool is mine? I don't want to take the wrong stool!",
+            "I totally volunteered to sing! Why did I volunteer to sing?",
+            "Sorry, was that a cue? Should I be clapping? I'm clapping!",
+            "I wrote down everyone's favorite drink! Mine's the one with the umbrella!",
+            "I absolutely love this song! Which song is this?",
+            "Everyone here knows when to snap their fingers. How do they know?"
+          ],
+          "secrets": [
+            {
+              "id": "wrong_words",
+              "text": "I don't know the words to any of the songs! I just sing \"watermelon\" and smile! It's been totally fine so far!"
+            },
+            {
+              "id": "umbrellas",
+              "text": "I keep the tiny umbrellas! I have sixty-one! I told everyone they're for a friend! There is absolutely no friend!"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

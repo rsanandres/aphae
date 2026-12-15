@@ -14,7 +14,8 @@ namespace Aphae.Game
         StyleAssets _assets;
         Camera _camera;
         Light _key, _warm, _cool;
-        GameObject _room;
+        GameObject _room, _props;
+        readonly MeshLibrary _shapes = new MeshLibrary();
         string _loadedAsset = "";
         bool _paper;
 
@@ -88,7 +89,7 @@ namespace Aphae.Game
             var data = station != null ? _def.FindStation(station.Id) : null;
             if (data == null)
                 return false;
-            // The Studio mesh is mirrored in X from the sim. Seats are stored in sim space.
+            // The room mesh is mirrored in X from the sim. Seats are stored in sim space.
             Vector3 placed = Present(new Vector3(data.useWorldX, data.useWorldY, data.useWorldZ));
             position = placed;
             forward = Present(new Vector3(data.facingX, 0f, data.facingZ));
@@ -96,11 +97,8 @@ namespace Aphae.Game
                 forward = Vector3.forward;
             else
                 forward.Normalize();
-            pose = data.pose == "Type" ? CharacterPose.Type
-                : data.pose == "Sip" ? CharacterPose.Sip
-                : data.pose == "Walk" ? CharacterPose.Walk
-                : data.pose == "Talk" ? CharacterPose.Talk
-                : CharacterPose.Sit;
+            if (!System.Enum.TryParse(data.pose, out pose))
+                pose = CharacterPose.Sit;
             return true;
         }
 
@@ -151,6 +149,12 @@ namespace Aphae.Game
                 Destroy(_room);
                 _room = null;
             }
+            if (_props != null)
+            {
+                _props.SetActive(false);
+                Destroy(_props);
+                _props = null;
+            }
             _loadedAsset = AssetFor(_paper);
             var prefab = Resources.Load<GameObject>(_loadedAsset);
             if (prefab == null)
@@ -166,6 +170,7 @@ namespace Aphae.Game
                 light.enabled = false;
             foreach (var camera in _room.GetComponentsInChildren<Camera>(true))
                 camera.enabled = false;
+            AddProps();
             if (_def.hiddenPreviewGroups == null)
                 return;
             foreach (string name in _def.hiddenPreviewGroups)
@@ -175,6 +180,31 @@ namespace Aphae.Game
                     hidden.gameObject.SetActive(false);
             }
         }
+
+        // Rebuilt with the room, because the Paper model brings its own materials.
+        void AddProps()
+        {
+            _props = new GameObject("Props");
+            _props.transform.SetParent(transform, false);
+            foreach (var prop in _def.props)
+            {
+                var source = FindNamed(_room.transform, prop.material);
+                var worn = source != null ? source.GetComponentInChildren<Renderer>(true) : null;
+                if (worn == null)
+                    Debug.LogError($"[set] '{prop.name}' wears the material of '{prop.material}', which is not in '{_loadedAsset}'");
+                Vector3 size = ToVector3(prop.size, Vector3.one);
+                var shape = prop.shape == "Cylinder" ? Shape.Cylinder(size.x * 0.5f, size.y)
+                    : prop.shape == "Sphere" ? Shape.Sphere(size.x * 0.5f, size.y * 0.5f, size.z * 0.5f)
+                    : Shape.Box(size);
+                var go = new GameObject(prop.name);
+                go.transform.SetParent(_props.transform, false);
+                go.transform.localPosition = Present(new Vector3(prop.x, prop.y, prop.z));
+                go.AddComponent<MeshFilter>().sharedMesh = _shapes.Get(shape, MeshVariant.Bevelled);
+                go.AddComponent<MeshRenderer>().sharedMaterial = worn != null ? worn.sharedMaterial : null;
+            }
+        }
+
+        void OnDestroy() => _shapes.Dispose();
 
         static Transform FindNamed(Transform root, string name)
         {

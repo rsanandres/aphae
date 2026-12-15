@@ -20,7 +20,12 @@ namespace Aphae.Core
         public string defaultLook = "Night";
         public string[] supportedLooks = new[] { "Night", "Paper" };
         public float primitiveCharacterScale = 1f;
+        /// <summary>Parts of the room model left out when the set is played, by name.</summary>
         public string[] hiddenPreviewGroups = Array.Empty<string>();
+        /// <summary>Simple shapes added to the room model, such as a booth it was made without.</summary>
+        public SetPropData[] props = Array.Empty<SetPropData>();
+        /// <summary>What kind of place this is, as Resources/Data/places.json names it. Empty: every line may be said here.</summary>
+        public string place = "";
 
         public SetGridConfig grid = new SetGridConfig();
         public SetCameraConfig camera = new SetCameraConfig();
@@ -71,6 +76,7 @@ namespace Aphae.Core
             paperLook ??= new SetLookConfig();
             supportedLooks ??= new[] { "Night", "Paper" };
             hiddenPreviewGroups ??= Array.Empty<string>();
+            props ??= Array.Empty<SetPropData>();
             floorZones ??= Array.Empty<SetFloorZone>();
             blockedRects ??= Array.Empty<SetBlockedRect>();
             blockedRows ??= Array.Empty<string>();
@@ -237,6 +243,21 @@ namespace Aphae.Core
                 return fallback;
             return new Color(rgb[0], rgb[1], rgb[2], rgb.Length >= 4 ? rgb[3] : 1f);
         }
+    }
+
+    /// <summary>One simple shape added to the room. It is only scenery: the blocked cells keep people off it.</summary>
+    [Serializable]
+    public sealed class SetPropData
+    {
+        public string name = "";
+        /// <summary>Box, Cylinder (upright) or Sphere.</summary>
+        public string shape = "Box";
+        /// <summary>The part of the room model whose material it wears, so it matches in every look.</summary>
+        public string material = "";
+        /// <summary>The middle of the shape, in the same space as the stations.</summary>
+        public float x, y, z;
+        /// <summary>Width, height and depth.</summary>
+        public float[] size = new[] { 1f, 1f, 1f };
     }
 
     [Serializable]

@@ -85,6 +85,22 @@ namespace Aphae.Core
             return new SecretPool(data);
         }
 
+        /// <summary>The same pool with the secrets that fit a place. A null place changes nothing.</summary>
+        public SecretPool At(PlaceLines place)
+        {
+            if (place == null)
+                return this;
+            return new SecretPool(new Data
+            {
+                telling_rate = _data.telling_rate,
+                characters = Array.ConvertAll(_data.characters, c => new Character { id = c.id, secrets = place.FitSecrets(c.id, c.secrets) }),
+                from_memories = _data.from_memories,
+                whisper_own = _data.whisper_own,
+                whisper_other = _data.whisper_other,
+                booth_openers = _data.booth_openers,
+            });
+        }
+
         /// <summary>What a character may arrive with; empty for one the file does not know.</summary>
         public IReadOnlyList<Entry> For(string id) => Array.Find(_data.characters, c => c.id == id)?.secrets ?? new Entry[0];
 

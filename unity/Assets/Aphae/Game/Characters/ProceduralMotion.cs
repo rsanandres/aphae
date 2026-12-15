@@ -27,6 +27,7 @@ namespace Aphae.Game
         public float SettleTime = 0.3f;
         public float PoseSharpness = 10f;
         public float HeadTurnLimit = 60f;
+        public float PerchLegDegrees = -60f;
 
         readonly Rig _rig;
         readonly Vector3 _bodyRest, _headRest;
@@ -88,6 +89,35 @@ namespace Aphae.Game
                     // The cup comes up to the mouth every few seconds.
                     float lift = Mathf.SmoothStep(0f, 1f, Mathf.Sin(_breath * 1.4f) * 0.5f + 0.5f);
                     armR = -45f - lift * 75f;
+                    break;
+                case CharacterPose.Perch:
+                    // The seat is high, so the legs reach down to a footrest. A sip every now and then.
+                    legL = legR = PerchLegDegrees;
+                    float sip = Mathf.SmoothStep(0f, 1f, Mathf.Sin(_breath * 0.8f) * 2f - 1f);
+                    armL = -38f;
+                    armR = -45f - sip * 75f;
+                    lean = 3f;
+                    if (_speaking)
+                    {
+                        armR = -52f + Mathf.Sin(_breath * 4.2f) * 24f;
+                        armL = -34f + Mathf.Sin(_breath * 3.1f + 2f) * 16f;
+                        turn = Mathf.Sin(_breath * 1.7f) * 7f;
+                    }
+                    break;
+                case CharacterPose.Play:
+                    legL = legR = PerchLegDegrees;
+                    // Each hand keeps its own time, and the head goes with the tune.
+                    armL = -64f + Mathf.Sin(_breath * 5f) * 7f;
+                    armR = -60f + Mathf.Sin(_breath * 7.5f + 1.3f) * 8f;
+                    lean = 5f + Mathf.Sin(_breath * 2.5f) * 2f;
+                    turn = Mathf.Sin(_breath * 1.25f) * 12f;
+                    break;
+                case CharacterPose.Sing:
+                    // One hand up to the microphone, the other for the long notes.
+                    armR = -95f;
+                    armL = -30f + Mathf.Sin(_breath * 1.6f) * 28f;
+                    lean = -2f + Mathf.Sin(_breath * 0.8f) * 3f;
+                    turn = Mathf.Sin(_breath * 0.8f + 1f) * 10f;
                     break;
                 case CharacterPose.Talk:
                     if (_speaking)

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <RunSettingsFilePath>$(MSBuildThisFileDirectory)test.runsettings</RunSettingsFilePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../UnityEngine/UnityEngine.csproj" />
+    <ProjectReference Include="../Aphae.Core/Aphae.Core.csproj" />
+    <!-- NUnit stays on 3.x: Unity's test framework is built on it, and 4 drops Assert.AreEqual. -->
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <!-- What Resources.Load finds. -->
+    <None Include="$(AphaeAssets)Resources/**/*.json" LinkBase="Resources" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Every EditMode test file that uses only the sim. A file that uses the view
+       (Aphae.Game) or the editor tools needs the real engine, so it is left to
+       Unity's Test Runner and named in the build output. -->
+  <Target Name="PickCoreTests" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <EditModeFile Include="$(AphaeAssets)Tests/EditMode/**/*.cs" />
+      <NeedsUnity Include="@(EditModeFile)" Condition="$([System.IO.File]::ReadAllText('%(FullPath)').Contains('using Aphae.Game')) Or $([System.IO.File]::ReadAllText('%(FullPath)').Contains('using Aphae.EditorTools'))" />
+      <CoreTestFile Include="@(EditModeFile)" Exclude="@(NeedsUnity)" />
+      <Compile Include="@(CoreTestFile)" />
+    </ItemGroup>
+    <Message Importance="high" Text="Core tests: @(CoreTestFile->'%(Filename)', ', ')" />
+    <Message Importance="high" Text="Left to Unity: @(NeedsUnity->'%(Filename)', ', ')" />
+  </Target>
+</Project>

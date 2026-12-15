@@ -130,7 +130,7 @@ namespace Aphae.Game
                 return;
             Vector2 snapped = _sim.Office.SnapInside(_pressed.Model, simPoint);
             if (_hasCandidate && snapped == Candidate && Time.unscaledTime < _recheckAt)
-                return; // still over the tile just checked; the drop itself checks once more
+                return; // still over the tile just checked; the drop itself asks again
             Candidate = Resolve(_sim.Office, _pressed.Model, simPoint, out bool valid);
             CandidateValid = valid;
             _hasCandidate = true;
@@ -142,12 +142,21 @@ namespace Aphae.Game
             _ghostSpot.SetColor(color);
         }
 
-        public bool End()
+        public bool End() => Finish(drop: true);
+
+        /// <summary>Abandon a drag without moving anything (a menu opened mid-drag).</summary>
+        public void Cancel() => Finish(drop: false);
+
+        bool Finish(bool drop)
         {
             if (!IsDragging)
                 return false;
             var view = _pressed;
-            bool moved = CandidateValid && Candidate != view.Model.Position && _sim.Office.MoveObject(view.Model, Candidate);
+            // The ghost's verdict can be a fifth of a second old either way, so a drop does not go by
+            // it: MoveObject checks the spot as it is now, and moves the object only if it is free.
+            bool moved = drop && Candidate != view.Model.Position && _sim.Office.MoveObject(view.Model, Candidate);
+            if (!drop)
+                CandidateValid = false;
             IsDragging = false;
             _pressed = null;
             _ghost.gameObject.SetActive(false);
@@ -155,15 +164,6 @@ namespace Aphae.Game
                 _selection.InputEnabled = true;
             Dropped?.Invoke(view, moved);
             return moved;
-        }
-
-        /// <summary>Abandon a drag without moving anything (a menu opened mid-drag).</summary>
-        public void Cancel()
-        {
-            if (!IsDragging)
-                return;
-            CandidateValid = false;
-            End();
         }
 
         void Update()

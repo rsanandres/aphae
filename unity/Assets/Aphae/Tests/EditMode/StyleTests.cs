@@ -3,8 +3,10 @@ using Aphae.Core;
 using Aphae.EditorTools;
 using Aphae.Game;
 using NUnit.Framework;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 
 namespace Aphae.Tests
 {
@@ -151,6 +153,42 @@ namespace Aphae.Tests
             Assert.IsNotNull(StyleStateGuard.Problem());
             _stage.Styles.Dispose();
             Assert.IsNull(StyleStateGuard.Problem());
+        }
+    }
+
+    public class ProjectSetupTests
+    {
+        // Setup opens the office scene on its own, which closes every other loaded scene without
+        // asking. A clean active scene is not enough: one loaded beside it can hold unsaved work.
+        [Test]
+        public void SetupDoesNothingWhileAnyLoadedSceneHasUnsavedChanges()
+        {
+            Scene active = SceneManager.GetActiveScene();
+            Assume.That(!string.IsNullOrEmpty(active.path), "a second scene cannot be opened beside an untitled one");
+            Assume.That(!active.isDirty, "the open scene has unsaved changes of its own");
+
+            Scene extra = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            try
+            {
+                var work = new GameObject("Unsaved Work");
+                SceneManager.MoveGameObjectToScene(work, extra);
+                EditorSceneManager.MarkSceneDirty(extra);
+                Assert.IsTrue(extra.isDirty);
+                Assert.IsFalse(active.isDirty, "only the scene beside the active one is unsaved");
+
+                string log = ProjectSetup.Run();
+
+                StringAssert.Contains("NOTHING SET UP", log);
+                Assert.IsTrue(extra.IsValid() && extra.isLoaded, "the unsaved scene is still open");
+                Assert.IsTrue(extra.isDirty, "and still unsaved");
+                Assert.AreEqual(1, extra.rootCount, "with its work in it");
+                Assert.AreEqual(active, SceneManager.GetActiveScene(), "and the scene in front has not been swapped");
+            }
+            finally
+            {
+                if (extra.IsValid())
+                    EditorSceneManager.CloseScene(extra, true);
+            }
         }
     }
 }

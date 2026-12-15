@@ -73,7 +73,8 @@ those steps, so this is for replaying, not for normal play.
   It also puts the camera pose, the lighting and the pipeline's shadow
   settings back to the project's defaults, so re-running it undoes hand
   tuning of those. It does not recreate a missing camera, volume or
-  `Game` object, and it will not switch scenes over unsaved changes.
+  `Game` object. It opens the office scene on its own, so it does nothing
+  at all while any open scene has unsaved changes.
 - A built player started with `--smoke-test [folder]` shows each look,
   saves a frame of it and quits; `--skip-title` starts in the run.
 

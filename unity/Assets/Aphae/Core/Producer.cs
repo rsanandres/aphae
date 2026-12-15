@@ -110,6 +110,8 @@ namespace Aphae.Core
             _rng.Next();
             sim.Clock.TimeTick += _ => Recover();
             sim.Clock.DayChanged += OnDay;
+            // A chat drops the walk and leaves the seat reserved. When it ends, send them on again.
+            sim.Conversations.Ended += (conversation, _, _) => ResumeSeatWalks(conversation);
         }
 
         public int MovesPerDay => _data.movesPerDay;
@@ -558,6 +560,43 @@ namespace Aphae.Core
             if (!string.IsNullOrEmpty(seat.Id))
                 _sceneSeats.Add(seat.Id);
             agent.Execute(Decision.GoTo(seat).Because(Spoken(agent, key, decisive), decisive));
+        }
+
+        // The chat called Halt, so the walk is gone and the seat is still theirs. Send that person on again.
+        void ResumeSeatWalks(Conversation conversation)
+        {
+            if (conversation == null)
+                return;
+            ResumeSeatWalk(conversation.A);
+            ResumeSeatWalk(conversation.B);
+        }
+
+        void ResumeSeatWalk(AgentSim agent)
+        {
+            if (agent == null || agent.State == AgentState.Talking)
+                return;
+            for (int i = 0; i < _queued.Count; i++)
+            {
+                var queued = _queued[i];
+                if (!queued.ToSit)
+                    continue;
+                string seatId = null;
+                if (queued.A == agent.Id)
+                    seatId = queued.SeatA;
+                else if (queued.B == agent.Id)
+                    seatId = queued.SeatB;
+                if (seatId == null)
+                    continue;
+                if (agent.UsingObject != null && agent.UsingObject.Id == seatId)
+                    return;
+                if (agent.State == AgentState.Walking && agent.TargetObject != null && agent.TargetObject.Id == seatId)
+                    return;
+                var seat = ById(seatId);
+                if (seat == null)
+                    return;
+                SendToSeat(agent, seat, "seatWorks", agent.Id == queued.FocusId ? queued.Decisive : null);
+                return;
+            }
         }
 
         string Spoken(AgentSim agent, string key, Memory decisive) =>

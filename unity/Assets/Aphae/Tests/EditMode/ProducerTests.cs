@@ -1139,6 +1139,77 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void AChatOnTheWayDoesNotLoseAnAgreedRivalsMove()
+        {
+            int agreed = 0;
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                var office = new Office();
+                office.PlaceExisting(OfficeObject.CreateStation("nearA", "couch", "Near A", new Vector2(96f, 64f), new Vector2(96f, 88f), 90f));
+                office.PlaceExisting(OfficeObject.CreateStation("nearB", "couch", "Near B", new Vector2(160f, 64f), new Vector2(160f, 88f), 90f));
+                office.AddSeatNeighbour("nearA", "nearB");
+                var sim = new Simulation(seed, office, spawnCast: false) { EarlySocialHook = false };
+                sim.Brain = _ => Decision.Idle;
+                sim.AddAgent(PersonalityProfile.Load("alice"), new Vector2(48f, 140f));
+                sim.AddAgent(PersonalityProfile.Load("bob"), new Vector2(220f, 140f));
+                sim.AddAgent(PersonalityProfile.Load("clara"), new Vector2(270f, 48f));
+                foreach (var agent in sim.Agents)
+                {
+                    agent.Needs.Set(NeedType.Hunger, 100f);
+                    agent.Needs.Set(NeedType.Energy, 100f);
+                }
+                SetTrust(sim, 100f);
+                var alice = Who(sim, "alice");
+                var bob = Who(sim, "bob");
+                var note = sim.Producer.Issue(ProducerMove.SeatRivals, alice, bob);
+                if (note.Text != "On their way to the seats.")
+                    continue;
+                agreed++;
+                Assert.AreEqual(AgentState.Walking, alice.State, $"seed {seed}: Alice was not on her way");
+                Assert.AreEqual(AgentState.Walking, bob.State, $"seed {seed}: Bob was not on his way");
+                var walker = seed % 2 == 0 ? alice : bob;
+                var seat = walker.TargetObject;
+                Assert.IsFalse(seat.IsAvailable, $"seed {seed}: the seat was not reserved");
+                Assert.IsTrue(sim.Conversations.TryStart(Who(sim, "clara"), walker), $"seed {seed}: the chat never started");
+                Assert.AreEqual(AgentState.Talking, walker.State, $"seed {seed}: the chat did not stop the walk");
+                Assert.IsNull(walker.TargetObject, $"seed {seed}: they kept the walk into the chat");
+                Assert.IsTrue(seat.IsOccupiedBy(walker), $"seed {seed}: the chat released the seat");
+
+                bool midChat = false;
+                float talked = 0f;
+                while (sim.Conversations.IsBusy(walker) && talked < 40f)
+                {
+                    sim.Tick(0.5f);
+                    talked += 0.5f;
+                    if (!midChat && talked >= 5f)
+                    {
+                        midChat = true;
+                        Assert.AreEqual(AgentState.Talking, walker.State, $"seed {seed}: they left the chat early");
+                        Assert.IsTrue(seat.IsOccupiedBy(walker), $"seed {seed}: the seat was given up mid-chat");
+                        Assert.AreEqual("On their way to the seats.", sim.Producer.Notes[sim.Producer.Notes.Count - 1].Text);
+                    }
+                }
+                Assert.IsTrue(midChat, $"seed {seed}: the chat ended before it could be checked");
+                Assert.IsFalse(sim.Conversations.IsBusy(walker), $"seed {seed}: the chat did not end");
+                Assert.AreEqual(AgentState.Walking, walker.State, $"seed {seed}: the chat ended and they were not sent on");
+                Assert.AreSame(seat, walker.TargetObject, $"seed {seed}: they were sent to a different seat");
+                Assert.IsFalse(seat.IsAvailable, $"seed {seed}: the seat was free when they set off again");
+
+                float waited = 0f;
+                while (sim.Producer.WaitingCount > 0 && waited < 90f)
+                {
+                    sim.Tick(0.25f);
+                    waited += 0.25f;
+                }
+                var last = sim.Producer.Notes[sim.Producer.Notes.Count - 1];
+                Assert.AreEqual(ProducerOutcome.Worked, last.Outcome, $"seed {seed}: an agreed move was lost ({last.Text})");
+                StringAssert.Contains("Sat together", last.Text);
+                Assert.AreEqual(0, sim.Producer.WaitingCount, $"seed {seed}: still on their way");
+            }
+            Assert.Greater(agreed, 15, "too few agreed moves to show a chat does not lose them");
+        }
+
+        [Test]
         public void APairInsideAnActiveBoothIsNotGivenAndTheWaitDoesNotSpendTheCharge()
         {
             int sentOutside = 0;

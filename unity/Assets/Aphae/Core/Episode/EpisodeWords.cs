@@ -89,7 +89,8 @@ namespace Aphae.Core
         {
             if (entry?.say == null || entry.say.Length == 0)
                 throw new InvalidOperationException($"episode_lines.json has nothing for '{key}'");
-            return entry.say[_rng.Next(entry.say.Length)];
+            // No draw for a line there is only one of: how often the corner of the screen asks must not change the rest.
+            return entry.say.Length == 1 ? entry.say[0] : entry.say[_rng.Next(entry.say.Length)];
         }
 
         string Fill(string template) => Slot.Replace(template, match =>

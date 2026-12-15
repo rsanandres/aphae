@@ -430,6 +430,8 @@ namespace Aphae.Core
         /// <summary>One line for the corner of the screen: what there is to wait for.</summary>
         public string Status()
         {
+            if (Card?.Kind == EpisodeCardKind.Choice)
+                return ""; // the card says it
             switch (Phase)
             {
                 case EpisodePhase.Morning: return Words.Say(_call.IsUnderWay ? "status_sent" : "status_waiting");

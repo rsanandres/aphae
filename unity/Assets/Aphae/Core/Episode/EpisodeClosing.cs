@@ -151,15 +151,22 @@ namespace Aphae.Core
                 basis.Add(out_);
             string heading = Words.Say(key);
             lines.Add(new EpisodeLine(heading, basis));
-            if (_episode.Tape != null)
-                lines.Add(WhoLetItOut(out_, end));
+            var more = _episode.Tape == null ? null : out_ != null ? WhoLetItOut(out_) : Ending == EpisodeEnding.InAndFine ? AtTheEnd(end) : WhatTheyFellOutOver();
+            if (more != null)
+                lines.Add(more);
             return new EpisodeCard { Kind = EpisodeCardKind.Headline, Heading = heading, Who = Owner, Lines = lines, Options = Next() };
         }
 
-        EpisodeLine WhoLetItOut(EpisodeRecord out_, EpisodeRecord end)
+        // When, and over what. Null if it was only lost trust, which has no moment of its own.
+        EpisodeLine WhatTheyFellOutOver()
         {
-            if (out_ == null)
-                return Line(Words.Say("out_not"), end);
+            var record = Find(RecordKind.Memory, MemoryKind.BlamedThem) ?? Find(RecordKind.Memory, MemoryKind.DodgedMe);
+            return record == null ? null : Line(Words.With("who", record.Who).With("other", record.Other).With("when", Time(record))
+                .Say(record.Memory.Kind == MemoryKind.BlamedThem ? "fell_out_blamed" : "fell_out_asked"), record);
+        }
+
+        EpisodeLine WhoLetItOut(EpisodeRecord out_)
+        {
             Words.With("when", Time(out_));
             // With no one's name on the telling, it was the tape.
             if (out_.Who == null)

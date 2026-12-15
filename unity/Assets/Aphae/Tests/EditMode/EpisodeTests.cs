@@ -495,7 +495,7 @@ namespace Aphae.Tests
                 foreach (string text in cards.SelectMany(Everything))
                 {
                     foreach (string hidden in new[] { "knows_nobody", "knows_one", "knows_some", "air_body", "bury_body", "warn_body", "bury_tells", "warn_tell_probably", "warn_tell_might",
-                        "headline_in_fine", "headline_in_fell_out", "out_not", "wrap_in_nobody", "wrap_in_some", "wrap_before", "wrap_before_nobody", "say_bury", "say_warn" })
+                        "headline_in_fine", "headline_in_fell_out", "wrap_in_nobody", "wrap_in_some", "wrap_before", "wrap_before_nobody", "say_bury", "say_warn" })
                         Assert.IsFalse(Says(hidden, text), $"a known secret is called hidden ({hidden}): {text}");
                 }
                 var told = episode.Tape.Secret.Tellings.Select(t => t.To).ToList();
@@ -609,6 +609,22 @@ namespace Aphae.Tests
             ToWrapWith(episode, EpisodeChoice.Bury);
             var line = episode.Card.Lines.Single(l => Says("chose_bury", l.Text));
             Assert.IsTrue(Says("came_nothing", line.Text), line.Text);
+        }
+
+        [Test]
+        public void TheLineUnderTheHeadlineAddsSomethingToIt()
+        {
+            string Under(Episode episode, EpisodeChoice choice)
+            {
+                var cards = Watch(AtChoice(episode));
+                Assert.AreEqual("", episode.Status(), "the choice card is up and the corner still says to wait for it");
+                ToWrapWith(episode, choice);
+                return cards.Last(c => c.Kind == EpisodeCardKind.Headline).Lines.ElementAtOrDefault(1)?.Text ?? "";
+            }
+            StringAssert.IsMatch(@"^\w+ accused \w+ of talking at \d\d:\d\d\.$", Under(Still(1, Answers(WarnAnswer.Blame)), EpisodeChoice.Warn));
+            StringAssert.IsMatch(@"^\w+ asked what had been cut at \d\d:\d\d, and \w+ wouldn't say\.$", Under(Still(1, Asks(true)), EpisodeChoice.Bury));
+            StringAssert.IsMatch(@"^At 22:00 only \w+ knew\.$", Under(Still(1, Asks(false)), EpisodeChoice.Bury));
+            StringAssert.IsMatch(@"^You let it out at 15:00\.$", Under(Still(1), EpisodeChoice.Air));
         }
 
         // --- The producer's moves ---
@@ -804,10 +820,10 @@ namespace Aphae.Tests
                 EpisodeStage.Play(episode, EpisodeChoice.Warn);
                 foreach (var secret in episode.Sim.Secrets.All)
                     Assert.IsTrue(secret.Tellings.All(t => t.From == secret.Owner), $"seed {seed}: someone passed it on");
-                string by = cards.Last(c => c.Kind == EpisodeCardKind.Headline).Lines[1].Text;
-                Assert.IsTrue(Says("out_by_owner", by) || Says("out_not", by), by);
-                if (Says("out_by_owner", by))
-                    StringAssert.StartsWith(episode.Owner.Name, by);
+                var headline = cards.Last(c => c.Kind == EpisodeCardKind.Headline);
+                Assert.AreEqual(episode.Tape.Secret.Exposed, headline.Lines.Skip(1).Any(l => Says("out_by_owner", l.Text)));
+                if (episode.Tape.Secret.Exposed)
+                    StringAssert.StartsWith(episode.Owner.Name, headline.Lines[1].Text);
             }
         }
 

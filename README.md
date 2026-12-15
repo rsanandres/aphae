@@ -13,13 +13,13 @@
 
 You're the producer, not the player-character: you rearrange the set, nudge the cast, plant a rumour, and decide what airs. The drama writes itself.
 
-Built with **Godot 4.6** (GDScript). Fully playable offline — no accounts, no services, no assets; even the sprites and audio are generated at runtime.
+The version you can play today is built with **Godot 4.6** (GDScript). It runs offline, with no accounts and no services, and it generates its sprites and audio as it runs. A 3D version in Unity is [in testing](#unity-version-in-testing).
 
 ## Play it
 
-**[⬇ Download the latest release](https://github.com/rsanandres/aphae/releases/latest)** — Windows and Linux. Unzip and run, nothing to install.
+**[⬇ Download the latest release](https://github.com/rsanandres/aphae/releases/latest)** — Windows and Linux. Unzip and run, nothing to install. On macOS, play in the browser.
 
-**[▶ Play in your browser](https://rsanandres.github.io/aphae/)** — the full simulation, no download. Updates automatically with every change to `main`.
+**[▶ Play in your browser](https://rsanandres.github.io/aphae/)** — the full 2D simulation, no download.
 
 Out of the box the cast runs on a rich personality-driven heuristic brain. If you have [Ollama](https://ollama.ai) running, they get an LLM brain instead — live-written dialogue, confessionals, and inner thoughts in each character's own voice. See [LLM setup](#llm-setup-optional).
 
@@ -36,22 +36,15 @@ Out of the box the cast runs on a rich personality-driven heuristic brain. If yo
 
 ## Unity version (in testing)
 
-The game is being rebuilt in 3D in Unity, and this is the version being tested now. The web demo and the downloads above are still the older Godot version. The rest of this README is about that one.
+As of December 2026, Aphae is being rebuilt in 3D in Unity, and new work goes there. It is early. There is no Unity download yet. The web demo and the downloads above are still the Godot version, which has much more in it. The final look is not picked, and more sets and styles are coming.
 
 ![The Studio set in the Unity version: five characters around two desks, a blue couch, a coffee counter and a red confession booth with an On Air sign](unity/docs/screenshots/studio.jpg)
 
-*The Studio, the set the characters live in.*
+*The Studio, the set the characters live in. It also has a light look called Paper.*
 
-| | |
-|:--:|:--:|
-| ![Close-up of Alice in the red booth chair, with a caption of what Alice is confessing](unity/docs/screenshots/confession.jpg) | ![Clara selected, with a panel showing five need bars and a list of recent reasons under the heading Why](unity/docs/screenshots/info-panel.jpg) |
-| A confession, up close | Click someone to see their needs and reasons |
-| ![The same Studio in the Paper look, with brighter light and a cream background](unity/docs/screenshots/studio-paper.jpg) | ![The Velvet set: a frog sings on a small stage, a cat stands behind the bar, and a bluebird, a ghost and a banana sit nearby](unity/docs/screenshots/velvet.jpg) |
-| The Studio in Paper, the light look | Velvet, a bar with a stage (look only) |
-| ![The Arcade set: six arcade cabinets, an air hockey table, a dance floor and a purple couch, with no characters](unity/docs/screenshots/arcade.jpg) | ![The Pool set: a pool with two swim rings, two sun loungers, an umbrella and string lights, with no characters](unity/docs/screenshots/pool.jpg) |
-| Arcade (look only) | Pool (look only) |
-| ![The Story room set: a board of coloured cards, a round meeting table, two desks and a blue couch, with no characters](unity/docs/screenshots/story-room.jpg) | |
-| Story room (look only) | |
+![Close-up of Alice in the red booth chair, with a caption of what Alice is confessing](unity/docs/screenshots/confession.jpg)
+
+*A confession, up close. The secrets are already written for the animal cast, and Alice's are a ghost's.*
 
 **What works now**
 
@@ -62,24 +55,45 @@ The game is being rebuilt in 3D in Unity, and this is the version being tested n
 
 **What is still rough**
 
-- The people in the Studio are placeholders. The animated frog, ghost, banana, cat and bluebird will replace them. In Velvet those five are there, but they do not move yet.
+- You cannot produce yet. There are no nudges, rumours or interviews. For now you watch, follow someone and cut to the booth. Goals, life events, episodes, saves and the LLM brain are also only in the Godot version.
+- The people in the Studio are stand-ins. The animal cast in the Velvet picture is the direction: a frog, a ghost, a banana, a cat and a bird. They do not move yet.
+- People crowd around the booth, and speech bubbles can cover each other.
 - Velvet, Arcade, Pool and the Story room can only be looked at so far. Nobody lives in them.
 - The interface is plain and will be restyled.
 
+**Previews, not playable yet**
+
+| | | |
+|:--:|:--:|:--:|
+| ![The Velvet set: a frog sings on a small stage, a cat stands behind the bar, a bird in dark glasses sits at the bar, a ghost stands at a small table and a banana sits across from it](unity/docs/screenshots/velvet.jpg) | ![The Arcade set: six arcade cabinets, an air hockey table, a dance floor and a purple couch, with no characters](unity/docs/screenshots/arcade.jpg) | ![The Pool set: a pool with two swim rings, two sun loungers, an umbrella and string lights, with no characters](unity/docs/screenshots/pool.jpg) |
+| Velvet, a bar with a stage | Arcade | Pool |
+
+The set gallery also has a Story room.
+
 **How to try it**
 
-Open `unity/` in Unity 6000.3.29f1, open `Assets/Scenes/Office.unity` and press Play. Press any key to leave the title screen.
+You need the Unity editor, version 6000.3.29f1. Open `unity/` in it, open `Assets/Scenes/Office.unity` and press Play. Press any key to leave the title screen.
 
 | Key | Action |
 |-----|--------|
 | **Click a character** | Follow them and open their panel |
+| **Right-drag** | Turn the camera |
+| **W A S D** | Move the camera |
+| **Mouse wheel** | Zoom |
+| **Space** | Pause / unpause |
+| **, / .** | Slower / faster |
 | **Tab** | Switch the Studio or the gallery between Night and Paper |
 | **G** | Open the set gallery, then step through the sets and back to the game |
-| **O** | Change the playable set: the Studio or the older test office |
+| **O** | Switch between the Studio and the older test office |
+| **Esc** | Leave a close-up or the gallery, let go of a character, or open the pause menu |
 
-The other controls and how it is built are in [unity/README.md](unity/README.md).
+The other controls, the older test office with its four looks, and how it is built are in [unity/README.md](unity/README.md).
 
 ---
+
+## The Godot version
+
+The rest of this page describes the Godot version, the one you can play today.
 
 ## The cast
 
@@ -110,7 +124,7 @@ The other controls and how it is built are in [unity/README.md](unity/README.md)
 - **Ambient by design** — the office doesn't pause when you click away; it drops to low power and keeps living, then hands you a "While You Were Away" digest. Desktop-pet mode shrinks it to a borderless always-on-top corner of your screen.
 - **39 achievements**, 5 save slots with backups and corruption recovery, auto-save.
 - **Objects that interact** — placement is a design decision: coffee beside donuts becomes a *Breakfast Corner*, a plant by the desks is a *Green Desk*, music plus party lights makes a *Dance Floor* everyone drifts toward — and a jukebox next to the focus booth is a *Noise Complaint*. ~22 tag-based rules across 113 objects; hover any object to see the corners it's part of.
-- **Procedural everything** — sprites, audio, and personalities are generated at runtime. No art or sound assets in the repo.
+- **Procedural everything** — sprites, audio, and personalities are generated at runtime. The Godot version has no art or sound files. The Unity sets are Blender models under `unity/`.
 
 ## Controls
 
@@ -198,12 +212,6 @@ Think tick (tiered by attention)
 | `scripts/data/` | MemoryEntry, PersonalityProfile, GoalState, SecretState, CaseState… |
 | `scripts/utils/` | Sprite/audio/personality generators, PromptBuilder, RumorMill, EpisodeRecap |
 | `resources/` | Personalities, prompts, events, arcs, achievements, the catalog (all data files) |
-
-## Unity port
-
-`unity/` holds the 3D version described in [Unity version (in testing)](#unity-version-in-testing). It also has the older test office, with three agents and four looks (toon, flat low-poly, pixelated, clay) you can switch between while it runs. Goals, life events, saves, the LLM brain and most of the producer tools exist only in the Godot version for now.
-
-Controls, the project layout and how to add a look are in [unity/README.md](unity/README.md).
 
 ## License
 

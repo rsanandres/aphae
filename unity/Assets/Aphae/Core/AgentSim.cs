@@ -9,13 +9,22 @@ namespace Aphae.Core
         public readonly ActionType Action;
         public readonly OfficeObject Object;
         public readonly AgentSim Agent;
+        /// <summary>Why, in a few plain words. Null if whoever decided did not say.</summary>
+        public readonly string Reason;
+        /// <summary>The memory that changed the choice, or null when something else drove it.</summary>
+        public readonly Memory Memory;
 
-        Decision(ActionType action, OfficeObject obj, AgentSim agent)
+        Decision(ActionType action, OfficeObject obj, AgentSim agent, string reason = null, Memory memory = null)
         {
             Action = action;
             Object = obj;
             Agent = agent;
+            Reason = reason;
+            Memory = memory;
         }
+
+        /// <summary>The same decision, with its reason.</summary>
+        public Decision Because(string reason, Memory memory = null) => new Decision(Action, Object, Agent, reason, memory);
 
         public static Decision Idle => new Decision(ActionType.Idle, null, null);
         public static Decision Wander => new Decision(ActionType.Wander, null, null);
@@ -44,6 +53,10 @@ namespace Aphae.Core
         public PersonalityProfile Personality { get; }
         public Needs Needs { get; } = new Needs();
         public Relationships Relationships { get; } = new Relationships();
+        /// <summary>What the others have done to them lately.</summary>
+        public Memories Memories { get; } = new Memories();
+        /// <summary>Why they did the last few things they did.</summary>
+        public ReasonLog Reasons { get; } = new ReasonLog();
 
         /// <summary>Position on the floor in world pixels.</summary>
         public Vector2 Position { get; set; }
@@ -90,6 +103,7 @@ namespace Aphae.Core
             Action = decision.Action;
             TargetObject = decision.Object;
             TargetAgent = decision.Agent;
+            Reasons.Add(new Reason(decision.Reason ?? "No particular reason", _sim.Clock.GameMinutes, decision.Memory));
 
             switch (decision.Action)
             {
@@ -225,6 +239,8 @@ namespace Aphae.Core
             if (!_sim.Office.Contains(TargetObject) || !TargetObject.IsAvailable ||
                 Vector2.Distance(Position, TargetObject.UsePoint) > Config.AgentArriveDistance * 2f)
             {
+                if (_sim.Office.Contains(TargetObject) && !TargetObject.IsAvailable)
+                    SocialMemory.SeatLost(_sim, this, TargetObject);
                 TargetObject = null;
                 SetState(AgentState.Idle);
                 return;

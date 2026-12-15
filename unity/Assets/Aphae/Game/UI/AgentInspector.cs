@@ -6,7 +6,8 @@ namespace Aphae.Game
 {
     /// <summary>
     /// The panel for the selected agent: who they are, what they are doing
-    /// right now, and their five needs as bars that ease to their values.
+    /// right now, their five needs as bars that ease to their values, and
+    /// the reasons behind the last things they did.
     /// </summary>
     public sealed class AgentInspector : MonoBehaviour
     {
@@ -18,11 +19,13 @@ namespace Aphae.Game
         readonly RectTransform[] _fills = new RectTransform[NeedTypes.All.Length];
         readonly UnityEngine.UI.Image[] _fillImages = new UnityEngine.UI.Image[NeedTypes.All.Length];
         readonly float[] _shown = new float[NeedTypes.All.Length];
+        ReasonList _reasons;
         AgentSim _agent;
 
         public AgentSim Agent => _agent;
         public bool Visible => _panel.gameObject.activeSelf;
         public string StateText => _state.text;
+        public ReasonList Reasons => _reasons;
         public float ShownValue(NeedType need) => _shown[(int)need];
 
         public static AgentInspector Create(Transform canvas, Simulation sim)
@@ -41,7 +44,7 @@ namespace Aphae.Game
             _panel = UiKit.MakePanel("Panel", transform, Palette.UiPanel);
             UiKit.Anchor(_panel, Vector2.zero, Vector2.zero, Vector2.zero);
             _panel.anchoredPosition = new Vector2(6f, 6f);
-            _panel.sizeDelta = new Vector2(190f, 116f);
+            _panel.sizeDelta = new Vector2(190f, 116f + ReasonList.Height);
             // Clicks stop at the panel; otherwise one lands on the floor behind it and deselects the agent it shows.
             _panel.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
 
@@ -71,6 +74,7 @@ namespace Aphae.Game
                 _fills[i] = fill;
                 _fillImages[i] = fill.GetComponent<UnityEngine.UI.Image>();
             }
+            _reasons = ReasonList.Create(_panel);
             _panel.gameObject.SetActive(false);
         }
 
@@ -104,6 +108,7 @@ namespace Aphae.Game
         void Refresh(float delta)
         {
             _state.text = Describe(_agent);
+            _reasons.Show(_agent);
             float ease = delta <= 0f ? 1f : 1f - Mathf.Exp(-BarSharpness * delta);
             for (int i = 0; i < _shown.Length; i++)
             {

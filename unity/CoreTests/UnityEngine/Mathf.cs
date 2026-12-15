@@ -11,6 +11,7 @@ namespace UnityEngine
         public static float Max(float a, float b) => a > b ? a : b;
         public static int Max(int a, int b) => a > b ? a : b;
         public static float Sqrt(float f) => (float)Math.Sqrt(f);
+        public static float Pow(float f, float p) => (float)Math.Pow(f, p);
 
         public static float Floor(float f) => (float)Math.Floor(f);
         public static float Ceil(float f) => (float)Math.Ceiling(f);

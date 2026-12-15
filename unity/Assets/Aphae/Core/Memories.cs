@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Aphae.Core
+{
+    /// <summary>The things one agent can remember another doing to them.</summary>
+    public enum MemoryKind
+    {
+        /// <summary>A conversation that ran to the end without a cold word.</summary>
+        GoodTalk,
+        /// <summary>A conversation in which the other person was short with them.</summary>
+        ColdTalk,
+        /// <summary>They walked over, and the other person was already talking to someone else.</summary>
+        Ignored,
+        /// <summary>They walked over, and the other person would not leave what they were using.</summary>
+        TurnedDown,
+        /// <summary>They walked to an object, and the other person had got there first.</summary>
+        SeatTaken,
+    }
+
+    /// <summary>Who did what, how it felt and when.</summary>
+    public sealed class Memory
+    {
+        /// <summary>Game minutes a memory takes to lose half its strength, per point it started with.</summary>
+        public const float HalfLifePerPoint = 60f;
+
+        public MemoryKind Kind { get; }
+        /// <summary>The name of the person it is about.</summary>
+        public string Who { get; }
+        /// <summary>"she", "he" or "they", for putting the memory into words.</summary>
+        public string Pronoun { get; }
+        /// <summary>How it felt at the time: below zero hurt, above zero was good.</summary>
+        public float Strength { get; }
+        /// <summary>When it happened, in game minutes.</summary>
+        public float Minutes { get; }
+        /// <summary>The object involved, or empty.</summary>
+        public string Object { get; }
+
+        public Memory(MemoryKind kind, string who, float strength, float minutes, string pronoun = "they", string obj = "")
+        {
+            Kind = kind;
+            Who = who;
+            Strength = strength;
+            Minutes = minutes;
+            Pronoun = pronoun;
+            Object = obj;
+        }
+
+        /// <summary>
+        /// How it feels now. A strong memory starts higher and also halves
+        /// more slowly, so it outlasts a weak one twice over.
+        /// </summary>
+        public float StrengthAt(float now)
+        {
+            float halfLife = Mathf.Abs(Strength) * HalfLifePerPoint;
+            return halfLife <= 0f ? 0f : Strength * Mathf.Pow(0.5f, Mathf.Max(0f, now - Minutes) / halfLife);
+        }
+    }
+
+    /// <summary>
+    /// What one agent remembers about the others: a short list that fades
+    /// with game time. A smaller take on scenes/agents/agent_memory.gd, whose
+    /// 300 entries are there to feed a language model. Reading it never
+    /// changes it and never touches the sim's random numbers.
+    /// </summary>
+    public sealed class Memories
+    {
+        public const int Cap = 12;
+        /// <summary>A memory fainter than this is gone.</summary>
+        public const float Faintest = 0.5f;
+        /// <summary>However much has happened, feelings about one person stay within this.</summary>
+        public const float FeelingLimit = 10f;
+
+        readonly List<Memory> _all = new List<Memory>();
+
+        /// <summary>Oldest first.</summary>
+        public IReadOnlyList<Memory> All => _all;
+
+        /// <summary>
+        /// Remember something. Past the cap the faintest memory goes, which
+        /// can be the new one; between equals, the one remembered first.
+        /// </summary>
+        public void Add(Memory memory)
+        {
+            if (memory == null)
+                throw new ArgumentNullException(nameof(memory));
+            _all.Add(memory);
+            if (_all.Count <= Cap)
+                return;
+            int weakest = 0;
+            for (int i = 1; i < _all.Count; i++)
+            {
+                if (Mathf.Abs(_all[i].StrengthAt(memory.Minutes)) < Mathf.Abs(_all[weakest].StrengthAt(memory.Minutes)))
+                    weakest = i;
+            }
+            _all.RemoveAt(weakest);
+        }
+
+        /// <summary>Let go of everything that has faded away.</summary>
+        public void Fade(float now) => _all.RemoveAll(memory => Mathf.Abs(memory.StrengthAt(now)) < Faintest);
+
+        /// <summary>All that is remembered about someone added up, within the limit.</summary>
+        public float FeelingAbout(string who, float now)
+        {
+            float sum = 0f;
+            foreach (var memory in _all)
+                if (memory.Who == who)
+                    sum += memory.StrengthAt(now);
+            return Mathf.Clamp(sum, -FeelingLimit, FeelingLimit);
+        }
+
+        /// <summary>The good (or bad) memory of someone that weighs most now; the latest of equals, or null.</summary>
+        public Memory Strongest(string who, bool good, float now)
+        {
+            Memory best = null;
+            float most = 0f;
+            foreach (var memory in _all)
+            {
+                float strength = good ? memory.StrengthAt(now) : -memory.StrengthAt(now);
+                if (memory.Who != who || strength <= 0f || strength < most)
+                    continue;
+                most = strength;
+                best = memory;
+            }
+            return best;
+        }
+    }
+}

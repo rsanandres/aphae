@@ -38,27 +38,46 @@ namespace Aphae.Core
             if (value > 70f)
                 return IdleDecision(agent, objects, nearby);
 
+            string feeling = FeelingOf(urgent, value);
             if (urgent == NeedType.Social && nearby.Count > 0)
-                return SocialDecision(agent, nearby);
+                return SocialDecision(agent, nearby, feeling);
 
             string desired = PreferredObject(urgent, personality);
             if (desired != "")
             {
                 var best = FindAvailable(agent, objects, desired);
                 if (best != null)
-                    return Decision.GoTo(best);
+                    return GoTo(best, feeling);
                 string fallback = DefaultObjectFor(urgent);
                 if (fallback != "" && fallback != desired)
                 {
                     var other = FindAvailable(agent, objects, fallback);
                     if (other != null)
-                        return Decision.GoTo(other);
+                        return GoTo(other, feeling);
                 }
             }
 
             // Anything nearby that helps the urgent need will do.
             var helper = FindNeedSatisfying(agent, objects, urgent);
-            return helper != null ? Decision.GoTo(helper) : Decision.Wander;
+            if (helper != null)
+                return GoTo(helper, feeling);
+            return Decision.Wander.Because(feeling + (urgent == NeedType.Social ? ", but nobody is around" : ", but nothing is free"));
+        }
+
+        static Decision GoTo(OfficeObject obj, string feeling) =>
+            Decision.GoTo(obj).Because($"{feeling}: going to the {obj.DisplayName.ToLowerInvariant()}");
+
+        static string FeelingOf(NeedType need, float value)
+        {
+            bool badly = value < 30f;
+            switch (need)
+            {
+                case NeedType.Energy: return badly ? "Worn out" : "Getting tired";
+                case NeedType.Hunger: return badly ? "Starving" : "Getting hungry";
+                case NeedType.Social: return badly ? "Lonely" : "Wanting company";
+                case NeedType.Productivity: return badly ? "Far behind on work" : "Work to catch up on";
+                default: return "Not feeling well";
+            }
         }
 
         Decision IdleDecision(AgentSim agent, IReadOnlyList<OfficeObject> objects, List<AgentSim> nearby)
@@ -68,14 +87,26 @@ namespace Aphae.Core
 
             // Anyone idle near company may drift into a chat; extraverts lead.
             if (nearby.Count > 0 && roll < 0.15f + p.Extraversion * 0.35f)
-                return Decision.TalkTo(PickSocialTarget(agent, nearby));
+            {
+                var chat = ChooseCompany(agent, nearby, "In the mood for a chat");
+                if (chat.Action == ActionType.TalkToAgent)
+                    return chat;
+                // Keeping away from the only person here: spend the time some other way, for that reason.
+                return AloneDecision(agent, objects, roll).Because(chat.Reason, chat.Memory);
+            }
+            return AloneDecision(agent, objects, roll);
+        }
+
+        Decision AloneDecision(AgentSim agent, IReadOnlyList<OfficeObject> objects, float roll)
+        {
+            var p = agent.Personality;
 
             // Open minds gravitate to creative objects, when the office has them.
             if (p.Openness > 0.6f && roll < 0.4f)
             {
                 var creative = FindAvailable(agent, objects, "whiteboard") ?? FindAvailable(agent, objects, "bookshelf");
                 if (creative != null)
-                    return Decision.GoTo(creative);
+                    return Decision.GoTo(creative).Because("Feeling creative");
             }
 
             // The conscientious work even when productivity is fine.
@@ -83,7 +114,7 @@ namespace Aphae.Core
             {
                 var desk = FindAvailable(agent, objects, "desk");
                 if (desk != null)
-                    return Decision.GoTo(desk);
+                    return Decision.GoTo(desk).Because("Staying on top of work");
             }
 
             // Introverts prefer something solitary.
@@ -91,23 +122,50 @@ namespace Aphae.Core
             {
                 var solitary = FindAvailable(agent, objects, "bookshelf") ?? FindAvailable(agent, objects, "plant");
                 if (solitary != null)
-                    return Decision.GoTo(solitary);
+                    return Decision.GoTo(solitary).Because("Wanting some quiet");
             }
 
-            return _sim.Chance(0.3f) ? Decision.Wander : Decision.Idle;
+            return _sim.Chance(0.3f) ? Decision.Wander.Because("Nothing pressing: stretching my legs") : Decision.Idle.Because("Nothing pressing");
         }
 
-        Decision SocialDecision(AgentSim agent, List<AgentSim> nearby)
+        Decision SocialDecision(AgentSim agent, List<AgentSim> nearby, string feeling)
         {
             // Introverts hesitate sometimes, even when lonely.
             if (agent.Personality.Extraversion < 0.3f && _sim.Chance(0.3f))
-                return Decision.Wander;
-            return Decision.TalkTo(PickSocialTarget(agent, nearby));
+                return Decision.Wander.Because(feeling + ", but too shy to go over");
+            return ChooseCompany(agent, nearby, feeling);
         }
 
-        /// <summary>Pick someone to talk to, favouring people the agent likes.</summary>
-        AgentSim PickSocialTarget(AgentSim agent, List<AgentSim> candidates)
+        /// <summary>
+        /// Who to walk over to, and why. The pick is made as it always was;
+        /// memories may then change it, and only then are they the reason.
+        /// Wandering off instead means the one person here is being avoided.
+        /// </summary>
+        Decision ChooseCompany(AgentSim agent, List<AgentSim> nearby, string feeling)
         {
+            float now = _sim.Clock.GameMinutes;
+            if (nearby.Count == 1)
+            {
+                var grudge = SocialMemory.KeepsAway(agent, nearby[0], now);
+                if (grudge != null)
+                    return Decision.Wander.Because(SocialMemory.Avoiding(grudge, now), grudge);
+            }
+            var first = PickSocialTarget(agent, nearby, out float spare);
+            var target = SocialMemory.Reconsider(agent, nearby, first, spare, now, out var cause);
+            if (cause == null)
+                return Decision.TalkTo(target).Because($"{feeling}: going over to {target.Name}");
+            return Decision.TalkTo(target).Because(
+                cause.Who == target.Name ? SocialMemory.Seeking(cause, now) : SocialMemory.Avoiding(cause, now), cause);
+        }
+
+        /// <summary>
+        /// Pick someone to talk to, favouring people the agent likes.
+        /// <paramref name="spare"/> is how far into the winner's share the
+        /// roll fell, 0 to 1: as random as the roll, without another draw.
+        /// </summary>
+        AgentSim PickSocialTarget(AgentSim agent, List<AgentSim> candidates, out float spare)
+        {
+            spare = 0f;
             if (candidates.Count == 1)
                 return candidates[0];
             float total = 0f;
@@ -120,10 +178,14 @@ namespace Aphae.Core
             float pick = _sim.Value() * total, running = 0f;
             for (int i = 0; i < candidates.Count; i++)
             {
-                running += weights[i];
-                if (pick <= running)
+                if (pick <= running + weights[i])
+                {
+                    spare = (pick - running) / weights[i];
                     return candidates[i];
+                }
+                running += weights[i];
             }
+            spare = 1f;
             return candidates[candidates.Count - 1];
         }
 

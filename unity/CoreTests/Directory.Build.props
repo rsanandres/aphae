@@ -1,0 +1,10 @@
+<Project>
+  <!-- What Unity 6000.3 compiles with: C# 9, no implicit usings, no nullable context. -->
+  <PropertyGroup>
+    <LangVersion>9.0</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AphaeAssets>$(MSBuildThisFileDirectory)../Assets/Aphae/</AphaeAssets>
+  </PropertyGroup>
+</Project>

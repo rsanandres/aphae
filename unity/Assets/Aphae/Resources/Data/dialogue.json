@@ -154,39 +154,39 @@
     "I saw something beautiful on my way here. It made me think."
   ],
   "trait_conscientiousness": [
-    "I had the most fascinating idea last night, {listener}. Want to hear it?",
-    "Have you ever wondered why things are the way they are?",
-    "I've been reading about something really interesting. It's about...",
-    "Sometimes I think we should completely rethink how this office works.",
-    "I love learning new things. Did you know...",
-    "What if we tried something completely different today?",
-    "I saw something beautiful on my way here. It made me think."
+    "I've got my whole day planned out. Want to see my list?",
+    "Staying organized is the key to everything, {listener}.",
+    "I finished my tasks early today. Now onto the bonus list.",
+    "Have you met your goals for today, {listener}?",
+    "I can't relax until everything on my desk is sorted.",
+    "Discipline is freedom, {listener}. Trust me on this.",
+    "I made a spreadsheet for our project. Want a copy?"
   ],
   "trait_extraversion": [
-    "I had the most fascinating idea last night, {listener}. Want to hear it?",
-    "Have you ever wondered why things are the way they are?",
-    "I've been reading about something really interesting. It's about...",
-    "Sometimes I think we should completely rethink how this office works.",
-    "I love learning new things. Did you know...",
-    "What if we tried something completely different today?",
-    "I saw something beautiful on my way here. It made me think."
+    "I've talked to everyone today and I still want more! How are YOU, {listener}?",
+    "This place is so much better when everyone's chatting.",
+    "Let's get the whole group together later. The more the merrier!",
+    "I get so much energy from talking to people like you, {listener}.",
+    "I was literally just looking for someone to talk to. Perfect timing!",
+    "Silence makes me uncomfortable, honestly. Let's keep talking!",
+    "Want to go say hi to everyone? I'll come with you!"
   ],
   "trait_agreeableness": [
-    "I had the most fascinating idea last night, {listener}. Want to hear it?",
-    "Have you ever wondered why things are the way they are?",
-    "I've been reading about something really interesting. It's about...",
-    "Sometimes I think we should completely rethink how this office works.",
-    "I love learning new things. Did you know...",
-    "What if we tried something completely different today?",
-    "I saw something beautiful on my way here. It made me think."
+    "I just want everyone to get along. Is that too much to ask?",
+    "How are you really doing, {listener}? You can tell me anything.",
+    "I noticed you seemed a bit off today. Everything okay?",
+    "I baked... well, I planned to bake something for everyone. It's the thought that counts.",
+    "I just think it's so important that we look out for each other.",
+    "You're having a tough day? Here, take my spot by the coffee machine.",
+    "I don't like conflict. Can we all just be friends?"
   ],
   "trait_neuroticism": [
-    "I had the most fascinating idea last night, {listener}. Want to hear it?",
-    "Have you ever wondered why things are the way they are?",
-    "I've been reading about something really interesting. It's about...",
-    "Sometimes I think we should completely rethink how this office works.",
-    "I love learning new things. Did you know...",
-    "What if we tried something completely different today?",
-    "I saw something beautiful on my way here. It made me think."
+    "I'm overthinking everything again. Do you think I'm doing okay?",
+    "What if something goes wrong today? I have a bad feeling.",
+    "Sorry, I'm a bit on edge. It's been one of those days, {listener}.",
+    "Do you think people actually like me here? Be honest.",
+    "I couldn't sleep last night. Too many thoughts racing around.",
+    "I need reassurance. Tell me everything's going to be fine.",
+    "I just realized I might have said something wrong earlier. Did I?"
   ]
 }

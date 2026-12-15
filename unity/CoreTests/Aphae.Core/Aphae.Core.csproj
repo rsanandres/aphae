@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The sim on its own, as Aphae.Core.asmdef builds it. .NET Standard 2.1 is
+       Unity's API level, so a call Unity does not have fails here too. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(AphaeAssets)Core/**/*.cs" LinkBase="Core" />
+    <ProjectReference Include="../UnityEngine/UnityEngine.csproj" />
+  </ItemGroup>
+</Project>

@@ -26,15 +26,15 @@ Run these from the repo root, for the version you changed.
 
 ## Unity version (`unity/`)
 
-Unity 6000.3.29f1, URP forward renderer. Play starts in the Studio with five characters. They have needs, conversations, memories, secrets and a confession booth. O switches to the older test office, which has three characters, four looks (toon, flat diorama, pixelated, clay) and no booth. G opens the set gallery. See `unity/README.md` for controls, layout, the rules of each system, how to add a look, and what is not ported yet.
+Unity 6000.3.29f1, URP forward renderer. Play starts in the Studio with five characters. They have needs, conversations, memories, secrets and a confession booth. The older test office has three characters, four looks (toon, flat diorama, pixelated, clay) and no booth. O cycles every playable data set plus the test office, which today means the Studio and the test office. G steps through the gallery (Studio, Velvet, Arcade, Pool, Story room) and then returns to the game. See `unity/README.md` for controls, layout, the rules of each system, how to add a look, and what is not ported yet.
 
-- The sim is in `unity/Assets/Aphae/Core` with no scene objects, kept in Godot world pixels. Views in `unity/Assets/Aphae/Game` read it and never drive it.
+- The sim is in `unity/Assets/Aphae/Core` with no scene objects. It was ported from the Godot scripts and is kept in Godot world pixels. Views in `unity/Assets/Aphae/Game` read it and never drive it.
 - The Studio and the gallery sets are Blender models in `unity/Assets/Resources/Gallery`. The test office, the UI and the effects are built from code at runtime. So are the characters, unless `Assets/Settings/VisualLibrary.asset` lists a model for them.
-- A playable set is a data file in `unity/Assets/Aphae/Resources/Data/sets`. A set without one can only be looked at, in the gallery.
-- Colours of things built from code come from `Game/Palette.cs`. The Studio's light colours are in `studio.json`, and the gallery's are in `Game/SetGallery.cs`.
+- A gallery room is playable when it has a data file in `unity/Assets/Aphae/Resources/Data/sets`. Without one it can only be looked at. The test office is playable too, but it is built in code and has no file there.
+- Colours of things built from code come from `Game/Palette.cs`. The Studio's light colours are in `unity/Assets/Aphae/Resources/Data/sets/studio.json`, and the gallery's are in `Game/SetGallery.cs`.
 - Shaders reach builds through `Assets/Settings/StyleAssets.asset`, never `Shader.Find`.
-- Each system has a test file in `unity/Assets/Aphae/Tests/EditMode`. Play Mode tests are in `Tests/PlayMode`.
-- `Resources/Data/dialogue.json` is generated from the Godot data. After editing `resources/dialogue/conversation.json`, run `python3 unity/Tools/extract_dialogue.py` (CI fails if they differ).
+- Each system has a test file in `unity/Assets/Aphae/Tests/EditMode`. Play Mode tests are in `unity/Assets/Aphae/Tests/PlayMode`.
+- `unity/Assets/Aphae/Resources/Data/dialogue.json` is generated from the Godot data. After editing `resources/dialogue/conversation.json`, run `python3 unity/Tools/extract_dialogue.py` (CI fails if they differ).
 - Looks change shared render assets while playing, and `Editor/StyleStateGuard.cs` restores them. If a build complains, run `Aphae > Set Up 3D Project`.
 
 When building gameplay, feel, audio, shell, or live features in the Unity project under `unity/`, load the `craft-game-floors` skill; if it isn't installed, ask the user whether to run `unity skill install <client>` (ask: never run it without a yes).

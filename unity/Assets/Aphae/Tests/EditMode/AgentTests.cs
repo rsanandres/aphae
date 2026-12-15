@@ -250,32 +250,112 @@ namespace Aphae.Tests
             Assert.IsTrue(sim.Office.MoveObject(desk, onBob), "fine once he has stepped away");
         }
 
+        // The same real time, fed in as different frames, must give the same run.
+        static string SteppedRun(int seed, float[] frames, int calls)
+        {
+            var sim = new Simulation(seed);
+            var sb = new System.Text.StringBuilder();
+            sim.ActionStarted += (agent, decision) => sb.Append($"{sim.Clock.GameMinutes:0.000}:{agent.Name}:{decision.Action};");
+            for (int i = 0; i < calls; i++)
+                sim.Advance(frames[i % frames.Length]);
+            sb.Append($"minute {sim.Clock.GameMinutes:0};");
+            foreach (var agent in sim.Agents)
+                sb.Append($"{agent.Name}:{agent.Position.x:0.00},{agent.Position.y:0.00},{agent.State};");
+            return sb.ToString();
+        }
+
         [Test]
         public void ARunCanBeSteppedAtAFixedRateWhateverTheFrameTimes()
         {
-            // Sixty steps a second, fed by uneven frames: the same run as even ones.
-            string Trace(float[] frames)
-            {
-                var sim = new Simulation(42);
-                var sb = new System.Text.StringBuilder();
-                // Two game hours of decisions; the frames run a little past so the cut-off is always reached.
-                float until = GameClock.StartMinutes + 120f;
-                sim.ActionStarted += (agent, decision) =>
-                {
-                    if (sim.Clock.GameMinutes < until)
-                        sb.Append($"{sim.Clock.GameMinutes:0.000}:{agent.Name}:{decision.Action};");
-                };
-                for (int i = 0; sim.Clock.GameMinutes < until + 1f; i++)
-                    sim.Advance(frames[i % frames.Length]);
-                return sb.ToString();
-            }
-
-            string even = Trace(new[] { 1f / 60f });
-            Assert.IsNotEmpty(even);
-            Assert.AreEqual(even, Trace(new[] { 1f / 144f }));
-            Assert.AreEqual(even, Trace(new[] { 1f / 30f, 1f / 75f, 1f / 59f, 1f / 240f }));
+            // Two minutes of real time each way: 60 Hz, 144 Hz, and frames of uneven length.
+            string even = SteppedRun(42, new[] { 1f / 60f }, 7200);
+            StringAssert.Contains("TalkToAgent", even);
+            Assert.AreEqual(even, SteppedRun(42, new[] { 1f / 144f }, 17280));
+            // 8 + 3 + 5 + 1 + 7 two-hundred-and-fortieths is a tenth of a second.
+            float u = 1f / 240f;
+            Assert.AreEqual(even, SteppedRun(42, new[] { 8f * u, 3f * u, 5f * u, 1f * u, 7f * u }, 6000));
+            Assert.AreNotEqual(even, SteppedRun(43, new[] { 1f / 60f }, 7200));
         }
 
+        [Test]
+        public void FixedSteppingKeepsThePartOfAStepItHasNotUsed()
+        {
+            // 240 frames of 7.75 steps are 1860 steps: the same 31 seconds as 1860 frames of one.
+            // Each frame leaves three quarters of a step over, and every fourth one runs eight
+            // steps with nothing behind it; that is not a backlog and must not be thrown away.
+            string byOnes = SteppedRun(7, new[] { 1f / 60f }, 1860);
+            Assert.AreEqual(byOnes, SteppedRun(7, new[] { 7.75f / 60f }, 240));
+        }
+
+        [Test]
+        public void AfterALongHitchTheBacklogIsDroppedNotCaughtUp()
+        {
+            var sim = new Simulation(7);
+            sim.Advance(5f); // five seconds in one frame: 300 steps behind
+            Assert.AreEqual(GameClock.StartMinutes, sim.Clock.GameMinutes, "eight steps at most, well short of a game minute");
+            for (int i = 0; i < 60; i++)
+                sim.Advance(1f / 60f);
+            Assert.AreEqual(GameClock.StartMinutes + 1f, sim.Clock.GameMinutes, "and the next second is one second, not a catch-up");
+        }
+
+        [Test]
+        public void AMoveNeverBlocksTheCellSomeoneStandsIn()
+        {
+            var sim = QuietSim();
+            var bob = sim.AgentNamed("Bob");
+            var machine = sim.Office.Objects[2];
+            Assert.AreEqual("coffee_machine", machine.Type);
+            Vector2 home = machine.Position, spot = new Vector2(128f, 96f);
+            sim.AgentNamed("Alice").Position = new Vector2(30f, 150f);
+            sim.AgentNamed("Clara").Position = new Vector2(40f, 150f);
+
+            // Just outside the machine's margin, but in a nav cell the machine would block.
+            bob.Position = new Vector2(141.5f, 96f);
+            Assert.IsTrue(sim.Nav.IsWalkable(bob.Position));
+            Assert.IsFalse(sim.Office.MoveObject(machine, spot));
+            Assert.IsTrue(sim.Nav.IsWalkable(bob.Position));
+
+            // Wherever he stands near the spot: either the move is refused, or he can still walk.
+            for (float x = 100f; x <= 156f; x += 0.5f)
+            {
+                for (float y = 76f; y <= 116f; y += 2.5f)
+                {
+                    bob.Position = new Vector2(x, y);
+                    if (sim.Office.MoveObject(machine, spot))
+                    {
+                        Assert.IsTrue(sim.Nav.IsWalkable(bob.Position), $"the machine landed on Bob at {bob.Position}");
+                        Assert.IsTrue(sim.Office.MoveObject(machine, home));
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void GivingUpASeatTellsTheViewWithoutTheRewards()
+        {
+            var sim = QuietSim();
+            var alice = sim.Agents[0];
+            var desk = sim.Office.Objects[0];
+            alice.Position = desk.UsePoint;
+            alice.Execute(Decision.GoTo(desk));
+            Run(sim, 0.2f);
+            Assert.AreEqual(AgentState.Interacting, alice.State);
+            alice.Needs.Set(NeedType.Productivity, 50f);
+
+            int cancelled = 0, finished = 0;
+            sim.InteractionCancelled += (who, what) =>
+            {
+                cancelled++;
+                Assert.AreSame(alice, who);
+                Assert.AreSame(desk, what);
+            };
+            sim.InteractionFinished += (_, __) => finished++;
+
+            alice.Execute(Decision.Wander);
+            Assert.AreEqual(1, cancelled, "whoever lights the desk's screen is told it is free");
+            Assert.AreEqual(0, finished);
+            Assert.AreEqual(50f, alice.Needs.Get(NeedType.Productivity), 0.5f, "an hour's work is not credited for a minute of it");
+        }
 
         [Test]
         public void RemovingAnObjectStopsWhoeverWasWalkingToIt()

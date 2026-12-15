@@ -228,9 +228,12 @@ namespace Aphae.Tests
             Run(sim, 0.2f);
             Assert.AreEqual(AgentState.Interacting, alice.State);
             bob.Position = alice.Position + new Vector2(10f, 0f);
+            int cancelled = 0;
+            sim.InteractionCancelled += (_, what) => { cancelled++; Assert.AreSame(desk, what); };
 
             Assert.IsTrue(sim.Conversations.TryStart(alice, bob));
             Assert.AreEqual(0, desk.OccupantCount);
+            Assert.AreEqual(1, cancelled, "the desk's view hears that she has left it");
             Run(sim, 29f);
             Assert.AreEqual(AgentState.Idle, alice.State);
             Assert.IsTrue(desk.IsAvailable, "nobody is left holding the desk after the talk");

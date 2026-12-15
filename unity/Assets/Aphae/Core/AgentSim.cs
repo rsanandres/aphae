@@ -86,8 +86,7 @@ namespace Aphae.Core
         public void Execute(Decision decision)
         {
             // Whatever was in use is given up first, or its seat would stay taken for good.
-            if (State == AgentState.Interacting && TargetObject != null)
-                TargetObject.Release(this);
+            LeaveObjectInUse();
             Action = decision.Action;
             TargetObject = decision.Object;
             TargetAgent = decision.Agent;
@@ -284,12 +283,22 @@ namespace Aphae.Core
         /// <summary>Stop whatever the agent is doing and stand idle (a conversation interrupts a walk).</summary>
         internal void Halt()
         {
-            if (State == AgentState.Interacting && TargetObject != null)
-                TargetObject.Release(this);
+            LeaveObjectInUse();
             TargetObject = null;
             TargetAgent = null;
             _path = null;
             Action = ActionType.Idle;
+        }
+
+        // Free the seat of an object left before its time, and say so: the view lit its screen
+        // when the use began and only hears of the end from here. Nothing is restored.
+        void LeaveObjectInUse()
+        {
+            if (State != AgentState.Interacting || TargetObject == null)
+                return;
+            var obj = TargetObject;
+            obj.Release(this);
+            _sim.RaiseInteractionCancelled(this, obj);
         }
 
         void Face(Vector2 point)

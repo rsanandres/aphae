@@ -24,13 +24,18 @@ namespace Aphae.Tests
     public class ProducerPanelTests
     {
         const int Seed = 7;
+        const string ModeKey = "aphae.confession_camera";
 
         GameRoot _root;
         Simulation _sim;
+        bool _hadMode;
+        int _savedMode;
 
         [UnitySetUp]
         public IEnumerator Load()
         {
+            _hadMode = PlayerPrefs.HasKey(ModeKey);
+            _savedMode = PlayerPrefs.GetInt(ModeKey, (int)ConfessionCamera.Ask);
             Time.captureDeltaTime = 1f / 60f;
             yield return SceneManager.LoadSceneAsync("Office");
             _root = Object.FindFirstObjectByType<GameRoot>();
@@ -43,6 +48,10 @@ namespace Aphae.Tests
         {
             Time.captureDeltaTime = 0f;
             Time.timeScale = 1f;
+            // Always is a leak from this suite. The other tests read a missing key as Ask.
+            int restore = _hadMode && _savedMode != (int)ConfessionCamera.Always ? _savedMode : (int)ConfessionCamera.Ask;
+            PlayerPrefs.SetInt(ModeKey, restore);
+            PlayerPrefs.Save();
         }
 
         [UnityTest, Timeout(180000)]
@@ -287,6 +296,139 @@ namespace Aphae.Tests
             left.xMax -= 1f;
             left.yMax -= 1f;
             return left.width > 1f && left.height > 1f && left.Overlaps(right);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AskAndCancelLookOffWhenTheyHaveNothingToDo()
+        {
+            _root.Loop.StartRun();
+            _sim.Brain = _ => Decision.Idle;
+            var panel = _root.Producer;
+            panel.SetOpen(true);
+            panel.Choose(ProducerMove.PlantRumour);
+            var alice = Agent("alice");
+            var bob = Agent("bob");
+            panel.Pick(alice);
+            panel.Pick(bob);
+            foreach (var agent in _sim.Agents)
+            {
+                agent.Needs.Set(NeedType.Hunger, 100f);
+                agent.Needs.Set(NeedType.Energy, 100f);
+            }
+            yield return null;
+            panel.Ask();
+            panel.Ask();
+            Assert.AreEqual(0, _sim.Producer.MovesLeft);
+            Assert.AreEqual(0, _sim.Producer.WaitingCount);
+            yield return null;
+            var ask = panel.transform.Find("ProducerWindow/Ask").GetComponent<Button>();
+            var cancel = panel.transform.Find("ProducerWindow/Cancel").GetComponent<Button>();
+            Assert.IsFalse(ask.interactable, "Ask still looks live with no moves left");
+            Assert.IsFalse(cancel.interactable, "Cancel still looks live with nothing waiting");
+            Assert.AreEqual(Palette.DarkGray, ask.GetComponent<Image>().color);
+            Assert.AreEqual(Palette.DarkGray, cancel.GetComponent<Image>().color);
+            int notes = _sim.Producer.Notes.Count;
+            panel.Ask();
+            panel.CancelMove();
+            Assert.AreEqual(notes, _sim.Producer.Notes.Count, "Ask or Cancel did something with nothing to do");
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ALongCaptionKeepsItsWidthAndTheBoothButtonStaysClear()
+        {
+            _root.Loop.StartRun();
+            _sim.Brain = _ => Decision.Idle;
+            var panel = _root.Producer;
+            _root.Inspector.Show(Agent("alice"));
+            panel.SetOpen(true);
+            yield return null;
+            string line = LongestSecretLine();
+            Assert.Greater(line.Length, 80, "the longest confession line was not loaded");
+
+            foreach (var shape in new[] { new Vector2(640f, 360f), new Vector2(554f, 415f), new Vector2(480f, 480f), new Vector2(360f, 640f) })
+            {
+                Fit(shape.x, shape.y);
+                _root.CloseUp.Overlay.ShowCaption("Alice", line, _root.Inspector.Visible ? AgentInspector.Width : 0f, panel.RightReserve);
+                Canvas.ForceUpdateCanvases();
+                var caption = _root.CloseUp.Overlay.Caption;
+                var hud = World((RectTransform)_root.Hud.transform);
+                var words = World(caption);
+                string where = shape.x + "x" + shape.y;
+                Assert.GreaterOrEqual(caption.sizeDelta.x, 250f, where + " caption width " + caption.sizeDelta.x);
+                Assert.LessOrEqual(words.yMax, hud.yMax + 1f, where + " the caption runs off the top");
+                Assert.GreaterOrEqual(words.yMin, hud.yMin - 1f, where);
+                Assert.IsFalse(Hits(panel.WindowRect, caption), where + ": the panel covers the caption");
+                Assert.IsFalse(Hits(panel.ButtonRect, caption), where + ": the button covers the caption");
+            }
+
+            foreach (var shape in new[] { new Vector2(554f, 415f), new Vector2(360f, 640f) })
+            {
+                Fit(shape.x, shape.y);
+                _root.CloseUp.Overlay.ShowCaption("Alice", "This line stays up after the close-up.",
+                    _root.Inspector.Visible ? AgentInspector.Width : 0f, panel.RightReserve);
+                _root.CloseUp.Overlay.ShowPrompt(true);
+                Canvas.ForceUpdateCanvases();
+                string where = shape.x + "x" + shape.y;
+                Assert.IsFalse(Hits(panel.WindowRect, _root.CloseUp.Overlay.Prompt), where + ": the panel covers Confession in the booth");
+                Assert.IsFalse(Hits(panel.ButtonRect, _root.CloseUp.Overlay.Prompt), where + ": the producer button covers Confession in the booth");
+            }
+            yield return null;
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TheCaptionStaysCentredWhileTheCloseUpHidesThePanel()
+        {
+            _root.Loop.StartRun();
+            _sim.EarlySocialHook = false;
+            _sim.Brain = _ => Decision.Idle;
+            _sim.Clock.SetSpeed(1);
+            var panel = _root.Producer;
+            panel.SetOpen(true);
+            Fit(640f, 360f);
+            var alice = Agent("alice");
+            alice.Needs.Set(NeedType.Hunger, 100f);
+            alice.Needs.Set(NeedType.Energy, 100f);
+            alice.Position = Booth().UsePoint;
+            _root.CloseUp.Mode = ConfessionCamera.Always;
+            alice.Execute(Decision.GoTo(Booth()));
+            for (float t = 0f; !_root.CloseUp.Active; t += Time.deltaTime)
+            {
+                Assert.Less(t, 8f, "the close-up never started");
+                yield return null;
+            }
+            _root.CloseUp.Captions.Say(this, "Alice", "A centred line.", false, 30f);
+            yield return null;
+            Assert.IsTrue(_root.CloseUp.Overlay.CaptionVisible, "the close-up showed no caption");
+            float width = ((RectTransform)_root.Hud.transform).rect.width;
+            float center = _root.CloseUp.Overlay.Caption.anchoredPosition.x;
+            Assert.Less(Mathf.Abs(center - width * 0.5f), 20f, "caption centre " + center + " on width " + width);
+            _root.CloseUp.Leave();
+        }
+
+        static string LongestSecretLine()
+        {
+            var asset = Resources.Load<TextAsset>("Data/secrets");
+            Assert.IsNotNull(asset, "secrets.json was not loaded");
+            string best = "";
+            string text = asset.text;
+            int i = 0;
+            while ((i = text.IndexOf("\"text\"", i, StringComparison.Ordinal)) >= 0)
+            {
+                int colon = text.IndexOf(':', i);
+                int start = text.IndexOf('"', colon + 1);
+                int end = start + 1;
+                while (end < text.Length && text[end] != '"')
+                {
+                    if (text[end] == '\\')
+                        end++;
+                    end++;
+                }
+                string line = text.Substring(start + 1, end - start - 1);
+                if (line.Length > best.Length)
+                    best = line;
+                i = end + 1;
+            }
+            return best;
         }
 
         static Rect World(RectTransform rect)

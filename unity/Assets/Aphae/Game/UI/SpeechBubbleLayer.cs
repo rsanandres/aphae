@@ -28,7 +28,7 @@ namespace Aphae.Game
             public readonly BubbleLayout.Item Spot = new BubbleLayout.Item();
         }
 
-        static readonly string[] Panels = { "StatusBar", "SetButton", "AgentInspector/Panel", "Confession/ConfessionPrompt", "Confession/ConfessionCaption" };
+        static readonly string[] Panels = { "StatusBar", "SetButton", "AgentInspector/Panel", "Confession/ConfessionPrompt", "Confession/ConfessionCaption", "Producer/ProducerButton", "Producer/ProducerWindow" };
 
         Simulation _sim;
         Camera _camera;

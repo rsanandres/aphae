@@ -1,6 +1,6 @@
 {
   "movesPerDay": 2,
-  "needFirst": 70,
+  "needFirst": 40,
   "recoverPerMinute": 0.00417,
   "evenTrust": 55,
   "refuseAtEven": 0.25,
@@ -44,7 +44,7 @@
   ],
   "bands": [
     {"id": "probably", "at": 0.5, "words": "will probably refuse"},
-    {"id": "may", "at": 0.32, "words": "is likely to refuse"},
+    {"id": "may", "at": 0.32, "words": "may well refuse"},
     {"id": "might", "at": 0.15, "words": "might refuse"},
     {"id": "unlikely", "at": 0, "words": "is unlikely to refuse"}
   ],

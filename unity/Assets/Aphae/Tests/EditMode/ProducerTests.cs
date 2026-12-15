@@ -113,8 +113,10 @@ namespace Aphae.Tests
                 if (note.Text != "On their way to the seats.")
                     continue;
                 found++;
+                sim.Tick(Frame);
                 Assert.AreEqual(0f, alice.Memories.FeelingAbout(bob.Id, sim.Clock.GameMinutes), "the cold is written when they sit, not when they are asked");
-                Assert.IsFalse(Has(alice, MemoryKind.ProducerTension, bob.Id));
+                Assert.IsFalse(Has(alice, MemoryKind.ProducerTension, bob.Id), "sat together was written on the next tick, before either one sat");
+                StringAssert.DoesNotContain("Sat together", sim.Producer.Notes[sim.Producer.Notes.Count - 1].Text);
                 Assert.AreEqual(ActionType.GoToObject, alice.Action);
                 Assert.AreEqual(ActionType.GoToObject, bob.Action);
                 Assert.AreNotEqual(alice.TargetObject.Id, bob.TargetObject.Id);
@@ -758,8 +760,12 @@ namespace Aphae.Tests
                 return n;
             }
 
-            Assert.Greater(Count(0f, ProducerOutcome.Refused), Count(100f, ProducerOutcome.Refused), "trust did not change refusals on its own");
-            Assert.Greater(Count(0f, ProducerOutcome.Backfired), Count(100f, ProducerOutcome.Backfired), "trust did not change backfires on its own");
+            int refusedLow = Count(0f, ProducerOutcome.Refused);
+            int refusedHigh = Count(100f, ProducerOutcome.Refused);
+            int backfiredLow = Count(0f, ProducerOutcome.Backfired);
+            int backfiredHigh = Count(100f, ProducerOutcome.Backfired);
+            Assert.Greater(refusedLow, refusedHigh, "trust did not change refusals on its own");
+            Assert.GreaterOrEqual(backfiredLow - backfiredHigh, 30, $"backfires were {backfiredLow} against {backfiredHigh}");
         }
 
         [Test]
@@ -803,7 +809,7 @@ namespace Aphae.Tests
                 alice.Needs.Set(NeedType.Energy, 100f);
                 bob.Needs.Set(NeedType.Hunger, 100f);
                 bob.Needs.Set(NeedType.Energy, 100f);
-                bob.Needs.Set(need, 50f);
+                bob.Needs.Set(need, 40f);
                 var note = sim.Producer.Issue(ProducerMove.PlantRumour, alice, bob);
                 Assert.AreEqual(ProducerOutcome.Waiting, note.Outcome, why);
                 StringAssert.Contains("Hunger, tiredness", note.Text, why);
@@ -952,6 +958,8 @@ namespace Aphae.Tests
                     someoneElse++;
                 string said = Who(sim, "bob").Reasons.Latest != null ? Who(sim, "bob").Reasons.Latest.Text : "";
                 StringAssert.Contains("One person. Then I delete it from my head.", said);
+                StringAssert.Contains("One person. Then I delete it from my head.", note.Text);
+                StringAssert.DoesNotContain("I'm not saying I buy it", note.Text);
             }
             Assert.Greater(passes, 5, "not enough rumours were passed on to see who hears them");
             Assert.Greater(someoneElse, 0, "the first person in the cast always heard the rumour");
@@ -981,6 +989,329 @@ namespace Aphae.Tests
                     "a producer rumour became a secret: " + (hidden != null && hidden.Source != null ? hidden.Source.Kind.ToString() : "none"));
             }
             Assert.Greater(planted, 0, "a sure rumour never landed");
+        }
+
+        [Test]
+        public void AMiddleChanceSaysTheyMayWellRefuse()
+        {
+            var sim = Quiet(2);
+            var alice = Who(sim, "alice");
+            var bob = Who(sim, "bob");
+            sim.Producer.SetTrust(alice, 20f);
+            sim.Producer.SetTrust(bob, 100f);
+            string forecast = sim.Producer.Forecast(ProducerMove.PlantRumour, alice, bob);
+            StringAssert.Contains("may well refuse", forecast);
+            StringAssert.DoesNotContain("is likely to refuse", forecast);
+        }
+
+        [Test]
+        public void OnlyAPressingNeedHoldsAndTheWalkToFoodHoldsHigher()
+        {
+            ProducerNote Ask(Simulation sim, float hunger)
+            {
+                var alice = Who(sim, "alice");
+                var bob = Who(sim, "bob");
+                foreach (var agent in sim.Agents)
+                {
+                    agent.Needs.Set(NeedType.Hunger, 100f);
+                    agent.Needs.Set(NeedType.Energy, 100f);
+                }
+                alice.Needs.Set(NeedType.Hunger, hunger);
+                return sim.Producer.Issue(ProducerMove.PlantRumour, alice, bob);
+            }
+
+            Assert.AreNotEqual(ProducerOutcome.Waiting, Ask(Quiet(21), 50f).Outcome, "a need of 50 is not yet first");
+            Assert.AreEqual(ProducerOutcome.Waiting, Ask(Quiet(22), 40f).Outcome, "needFirst no longer holds at 40");
+
+            var walking = Quiet(23);
+            var alice = Who(walking, "alice");
+            foreach (var agent in walking.Agents)
+            {
+                agent.Needs.Set(NeedType.Hunger, 100f);
+                agent.Needs.Set(NeedType.Energy, 100f);
+            }
+            alice.Needs.Set(NeedType.Hunger, 50f);
+            var coffee = walking.Office.Place("coffee_machine", new Vector2(240f, 40f));
+            alice.Position = new Vector2(40f, 40f);
+            alice.Execute(Decision.GoTo(coffee).Because("Getting a coffee"));
+            Assert.AreEqual(AgentState.Walking, alice.State);
+            Assert.AreEqual(ProducerOutcome.Waiting, walking.Producer.Issue(ProducerMove.PlantRumour, alice, Who(walking, "bob")).Outcome,
+                "walking to eat did not hold above needFirst");
+
+            var later = Quiet(24);
+            var full = Who(later, "alice");
+            foreach (var agent in later.Agents)
+            {
+                agent.Needs.Set(NeedType.Hunger, 100f);
+                agent.Needs.Set(NeedType.Energy, 100f);
+            }
+            full.Needs.Set(NeedType.Hunger, 80f);
+            var machine = later.Office.Place("coffee_machine", new Vector2(240f, 40f));
+            full.Position = new Vector2(40f, 40f);
+            full.Execute(Decision.GoTo(machine).Because("Getting a coffee"));
+            Assert.AreEqual(AgentState.Walking, full.State);
+            Assert.AreNotEqual(ProducerOutcome.Waiting, later.Producer.Issue(ProducerMove.PlantRumour, full, Who(later, "bob")).Outcome,
+                "someone already on the way was held past the brain's own line");
+        }
+
+        [Test]
+        public void TheSecondPersonsHungerStillHoldsAMoveThatIsAlreadyWaiting()
+        {
+            var sim = Quiet(25);
+            var alice = Who(sim, "alice");
+            var bob = Who(sim, "bob");
+            foreach (var agent in sim.Agents)
+            {
+                agent.Needs.Set(NeedType.Hunger, 100f);
+                agent.Needs.Set(NeedType.Energy, 100f);
+            }
+            alice.Needs.Set(NeedType.Hunger, 10f);
+            var note = sim.Producer.Issue(ProducerMove.PlantRumour, alice, bob);
+            Assert.AreEqual(ProducerOutcome.Waiting, note.Outcome);
+            alice.Needs.Set(NeedType.Hunger, 100f);
+            bob.Needs.Set(NeedType.Hunger, 40f);
+            sim.Tick(Frame);
+            Assert.AreEqual(1, sim.Producer.WaitingCount, "the second person's hunger let a waiting move through");
+            Assert.AreEqual(0, CountKind(sim, MemoryKind.ProducerRumour));
+            bob.Needs.Set(NeedType.Hunger, 100f);
+            sim.Tick(Frame);
+            Assert.AreEqual(0, sim.Producer.WaitingCount, "the move never went once both were free");
+        }
+
+        [Test]
+        public void TwoSeatMovesAtOnceAreNotGivenTheSamePair()
+        {
+            int both = 0;
+            for (int seed = 1; seed <= 80 && both < 20; seed++)
+            {
+                var sim = Pairs(seed, farPair: true, boothOverNear: false);
+                SetTrust(sim, 100f);
+                var first = sim.Producer.Issue(ProducerMove.SeatRivals, Who(sim, "alice"), Who(sim, "bob"));
+                var second = sim.Producer.Issue(ProducerMove.SeatRivals, Who(sim, "clara"), Who(sim, "dave"));
+                if (first.Text != "On their way to the seats." || second.Text != "On their way to the seats.")
+                    continue;
+                both++;
+                string Pair(AgentSim person) => person.TargetObject != null ? person.TargetObject.Id : "";
+                var one = new HashSet<string> { Pair(Who(sim, "alice")), Pair(Who(sim, "bob")) };
+                var two = new HashSet<string> { Pair(Who(sim, "clara")), Pair(Who(sim, "dave")) };
+                Assert.IsFalse(one.SetEquals(two), $"seed {seed}: both moves were sent to {string.Join(",", one)}");
+                Assert.AreEqual(0, one.Count(id => two.Contains(id)), $"seed {seed}: the pairs share a seat");
+            }
+            Assert.Greater(both, 5, "two sure seat moves never both set off");
+        }
+
+        [Test]
+        public void EndingASeatMoveEarlyGivesTheSeatsBack()
+        {
+            Simulation Going(int seed, out AgentSim alice, out OfficeObject seat)
+            {
+                alice = null;
+                seat = null;
+                for (int n = seed; n < seed + 40; n++)
+                {
+                    var sim = Pairs(n, farPair: false, boothOverNear: false);
+                    SetTrust(sim, 100f);
+                    var note = sim.Producer.Issue(ProducerMove.SeatRivals, Who(sim, "alice"), Who(sim, "bob"));
+                    if (note.Text != "On their way to the seats.")
+                        continue;
+                    alice = Who(sim, "alice");
+                    seat = alice.TargetObject;
+                    Assert.IsFalse(seat.IsAvailable, "the seat was not reserved when the move was accepted");
+                    return sim;
+                }
+                Assert.Fail("a sure seat move never set off");
+                return null;
+            }
+
+            var cancelled = Going(30, out var alice, out var seat);
+            Assert.IsTrue(cancelled.Producer.Cancel());
+            Assert.IsTrue(seat.IsAvailable, "cancel left the seat reserved");
+            Assert.AreEqual(AgentState.Idle, alice.State, "cancel left them walking to the seat");
+            var again = cancelled.Producer.Issue(ProducerMove.SeatRivals, alice, Who(cancelled, "bob"));
+            Assert.AreNotEqual("The neighbouring seats are taken.", again.Text, "the freed seats could not be used again");
+
+            var expired = Going(70, out var walker, out var reserved);
+            expired.Clock.Advance(960f);
+            Assert.IsTrue(reserved.IsAvailable, "a real expiry left the seat reserved");
+            Assert.AreEqual(AgentState.Idle, walker.State);
+            var last = expired.Producer.Notes[expired.Producer.Notes.Count - 1];
+            Assert.AreEqual(ProducerOutcome.Expired, last.Outcome, "a real expiry was handed back");
+        }
+
+        [Test]
+        public void APairInsideAnActiveBoothIsNotGivenAndTheWaitDoesNotSpendTheCharge()
+        {
+            int sentOutside = 0;
+            for (int seed = 1; seed <= 40 && sentOutside == 0; seed++)
+            {
+                var sim = Pairs(seed, farPair: true, boothOverNear: true);
+                SendToBooth(sim);
+                SetTrust(sim, 100f);
+                var note = sim.Producer.Issue(ProducerMove.SeatRivals, Who(sim, "alice"), Who(sim, "bob"));
+                if (note.Text != "On their way to the seats.")
+                    continue;
+                sentOutside++;
+                string idA = Who(sim, "alice").TargetObject.Id;
+                string idB = Who(sim, "bob").TargetObject.Id;
+                Assert.IsFalse(idA == "nearA" || idA == "nearB" || idB == "nearA" || idB == "nearB",
+                    "a pair inside the booth was handed to SendToSeat");
+            }
+            Assert.Greater(sentOutside, 0, "the free pair outside the booth was never used");
+
+            var blocked = Pairs(41, farPair: false, boothOverNear: true);
+            SendToBooth(blocked);
+            SetTrust(blocked, 100f);
+            var waiting = blocked.Producer.Issue(ProducerMove.SeatRivals, Who(blocked, "alice"), Who(blocked, "bob"));
+            Assert.AreNotEqual("On their way to the seats.", waiting.Text);
+            Assert.IsNull(Who(blocked, "alice").TargetObject, "the booth pair was still handed over");
+            Assert.AreEqual(1, blocked.Producer.WaitingCount);
+            blocked.Clock.Advance(960f);
+            var last = blocked.Producer.Notes[blocked.Producer.Notes.Count - 1];
+            Assert.AreEqual(ProducerOutcome.Returned, last.Outcome, "the booth wait expired and spent the charge");
+            StringAssert.DoesNotContain("expired", last.Text.ToLowerInvariant());
+            StringAssert.Contains("have it back", last.Text);
+
+            var later = Pairs(42, farPair: false, boothOverNear: true);
+            var clara = SendToBooth(later);
+            SetTrust(later, 100f);
+            later.Producer.Issue(ProducerMove.SeatRivals, Who(later, "alice"), Who(later, "bob"));
+            Assert.AreEqual(1, later.Producer.WaitingCount);
+            clara.Execute(Decision.Idle);
+            later.Tick(Frame);
+            var alice = Who(later, "alice");
+            bool sent = alice.TargetObject != null && (alice.TargetObject.Id == "nearA" || alice.TargetObject.Id == "nearB");
+            var latest = later.Producer.Notes[later.Producer.Notes.Count - 1];
+            bool decided = sent || latest.Outcome == ProducerOutcome.Refused || latest.Outcome == ProducerOutcome.Backfired;
+            Assert.IsTrue(decided, "the move was not tried again once the booth was free: " + latest.Text);
+        }
+
+        [Test]
+        public void TwoPeopleJustSatAndAlreadyFedAreNotToldHungerComesFirst()
+        {
+            Simulation sim = null;
+            AgentSim alice = null, bob = null;
+            for (int seed = 1; seed <= 40 && alice == null; seed++)
+            {
+                sim = Pairs(seed, farPair: false, boothOverNear: false);
+                SetTrust(sim, 100f);
+                var note = sim.Producer.Issue(ProducerMove.SeatRivals, Who(sim, "alice"), Who(sim, "bob"));
+                if (note.Text != "On their way to the seats.")
+                    continue;
+                alice = Who(sim, "alice");
+                bob = Who(sim, "bob");
+            }
+            Assert.IsNotNull(alice, "a sure seat move never set off");
+            alice.Position = alice.TargetObject.UsePoint;
+            bob.Position = bob.TargetObject.UsePoint;
+            for (int i = 0; i < 30 && (alice.UsingObject == null || bob.UsingObject == null); i++)
+                sim.Tick(Frame);
+            Assert.IsNotNull(alice.UsingObject);
+            Assert.IsNotNull(bob.UsingObject);
+            alice.Needs.Set(NeedType.Hunger, 100f);
+            alice.Needs.Set(NeedType.Energy, 100f);
+            bob.Needs.Set(NeedType.Hunger, 100f);
+            bob.Needs.Set(NeedType.Energy, 100f);
+            var next = sim.Producer.Issue(ProducerMove.PlantRumour, alice, bob);
+            Assert.AreNotEqual(ProducerOutcome.Waiting, next.Outcome, next.Text);
+            StringAssert.DoesNotContain("Hunger", next.Text);
+        }
+
+        [Test]
+        public void AboutTwoFifthsOfRivalsAndRumoursWaitInTheStudio()
+        {
+            var set = PlayableSetDefinition.Load("studio");
+            var rng = new System.Random(7);
+            int rivals = 0, rumour = 0, star = 0;
+            var waits = new List<int>();
+            for (int i = 0; i < 200; i++)
+            {
+                int minutes = rng.Next(0, 601);
+                var sim = PlayableSetBuilder.CreateSimulation(set, 1);
+                for (int m = 0; m < minutes; m++)
+                    sim.Tick(1f);
+                var alice = Who(sim, "alice");
+                var bob = Who(sim, "bob");
+                bool rivalsHeld = sim.Producer.WouldWait(ProducerMove.SeatRivals, alice, bob);
+                bool rumourHeld = sim.Producer.WouldWait(ProducerMove.PlantRumour, alice, bob);
+                bool starHeld = sim.Producer.WouldWait(ProducerMove.PickStar, alice, null);
+                if (rivalsHeld)
+                    rivals++;
+                if (rumourHeld)
+                    rumour++;
+                if (starHeld)
+                    star++;
+                if (!rivalsHeld && !rumourHeld)
+                    continue;
+                int wait = 0;
+                while (wait < 240 && (rivalsHeld || rumourHeld))
+                {
+                    sim.Tick(1f);
+                    wait++;
+                    rivalsHeld = rivalsHeld && sim.Producer.WouldWait(ProducerMove.SeatRivals, alice, bob);
+                    rumourHeld = rumourHeld && sim.Producer.WouldWait(ProducerMove.PlantRumour, alice, bob);
+                }
+                waits.Add(wait);
+            }
+            Assert.Greater(waits.Count, 0, "nothing was held, so there is no wait to measure");
+            waits.Sort();
+            int typical = waits[waits.Count / 2];
+            int longer = waits[Mathf.Min(waits.Count - 1, (int)(waits.Count * 0.9f))];
+            TestContext.WriteLine($"holds rivals {rivals}/200 rumour {rumour}/200 star {star}/200 typical {typical} longer {longer} waits {waits.Count}");
+
+            Assert.Greater(rivals, 40, "rivals were almost never held");
+            Assert.Less(rivals, 110, "rivals were held like the 70 percent line");
+            Assert.Greater(rumour, 40, "rumours were almost never held");
+            Assert.Less(rumour, 110, "rumours were held like the 70 percent line");
+            Assert.Less(star, 80, "the star was held like the 70 percent line");
+            Assert.Greater(typical, 5, "the waits were too short to be the measured ones");
+            Assert.Less(typical, 40, "the typical wait was the long 70 percent one");
+        }
+
+        static OfficeObject Couch(string id, Vector2 at) =>
+            OfficeObject.CreateStation(id, "couch", id, at, new Vector2(at.x, at.y + 20f));
+
+        static Simulation Pairs(int seed, bool farPair, bool boothOverNear)
+        {
+            var office = new Office();
+            office.PlaceExisting(Couch("nearA", new Vector2(80f, 80f)));
+            office.PlaceExisting(Couch("nearB", new Vector2(140f, 80f)));
+            office.AddSeatNeighbour("nearA", "nearB");
+            if (farPair)
+            {
+                office.PlaceExisting(Couch("farA", new Vector2(420f, 80f)));
+                office.PlaceExisting(Couch("farB", new Vector2(480f, 80f)));
+                office.AddSeatNeighbour("farA", "farB");
+            }
+            if (boothOverNear)
+            {
+                var booth = OfficeObject.CreateStation("booth", OfficeObject.ConfessionBooth, "Booth", new Vector2(20f, 20f), new Vector2(20f, 36f));
+                booth.PrivateArea = new PrivateArea(new Vector2(110f, 100f), new Vector2(0f, 1f), new Vector2(110f, 110f), 50f);
+                office.PlaceExisting(booth);
+            }
+            var sim = new Simulation(seed, office, spawnCast: false) { EarlySocialHook = false };
+            sim.Brain = _ => Decision.Idle;
+            foreach (var id in PersonalityProfile.CastIds)
+                sim.AddAgent(PersonalityProfile.Load(id), new Vector2(40f + sim.Agents.Count * 36f, 240f));
+            foreach (var agent in sim.Agents)
+            {
+                agent.Needs.Set(NeedType.Hunger, 100f);
+                agent.Needs.Set(NeedType.Energy, 100f);
+            }
+            return sim;
+        }
+
+        static AgentSim SendToBooth(Simulation sim)
+        {
+            var clara = Who(sim, "clara");
+            OfficeObject booth = null;
+            foreach (var obj in sim.Office.Objects)
+                if (obj.Type == OfficeObject.ConfessionBooth)
+                    booth = obj;
+            clara.Position = new Vector2(400f, 20f);
+            clara.Execute(Decision.GoTo(booth).Because("Going to the booth"));
+            Assert.AreEqual(AgentState.Walking, clara.State, "she never set off for the booth");
+            Assert.IsNotNull(BoothPrivacy.BoothOf(clara));
+            return clara;
         }
     }
 }

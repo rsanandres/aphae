@@ -307,7 +307,8 @@ namespace Aphae.Game
         void ShowCaption()
         {
             bool inspector = !Active && _root.Inspector.Visible;
-            float right = _root.Producer != null ? _root.Producer.RightReserve : 0f;
+            // The producer is hidden with the rest of the room during the close-up, so it takes no room.
+            float right = !Active && _root.Producer != null ? _root.Producer.RightReserve : 0f;
             _overlay.ShowCaption(_captions.Name, _captions.Text, inspector ? AgentInspector.Width : 0f, right);
             _root.Bubbles.Muted = _captions.Owner is Visit visit ? _root.ViewOf(visit.Confession.Agent) : null;
         }

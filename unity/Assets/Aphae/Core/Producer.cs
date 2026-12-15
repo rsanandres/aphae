@@ -70,6 +70,8 @@ namespace Aphae.Core
             public string SeatB;
             public string FocusId;
             public Memory Decisive;
+            /// <summary>Every free pair was inside an active booth. Not sent, and the day ending does not spend the charge.</summary>
+            public bool BoothBlocked;
         }
 
         struct Picture
@@ -91,7 +93,11 @@ namespace Aphae.Core
         readonly Dictionary<string, Standing> _trust = new Dictionary<string, Standing>();
         readonly List<Queued> _queued = new List<Queued>();
         readonly List<ProducerNote> _notes = new List<ProducerNote>();
+        readonly HashSet<string> _sceneSeats = new HashSet<string>();
         int _used;
+
+        // HeuristicBrain heads off to eat or rest while a need is at or below this, which is above needFirst.
+        const float BrainHeadsOffAt = 70f;
 
         public Producer(Simulation sim)
         {
@@ -178,7 +184,9 @@ namespace Aphae.Core
         {
             if (_queued.Count == 0)
                 return false;
+            var queued = _queued[_queued.Count - 1];
             _queued.RemoveAt(_queued.Count - 1);
+            ReleaseReserved(queued);
             RefundOne();
             Note(ProducerOutcome.Returned, _data.cancelled, null, null);
             return true;
@@ -218,12 +226,24 @@ namespace Aphae.Core
                 _queued.Add(new Queued { Move = move, A = a.Id, B = b != null ? b.Id : null, Day = _sim.Clock.Day });
                 return Note(ProducerOutcome.Waiting, _data.waiting, null, a);
             }
-            if (move == ProducerMove.SeatRivals && !TryFreePair(out _, out _))
+            if (move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out bool booth))
             {
-                _queued.Add(new Queued { Move = move, A = a.Id, B = b.Id, Day = _sim.Clock.Day });
+                _queued.Add(new Queued { Move = move, A = a.Id, B = b.Id, Day = _sim.Clock.Day, BoothBlocked = booth });
                 return Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a);
             }
             return Resolve(move, a, b);
+        }
+
+        /// <summary>Whether Issue would wait, without spending a charge or changing anyone.</summary>
+        public bool WouldWait(ProducerMove move, AgentSim a, AgentSim b)
+        {
+            if (a == null || (NeedsTwo(move) && (b == null || a == b)))
+                return false;
+            if (move == ProducerMove.SeatRivals && !SeatRivalsAvailable)
+                return false;
+            if (Held(a) || (b != null && NeedsTwo(move) && Held(b)))
+                return true;
+            return move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out _);
         }
 
         /// <summary>Try anything that was waiting. Hunger, tiredness and a confession still come first.</summary>
@@ -239,6 +259,7 @@ namespace Aphae.Core
                 if (a == null || (NeedsTwo(queued.Move) && b == null))
                 {
                     _queued.RemoveAt(i);
+                    ReleaseReserved(queued);
                     RefundOne();
                     Note(ProducerOutcome.Returned, _data.cancelled, null, null);
                     continue;
@@ -254,9 +275,14 @@ namespace Aphae.Core
                         i++;
                     continue;
                 }
-                if (Held(a) || (b != null && NeedsTwo(queued.Move) && Held(b)) ||
-                    (queued.Move == ProducerMove.SeatRivals && !TryFreePair(out _, out _)))
+                if (Held(a) || (b != null && NeedsTwo(queued.Move) && Held(b)))
                 {
+                    i++;
+                    continue;
+                }
+                if (queued.Move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out bool booth))
+                {
+                    queued.BoothBlocked = booth;
                     i++;
                     continue;
                 }
@@ -411,9 +437,9 @@ namespace Aphae.Core
             if (outcome == ProducerOutcome.Worked)
             {
                 OfficeObject left, right;
-                if (!TryFreePair(out left, out right))
+                if (!TryFreePair(out left, out right, out bool booth))
                 {
-                    _queued.Add(new Queued { Move = ProducerMove.SeatRivals, A = a.Id, B = b.Id, Day = _sim.Clock.Day });
+                    _queued.Add(new Queued { Move = ProducerMove.SeatRivals, A = a.Id, B = b.Id, Day = _sim.Clock.Day, BoothBlocked = booth });
                     return Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a);
                 }
                 SendToSeat(a, left, "seatWorks", a == focus ? decisive : null);
@@ -462,7 +488,7 @@ namespace Aphae.Core
                     Remember(third, subject.Id, MemoryKind.ProducerPassed, _data.passed);
                     Say(third, Fill(_data.heardRumour, Cap(SocialMemory.PronounOf(third.Personality)), subject.Name), null);
                 }
-                string text = Quote(third != null ? "Believed, and passed on once." : "Believed it.", listener, "rumourWorks", decisive);
+                string text = Quote(third != null ? "Believed, and passed on once." : "Believed it.", listener, lineKey, decisive);
                 return Note(outcome, text, decisive, listener);
             }
             if (outcome == ProducerOutcome.Refused)
@@ -528,6 +554,9 @@ namespace Aphae.Core
                 Say(agent, Spoken(agent, key, decisive), decisive);
                 return;
             }
+            seat.Occupy(agent);
+            if (!string.IsNullOrEmpty(seat.Id))
+                _sceneSeats.Add(seat.Id);
             agent.Execute(Decision.GoTo(seat).Because(Spoken(agent, key, decisive), decisive));
         }
 
@@ -578,21 +607,43 @@ namespace Aphae.Core
             return Confessing(agent);
         }
 
-        // Already at the coffee machine or the couch, or walking there because that need is pressing.
-        // The brain itself heads off to eat or rest at needFirst and below.
+        // Already eating or resting, or walking there while that need is still in the range the brain acts on.
+        // A seat from a producer move is a scene, not a meal or a rest, even though a couch restores energy.
         bool EatingOrResting(AgentSim agent)
         {
             var used = agent.UsingObject;
-            if (FeedsOrRests(used))
+            if (FeedsOrRests(used) && !SceneSeat(used))
                 return true;
             if (agent.State != AgentState.Walking)
                 return false;
             var target = agent.TargetObject;
-            if (!FeedsOrRests(target))
+            if (!FeedsOrRests(target) || SceneSeat(target))
                 return false;
-            if (target.EffectOn(NeedType.Hunger) > 0f && agent.Needs.Get(NeedType.Hunger) <= _data.needFirst)
+            if (target.EffectOn(NeedType.Hunger) > 0f && agent.Needs.Get(NeedType.Hunger) <= BrainHeadsOffAt)
                 return true;
-            return target.EffectOn(NeedType.Energy) > 0f && agent.Needs.Get(NeedType.Energy) <= _data.needFirst;
+            return target.EffectOn(NeedType.Energy) > 0f && agent.Needs.Get(NeedType.Energy) <= BrainHeadsOffAt;
+        }
+
+        bool SceneSeat(OfficeObject obj)
+        {
+            if (obj == null || string.IsNullOrEmpty(obj.Id) || !_sceneSeats.Contains(obj.Id))
+                return false;
+            if (SomeoneUsing(obj))
+                return true;
+            _sceneSeats.Remove(obj.Id);
+            return false;
+        }
+
+        bool SomeoneUsing(OfficeObject obj)
+        {
+            foreach (var agent in _sim.Agents)
+            {
+                if (agent.UsingObject == obj)
+                    return true;
+                if (agent.State == AgentState.Walking && agent.TargetObject == obj)
+                    return true;
+            }
+            return false;
         }
 
         static bool FeedsOrRests(OfficeObject obj) =>
@@ -615,9 +666,17 @@ namespace Aphae.Core
         {
             for (int i = _queued.Count - 1; i >= 0; i--)
             {
-                if (_queued[i].Day >= day)
+                var queued = _queued[i];
+                if (queued.Day >= day)
                     continue;
                 _queued.RemoveAt(i);
+                if (queued.BoothBlocked && !queued.ToSit)
+                {
+                    RefundOne();
+                    Note(ProducerOutcome.Returned, _data.cancelled, null, null);
+                    continue;
+                }
+                ReleaseReserved(queued);
                 Note(ProducerOutcome.Expired, _data.expired, null, null);
             }
             _used = 0;
@@ -672,18 +731,62 @@ namespace Aphae.Core
         void Say(AgentSim agent, string text, Memory memory) =>
             agent.Reasons.Add(new Reason(text, Now, memory));
 
-        bool TryFreePair(out OfficeObject left, out OfficeObject right)
+        bool TryFreePair(out OfficeObject left, out OfficeObject right, out bool boothBlocked)
         {
-            foreach (var pair in _sim.Office.SeatNeighbours)
-            {
-                left = ById(pair.A);
-                right = ById(pair.B);
-                if (left != null && right != null && left != right && left.IsAvailable && right.IsAvailable)
-                    return true;
-            }
             left = null;
             right = null;
+            bool covered = false;
+            foreach (var pair in _sim.Office.SeatNeighbours)
+            {
+                var a = ById(pair.A);
+                var b = ById(pair.B);
+                if (a == null || b == null || a == b || !a.IsAvailable || !b.IsAvailable)
+                    continue;
+                if (InsideActiveBooth(a) || InsideActiveBooth(b))
+                {
+                    covered = true;
+                    continue;
+                }
+                left = a;
+                right = b;
+                boothBlocked = false;
+                return true;
+            }
+            boothBlocked = covered;
             return false;
+        }
+
+        bool InsideActiveBooth(OfficeObject seat)
+        {
+            if (seat == null)
+                return false;
+            var agents = _sim.Agents;
+            for (int i = 0; i < agents.Count; i++)
+            {
+                var booth = BoothPrivacy.BoothOf(agents[i]);
+                if (booth != null && BoothPrivacy.AreaOf(booth).Contains(seat.UsePoint))
+                    return true;
+            }
+            return false;
+        }
+
+        void ReleaseReserved(Queued queued)
+        {
+            if (queued == null || !queued.ToSit)
+                return;
+            FreeSeat(queued.SeatA, Find(queued.A));
+            FreeSeat(queued.SeatB, Find(queued.B));
+        }
+
+        void FreeSeat(string seatId, AgentSim agent)
+        {
+            var seat = ById(seatId);
+            if (agent != null)
+                agent.Halt();
+            if (seat != null && agent != null && seat.IsOccupiedBy(agent))
+                seat.Release(agent);
+            if (!string.IsNullOrEmpty(seatId))
+                _sceneSeats.Remove(seatId);
         }
 
         OfficeObject ById(string id)

@@ -53,6 +53,7 @@ namespace Aphae.Game
         readonly List<MoveChip> _movesChips = new List<MoveChip>();
         readonly List<PersonChip> _people = new List<PersonChip>();
         RectTransform _peopleRoot;
+        RectTransform _askRect, _cancelRect;
 
         public bool Open => _window != null && _window.gameObject.activeSelf;
         public string ForecastText => _forecast != null ? _forecast.text : "";
@@ -117,7 +118,9 @@ namespace Aphae.Game
 
         public void Ask()
         {
-            if (_sim == null || _sim.Producer == null || _a == null)
+            if (_sim == null || _sim.Producer == null || _sim.Producer.MovesLeft <= 0)
+                return;
+            if (_a == null)
                 return;
             if (_move != ProducerMove.PickStar && _b == null)
                 return;
@@ -127,7 +130,7 @@ namespace Aphae.Game
 
         public void CancelMove()
         {
-            if (_sim == null || _sim.Producer == null)
+            if (_sim == null || _sim.Producer == null || _sim.Producer.WaitingCount <= 0)
                 return;
             _sim.Producer.Cancel();
             Refresh();
@@ -176,16 +179,16 @@ namespace Aphae.Game
             _forecast.textWrappingMode = TextWrappingModes.Normal;
             Place(_forecast.rectTransform, 8f, -108f, PanelW - 16f, 56f);
 
-            var ask = Face("Ask", _window, Palette.WarmYellow, true);
-            Place(ask, 8f, -168f, 64f, 18f);
-            var askLabel = UiKit.MakeText("Label", ask, "Ask", 9f, Ink, TextAlignmentOptions.Center);
+            _askRect = Face("Ask", _window, Palette.WarmYellow, true);
+            Place(_askRect, 8f, -168f, 64f, 18f);
+            var askLabel = UiKit.MakeText("Label", _askRect, "Ask", 9f, Ink, TextAlignmentOptions.Center);
             UiKit.Stretch(askLabel.rectTransform, 2f, 0f, 2f, 0f);
-            Wire(ask, Ask);
-            var cancel = Face("Cancel", _window, Palette.UiPanel, true);
-            Place(cancel, 78f, -168f, 64f, 18f);
-            var cancelLabel = UiKit.MakeText("Label", cancel, "Cancel", 9f, Palette.UiText, TextAlignmentOptions.Center);
+            Wire(_askRect, Ask);
+            _cancelRect = Face("Cancel", _window, Palette.UiPanel, true);
+            Place(_cancelRect, 78f, -168f, 64f, 18f);
+            var cancelLabel = UiKit.MakeText("Label", _cancelRect, "Cancel", 9f, Palette.UiText, TextAlignmentOptions.Center);
             UiKit.Stretch(cancelLabel.rectTransform, 2f, 0f, 2f, 0f);
-            Wire(cancel, CancelMove);
+            Wire(_cancelRect, CancelMove);
 
             var last = UiKit.MakeText("LastHeading", _window, "Last", 8f, Palette.UiTextDim, TextAlignmentOptions.MidlineLeft);
             Place(last.rectTransform, 8f, -190f, 80f, 12f);
@@ -302,6 +305,23 @@ namespace Aphae.Game
                 chip.Face.color = first ? PersonA : second ? PersonB : PersonOff;
                 chip.Label.color = first || second ? Ink : Palette.UiText;
             }
+            PaintLive(_askRect, _sim.Producer.MovesLeft > 0, Palette.WarmYellow, Ink);
+            PaintLive(_cancelRect, _sim.Producer.WaitingCount > 0, Palette.UiPanel, Palette.UiText);
+        }
+
+        static void PaintLive(RectTransform face, bool live, Color on, Color ink)
+        {
+            if (face == null)
+                return;
+            var button = face.GetComponent<Button>();
+            if (button != null)
+                button.interactable = live;
+            var image = face.GetComponent<Image>();
+            if (image != null)
+                image.color = live ? on : MoveOff;
+            var label = face.GetComponentInChildren<TMP_Text>();
+            if (label != null)
+                label.color = live ? ink : Palette.UiTextDim;
         }
 
         bool InCast(AgentSim agent)
@@ -338,7 +358,11 @@ namespace Aphae.Game
 
             var inspector = transform.parent != null ? transform.parent.GetComponentInChildren<AgentInspector>(true) : null;
             if (inspector != null)
-                inspector.HoldAside(Open && width < BothFitWidth);
+            {
+                var overlay = transform.parent.GetComponentInChildren<ConfessionOverlay>(true);
+                bool caption = overlay != null && overlay.CaptionNeedsLeftClear(width, RightReserve);
+                inspector.HoldAside(Open && (width < BothFitWidth || caption));
+            }
         }
 
         // A click must not leave the button selected, or the next Enter presses it again.

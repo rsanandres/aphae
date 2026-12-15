@@ -240,7 +240,9 @@ namespace Aphae.Core
             }
 
             // Someone got there first: stop beside them, not on them.
+            // A seat reserved for this person is not someone else getting there first.
             if (Action == ActionType.GoToObject && TargetObject != null && !TargetObject.IsAvailable &&
+                !TargetObject.IsOccupiedBy(this) &&
                 Vector2.Distance(Position, TargetObject.UsePoint) <= PersonalSpace.SettleDistance)
             {
                 Arrive();
@@ -301,17 +303,20 @@ namespace Aphae.Core
 
         void StartInteraction()
         {
+            // A producer move reserves the seat for this person while they walk. That is still their seat.
+            bool mine = TargetObject != null && TargetObject.IsOccupiedBy(this);
             // Someone may have taken the seat, or the furniture may have moved away, while we walked.
-            if (!_sim.Office.Contains(TargetObject) || !TargetObject.IsAvailable ||
+            if (!_sim.Office.Contains(TargetObject) || (!TargetObject.IsAvailable && !mine) ||
                 Vector2.Distance(Position, TargetObject.UsePoint) > Config.AgentArriveDistance * 2f)
             {
-                if (_sim.Office.Contains(TargetObject) && !TargetObject.IsAvailable)
+                if (_sim.Office.Contains(TargetObject) && !TargetObject.IsAvailable && !mine)
                     SocialMemory.SeatLost(_sim, this, TargetObject);
                 TargetObject = null;
                 SetState(AgentState.Idle);
                 return;
             }
-            TargetObject.Occupy(this);
+            if (!mine)
+                TargetObject.Occupy(this);
             InteractDuration = TargetObject.InteractionDuration;
             InteractTimer = 0f;
             Face(TargetObject.Position);
@@ -381,6 +386,8 @@ namespace Aphae.Core
             TargetAgent = null;
             _path = null;
             Action = ActionType.Idle;
+            if (State == AgentState.Walking || State == AgentState.Interacting)
+                SetState(AgentState.Idle);
         }
 
         // Free the seat of an object left before its time, and say so: the view lit its screen

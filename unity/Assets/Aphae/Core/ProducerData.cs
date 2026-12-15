@@ -46,7 +46,7 @@ namespace Aphae.Core
 #pragma warning restore 0649
 
         public int movesPerDay = 2;
-        public float needFirst = 70f;
+        public float needFirst = 40f;
         public float recoverPerMinute = 0.00417f;
         public float evenTrust = 55f;
         public float refuseAtEven = 0.25f;

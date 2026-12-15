@@ -12,6 +12,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace Aphae.Tests
@@ -349,11 +350,81 @@ namespace Aphae.Tests
             float from = sim.Clock.GameMinutes;
             yield return new WaitForSecondsRealtime(1.3f);
             Assert.Greater(sim.Clock.GameMinutes, from);
-            yield return Tap(Key.O);
-            Assert.IsTrue(_root.Sets.IsOffice);
-            yield return Tap(Key.O);
+            string home = _root.Sets.ActiveSetId;
+            for (int i = 0; i < 10 && (i == 0 || _root.Sets.ActiveSetId != home); i++)
+                yield return Tap(Key.O);
+            Assert.AreEqual(home, _root.Sets.ActiveSetId);
             Assert.AreSame(sim, _root.ActiveSim, "the set came back with another simulation");
         }
+
+        /// <summary>Nothing the player can press takes an episode out of its set. After the wrap every set works again, close-up and all.</summary>
+        [UnityTest]
+        public IEnumerator AnEpisodeKeepsItsSetAndTheOthersAreThereAfterIt()
+        {
+            _root.Episode.Begin();
+            Episode.SkipOpening();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsFalse(_root.Episode.CardUp);
+            string home = _root.Sets.ActiveSetId;
+            var sim = Episode.Sim;
+            var button = _root.Hud.transform.Find("SetButton").GetComponent<Button>();
+            Assert.IsFalse(button.gameObject.activeSelf);
+            foreach (string way in new[] { "O", "the button", "G" })
+            {
+                if (way == "the button")
+                    button.onClick.Invoke();
+                else
+                    yield return Tap(way == "O" ? Key.O : Key.G);
+                yield return null;
+                Assert.AreEqual(home, _root.Sets.ActiveSetId, way);
+                Assert.AreSame(sim, _root.ActiveSim, way);
+                Assert.IsTrue(_root.CameraRig.Camera.isActiveAndEnabled && _root.AgentsRoot.gameObject.activeInHierarchy, way + " left the room");
+                Assert.IsTrue(_root.Episode.Running, way);
+            }
+            int steps = Episode.Steps;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.Greater(Episode.Steps, steps, "the episode has stopped");
+
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Ready();
+            DropKeyboard();
+            Press(Cards.Buttons[1]); // keep watching
+            Assert.IsTrue(button.gameObject.activeSelf);
+            var seen = new HashSet<string>();
+            for (int i = 0; i < 10 && (i == 0 || _root.Sets.ActiveSetId != home); i++)
+            {
+                button.onClick.Invoke();
+                yield return null;
+                Assert.IsTrue(seen.Add(_root.Sets.ActiveSetId));
+                var here = _root.ActiveSim;
+                var booth = here.Office.Objects.FirstOrDefault(o => o.Type == OfficeObject.ConfessionBooth);
+                if (booth == null || _root.Sets.ActiveSetId == home)
+                    continue;
+                Assert.AreNotSame(sim, here);
+                here.EarlySocialHook = false;
+                here.Brain = _ => Decision.Idle;
+                foreach (var each in here.Agents)
+                    each.Execute(Decision.Idle);
+                yield return new WaitForSecondsRealtime(3f); // whoever was talking has finished
+                here.Agents[0].Position = booth.UsePoint;
+                here.Agents[0].Execute(Decision.GoTo(booth));
+                for (float until = Time.realtimeSinceStartup + 15f; !_root.CloseUp.Active && Time.realtimeSinceStartup < until;)
+                {
+                    if (_root.CloseUp.Overlay.PromptVisible)
+                        _root.CloseUp.Overlay.Prompt.GetComponent<Button>().onClick.Invoke();
+                    yield return null;
+                }
+                Assert.IsTrue(_root.CloseUp.Active, "no close-up in " + _root.Sets.ActiveSetId);
+                _root.CloseUp.Leave();
+            }
+            Assert.AreEqual(home, _root.Sets.ActiveSetId);
+            Assert.AreSame(sim, _root.ActiveSim);
+            Assert.AreEqual(PlayableSets(), seen.Count, "a set is missing from the round");
+        }
+
+        // The sets with data, and the test office.
+        static int PlayableSets() => Resources.LoadAll<TextAsset>("Data/sets").Length + 1;
 
         // What the keys do in the game behind the cards.
         (string set, string look, int style, bool paused, int speed) Behind() =>

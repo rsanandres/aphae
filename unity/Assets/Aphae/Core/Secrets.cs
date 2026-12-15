@@ -276,7 +276,7 @@ namespace Aphae.Core
         /// <summary>Send someone to the booth to admit what they are hiding. Null if there is no free booth or nothing left to admit.</summary>
         internal Decision? SendToBooth(AgentSim agent)
         {
-            var booth = HeuristicBrain.FindAvailable(agent, _sim.Office.Objects, OfficeObject.ConfessionBooth);
+            var booth = HeuristicBrain.FindAvailable(agent, _sim.Privacy.Open(agent, _sim.Office.Objects), OfficeObject.ConfessionBooth);
             var file = FileOf(agent);
             if (booth == null || file?.Hidden == null || file.Hidden.Admitted)
                 return null;

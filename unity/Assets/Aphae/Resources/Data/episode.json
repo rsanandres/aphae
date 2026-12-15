@@ -1,0 +1,48 @@
+{
+  "set": "studio",
+  "choice": "15:00",
+  "end": "22:00",
+  "call": { "first": "10:30", "second": "13:40", "latest": "20:00", "grace": 15, "retryMinutes": 4 },
+  "air": {
+    "kindBase": 0.27, "kindPerAgreeableness": 0.8, "kindPerFeeling": 0.04, "kindPerAffinity": 0.003,
+    "kindLeast": 0.1, "kindMost": 0.9, "probably": 0.6,
+    "kindBothWays": 4, "kindTrust": 5,
+    "unkindToOwner": -3, "unkindToThem": -5, "unkindTrust": -10,
+    "producerTrust": -25
+  },
+  "bury": {
+    "producerTrust": 10,
+    "tellAfter": 20, "until": 360,
+    "askChance": 0.55, "askPerDistrust": 1, "probably": 0.5, "askAfter": 90, "askToOwner": -3, "askProducerTrust": -10
+  },
+  "warn": {
+    "tell": { "start": 0.4, "perNeuroticism": -0.5, "perProducerTrust": 0.3, "someoneKnows": 0, "nobodyKnows": 0 },
+    "blame": { "start": 0.3, "perNeuroticism": 0.6, "perProducerTrust": -0.2, "someoneKnows": 0.1, "nobodyKnows": -0.1 },
+    "quiet": { "start": 0.3, "perNeuroticism": 0.2, "perProducerTrust": -0.2, "someoneKnows": 0, "nobodyKnows": 0.1 },
+    "tellTrust": 5, "blameTrust": -5, "quietTrust": -15,
+    "blameBothWays": -5, "blameTrustBetween": -10,
+    "firstTalkAfter": 15, "talkGap": 45, "talksUntil": 170, "quietMinutes": 120, "tellTries": 4,
+    "probably": 0.5, "might": 0.25
+  },
+  "known": {
+    "air": {
+      "kindBase": 0.55, "kindPerAgreeableness": 0.8, "kindPerFeeling": 0.04, "kindPerAffinity": 0.003,
+      "kindLeast": 0.1, "kindMost": 0.9, "probably": 0.6,
+      "kindBothWays": 3, "kindTrust": 3,
+      "unkindToOwner": -2, "unkindToThem": -3, "unkindTrust": -5,
+      "producerTrust": -15
+    },
+    "buryTrust": 10,
+    "talkStrength": 3,
+    "warnTalks": 2
+  },
+  "trustWeight": 0.2,
+  "feelChange": 4,
+  "standInTrust": [
+    { "id": "alice", "trust": 58 },
+    { "id": "bob", "trust": 52 },
+    { "id": "clara", "trust": 62 },
+    { "id": "dave", "trust": 45 },
+    { "id": "emma", "trust": 64 }
+  ]
+}

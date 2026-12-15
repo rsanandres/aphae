@@ -121,11 +121,14 @@ namespace Aphae.Game
 
             // A new day, a smoke test or --skip-title goes straight into the run.
             string smokeFolder = SmokeTest.RequestedFolder();
+            string checkFolder = SmokeTest.RequestedBuildCheckFolder();
             if (s_skipTitle || smokeFolder != null || HasArgument("--skip-title"))
                 Loop.StartRun();
             s_skipTitle = false;
             if (smokeFolder != null)
                 SmokeTest.Begin(this, smokeFolder);
+            else if (checkFolder != null)
+                SmokeTest.BeginBuildCheck(this, checkFolder);
             Styles.StyleChanged += look => Hud.ShowLook(look.Name, Styles.CurrentIndex, Styles.Presets.Count);
 
         }

@@ -109,6 +109,7 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT }}
+          timeout: 180000
 
       - name: Wait before the first deploy retry
         if: steps.deploy.outcome == 'failure'
@@ -121,6 +122,7 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT }}
+          timeout: 180000
 
       - name: Wait before the second deploy retry
         if: steps.deploy_retry_1.outcome == 'failure'
@@ -133,6 +135,7 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT }}
+          timeout: 180000
 
       - name: Upload the site under a new name
         id: upload_retry
@@ -153,6 +156,7 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT }}-retry
+          timeout: 180000
 
       - name: Fail if the site was not published
         if: >-

@@ -725,6 +725,50 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void ARivalsMoveThatHangsHoldsUpNeitherTheChoiceNorTheEndAndIsNotCalledDone()
+        {
+            int hung = 0;
+            foreach (string at in new[] { "13:00", "14:55", "21:50" })
+                for (int seed = 1; seed <= 40; seed++)
+                {
+                    var episode = Still(seed);
+                    if (at == "21:50")
+                    {
+                        AtChoice(episode);
+                        episode.Answer(seed % 3);
+                    }
+                    StepTo(episode, at);
+                    var sim = episode.Sim;
+                    AgentSim a = sim.Agents[seed % 5], b = sim.Agents[(seed + 1) % 5], talker = sim.Agents[(seed + 2) % 5];
+                    sim.Producer.Issue(ProducerMove.SeatRivals, a, b);
+                    if (sim.Producer.WaitingCount == 0 || a.State != AgentState.Walking)
+                        continue; // refused, or seen through
+                    Assert.IsTrue(sim.Conversations.TryStart(talker, a), $"seed {seed}: nobody stopped them");
+                    hung++;
+                    if (at != "21:50")
+                    {
+                        AtChoice(episode);
+                        Assert.AreEqual("15:00", EpisodeData.Time(sim.Clock.GameMinutes), $"seed {seed}");
+                        ToWrapWith(episode, Choices[seed % 3]);
+                    }
+                    else
+                    {
+                        ToWrap(episode);
+                    }
+                    Assert.AreEqual("22:00", EpisodeData.Time(sim.Clock.GameMinutes), $"seed {seed}");
+                    AssertTraced(episode, episode.Card);
+                    var line = episode.Card.Lines.Single(l => l.From.All(r => r.Kind == RecordKind.Move));
+                    bool done = line.From.Single().Deed.Outcome == ProducerOutcome.Worked;
+                    Assert.AreEqual(done, Says("move_seat_worked", line.Text), line.Text);
+                    Assert.AreEqual(!done, Says("move_seat_nothing", line.Text), line.Text);
+                    Assert.AreEqual(done, sim.Producer.WaitingCount == 0);
+                    if (!done)
+                        Assert.IsFalse(sim.Agents.Any(x => x.Memories.All.Any(m => m.Kind == MemoryKind.ProducerTension)), "nobody sat together");
+                }
+            Assert.Greater(hung, 10, "hardly any were stopped on the way");
+        }
+
+        [Test]
         public void MovesInTheMorningKeepNobodyFromTheBooth()
         {
             foreach (string at in new[] { "08:01", "10:29", "10:35" })

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Aphae.Core;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Aphae.Game
 {
@@ -13,7 +14,8 @@ namespace Aphae.Game
     /// buttons a player would, as slowly as one would read, and saves a
     /// picture of every card and one of the room each half hour. Then it goes
     /// on as free play for a little, and quits. Run against a player build,
-    /// it proves the whole episode works in it. Add --speed 3 to hurry.
+    /// it proves the whole episode works in it. Add --speed 3 to hurry, and
+    /// --moves to make both of the producer's moves on the way.
     /// </summary>
     public sealed class EpisodeSelfPlay : MonoBehaviour
     {
@@ -21,6 +23,7 @@ namespace Aphae.Game
 
         string _folder;
         int _picture;
+        bool _moves;
 
         public static void BeginIfAsked(GameRoot root)
         {
@@ -36,6 +39,7 @@ namespace Aphae.Game
             Application.targetFrameRate = 60;
             var play = root.gameObject.AddComponent<EpisodeSelfPlay>();
             play._folder = args[at + 2];
+            play._moves = Array.IndexOf(args, "--moves") >= 0;
             play.StartCoroutine(play.Run(root, choice, speed));
         }
 
@@ -54,7 +58,7 @@ namespace Aphae.Game
             root.ActiveSim.Conversations.LineSpoken += (_, who, to, line, __, ___) => Log($"{who.Name} to {to.Name}: {line}");
             root.ActiveSim.Secrets.BoothLine += (confession, line, _) => Log($"{confession.Agent.Name} in the booth: {line}");
             root.ActiveSim.Clock.SpeedChanged += index => Log("speed " + index);
-            int half = -1;
+            int half = -1, made = 0;
             while (true)
             {
                 var card = director.Episode.Card;
@@ -83,8 +87,24 @@ namespace Aphae.Game
                     Log("status: " + director.Bar.Text);
                     yield return Picture("room-" + root.ActiveSim.Clock.TimeString.Replace(":", ""));
                 }
+                // One at 11:00 and one at 13:00, with the panel's own buttons.
+                if (_moves && made < 2 && director.Episode.Phase == EpisodePhase.Midday && now >= (made == 0 ? 22 : 26)) // half hours: 11:00, 13:00
+                {
+                    var sim = root.ActiveSim;
+                    root.Producer.ButtonRect.GetComponent<Button>().onClick.Invoke();
+                    root.Producer.Choose(made == 0 ? ProducerMove.SeatRivals : ProducerMove.PlantRumour);
+                    root.Producer.Pick(sim.Agents[made]);
+                    root.Producer.Pick(sim.Agents[made + 2]);
+                    yield return Picture("move-panel");
+                    root.Producer.Ask();
+                    Log($"move {++made}: {root.Producer.ForecastText} / {sim.Producer.Notes.Last().Text} / {director.Bar.Text}");
+                    yield return Picture("move-asked");
+                    root.Producer.SetOpen(false);
+                }
                 yield return null;
             }
+            foreach (var note in root.ActiveSim.Producer.Notes)
+                Log($"note {EpisodeData.Time(note.Minutes)} {note.Move} {note.Outcome}: {note.Text}");
             Log($"over: {director.Episode.Ending}, {director.Episode.Steps} steps, {frames} frames, longest {longest * 1000f:0} ms");
             director.Cards.Buttons[1].onClick.Invoke();
             yield return new WaitForSecondsRealtime(10f);

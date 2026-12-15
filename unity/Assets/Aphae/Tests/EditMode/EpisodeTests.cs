@@ -872,15 +872,17 @@ namespace Aphae.Tests
                 if (onlyThem) // nobody else has anything left to admit
                     foreach (var secret in sim.Secrets.All.Where(s => s.Owner != a.Id && s.Owner != b.Id))
                         typeof(Secret).GetProperty(nameof(Secret.Admitted)).SetValue(secret, true);
-                a.Execute(Decision.Idle);
-                b.Execute(Decision.Idle); // neither sits. One who sat and left would be sent again, and that is a different case.
-                if (onlyThem)
-                    sim.Brain = _ => Decision.Idle; // a later chat must not walk them onto the seats before the booth gives up
+                a.Execute(Decision.Idle); // the other can finish the seat, and the same yes sends them again
                 int before = episode.TimesSent;
                 EpisodeStage.Until(episode, () => episode.TimesSent > before, "someone sent");
-                Assert.AreEqual(onlyThem ? "14:30" : second ? "13:40" : "10:30", sim.Clock.TimeString, $"seed {seed}");
+                bool sat = sim.Producer.Notes.Any(n => n.Move == ProducerMove.SeatRivals && n.Outcome == ProducerOutcome.Worked);
+                if (onlyThem && !sat)
+                    Assert.GreaterOrEqual(sim.Clock.GameMinutes, EpisodeData.Minutes("14:30"), $"seed {seed}: called while the seat was put back");
+                else if (!onlyThem)
+                    Assert.AreEqual(second ? "13:40" : "10:30", sim.Clock.TimeString, $"seed {seed}");
                 AtChoice(episode);
-                Assert.AreEqual("15:00", sim.Clock.TimeString, $"seed {seed}");
+                if (!onlyThem)
+                    Assert.AreEqual("15:00", sim.Clock.TimeString, $"seed {seed}");
                 Assert.IsFalse(episode.WasKnown, $"seed {seed}");
             }
             Assert.Greater(agreed, 10, "hardly any agreed to sit");

@@ -51,7 +51,7 @@ namespace Aphae.Game
         AgentSim _a, _b;
         RectTransform _window, _result;
         TMP_Text _moves, _forecast, _history, _resultLines;
-        float _resultUntil;
+        ResultStrip _strip;
         int _seenNotes;
         readonly List<MoveChip> _movesChips = new List<MoveChip>();
         readonly List<PersonChip> _people = new List<PersonChip>();
@@ -83,7 +83,7 @@ namespace Aphae.Game
             _a = null;
             _b = null;
             _seenNotes = sim != null && sim.Producer != null ? sim.Producer.Notes.Count : 0;
-            _resultUntil = 0f;
+            _strip = default;
             RebuildPeople();
             Refresh();
             ApplyLayout();
@@ -150,6 +150,7 @@ namespace Aphae.Game
         void LateUpdate()
         {
             Refresh();
+            _strip.Advance(Time.unscaledDeltaTime, ResultReadable());
             ApplyLayout();
         }
 
@@ -340,7 +341,7 @@ namespace Aphae.Game
                 return;
             _seenNotes = notes.Count;
             _resultLines.text = notes[notes.Count - 1].Text;
-            _resultUntil = Time.unscaledTime + ResultSeconds;
+            _strip.Show(ResultSeconds);
         }
 
         static void PaintLive(RectTransform face, bool live, Color on, Color ink)
@@ -400,12 +401,31 @@ namespace Aphae.Game
             PlaceResult(overlay, height);
         }
 
+        // The line is hidden in a close-up, under the pause menu, and behind an episode card. Those seconds do not count.
+        bool ResultReadable()
+        {
+            if (Open || !isActiveAndEnabled || !gameObject.activeInHierarchy)
+                return false;
+            var group = GetComponent<CanvasGroup>();
+            if (group != null && group.alpha <= 0.01f)
+                return false;
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas != null && !canvas.enabled)
+                return false;
+            var root = GetComponentInParent<GameRoot>();
+            if (root == null)
+                return true;
+            if (root.Shell != null && root.Shell.PauseVisible)
+                return false;
+            return root.Episode == null || !root.Episode.CardUp;
+        }
+
         // One or two lines just above the button. A caption or the booth button pushes it up, and only while it is there.
         void PlaceResult(ConfessionOverlay overlay, float screenHeight)
         {
             if (_result == null)
                 return;
-            bool show = _resultUntil > Time.unscaledTime && !Open;
+            bool show = _strip.Showing && ResultReadable();
             if (_result.gameObject.activeSelf != show)
                 _result.gameObject.SetActive(show);
             if (!show)

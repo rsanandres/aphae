@@ -690,11 +690,10 @@ namespace Aphae.Core
 
         static bool LeftBeforeTheOtherArrived(AgentSim a, AgentSim b, Queued queued)
         {
+            // Either one already up, including the step the other sits down. Waiting for the other to be unseen leaves the move stuck.
             bool aLeft = queued.SeenA && !UsingSeat(a, queued.SeatA);
-            bool bHere = queued.SeenB || UsingSeat(b, queued.SeatB);
             bool bLeft = queued.SeenB && !UsingSeat(b, queued.SeatB);
-            bool aHere = queued.SeenA || UsingSeat(a, queued.SeatA);
-            return (aLeft && !bHere) || (bLeft && !aHere);
+            return aLeft || bLeft;
         }
 
         bool PartnerSatAndLeft(Queued queued, bool agentIsA)
@@ -926,7 +925,8 @@ namespace Aphae.Core
         void FreeSeat(string seatId, AgentSim agent)
         {
             var seat = ById(seatId);
-            if (agent != null)
+            // A confession or a meal is not this seat. Stopping them there cuts that short.
+            if (agent != null && seat != null && agent.TargetObject == seat)
                 agent.Halt();
             if (seat != null && agent != null && seat.IsOccupiedBy(agent))
                 seat.Release(agent);
@@ -1000,6 +1000,24 @@ namespace Aphae.Core
             if (string.IsNullOrEmpty(text))
                 return "";
             return text.Replace("{Pronoun}", pronoun).Replace("{name}", name ?? "");
+        }
+    }
+
+    /// <summary>How long a result line stays up. Time counts only while the line is on screen.</summary>
+    public struct ResultStrip
+    {
+        public float Left { get; private set; }
+        public bool Showing => Left > 0f;
+
+        public void Show(float seconds) => Left = seconds;
+
+        public void Advance(float seconds, bool visible)
+        {
+            if (!visible || !(Left > 0f) || seconds <= 0f)
+                return;
+            Left -= seconds;
+            if (Left < 0f)
+                Left = 0f;
         }
     }
 }

@@ -1318,6 +1318,132 @@ namespace Aphae.Tests
             Assert.AreEqual(1, sim.Producer.MovesLeft, "the put-back spent another move");
         }
 
+        [Test]
+        public void AHiddenResultDoesNotUseUpItsSeconds()
+        {
+            var strip = new ResultStrip();
+            strip.Show(6f);
+            strip.Advance(6f, visible: false);
+            Assert.AreEqual(6f, strip.Left, 0.001f, "the six seconds elapsed while the strip was hidden");
+            strip.Advance(6f, visible: true);
+            Assert.LessOrEqual(strip.Left, 0f);
+        }
+
+        /// <summary>She stands up in the same step he sits down. Both have been seen, and the move must not stay stuck.</summary>
+        [Test]
+        public void OneWhoSitsAsTheOtherGetsUpIsNotLeftStuck()
+        {
+            const float sit = 30f;
+            var office = new Office();
+            office.PlaceExisting(OfficeObject.CreateStation("nearA", "couch", "Near A", new Vector2(96f, 64f), new Vector2(96f, 88f), sit));
+            office.PlaceExisting(OfficeObject.CreateStation("nearB", "couch", "Near B", new Vector2(160f, 64f), new Vector2(160f, 88f), sit));
+            office.AddSeatNeighbour("nearA", "nearB");
+            var sim = new Simulation(3, office, spawnCast: false) { EarlySocialHook = false };
+            sim.Brain = _ => Decision.Idle;
+            sim.AddAgent(PersonalityProfile.Load("alice"), new Vector2(96f, 140f));
+            sim.AddAgent(PersonalityProfile.Load("bob"), new Vector2(40f, 140f));
+            foreach (var agent in sim.Agents)
+            {
+                agent.Needs.Set(NeedType.Hunger, 100f);
+                agent.Needs.Set(NeedType.Energy, 100f);
+            }
+            SetTrust(sim, 100f);
+            var alice = Who(sim, "alice");
+            var bob = Who(sim, "bob");
+            var note = sim.Producer.Issue(ProducerMove.SeatRivals, alice, bob);
+            Assert.AreEqual("On their way to the seats.", note.Text);
+            var aliceSeat = alice.TargetObject;
+            var bobSeat = bob.TargetObject;
+            Assert.AreNotSame(aliceSeat, bobSeat);
+            alice.Position = aliceSeat.UsePoint;
+            Vector2 hold = bob.Position;
+            bool sitting = false;
+            for (int i = 0; i < 800; i++)
+            {
+                if (sitting && alice.InteractDuration - alice.InteractTimer < 0.25f)
+                    break;
+                if (bob.State == AgentState.Walking)
+                    bob.Position = hold;
+                sim.Tick(0.05f);
+                if (alice.UsingObject == aliceSeat)
+                    sitting = true;
+            }
+            Assert.IsTrue(sitting, "she never sat");
+            Assert.Greater(alice.InteractDuration - alice.InteractTimer, 0f, "she had already stood up");
+            Assert.AreEqual(AgentState.Walking, bob.State, "he was not still on the way");
+            Assert.IsNotNull(bob.Path, "he had no path to the seat");
+            bob.Position = bob.Path[bob.Path.Count - 1];
+            sim.Tick(0.25f);
+            Assert.IsTrue(aliceSeat.IsAvailable && bobSeat.IsAvailable, "one sat down as the other got up, and the move stayed stuck");
+            Assert.AreEqual(1, sim.Producer.WaitingCount, "the stuck move was dropped");
+            alice.Position = new Vector2(48f, 140f);
+            bob.Position = new Vector2(260f, 140f);
+            alice.Memories.Add(new Memory(MemoryKind.ProducerRefused, "", -80f, sim.Clock.GameMinutes));
+            bob.Memories.Add(new Memory(MemoryKind.ProducerRefused, "", -80f, sim.Clock.GameMinutes));
+            float trust = sim.Producer.TrustOf(alice);
+            ProducerNote done = null;
+            for (float t = 0f; t < sit + 30f; t += 0.05f)
+            {
+                sim.Tick(0.05f);
+                var last = sim.Producer.Notes[sim.Producer.Notes.Count - 1];
+                if (last.Outcome == ProducerOutcome.Worked && last.Text.Contains("Sat together"))
+                {
+                    done = last;
+                    break;
+                }
+                if (last.Outcome == ProducerOutcome.Refused || last.Outcome == ProducerOutcome.Backfired)
+                {
+                    done = last;
+                    break;
+                }
+            }
+            Assert.IsNotNull(done, "the move was left stuck");
+            Assert.AreEqual(ProducerOutcome.Worked, done.Outcome, done.Text);
+            Assert.AreEqual(trust, sim.Producer.TrustOf(alice), 0.01f, "the same-step put-back was rolled again");
+        }
+
+        [Test]
+        public void PuttingASeatBackDoesNotStopSomeoneWhoIsNotHeadingForIt()
+        {
+            const float sit = 1f;
+            var office = new Office();
+            office.PlaceExisting(OfficeObject.CreateStation("nearA", "couch", "Near A", new Vector2(96f, 64f), new Vector2(96f, 88f), sit));
+            office.PlaceExisting(OfficeObject.CreateStation("nearB", "couch", "Near B", new Vector2(160f, 64f), new Vector2(160f, 88f), sit));
+            office.AddSeatNeighbour("nearA", "nearB");
+            var coffee = OfficeObject.CreateStation("coffee", "coffee_machine", "Coffee", new Vector2(300f, 140f), new Vector2(300f, 160f));
+            office.PlaceExisting(coffee);
+            var sim = new Simulation(4, office, spawnCast: false) { EarlySocialHook = false };
+            sim.Brain = _ => Decision.Idle;
+            sim.AddAgent(PersonalityProfile.Load("alice"), new Vector2(96f, 140f));
+            sim.AddAgent(PersonalityProfile.Load("bob"), new Vector2(260f, 140f));
+            foreach (var agent in sim.Agents)
+            {
+                agent.Needs.Set(NeedType.Hunger, 100f);
+                agent.Needs.Set(NeedType.Energy, 100f);
+            }
+            SetTrust(sim, 100f);
+            var alice = Who(sim, "alice");
+            var bob = Who(sim, "bob");
+            var note = sim.Producer.Issue(ProducerMove.SeatRivals, alice, bob);
+            Assert.AreEqual("On their way to the seats.", note.Text);
+            var aliceSeat = alice.TargetObject;
+            bob.Execute(Decision.GoTo(coffee).Because("Coffee"));
+            Assert.AreSame(coffee, bob.TargetObject);
+            alice.Position = aliceSeat.UsePoint;
+            bool sat = false;
+            for (int i = 0; i < 80; i++)
+            {
+                sim.Tick(0.25f);
+                if (alice.UsingObject == aliceSeat)
+                    sat = true;
+                if (sat && alice.UsingObject == null)
+                    break;
+            }
+            Assert.IsTrue(sat && alice.UsingObject == null, "she never left the seat");
+            Assert.AreSame(coffee, bob.TargetObject, "the put-back halted someone who was not targeting the seat");
+            Assert.AreNotEqual(AgentState.Idle, bob.State, "the put-back stood him up off the coffee");
+        }
+
         /// <summary>What a Studio couch keeps someone for. The set leaves it at the couch's own length unless a station says otherwise.</summary>
         static float StudioSitLength()
         {

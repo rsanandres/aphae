@@ -126,6 +126,7 @@ namespace Aphae.Tests
                 else
                     arrived = agent.State == AgentState.Idle && Vector2.Distance(agent.Position, goal.point) <= Config.AgentArriveDistance;
                 Assert.IsTrue(arrived, $"{agent.Name} on {goal.name} ended {agent.State} at {agent.Position}, wanted {goal.point}");
+                AssertStays(sim, agent, goal.station, goal.name);
             }
             Assert.AreEqual(5, walked.Count);
             CollectionAssert.AreEquivalent(new[] { "alice", "bob", "clara", "dave", "emma" }, walked);
@@ -243,6 +244,38 @@ namespace Aphae.Tests
             }
             Assert.Less(Vector2.Distance(cursor, after), slop, $"{goal} left its path at {after}");
             Assert.IsTrue(grid.IsWalkable(after), $"{goal} stood in furniture at {after}");
+        }
+
+        /// <summary>
+        /// Arriving is not enough: someone who has to step aside on the next
+        /// tick never had the place. At a station they stay until the use is
+        /// finished; at a walk target they just stay.
+        /// </summary>
+        static void AssertStays(Simulation sim, AgentSim agent, OfficeObject station, string goal)
+        {
+            Vector2 at = agent.Position;
+            if (station == null)
+            {
+                for (int i = 0; i < 80; i++)
+                {
+                    sim.Tick(0.25f);
+                    Assert.AreEqual(AgentState.Idle, agent.State, $"{agent.Name} did not stay at {goal}");
+                    Assert.AreEqual(at, agent.Position, $"{agent.Name} was moved off {goal}");
+                }
+                return;
+            }
+            bool finished = false;
+            void OnFinished(AgentSim who, OfficeObject what) => finished |= who == agent && what == station;
+            sim.InteractionFinished += OnFinished;
+            float limit = station.InteractionDuration + 1f;
+            for (float t = 0f; t < limit && !finished; t += 0.25f)
+            {
+                Assert.AreSame(station, agent.UsingObject, $"{agent.Name} left {goal} before finishing");
+                Assert.AreEqual(at, agent.Position, $"{agent.Name} was moved off {goal}");
+                sim.Tick(0.25f);
+            }
+            sim.InteractionFinished -= OnFinished;
+            Assert.IsTrue(finished, $"{agent.Name} never finished at {goal}");
         }
 
         static string[] Ids(PlayableSetDefinition set)

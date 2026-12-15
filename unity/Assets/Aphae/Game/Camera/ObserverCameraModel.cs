@@ -36,6 +36,8 @@ namespace Aphae.Game
         /// <summary>How close Follow pulls the camera. Sets can override the office default.</summary>
         public float FollowDistanceLimit = FollowDistance;
         Func<Vector3> _followTarget;
+        /// <summary>Raised just before the view is steered: by the player, a selection or a saved view. Never by easing or following.</summary>
+        public event Action Moving;
         float _distanceBeforeFollow;
 
         /// <param name="halfExtents">How far the focus may move from the room centre on X and Z.</param>
@@ -50,6 +52,9 @@ namespace Aphae.Game
 
         public void Orbit(float yawDegrees, float pitchDegrees)
         {
+            if (yawDegrees == 0f && pitchDegrees == 0f)
+                return;
+            Moving?.Invoke();
             TargetYaw = Mathf.Repeat(TargetYaw + yawDegrees + 180f, 360f) - 180f;
             TargetPitch = Mathf.Clamp(TargetPitch + pitchDegrees, MinPitch, MaxPitch);
         }
@@ -57,6 +62,7 @@ namespace Aphae.Game
         /// <summary>Positive steps zoom in. Each step is ten percent of the distance.</summary>
         public void Zoom(float steps)
         {
+            Moving?.Invoke();
             TargetDistance = Mathf.Clamp(TargetDistance * Mathf.Pow(0.9f, steps), _minDistance, _maxDistance);
         }
 
@@ -66,6 +72,7 @@ namespace Aphae.Game
         /// </summary>
         public void Pan(Vector2 amount)
         {
+            Moving?.Invoke();
             Release();
             Quaternion heading = Quaternion.Euler(0f, TargetYaw, 0f);
             Vector3 move = heading * new Vector3(amount.x, 0f, amount.y) * TargetDistance;
@@ -79,6 +86,7 @@ namespace Aphae.Game
                 Release();
                 return;
             }
+            Moving?.Invoke();
             if (!IsFollowing)
                 _distanceBeforeFollow = TargetDistance;
             _followTarget = target;
@@ -89,6 +97,7 @@ namespace Aphae.Game
         {
             if (!IsFollowing)
                 return;
+            Moving?.Invoke();
             _followTarget = null;
             TargetDistance = Mathf.Max(TargetDistance, _distanceBeforeFollow);
         }
@@ -96,6 +105,7 @@ namespace Aphae.Game
         /// <summary>Back to the whole-room view.</summary>
         public void Reframe()
         {
+            Moving?.Invoke();
             _followTarget = null;
             TargetYaw = 0f;
             TargetPitch = DefaultPitch;
@@ -115,6 +125,7 @@ namespace Aphae.Game
 
         public void SetView(float yaw, float pitch, float distance, Vector3 focus)
         {
+            Moving?.Invoke();
             _followTarget = null;
             TargetYaw = Mathf.Repeat(yaw + 180f, 360f) - 180f;
             TargetPitch = Mathf.Clamp(pitch, MinPitch, MaxPitch);

@@ -47,6 +47,9 @@ namespace Aphae.Game
         public Camera Camera { get; private set; }
         /// <summary>Set false to ignore mouse and keyboard (menus, comparison shots).</summary>
         public bool InputEnabled = true;
+        /// <summary>When the player last moved the camera by hand, in game-loop seconds.</summary>
+        public float SteeredAt { get; private set; } = float.NegativeInfinity;
+        bool _readingInput;
 
         public static readonly CameraBookmark Wide = new CameraBookmark("wide", 0f, 42f, 26f, new Vector3(0f, 0.5f, 0f));
         public static readonly CameraBookmark Close = new CameraBookmark("close", 28f, 30f, 9.5f, new Vector3(-4.6f, 0.7f, 1.6f));
@@ -69,6 +72,11 @@ namespace Aphae.Game
             _officeExtents = new Vector2(room.Width * 0.5f + 1f, room.Depth * 0.5f + 1f);
             Model = new ObserverCameraModel(_officeExtents);
             Model.Snap();
+            Model.Moving += () =>
+            {
+                if (_readingInput)
+                    SteeredAt = Time.time;
+            };
 
             // Beside the virtual camera, never under it: Cinemachine moves this transform, and several times a
             // frame at a low frame rate, so a child pivot is dragged along and the camera chases its own target.
@@ -113,8 +121,10 @@ namespace Aphae.Game
 
         void Update()
         {
+            _readingInput = true;
             if (InputEnabled)
                 ReadInput();
+            _readingInput = false;
             Model.Tick(Time.unscaledDeltaTime);
             Apply();
         }

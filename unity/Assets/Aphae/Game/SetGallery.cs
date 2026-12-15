@@ -63,6 +63,7 @@ namespace Aphae.Game
             {
                 // Deactivation stops coroutines, including unfinished menu fades.
                 _office.Drag.Cancel();
+                _office.CloseUp.Leave();
                 _office.Shell.Refresh(instant: true);
                 _office.gameObject.SetActive(false);
                 _office.CameraRig.Camera.enabled = false;

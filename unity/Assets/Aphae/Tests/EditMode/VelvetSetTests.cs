@@ -205,6 +205,23 @@ namespace Aphae.Tests
             }
         }
 
+        /// <summary>The booth stands at the end of the room. Without the curtain beside it, a quarter of the close-up was empty.</summary>
+        [Test]
+        public void ACurtainFillsTheCloseUpBesideTheBooth()
+        {
+            var set = Velvet();
+            var seat = set.FindStation("confession_booth");
+            float camera = 2.33f * set.primitiveCharacterScale;
+            float edge = set.props.Where(p => p.name.StartsWith("Booth front drape")).Max(p => seat.useWorldX - p.x + p.size[0] * 0.5f);
+            foreach (var fold in set.props.Where(p => p.name.StartsWith("Booth side curtain")).OrderByDescending(p => p.x))
+            {
+                Assert.LessOrEqual(seat.useWorldX - fold.x - fold.size[0] * 0.5f, edge, fold.name + " leaves a gap");
+                edge = seat.useWorldX - fold.x + fold.size[0] * 0.5f;
+            }
+            float away = camera - (seat.useWorldZ + 4f);
+            Assert.Greater(edge, away * (float)Math.Tan(Math.PI / 12) * 16f / 9f, "the side of a 16:9 picture");
+        }
+
         /// <summary>The booth is tall and near the front. Whoever stopped right behind it could not be seen at all.</summary>
         [Test]
         public void NobodyCanStandOutOfSightBehindTheBooth()

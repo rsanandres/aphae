@@ -34,7 +34,7 @@ namespace Aphae.Game
     {
         public const float FieldOfView = 30f;
         /// <summary>The narrowest window the saved views are framed for. A narrower one sees more above and below, never less at the sides.</summary>
-        public const float NarrowestAspect = 1.6f;
+        public const float NarrowestAspect = 16f / 9f;
         const float OrbitSpeed = 0.25f, PanKeySpeed = 0.55f, PanDragSpeed = 0.0016f;
 
         Transform _pivot;

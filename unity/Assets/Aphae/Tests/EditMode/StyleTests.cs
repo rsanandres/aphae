@@ -159,13 +159,18 @@ namespace Aphae.Tests
 
     public class ProjectSetupTests
     {
-        const string SavedScene = "Assets/ProjectSetupTest.unity";
+        // The scene asset this test saved, once it has: a name nothing else has, so the test
+        // never writes over a scene of the project's own, and teardown removes only this.
+        string _savedScene;
 
         [TearDown]
         public void CloseTheScenes()
         {
+            if (_savedScene == null)
+                return; // the test never got as far as saving a scene, so there is nothing of its own to remove
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            AssetDatabase.DeleteAsset(SavedScene);
+            AssetDatabase.DeleteAsset(_savedScene);
+            _savedScene = null;
         }
 
         // Setup opens the office scene on its own, which closes every other loaded scene without
@@ -175,7 +180,9 @@ namespace Aphae.Tests
         {
             // A second scene cannot be opened beside an untitled one, and a batch run starts in one.
             Scene active = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Assert.IsTrue(EditorSceneManager.SaveScene(active, SavedScene));
+            string path = AssetDatabase.GenerateUniqueAssetPath("Assets/ProjectSetupTest.unity");
+            Assert.IsTrue(EditorSceneManager.SaveScene(active, path));
+            _savedScene = path;
             Scene extra = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
             SceneManager.SetActiveScene(active);
 

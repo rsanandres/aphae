@@ -120,10 +120,14 @@ lowest for Warn, 2 to 8 of 100, so the Warn card never speaks of a move.
 
 ### Which way they push
 
-`DoRumoursMakeItHarsher`, run once on seeds 3001 to 3500, Air and Bury, 1000
-episodes a row. The pass mark was set before the run. It was run before `strollMinutes`, the Warn
-wording and the fix to the late question, and not again. A harsh ending is "on
-their own" or "still in, but someone did".
+`DoRumoursMakeItHarsher`, on seeds 3001 to 3500, Air and Bury, 1000 episodes a
+row. A harsh ending is "on their own" or "still in, but someone did". The pass
+mark was set before the first run: at least 5 points more than nothing, with
+the 95% interval above 0 against both nothing and the extra draw. It was run
+once on each of two versions, with the same seeds.
+
+Before `strollMinutes`, the Warn wording, the fix to the late question and the
+result line of #31:
 
 | Done | Harsh endings | Air | Bury |
 |---|---|---|---|
@@ -132,10 +136,25 @@ their own" or "still in, but someone did".
 | Two rumours about the owner | 53.3% | 63.8% | 42.8% |
 | A star for the owner | 35.4% | 35.4% | 35.4% |
 
-- Rumours against nothing: 6.8 points more, 95% from 3.8 to 9.7. Against the
-  extra draw: 5.1 points more, 95% from 1.7 to 8.5. Both are drawn over seeds,
-  with Air and Bury of one seed kept together.
-- So rumours about the owner make the evening harsher on average, and no more
-  than that. Nearly all of it is in Air.
+With all of those, at 81afa57:
+
+| Done | Harsh endings | Air | Bury |
+|---|---|---|---|
+| Nothing | 47.5% | 55.0% | 40.0% |
+| One extra random draw | 46.1% | 55.0% | 37.2% |
+| Two rumours about the owner | 52.6% | 65.0% | 40.2% |
+| A star for the owner | 34.8% | 36.8% | 32.8% |
+
+How much more the rumours give, with the 95% interval. It is drawn over seeds,
+with Air and Bury of one seed kept together:
+
+| Against | Before | At 81afa57 |
+|---|---|---|
+| Nothing | 6.8 points (3.8 to 9.7) | 5.1 points (2.0 to 8.3) |
+| One extra random draw | 5.1 points (1.7 to 8.5) | 6.5 points (2.8 to 10.1) |
+
+- It passes both times, the second time only just. So rumours about the owner
+  make the evening harsher on average, and no more than that.
+- The effect is in Air. In Bury there is next to none.
 - The star was only counted for information. It was not part of the pass
   mark.

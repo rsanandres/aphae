@@ -218,8 +218,9 @@ and all five personalities start in the Studio. The old office still starts
 Alice, Bob and Clara. The Studio walk mask, seats, use points and camera
 are `Resources/Data/sets/studio.json`. Velvet, Arcade, Pool and the Story
 room stay gallery-only until each gets a data file of the same shape; that
-does not need new code. The confession booth and its red chair can be walked
-to and have no booth behavior. O, or the set button, selects the old office.
+does not need new code. The Studio places the confession booth from main,
+with room to stand 16 pixels in front of it; the red chair stays a walk.
+O, or the set button, selects the old office.
 
 ### Rebuild and verify gallery models
 

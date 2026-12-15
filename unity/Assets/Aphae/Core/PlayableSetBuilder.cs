@@ -40,6 +40,16 @@ namespace Aphae.Core
                 if (obj != null)
                     office.PlaceExisting(obj);
             }
+
+            // The booth behavior is the one from main. The mask already blocks the
+            // walls and the red chair, so this object only marks where someone stands.
+            if (set.id == "studio")
+            {
+                Vector2 stand = set.CellToSim(65, 13);
+                var booth = office.Place(OfficeObject.ConfessionBooth, stand - new Vector2(0f, Config.ObjectApproach));
+                booth.BlocksNav = false;
+                booth.IsMovable = false;
+            }
             return office;
         }
 

@@ -25,17 +25,24 @@ namespace Aphae.Tests
             var office = PlayableSetBuilder.CreateOffice(studio);
             Assert.IsTrue(office.IsFixedLayout);
             Assert.IsNotNull(office.StaticBlockedCells);
-            Assert.AreEqual(8, office.Objects.Count, "more seats and use points than the five people");
+            Assert.AreEqual(9, office.Objects.Count, "eight seats and use points, plus the booth");
             Assert.AreEqual(5, studio.spawns.Length);
             CollectionAssert.AreEqual(new[] { "alice", "bob", "clara", "dave", "emma" }, Ids(studio));
             Assert.AreEqual(3, Simulation.DefaultCast.Length);
+            int booths = 0;
             foreach (var obj in office.Objects)
             {
+                if (obj.Type == OfficeObject.ConfessionBooth)
+                {
+                    booths++;
+                    Assert.AreEqual(Config.ObjectApproach, Vector2.Distance(obj.Position, obj.UsePoint), 0.01f);
+                    Assert.IsFalse(obj.BlocksNav);
+                    continue;
+                }
                 Assert.That(obj.Type, Is.EqualTo("desk").Or.EqualTo("couch").Or.EqualTo("coffee_machine"));
-                string id = (obj.Id ?? "").ToLowerInvariant();
-                Assert.IsFalse(id.Contains("booth") || id.Contains("confession") || id.Contains("secret"), obj.Id);
                 Assert.IsFalse(obj.BlocksNav);
             }
+            Assert.AreEqual(1, booths);
             Assert.AreEqual(2, studio.walkTargets.Length);
             foreach (var walk in studio.walkTargets)
             {
@@ -123,6 +130,57 @@ namespace Aphae.Tests
             }
             Assert.AreEqual(5, walked.Count);
             CollectionAssert.AreEquivalent(new[] { "alice", "bob", "clara", "dave", "emma" }, walked);
+        }
+
+        [Test]
+        public void SomeoneWalksToTheBoothConfessesAndLeaves()
+        {
+            var set = PlayableSetDefinition.Load("studio");
+            var sim = PlayableSetBuilder.CreateSimulation(set, 1);
+            sim.EarlySocialHook = false;
+            sim.Brain = _ => Decision.Idle;
+            OfficeObject booth = null;
+            foreach (var obj in sim.Office.Objects)
+                if (obj.Type == OfficeObject.ConfessionBooth)
+                    booth = obj;
+            Assert.IsNotNull(booth);
+            Assert.IsTrue(sim.Nav.IsWalkable(booth.UsePoint), "room to stand in front of the booth");
+            Assert.AreEqual(Config.ObjectApproach, Vector2.Distance(booth.Position, booth.UsePoint), 0.01f);
+
+            var agent = sim.Agents[0];
+            var secret = sim.Secrets.HiddenBy(agent);
+            Assert.IsNotNull(secret, agent.Id);
+            agent.Execute(Decision.GoTo(booth));
+            Assert.IsNotNull(agent.Path, "no way to the booth");
+            Vector2 at = agent.Position;
+            foreach (Vector2 point in agent.Path)
+            {
+                Assert.IsTrue(sim.Nav.LineClear(at, point), $"booth path {at} -> {point}");
+                at = point;
+            }
+
+            bool arrived = false;
+            for (int i = 0; i < 400 && agent.UsingObject != booth; i++)
+            {
+                Assert.AreNotEqual(AgentState.Idle, agent.State, "gave up before the booth");
+                sim.Tick(0.25f);
+                arrived = agent.UsingObject == booth;
+            }
+            Assert.IsTrue(arrived, $"{agent.Name} ended {agent.State} at {agent.Position}");
+            Assert.AreEqual(1, sim.Secrets.InBooth.Count);
+            Assert.AreSame(agent, sim.Secrets.InBooth[0].Agent);
+
+            bool admitted = false;
+            for (int i = 0; i < 120 && !secret.Admitted; i++)
+                sim.Tick(0.25f);
+            admitted = secret.Admitted;
+            Assert.IsTrue(admitted, "the admission was not said");
+
+            bool left = false;
+            for (int i = 0; i < 80 && (agent.UsingObject == booth || Vector2.Distance(agent.Position, booth.UsePoint) <= Config.AgentArriveDistance); i++)
+                sim.Tick(0.25f);
+            left = agent.UsingObject != booth && Vector2.Distance(agent.Position, booth.UsePoint) > Config.AgentArriveDistance;
+            Assert.IsTrue(left, $"{agent.Name} is still at the booth, {agent.State} at {agent.Position}");
         }
 
         [Test]

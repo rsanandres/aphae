@@ -34,6 +34,25 @@ namespace Aphae.Core
         HidFromMe,
         /// <summary>It came out that they had a secret about me.</summary>
         AboutMe,
+
+        // Written by an episode (Core/Episode), about its tape.
+
+        /// <summary>They were kind about my tape.</summary>
+        StoodByMe,
+        /// <summary>I was kind about their tape.</summary>
+        StoodByThem,
+        /// <summary>They were unkind about my tape.</summary>
+        TurnedOnMe,
+        /// <summary>I was unkind about their tape.</summary>
+        WentOffThem,
+        /// <summary>I asked what had been cut, and they would not say.</summary>
+        DodgedMe,
+        /// <summary>They accused me of talking.</summary>
+        BlamedMe,
+        /// <summary>I accused them of talking.</summary>
+        BlamedThem,
+        /// <summary>It was out already, and they came and talked to me about it themselves.</summary>
+        ToldMeStraight,
     }
 
     /// <summary>Who did what, how it felt and when.</summary>
@@ -51,14 +70,17 @@ namespace Aphae.Core
         public float Minutes { get; }
         /// <summary>The object involved, or empty.</summary>
         public string Object { get; }
+        /// <summary>The secret this came out of, or null.</summary>
+        public Secret Over { get; }
 
-        public Memory(MemoryKind kind, string who, float strength, float minutes, string obj = "")
+        public Memory(MemoryKind kind, string who, float strength, float minutes, string obj = "", Secret over = null)
         {
             Kind = kind;
             Who = who;
             Strength = strength;
             Minutes = minutes;
             Object = obj;
+            Over = over;
         }
 
         /// <summary>

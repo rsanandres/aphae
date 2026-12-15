@@ -41,7 +41,13 @@ namespace Aphae.Core
         {
             if (IsPaused || realDelta <= 0f)
                 return 0;
-            _accumulator += realDelta * CurrentSpeed;
+            return AdvanceGame(realDelta * CurrentSpeed);
+        }
+
+        /// <summary>Advance by game minutes, whatever the speed says. For a caller that has already counted the speed in.</summary>
+        internal int AdvanceGame(float gameDelta)
+        {
+            _accumulator += gameDelta;
             int ticks = (int)_accumulator;
             _accumulator -= ticks;
             for (int i = 0; i < ticks; i++)

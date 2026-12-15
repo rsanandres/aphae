@@ -52,6 +52,8 @@ namespace Aphae.Core
         /// in use should stop.
         /// </summary>
         public event Action<AgentSim, OfficeObject> InteractionCancelled;
+        /// <summary>Someone has something new to remember about somebody else.</summary>
+        public event Action<AgentSim, Memory> Remembered;
 
         /// <summary>Where the default cast starts, as scenes/world/office.tscn places them.</summary>
         public static readonly (string id, Vector2 position)[] DefaultCast =
@@ -173,9 +175,23 @@ namespace Aphae.Core
             Clock.Advance(realDelta);
             if (Clock.IsPaused || realDelta <= 0f)
                 return;
-            // Everything below runs on game time, so pacing per game day holds at any speed.
-            float simDelta = realDelta * Clock.CurrentSpeed;
+            // Everything in there runs on game time, so pacing per game day holds at any speed.
+            Run(realDelta * Clock.CurrentSpeed);
+        }
 
+        /// <summary>
+        /// Advance by game time, whatever the speed or a pause says. An episode
+        /// takes equal steps of these at every speed, so its length in steps is
+        /// the same however it was watched.
+        /// </summary>
+        internal void Step(float gameDelta)
+        {
+            Clock.AdvanceGame(gameDelta);
+            Run(gameDelta);
+        }
+
+        void Run(float simDelta)
+        {
             _thinkTimer += simDelta;
             while (_thinkTimer >= Config.AgentThinkInterval)
             {
@@ -242,6 +258,7 @@ namespace Aphae.Core
         internal void RaiseActionStarted(AgentSim agent, Decision decision) => ActionStarted?.Invoke(agent, decision);
         internal void RaiseInteractionStarted(AgentSim agent, OfficeObject obj) => InteractionStarted?.Invoke(agent, obj);
         internal void RaiseInteractionFinished(AgentSim agent, OfficeObject obj) => InteractionFinished?.Invoke(agent, obj);
+        internal void RaiseRemembered(AgentSim agent, Memory memory) => Remembered?.Invoke(agent, memory);
         internal void RaiseInteractionCancelled(AgentSim agent, OfficeObject obj) => InteractionCancelled?.Invoke(agent, obj);
     }
 }

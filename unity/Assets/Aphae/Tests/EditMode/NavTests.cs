@@ -115,5 +115,22 @@ namespace Aphae.Tests
             Assert.Greater(path.Count, 1, "now it has to go round the desk");
             AssertPathIsClear(sim.Nav, from, path);
         }
+
+
+        [Test]
+        public void ALineEndingExactlyOnACellCornerIsStillClear()
+        {
+            var grid = new NavGrid(new Rect(10f, 10f, 300f, 160f));
+            grid.Rebuild(new Rect[0]);
+            // Ends on a corner of the 4px grid, with x and y moving in opposite senses.
+            Assert.IsTrue(grid.LineClear(new Vector2(100f, 100f), new Vector2(50f, 130f)));
+            Assert.IsTrue(grid.LineClear(new Vector2(100f, 100f), new Vector2(150f, 70f)));
+            Assert.IsTrue(grid.LineClear(new Vector2(100f, 100f), new Vector2(150f, 130f)));
+            Assert.IsTrue(grid.LineClear(new Vector2(100f, 100f), new Vector2(50f, 70f)));
+
+            // And a blocked end is still blocked.
+            grid.Rebuild(new[] { new Rect(40f, 124f, 16f, 16f) });
+            Assert.IsFalse(grid.LineClear(new Vector2(100f, 100f), new Vector2(50f, 130f)));
+        }
     }
 }

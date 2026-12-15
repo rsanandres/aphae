@@ -42,6 +42,8 @@ namespace Aphae.Game
             UiKit.Anchor(_panel, Vector2.zero, Vector2.zero, Vector2.zero);
             _panel.anchoredPosition = new Vector2(6f, 6f);
             _panel.sizeDelta = new Vector2(190f, 116f);
+            // Clicks stop at the panel; otherwise one lands on the floor behind it and deselects the agent it shows.
+            _panel.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
 
             _name = UiKit.MakeText("Name", _panel, "", 12f, Palette.WarmYellow, TextAlignmentOptions.TopLeft);
             Place(_name.rectTransform, 8f, 6f, 174f, 16f);

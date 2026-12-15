@@ -58,6 +58,10 @@ namespace Aphae.Game
         /// <summary>Show a line over a speaker for a number of game-scaled seconds.</summary>
         public void Show(AgentView speaker, string text, float duration, string tone = "")
         {
+            // Hidden with the HUD on the title screen, where a bubble would not count down and
+            // TextMeshPro throws when asked to measure a label that has never been active.
+            if (!gameObject.activeInHierarchy)
+                return;
             Bubble bubble = _bubbles.Find(b => b.Speaker == speaker);
             if (bubble == null)
             {

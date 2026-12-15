@@ -7,7 +7,8 @@ namespace Aphae.Core
     /// <summary>
     /// The whole office sim, free of scene objects so it can run headless in
     /// tests. Views read from it; they never drive it. A run is fixed by its
-    /// seed: the same seed and the same ticks replay identically.
+    /// seed and its ticks: the same seed stepped the same way replays
+    /// identically (<see cref="Advance"/> makes the steps the same on any machine).
     /// </summary>
     public sealed class Simulation
     {
@@ -29,8 +30,10 @@ namespace Aphae.Core
         /// <summary>Decides what a free agent does next. The heuristic brain by default.</summary>
         public Func<AgentSim, Decision> Brain;
         /// <summary>
-        /// In the first round of thinks, each agent seeks out the colleague
-        /// least like them, so the office opens with people meeting.
+        /// In the first round of thinks, each agent who is still idle at
+        /// their turn seeks out the colleague least like them who is not
+        /// already talking, so the office opens with people meeting. With
+        /// the default cast of three that is Alice walking over to Clara.
         /// </summary>
         public bool EarlySocialHook = true;
 
@@ -38,6 +41,12 @@ namespace Aphae.Core
         public event Action<AgentSim, Decision> ActionStarted;
         public event Action<AgentSim, OfficeObject> InteractionStarted;
         public event Action<AgentSim, OfficeObject> InteractionFinished;
+        /// <summary>
+        /// An agent left an object before finishing with it (something
+        /// else came up). Nothing is restored; views that show the object
+        /// in use should stop.
+        /// </summary>
+        public event Action<AgentSim, OfficeObject> InteractionCancelled;
 
         /// <summary>Where the default cast starts, as scenes/world/office.tscn places them.</summary>
         public static readonly (string id, Vector2 position)[] DefaultCast =
@@ -65,6 +74,8 @@ namespace Aphae.Core
                 RebuildNav();
             };
 
+            Office.PeoplePositions = AgentPositions;
+
             Clock.TimeTick += _ =>
             {
                 foreach (var agent in _agents)
@@ -81,6 +92,12 @@ namespace Aphae.Core
         }
 
         void RebuildNav() => Nav.Rebuild(Office.Obstacles());
+
+        IEnumerable<Vector2> AgentPositions()
+        {
+            foreach (var agent in _agents)
+                yield return agent.Position;
+        }
 
         public AgentSim AddAgent(PersonalityProfile personality, Vector2 position)
         {
@@ -101,6 +118,36 @@ namespace Aphae.Core
                     result.Add(agent);
             }
             return result;
+        }
+
+        /// <summary>The step <see cref="Advance"/> uses: sixty a second.</summary>
+        public const float FixedStep = 1f / 60f;
+        const int MaxStepsPerAdvance = 8;
+        float _stepRemainder;
+
+        /// <summary>
+        /// Advance by real seconds in fixed steps, carrying the remainder to
+        /// the next call. Every step is the same size whatever the frame
+        /// times were, so a seed replays the same run on any machine. After
+        /// a long hitch the whole steps still owed are dropped rather than
+        /// caught up; the part of a step left over is always kept.
+        /// </summary>
+        public void Advance(float realDelta)
+        {
+            if (realDelta <= 0f)
+                return;
+            _stepRemainder += realDelta;
+            int steps = 0;
+            while (_stepRemainder >= FixedStep && steps < MaxStepsPerAdvance)
+            {
+                _stepRemainder -= FixedStep;
+                Tick(FixedStep);
+                steps++;
+            }
+            // Still a whole step or more behind after the most one call may take: that is a hitch.
+            // Running the most steps allowed is not one by itself, and a fraction is never backlog.
+            if (_stepRemainder >= FixedStep)
+                _stepRemainder -= Mathf.Floor(_stepRemainder / FixedStep) * FixedStep;
         }
 
         /// <summary>Advance the sim by real seconds (scaled by the clock speed).</summary>
@@ -177,5 +224,6 @@ namespace Aphae.Core
         internal void RaiseActionStarted(AgentSim agent, Decision decision) => ActionStarted?.Invoke(agent, decision);
         internal void RaiseInteractionStarted(AgentSim agent, OfficeObject obj) => InteractionStarted?.Invoke(agent, obj);
         internal void RaiseInteractionFinished(AgentSim agent, OfficeObject obj) => InteractionFinished?.Invoke(agent, obj);
+        internal void RaiseInteractionCancelled(AgentSim agent, OfficeObject obj) => InteractionCancelled?.Invoke(agent, obj);
     }
 }

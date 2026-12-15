@@ -301,14 +301,15 @@ namespace Aphae.Game
                 _root.CameraRig.InputEnabled = playing;
                 _root.CameraRig.Model.IdleOrbit = state == RunState.Title;
             }
-            if (_root.Selection != null)
-                _root.Selection.InputEnabled = playing;
             if (_root.Drag != null)
             {
                 if (!playing)
                     _root.Drag.Cancel();
                 _root.Drag.InputEnabled = playing;
             }
+            // After the drag: ending one hands input back to selection, which a menu must not have.
+            if (_root.Selection != null)
+                _root.Selection.InputEnabled = playing;
 
             float title = state == RunState.Title ? 1f : 0f;
             float pause = state == RunState.Paused && !_settingsOpen ? 1f : 0f;

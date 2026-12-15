@@ -157,6 +157,7 @@ namespace Aphae.Core
                 a.Needs.Restore(NeedType.Social, 5f);
                 return false;
             }
+            a.Halt(); // the initiator lets go of anything they were using
             b.Halt(); // whatever they were walking toward can wait
             var conversation = new Conversation(this, a, b);
             _active.Add(conversation);

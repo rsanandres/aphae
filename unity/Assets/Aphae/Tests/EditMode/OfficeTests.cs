@@ -138,5 +138,17 @@ namespace Aphae.Tests
             Assert.AreEqual(1f, DayNight.Darkness(3f));
             Assert.AreEqual(0.5f, DayNight.Darkness(6f), 0.001f);
         }
+
+
+        [Test]
+        public void SnappingRoundsHalfTilesUpAsTheGodotOfficeDoes()
+        {
+            // snappedi(8, 16) is 16 in Godot, and every band is 16 wide.
+            Assert.AreEqual(new Vector2(16f, 48f), Office.SnapToGrid(new Vector2(8f, 40f)));
+            Assert.AreEqual(new Vector2(32f, 0f), Office.SnapToGrid(new Vector2(24f, 7f)));
+            Assert.AreEqual(new Vector2(80f, 112f), Office.SnapToGrid(new Vector2(72f, 104f)));
+            Assert.AreEqual(new Vector2(16f, 16f), Office.SnapToGrid(new Vector2(23.9f, 23.9f)));
+            Assert.AreEqual(new Vector2(0f, -16f), Office.SnapToGrid(new Vector2(-8f, -24f)));
+        }
     }
 }

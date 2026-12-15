@@ -66,8 +66,10 @@ namespace Aphae.Game
             Model = new ObserverCameraModel(new Vector2(room.Width * 0.5f + 1f, room.Depth * 0.5f + 1f));
             Model.Snap();
 
-            _pivot = new GameObject("Pivot").transform;
-            _pivot.SetParent(transform, false);
+            // Beside the virtual camera, never under it: Cinemachine moves this transform, and several times a
+            // frame at a low frame rate, so a child pivot is dragged along and the camera chases its own target.
+            _pivot = new GameObject("Camera Pivot").transform;
+            _pivot.SetParent(transform.parent, false);
 
             if (camera.GetComponent<CinemachineBrain>() == null)
                 camera.gameObject.AddComponent<CinemachineBrain>();
@@ -150,8 +152,10 @@ namespace Aphae.Game
                 Model.Pan(-delta * PanDragSpeed);
 
             float wheel = mouse.scroll.ReadValue().y;
+            // One wheel notch reads as 1 and is one step, as before. A trackpad reports many small
+            // values, which used to count as a full step each and sent the zoom straight to its limit.
             if (!overUi && Mathf.Abs(wheel) > 0.01f)
-                Model.Zoom(Mathf.Sign(wheel));
+                Model.Zoom(Mathf.Clamp(wheel, -1f, 1f));
         }
     }
 }

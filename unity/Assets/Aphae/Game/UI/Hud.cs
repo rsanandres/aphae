@@ -54,6 +54,7 @@ namespace Aphae.Game
             UiKit.Anchor(bar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
             bar.anchoredPosition = new Vector2(6f, -6f);
             bar.sizeDelta = new Vector2(132f, 18f);
+            bar.GetComponent<UnityEngine.UI.Image>().raycastTarget = true; // a click on the bar is not a click on the office
 
             _timeLabel = UiKit.MakeText("TimeLabel", bar, "", 10f, Palette.UiText, TextAlignmentOptions.MidlineLeft);
             UiKit.Stretch(_timeLabel.rectTransform, 6f, 0f, 40f, 0f);

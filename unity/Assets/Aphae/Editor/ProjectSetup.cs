@@ -13,8 +13,9 @@ namespace Aphae.EditorTools
     /// <summary>
     /// One repeatable step that puts the project in its 3D shape: the
     /// forward renderer with its features, the template materials, the
-    /// style assets and the scene objects the game expects. Safe to run
-    /// again at any time; it only creates what is missing.
+    /// style assets and the scene objects the game expects. It can be run
+    /// again at any time, and does nothing while any open scene has
+    /// unsaved changes.
     /// </summary>
     public static class ProjectSetup
     {
@@ -33,6 +34,13 @@ namespace Aphae.EditorTools
 
         public static string Run()
         {
+            // Setup opens the office scene on its own, which closes every other loaded scene, and
+            // from a script nothing asks to save first. So while any of them has unsaved changes
+            // it stops here, before a single asset is touched.
+            string unsaved = UnsavedScenes();
+            if (unsaved != null)
+                return "NOTHING SET UP: save or discard the changes in " + unsaved + ", then run this again";
+
             var log = new StringBuilder();
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
             if (pipeline == null)
@@ -258,11 +266,28 @@ namespace Aphae.EditorTools
 
         // --- Scene ---
 
+        // The loaded scenes that have unsaved changes, by name, or null when there are none.
+        // Every loaded scene counts, not only the active one: opening the office closes them all.
+        static string UnsavedScenes()
+        {
+            var names = new StringBuilder();
+            for (int i = 0; i < EditorSceneManager.sceneCount; i++)
+            {
+                var scene = EditorSceneManager.GetSceneAt(i);
+                if (!scene.isDirty)
+                    continue;
+                if (names.Length > 0)
+                    names.Append(", ");
+                names.Append(string.IsNullOrEmpty(scene.name) ? "an untitled scene" : scene.name);
+            }
+            return names.Length > 0 ? names.ToString() : null;
+        }
+
         static void SetUpScene(StyleAssets assets, StringBuilder log)
         {
             var scene = EditorSceneManager.GetActiveScene();
             if (scene.path != ScenePath)
-                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single); // closes the rest: Run checked none is unsaved
 
             var camera = Camera.main;
             if (camera != null)

@@ -79,8 +79,6 @@ namespace Aphae.Tests
                     var decision = brain.Decide(agent);
                     counts[agent.Name].TryGetValue(decision.Action, out int n);
                     counts[agent.Name][decision.Action] = n + 1;
-                    if (decision.Action == ActionType.GoToObject)
-                        Assert.AreEqual("desk", decision.Object.Type, "the only thing worth doing with calm needs is work");
                 }
             }
             int Count(string name, ActionType action) => counts[name].TryGetValue(action, out int n) ? n : 0;
@@ -91,12 +89,13 @@ namespace Aphae.Tests
             Assert.AreEqual(0, Count("Bob", ActionType.GoToObject));
             Assert.AreEqual(0, Count("Clara", ActionType.GoToObject));
             // Alice's chat chance (40%) covers her work window (roll under 35%), as in the Godot brain.
+            // What she does with nobody around is TheConscientiousSitDownToWorkUnprompted.
             Assert.AreEqual(0, Count("Alice", ActionType.GoToObject));
             Assert.Greater(Count("Bob", ActionType.Idle), 100);
         }
 
         [Test]
-        public void TheDayOpensWithEachAgentSeekingTheirOpposite()
+        public void TheDayOpensWithAliceWalkingOverToClara()
         {
             var sim = new Simulation(5);
             var started = new List<(string who, string target)>();
@@ -133,6 +132,78 @@ namespace Aphae.Tests
                 Assert.IsTrue(used.ContainsKey(agent.Name), agent.Name + " never used anything");
                 foreach (var need in NeedTypes.Core)
                     Assert.Greater(agent.Needs.Get(need), 5f, $"{agent.Name}'s {NeedTypes.Name(need)} ran dry");
+            }
+        }
+
+
+        static AgentSim Alone(Simulation sim, float conscientiousness)
+        {
+            var profile = new PersonalityProfile { Id = "solo", Name = "Solo", Conscientiousness = conscientiousness };
+            return sim.AddAgent(profile, new Vector2(150f, 100f));
+        }
+
+        [Test]
+        public void TheConscientiousSitDownToWorkUnprompted()
+        {
+            // Nobody to talk to, so the chat roll cannot cover the work one.
+            int DeskVisits(float conscientiousness)
+            {
+                var sim = new Simulation(77, spawnCast: false) { EarlySocialHook = false };
+                var agent = Alone(sim, conscientiousness);
+                var brain = new HeuristicBrain(sim);
+                int desks = 0;
+                for (int i = 0; i < 400; i++)
+                {
+                    var decision = brain.Decide(agent);
+                    if (decision.Action == ActionType.GoToObject)
+                    {
+                        Assert.AreEqual("desk", decision.Object.Type);
+                        desks++;
+                    }
+                }
+                return desks;
+            }
+
+            Assert.That(DeskVisits(0.9f), Is.InRange(100, 180), "about 35% of idle moments");
+            Assert.AreEqual(0, DeskVisits(0.5f));
+        }
+
+        [Test]
+        public void EachAgentStillIdleAtTheirFirstTurnSeeksTheirOpposite()
+        {
+            // Four people in the corners: too far apart for anyone to be talking by the second turn.
+            var sim = new Simulation(5, spawnCast: false);
+            sim.Brain = _ => Decision.Idle; // any talk that starts comes from the opening hook
+            var corners = new[] { new Vector2(20f, 20f), new Vector2(300f, 160f), new Vector2(300f, 20f), new Vector2(20f, 160f) };
+            string[] ids = { "alice", "bob", "clara", "dave" };
+            for (int i = 0; i < ids.Length; i++)
+                sim.AddAgent(PersonalityProfile.Load(ids[i]), corners[i]);
+
+            var started = new List<(string who, string target)>();
+            sim.ActionStarted += (agent, decision) =>
+            {
+                if (decision.Action == ActionType.TalkToAgent)
+                    started.Add((agent.Name, decision.Agent.Name));
+            };
+            for (int i = 0; i < 60 * 11; i++) // eleven seconds: the first two think ticks
+                sim.Tick(Frame);
+
+            Assert.AreEqual(2, started.Count);
+            for (int turn = 0; turn < 2; turn++)
+            {
+                var agent = sim.Agents[turn];
+                AgentSim opposite = null;
+                float most = -1f;
+                foreach (var other in sim.Agents)
+                {
+                    float difference = other == agent ? -1f : Relationships.Difference(agent.Personality, other.Personality);
+                    if (difference > most)
+                    {
+                        most = difference;
+                        opposite = other;
+                    }
+                }
+                Assert.AreEqual((agent.Name, opposite.Name), started[turn]);
             }
         }
     }

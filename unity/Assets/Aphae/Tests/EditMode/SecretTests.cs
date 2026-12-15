@@ -519,6 +519,39 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void ABoothReasonNamesAMemoryOnlyIfItSetWhatTheyCameToSay()
+        {
+            Decision Visit(params Memory[] memories)
+            {
+                var sim = Quiet();
+                var alice = SendToBooth(sim, "alice");
+                Run(sim, 20f);
+                sim.Clock.SetTimeOfDay(20);
+                foreach (var need in NeedTypes.Core)
+                    alice.Needs.Set(need, 100f);
+                foreach (var memory in memories)
+                    alice.Memories.Add(memory);
+                var brain = new HeuristicBrain(sim);
+                for (int i = 0; i < 100; i++)
+                {
+                    var decision = brain.Decide(alice);
+                    if (decision.Object?.Type == OfficeObject.ConfessionBooth)
+                        return decision;
+                }
+                Assert.Fail("never went");
+                return default;
+            }
+            Memory By(string who) => new Memory(MemoryKind.Ignored, who, SocialMemory.Ignored, 1200f);
+            string bob = Who(Quiet(), "bob").Name;
+
+            Memory one = By("clara"), other = By("bob");
+            Assert.AreSame(other, Visit(one, other).Memory, "without it she would have talked about someone else");
+            var twice = Visit(By("bob"), By("bob"));
+            Assert.IsNull(twice.Memory, "without either she would have said the very same thing");
+            Assert.AreEqual($"To the confession booth about {bob}: he ignored me more than once", twice.Reason);
+        }
+
+        [Test]
         public void TheBoothIsNotAnOptionWhenThereIsNoneOrANeedIsPressing()
         {
             int visits = 0;

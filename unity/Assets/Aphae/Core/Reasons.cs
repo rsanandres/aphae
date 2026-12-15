@@ -8,7 +8,7 @@ namespace Aphae.Core
         public string Text { get; }
         /// <summary>When it was decided, in game minutes.</summary>
         public float Minutes { get; }
-        /// <summary>The memory that changed the choice, or null when something else drove it.</summary>
+        /// <summary>The memory without which the choice would have been different, or null when there is no such single one.</summary>
         public Memory Memory { get; }
 
         public Reason(string text, float minutes, Memory memory = null)

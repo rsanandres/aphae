@@ -206,6 +206,201 @@ namespace Aphae.Tests
             Assert.Greater(cold, 50);
         }
 
+        // --- Naming only what decided it ---
+
+        // Alice's one decision with exactly these memories: the same seed is the same roll.
+        static (Decision decision, Simulation sim) Replay(int seed, float social, params Memory[] memories) =>
+            Replay(new Simulation(seed), social, memories);
+
+        static (Decision decision, Simulation sim) Replay(Simulation sim, float social, params Memory[] memories)
+        {
+            var alice = Who(sim, "alice");
+            alice.Needs.Set(NeedType.Social, social);
+            foreach (var memory in memories)
+                alice.Memories.Add(memory);
+            return (sim.Brain(alice), sim);
+        }
+
+        static Memory Felt(string who, float strength) =>
+            new Memory(strength > 0f ? MemoryKind.GoodTalk : MemoryKind.Ignored, who, strength, GameClock.StartMinutes);
+
+        [Test]
+        public void TwoMemoriesThatEachSufficeAreNotCreditedToEitherOne()
+        {
+            int found = 0;
+            for (int seed = 1; seed <= 600; seed++)
+            {
+                Memory snub = Felt("bob", -5f), talk = Felt("clara", 3f);
+                if (Replay(seed, 55f).decision.Agent.Id != "bob" ||
+                    Replay(seed, 55f, snub).decision.Agent.Id != "clara" || Replay(seed, 55f, talk).decision.Agent.Id != "clara")
+                    continue;
+                found++;
+                var (both, sim) = Replay(seed, 55f, snub, talk);
+                string bob = Who(sim, "bob").Name, clara = Who(sim, "clara").Name;
+                Assert.AreEqual("clara", both.Agent.Id);
+                Assert.IsNull(both.Memory, $"seed {seed}: she goes to Clara without it too");
+                Assert.AreEqual($"Going to {clara}, not {bob}: I feel better about {clara} right now", both.Reason);
+            }
+            Assert.Greater(found, 10, "the case came up");
+        }
+
+        [Test]
+        public void ANamedMemoryIsAlwaysOneThatDecidedIt()
+        {
+            var sets = new[]
+            {
+                new[] { Felt("bob", -5f), Felt("clara", 3f) },
+                new[] { Felt("bob", -5f), Felt("clara", 8f) },
+                new[] { Felt("bob", -5f), Felt("bob", -4f) },
+                new[] { Felt("bob", -2f), Felt("bob", -2f) },
+                new[] { Felt("clara", 3f), Felt("clara", 4f) },
+                new[] { Felt("bob", -5f), Felt("bob", 2f), Felt("clara", 3f) },
+                new[] { Felt("bob", -4f), Felt("clara", -3f), Felt("clara", 3f), Felt("bob", 3f) },
+                new[] { Felt("bob", -5f), Felt("clara", 3f), Felt("dave", 6f), Felt("dave", -4f) }, // Dave would be the best company but for that
+            };
+            int aboutDave = 0, named = 0, together = 0, neither = 0;
+            foreach (float social in new[] { 55f, 20f })
+            foreach (bool five in new[] { false, true })
+            foreach (var memories in sets)
+            for (int seed = 1; seed <= 200; seed++)
+            {
+                Simulation Cast() => five ? SecretStage.Five(seed, booth: false) : new Simulation(seed);
+                string without = Replay(Cast(), social).decision.Agent.Id;
+                var (decision, sim) = Replay(Cast(), social, memories);
+                string now = decision.Agent.Id;
+                var decisive = memories.Where(m => Replay(Cast(), social, memories.Where(other => other != m).ToArray()).decision.Agent.Id != now).ToList();
+                if (now == without)
+                {
+                    neither++;
+                    Assert.IsNull(decision.Memory);
+                    Assert.AreEqual($"{(social < 30f ? "Lonely" : "Wanting company")}: going over to {Who(sim, now).Name}", decision.Reason);
+                }
+                else if (decision.Memory != null)
+                {
+                    named++;
+                    if (decision.Reason.StartsWith("Avoiding " + PersonalityProfile.Load("dave").Name))
+                        aboutDave++;
+                    CollectionAssert.Contains(decisive, decision.Memory, $"seed {seed}: {decision.Reason}");
+                }
+                else
+                {
+                    together++;
+                    StringAssert.IsMatch("^(Avoiding|Looking for|Going to) .*: (more than one|I feel better about)", decision.Reason);
+                }
+            }
+            Assert.Greater(named, 50);
+            Assert.Greater(together, 50);
+            Assert.Greater(neither, 50);
+            Assert.Greater(aboutDave, 10, "someone she would otherwise have gone to can be the reason too");
+        }
+
+        [Test]
+        public void TwoSnubsFromTheOnlyPersonAroundAreGivenTogether()
+        {
+            var sim = new Simulation(3, spawnCast: false) { EarlySocialHook = false };
+            var alice = sim.AddAgent(PersonalityProfile.Load("alice"), new Vector2(90f, 120f));
+            var bob = sim.AddAgent(PersonalityProfile.Load("bob"), new Vector2(160f, 130f));
+            alice.Needs.Set(NeedType.Social, 55f);
+            alice.Memories.Add(Felt("bob", -5f));
+            alice.Memories.Add(Felt("bob", -5f));
+            var decision = new HeuristicBrain(sim).Decide(alice);
+            Assert.AreEqual(ActionType.Wander, decision.Action);
+            Assert.IsNull(decision.Memory, "either one would do");
+            Assert.AreEqual($"Avoiding {bob.Name}: more than one sore point between us", decision.Reason);
+        }
+
+        [Test]
+        public void ALineNamesAMemoryOnlyIfThatOneSetTheTone()
+        {
+            Reason Why(string kind, params Memory[] memories)
+            {
+                var sim = QuietSim();
+                foreach (var memory in memories)
+                    Who(sim, "alice").Memories.Add(memory);
+                return SocialMemory.ForLine(Who(sim, "alice"), Who(sim, "bob"), kind, sim.Clock.GameMinutes);
+            }
+            string bob = Who(QuietSim(), "bob").Name;
+
+            var big = Felt("bob", -5f);
+            Assert.AreSame(big, Why("negative", big, Felt("bob", -1f)).Memory);
+
+            var snubs = Why("negative", Felt("bob", -5f), Felt("bob", -5f));
+            Assert.IsNull(snubs.Memory, "the other one is enough to make her short with him");
+            Assert.AreEqual($"Short with {bob}: more than one sore point between us", snubs.Text);
+
+            var talks = Why("positive", Felt("bob", 6f), Felt("bob", 6f));
+            Assert.IsNull(talks.Memory);
+            Assert.AreEqual($"Friendlier with {bob}: more than one thing brings us closer", talks.Text);
+        }
+
+        [Test]
+        public void ALonelyCharacterAvoidsNobodyWithSeveralPeopleAroundEither()
+        {
+            for (int seed = 1; seed <= 300; seed++)
+            {
+                string without = Replay(seed, 20f).decision.Agent.Id;
+                var with = Replay(seed, 20f, Felt("bob", -5f)).decision;
+                Assert.AreEqual(without, with.Agent.Id, $"seed {seed}");
+                Assert.IsNull(with.Memory);
+                // A good memory still draws her to someone, no more strongly for a bad one of the other.
+                var liked = Replay(seed, 20f, Felt("clara", 4f)).decision;
+                var both = Replay(seed, 20f, Felt("clara", 4f), Felt("bob", -5f)).decision;
+                Assert.AreEqual(liked.Agent.Id, both.Agent.Id, $"seed {seed}");
+                Assert.AreEqual(liked.Reason, both.Reason, $"seed {seed}");
+            }
+        }
+
+        // --- Random numbers ---
+
+        [Test]
+        public void AMemoryThatLeavesTheActionAloneDrawsNothingExtraOnceItIsCarriedOut()
+        {
+            // One decision carried out, then the next number from the sim's own and from the secrets' source.
+            (string action, float next, double nextSecret) Act(int seed, float social, bool booth, bool bobOnly, Memory[] memories)
+            {
+                var sim = SecretStage.Five(seed, booth);
+                foreach (var other in sim.Agents)
+                    if (bobOnly && other.Id != "bob")
+                        other.Position = new Vector2(5000f, 5000f);
+                // Someone new with nothing to hide, so it is the memory alone that could send them to the booth.
+                var profile = PersonalityProfile.Load("alice");
+                profile.Id = "nobody";
+                var agent = sim.AddAgent(profile, new Vector2(120f, 110f));
+                foreach (var need in NeedTypes.Core)
+                    agent.Needs.Set(need, 100f);
+                agent.Needs.Set(NeedType.Social, social);
+                foreach (var memory in memories)
+                    agent.Memories.Add(memory);
+                var decision = sim.Brain(agent);
+                agent.Execute(decision);
+                var secrets = (System.Random)typeof(Secrets).GetField("_rng",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(sim.Secrets);
+                return ($"{decision.Action} {decision.Object?.Id} {decision.Agent?.Id}", sim.Value(), secrets.NextDouble());
+            }
+
+            int same = 0, changed = 0;
+            foreach (float social in new[] { 100f, 55f, 20f })
+            foreach (bool booth in new[] { false, true })
+            foreach (bool bobOnly in new[] { false, true })
+            foreach (var memories in new[] { new[] { Felt("bob", -5f) }, new[] { Felt("clara", 8f) }, new[] { Felt("bob", -5f), Felt("clara", 3f) } })
+            for (int seed = 1; seed <= 60; seed++)
+            {
+                var without = Act(seed, social, booth, bobOnly, new Memory[0]);
+                var with = Act(seed, social, booth, bobOnly, memories);
+                if (without.action != with.action)
+                {
+                    changed++;
+                    continue;
+                }
+                same++;
+                string at = $"seed {seed}, social {social}, booth {booth}, bob only {bobOnly}: {with.action}";
+                Assert.AreEqual(without.next, with.next, at);
+                Assert.AreEqual(without.nextSecret, with.nextSecret, "secrets, " + at);
+            }
+            Assert.Greater(same, 500);
+            Assert.Greater(changed, 100);
+        }
+
         // --- Fading and the cap ---
 
         [Test]
@@ -400,9 +595,9 @@ namespace Aphae.Tests
                     Assert.AreSame(decision.Memory, agent.Reasons.Latest.Memory);
                     // Avoiding someone never means walking over to them; looking for them always does.
                     if (decision.Reason.StartsWith("Avoiding "))
-                        Assert.AreNotEqual(decision.Memory.Who, decision.Agent?.Id);
+                        StringAssert.DoesNotStartWith($"Avoiding {decision.Agent?.Name}:", decision.Reason);
                     if (decision.Reason.StartsWith("Looking for "))
-                        Assert.AreEqual(decision.Memory.Who, decision.Agent.Id);
+                        StringAssert.StartsWith($"Looking for {decision.Agent.Name}:", decision.Reason);
                 };
                 for (int i = 0; i < 60 * 2880; i++)
                 {
@@ -420,7 +615,7 @@ namespace Aphae.Tests
                         if (reason.Memory == null)
                         {
                             fromElsewhere++;
-                            StringAssert.DoesNotMatch("^(Avoiding|Looking for|Short with|Cooler with|Friendlier with) ", reason.Text);
+                            StringAssert.DoesNotMatch("^(Avoiding|Looking for|Short with|Cooler with|Friendlier with) .*: (?!more than one )", reason.Text);
                             continue;
                         }
                         fromMemory++;
@@ -465,9 +660,24 @@ namespace Aphae.Tests
             Assert.AreEqual("he ignored me this morning", At(540f, 700f));
             Assert.AreEqual("he ignored me this afternoon", At(780f, 900f));
             Assert.AreEqual("he ignored me this evening", At(1080f, 1200f));
-            Assert.AreEqual("he ignored me last night", At(1430f, 1441f), "23:50, told just after midnight");
             Assert.AreEqual("he ignored me yesterday", At(900f, 1500f));
-            Assert.AreEqual("he ignored me 2 days ago", At(1400f, 3000f));
+            Assert.AreEqual("he ignored me last night", At(1400f, 1980f), "23:20, told at nine the next morning");
+            Assert.AreEqual("he ignored me last night", At(1560f, 1980f), "02:00, told at nine");
+            Assert.AreEqual("he ignored me 2 days ago", At(600f, 3600f));
+        }
+
+        [Test]
+        public void AroundMidnightTheWordsAreTrueForHowLongAgoItWas()
+        {
+            var sim = new Simulation(1, spawnCast: false);
+            var someone = sim.AddAgent(new PersonalityProfile { Id = "x", Description = "He is new here." }, new Vector2(150f, 100f));
+            string At(float then, float now) => SocialMemory.Describe(Snub("x", then), someone, now);
+            Assert.AreEqual("he ignored me earlier tonight", At(1430f, 1451f), "23:50, told at 00:11");
+            Assert.AreEqual("he ignored me earlier tonight", At(1200f, 1451f), "20:00, told at 00:11");
+            Assert.AreEqual("he ignored me earlier tonight", At(1450f, 1560f), "00:10, told at 02:00");
+            Assert.AreEqual("he ignored me not long ago", At(1730f, 1750f), "04:50, told at 05:10");
+            Assert.AreEqual("he ignored me yesterday", At(600f, 1451f), "10:00, told at 00:11");
+            Assert.AreEqual("he ignored me a day ago", At(1430f, 2891f), "23:50, told at 00:11 two dates later");
         }
 
         [Test]

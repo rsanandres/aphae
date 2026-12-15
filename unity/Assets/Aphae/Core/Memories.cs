@@ -114,25 +114,28 @@ namespace Aphae.Core
         /// <summary>Let go of everything that has faded away.</summary>
         public void Fade(float now) => _all.RemoveAll(memory => Mathf.Abs(memory.StrengthAt(now)) < Faintest);
 
-        /// <summary>All that is remembered about someone added up, within the limit.</summary>
-        public float FeelingAbout(string who, float now)
+        /// <summary>
+        /// All that is remembered about someone added up, within the limit.
+        /// <paramref name="without"/> leaves memories out, to ask what they would feel without those.
+        /// </summary>
+        public float FeelingAbout(string who, float now, Predicate<Memory> without = null)
         {
             float sum = 0f;
             foreach (var memory in _all)
-                if (memory.Who == who)
+                if (memory.Who == who && (without == null || !without(memory)))
                     sum += memory.StrengthAt(now);
             return Mathf.Clamp(sum, -FeelingLimit, FeelingLimit);
         }
 
-        /// <summary>The good (or bad) memory of someone that weighs most now; the latest of equals, or null.</summary>
-        public Memory Strongest(string who, bool good, float now)
+        /// <summary>The memory that weighs most now among those that match; the latest of equals, or null.</summary>
+        public Memory Strongest(float now, Predicate<Memory> match)
         {
             Memory best = null;
             float most = 0f;
             foreach (var memory in _all)
             {
-                float strength = good ? memory.StrengthAt(now) : -memory.StrengthAt(now);
-                if (memory.Who != who || strength <= 0f || strength < most)
+                float strength = Mathf.Abs(memory.StrengthAt(now));
+                if (strength < most || !match(memory))
                     continue;
                 most = strength;
                 best = memory;

@@ -44,10 +44,10 @@ Pass `--keep-staging` to keep the unzipped staging folders under `unity/Builds/s
 
 Tagging does not build or publish a release. To publish a macOS Unity release, for example v0.3.0:
 
-1. From a clean checkout of the exact commit, build the Mac zip:
+1. From a clean checkout of the exact commit, at the repo root, build the Mac zip:
 
    ```sh
-   cd unity && ./build.sh mac
+   ./unity/build.sh mac
    ```
 
    The zip is `unity/Builds/aphae-<version>-macos-universal.zip`. The version comes from `bundleVersion`, which is 0.3.0 on main, so the file is `unity/Builds/aphae-0.3.0-macos-universal.zip`.
@@ -61,7 +61,7 @@ Tagging does not build or publish a release. To publish a macOS Unity release, f
    echo $?
    ```
 
-3. Tag that exact commit and push the tag:
+3. Tag that exact commit and push the tag. Only tag a commit that contains this workflow change, because GitHub uses the workflow file in the tagged commit, and a tag on an older commit that still has the publish step would still build and attach the Godot zips.
 
    ```sh
    git tag v0.3.0 && git push origin v0.3.0

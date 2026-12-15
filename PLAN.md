@@ -5,7 +5,7 @@ this file before touching anything. It records decisions, environment setup, and
 are expensive to rediscover — several entries here exist because someone already lost an hour
 to them.
 
-**Status:** M0–M5, M7, M8, V, E, P, A, and G shipped — every phase of the build order is done; roadmap F1, F2 and F4 shipped 2026-11-21 · **Branch:** `main` (CI on every push; releases by `v*` tag) · **Open:** backlog items only (M6/mobile was cut 2026-08-31)
+**Status:** M0–M5, M7, M8, V, E, P, A, and G shipped — every phase of the build order is done; roadmap F1, F2 and F4 shipped 2026-11-21 · **Branch:** `main` (CI on every push; release workflow is manual dispatch only, a tag does not run it or publish) · **Open:** backlog items only (M6/mobile was cut 2026-08-31)
 **Strategy:** the forward roadmap lives in [docs/ROADMAP.md](docs/ROADMAP.md) (second edition, 2026-11-21: research-backed feature list with a proof per item); this file stays the working engineering record.
 **Maintainer:** this file is owned and kept current. Amend it when you learn something; do not
 let it drift. Two claims in it have already been proven false and corrected — a stale doc is
@@ -637,8 +637,9 @@ smoke-test, and `build/` + `steam_appid.txt` gitignored.
 ### Code side, in order
 
 1. ✅ **A build exists.** Export presets wired, release workflow exports
-   Windows + Linux on tag or manual dispatch, smoke-tests the Linux binary
-   for script errors before uploading.
+   Windows + Linux on manual dispatch only. A tag does not run it, and it
+   does not publish a release. It smoke-tests the Linux binary for script
+   errors before uploading.
 2. **GodotSteam addon** — `addons/godotsteam/` is an empty dir. Decision to
    make: the GDExtension (drop-in, ships .dll/.so in the addon) vs the
    precompiled module editor+templates (heavier pipeline). GDExtension is

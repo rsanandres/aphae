@@ -82,6 +82,7 @@ func _show() -> void:
 	retry_btn.text = "Try Again"
 	retry_btn.add_theme_font_size_override("font_size", 9)
 	retry_btn.pressed.connect(func() -> void:
+		DialoguePools.reset_session()
 		get_tree().change_scene_to_file("res://scenes/main/main.tscn")
 	)
 	btn_row.add_child(retry_btn)

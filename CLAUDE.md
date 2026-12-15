@@ -96,6 +96,8 @@ A 3D vertical-slice port lives in `unity/` (Unity 6000.3 LTS, URP forward render
 - The sim is in `unity/Assets/Aphae/Core` with no scene objects, ported from the Godot scripts and kept in Godot world pixels; views in `unity/Assets/Aphae/Game` read it and never drive it
 - Everything visible is built from code at runtime; every colour comes from `Game/Palette.cs`; shaders reach builds through `Assets/Settings/StyleAssets.asset`, never `Shader.Find`
 - EditMode tests: the Test Runner window, or with the Editor open `unity command test run --mode editor`. Each system has a test file in `unity/Assets/Aphae/Tests/EditMode`
+- Without Unity, the Core tests run with .NET 10: `dotnet test unity/CoreTests/Aphae.Tests` (CI: `unity-core.yml`). The Game and Editor code is not covered there
+- `Resources/Data/dialogue.json` is generated: after editing `resources/dialogue/conversation.json`, run `python3 unity/Tools/extract_dialogue.py` (CI fails if they differ)
 - Looks change shared render assets while playing; `Editor/StyleStateGuard.cs` restores them. If a build complains, run `Aphae > Set Up 3D Project`
 
 When building gameplay, feel, audio, shell, or live features in the Unity project under `unity/`, load the `craft-game-floors` skill; if it isn't installed, ask the user whether to run `unity skill install <client>` (ask: never run it without a yes).

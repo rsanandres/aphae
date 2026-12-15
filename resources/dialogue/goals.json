@@ -1,0 +1,22 @@
+{
+  "_readme": "Procedural goal pool (PersonalityGenerator, GoalManager refills). Keys: kind -> bucket -> lines. GoalState.infer_kind classifies each string by keyword at assignment. Grow this pool with tools/generate_dialogue.py against a local model.",
+  "goal": {
+    "base": [
+      "become the most productive member of the office",
+      "make a genuine friend in the office",
+      "find creative inspiration every day",
+      "maintain perfect work-life balance",
+      "learn something new from each colleague",
+      "create a welcoming atmosphere for everyone",
+      "prove they are the most reliable person here",
+      "find meaning in the everyday routine",
+      "build trust with every colleague",
+      "discover a hidden talent",
+      "organize the best office events",
+      "keep the peace between feuding coworkers",
+      "become the go-to person for advice",
+      "finish a secret personal project",
+      "find love in the office"
+    ]
+  }
+}

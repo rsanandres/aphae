@@ -1,0 +1,306 @@
+{
+  "_readme": "Conversation heuristic pools (ConversationInstance). Keys: kind -> bucket -> lines. Tokens in {braces} are filled at draw time; a line whose token is unavailable is skipped for that draw. Grow these pools with tools/generate_dialogue.py against a local model.",
+  "confess": {
+    "base": [
+      "I've been meaning to tell you something... I really like you, {listener}.",
+      "I can't stop thinking about you, {listener}. I think I have feelings for you.",
+      "{listener}, this is hard to say, but... I've developed feelings for you.",
+      "I know this might change things between us, but {listener}... I like you. A lot.",
+      "Every time I see you, {listener}, my heart does this stupid thing. I had to tell you.",
+      "I've been going back and forth about this, but... {listener}, I have a crush on you.",
+      "Okay, deep breath. {listener}, I think about you way more than a coworker should.",
+      "I wrote this down so I wouldn't chicken out. {listener}, I have feelings for you."
+    ]
+  },
+  "accept": {
+    "base": [
+      "I... I feel the same way about you, {speaker}.",
+      "Really? I've been hoping you'd say that!",
+      "You have no idea how long I've wanted to hear that, {speaker}.",
+      "I thought it was just me! Yes, {speaker}, I feel it too.",
+      "My heart is racing right now. I like you too, {speaker}.",
+      "I've been dropping hints for weeks! Yes, absolutely yes.",
+      "I can't stop smiling. I feel exactly the same way.",
+      "You just made my whole week, {speaker}. I like you too."
+    ]
+  },
+  "reject": {
+    "base": [
+      "I appreciate you telling me, but I don't feel that way.",
+      "That's really sweet, but I think we're better as friends.",
+      "Oh, {speaker}... I care about you, but not like that. I'm sorry.",
+      "I'm flattered, honestly. But I don't have those feelings.",
+      "That took courage, and I respect that. But I can't return those feelings.",
+      "I wish I felt the same, {speaker}. You deserve someone who does.",
+      "I think you're great, but my heart's just not there. I'm sorry.",
+      "I don't want to hurt you, but I have to be honest. I see you as a friend."
+    ]
+  },
+  "probe": {
+    "base": [
+      "People talk, {listener}. You'd be surprised what I hear.",
+      "So... anything you want to tell me, {listener}?",
+      "You've seemed a little cagey lately, {listener}. Just saying.",
+      "Funny — someone mentioned your name the other day. Interesting stuff."
+    ]
+  },
+  "deflect": {
+    "base": [
+      "Anyway — how about literally anything else.",
+      "Ha. Why do you ask? Who's asking? Nobody's asking.",
+      "I'm fine. Everything's fine. Great quarter, right?",
+      "Let's change the subject. For no reason. Just variety."
+    ]
+  },
+  "memory": {
+    "base": [
+      "You know, I keep thinking about {memory}.",
+      "I can't get it out of my head — {memory}.",
+      "This reminds me... {memory}."
+    ],
+    "emotion": [
+      "I'm still feeling {emotion} about it — {memory}."
+    ]
+  },
+  "trait": {
+    "openness": [
+      "I had the most fascinating idea last night, {listener}. Want to hear it?",
+      "Have you ever wondered why things are the way they are?",
+      "I've been reading about something really interesting. It's about...",
+      "Sometimes I think we should completely rethink how this office works.",
+      "I love learning new things. Did you know...",
+      "What if we tried something completely different today?",
+      "I saw something beautiful on my way here. It made me think."
+    ],
+    "conscientiousness": [
+      "I've got my whole day planned out. Want to see my list?",
+      "Staying organized is the key to everything, {listener}.",
+      "I finished my tasks early today. Now onto the bonus list.",
+      "Have you met your goals for today, {listener}?",
+      "I can't relax until everything on my desk is sorted.",
+      "Discipline is freedom, {listener}. Trust me on this.",
+      "I made a spreadsheet for our project. Want a copy?"
+    ],
+    "extraversion": [
+      "I've talked to everyone today and I still want more! How are YOU, {listener}?",
+      "This place is so much better when everyone's chatting.",
+      "Let's get the whole group together later. The more the merrier!",
+      "I get so much energy from talking to people like you, {listener}.",
+      "I was literally just looking for someone to talk to. Perfect timing!",
+      "Silence makes me uncomfortable, honestly. Let's keep talking!",
+      "Want to go say hi to everyone? I'll come with you!"
+    ],
+    "agreeableness": [
+      "I just want everyone to get along. Is that too much to ask?",
+      "How are you really doing, {listener}? You can tell me anything.",
+      "I noticed you seemed a bit off today. Everything okay?",
+      "I baked... well, I planned to bake something for everyone. It's the thought that counts.",
+      "I just think it's so important that we look out for each other.",
+      "You're having a tough day? Here, take my spot by the coffee machine.",
+      "I don't like conflict. Can we all just be friends?"
+    ],
+    "neuroticism": [
+      "I'm overthinking everything again. Do you think I'm doing okay?",
+      "What if something goes wrong today? I have a bad feeling.",
+      "Sorry, I'm a bit on edge. It's been one of those days, {listener}.",
+      "Do you think people actually like me here? Be honest.",
+      "I couldn't sleep last night. Too many thoughts racing around.",
+      "I need reassurance. Tell me everything's going to be fine.",
+      "I just realized I might have said something wrong earlier. Did I?"
+    ]
+  },
+  "mourning": {
+    "base": [
+      "I still can't believe {deceased} is gone...",
+      "The office feels so different without {deceased}.",
+      "I keep looking for {deceased} out of habit. Then I remember.",
+      "Sorry, {listener}. I'm not great company today. Still thinking about {deceased}.",
+      "Do you remember that thing {deceased} used to do? I miss that.",
+      "{deceased} would have loved today. I wish they were here.",
+      "I had a dream about {deceased} last night. It felt so real.",
+      "I don't know how to be okay yet, {listener}. Give me time."
+    ]
+  },
+  "need": {
+    "tired": [
+      "*yawns* Sorry, {listener}. I'm running on fumes today.",
+      "I could really use a nap right now, not gonna lie.",
+      "Is it just me or is this day lasting forever?",
+      "I think I need another coffee... or maybe three.",
+      "My eyes keep closing on their own. How are you so awake, {listener}?",
+      "I barely slept last night. Everything is a blur.",
+      "If I fall asleep mid-sentence, just... let it happen.",
+      "I need to find that couch before I collapse at my desk.",
+      "*stifles a yawn* What were we talking about?",
+      "I've hit a wall, {listener}. A big, soft, sleepy wall.",
+      "I'm basically a zombie right now. Be gentle.",
+      "You know that feeling where your brain just... stops? That's me right now.",
+      "Can we talk sitting down? Standing is... a lot right now.",
+      "I think the couch is calling my name. Do you hear it too?",
+      "Every blink is a micro-nap at this point.",
+      "I wonder if anyone would notice if I napped under my desk.",
+      "My energy level is somewhere between 'depleted' and 'nonexistent'.",
+      "*rubs eyes* Sorry, you were saying something, {listener}?"
+    ],
+    "hungry": [
+      "Is it lunchtime yet? I'm starving.",
+      "I can't focus on anything except food right now.",
+      "My stomach just growled so loud I think the whole office heard it.",
+      "Want to grab something to eat, {listener}? I'm desperate.",
+      "I skipped breakfast and I'm paying the price.",
+      "I keep thinking about what's in the break room fridge.",
+      "If someone doesn't feed me soon, I might get cranky. Well, crankier.",
+      "Do you have any snacks? I will trade you literally anything.",
+      "I'm so hungry I'd eat whatever's been in the microwave for a week.",
+      "My brain has been replaced by a single thought: food.",
+      "*stomach growls* ...pretend you didn't hear that.",
+      "I think I could eat an entire pizza by myself right now.",
+      "Who decided we only get one lunch break? I need at least three.",
+      "Have you tried the coffee machine snacks? Asking for a very hungry friend.",
+      "I've been staring at my screen but all I see is sandwiches.",
+      "Fun fact, {listener}: I get progressively more useless when hungry. We're at stage four.",
+      "I would sell my desk for a burrito right now.",
+      "Is it weird that I keep smelling food that isn't there?"
+    ],
+    "stressed": [
+      "I'm so behind on everything. The deadlines are piling up.",
+      "I feel like I haven't accomplished anything productive all day.",
+      "There's this project I keep putting off and it's eating at me.",
+      "I really need to buckle down and get some work done.",
+      "Does it ever feel like the to-do list just keeps growing, {listener}?",
+      "I'm stressed about {goal}. It's all I can think about.",
+      "My productivity today has been absolutely abysmal.",
+      "I should be working right now but my brain won't cooperate.",
+      "The pressure is really getting to me today.",
+      "I keep staring at my tasks and none of them are getting done.",
+      "Have you ever had one of those days where nothing goes right? That's today.",
+      "I think I need to step back and reprioritize. Everything feels urgent.",
+      "I'm falling behind and it's stressing me out, {listener}.",
+      "My desk is covered in notes and I can't make sense of any of them.",
+      "I need a plan. Or a miracle. Either works.",
+      "I keep switching between tasks and finishing none of them.",
+      "If I don't make progress on {goal} soon, I'm going to lose it.",
+      "It's that kind of day where the coffee isn't strong enough and the clock isn't fast enough."
+    ]
+  },
+  "romantic": {
+    "base": [
+      "Hey you. I was hoping I'd run into you today, {listener}.",
+      "You look really nice today, {listener}. Just thought you should know.",
+      "I always feel better when you're around, {listener}.",
+      "I saved you a spot by the coffee machine. Your usual, right?",
+      "Every time you walk by, I completely forget what I was doing.",
+      "I keep finding excuses to come talk to you. Is it obvious?",
+      "You know what I like about you, {listener}? Everything. I like everything.",
+      "I had this dream about us last night. It was... nice.",
+      "My favorite part of the day is whenever I get to see you.",
+      "I made you something. It's just a doodle, but... I was thinking of you.",
+      "You make even the boring parts of office life feel special, {listener}.",
+      "I catch myself smiling every time you laugh. It's embarrassing, honestly.",
+      "Want to sneak out for a walk later? Just the two of us.",
+      "I brought extra snacks today. The good kind. For you, obviously.",
+      "Is it cheesy if I say I missed you? Because I kind of did.",
+      "Nobody else in this office makes me feel the way you do, {listener}.",
+      "I keep replaying our last conversation in my head. Is that weird?",
+      "I wrote your name in my notebook margin. Very subtle, I know.",
+      "When you smile like that, {listener}, the whole room gets brighter.",
+      "I'm not great with words, but... being with you feels like home."
+    ],
+    "late": [
+      "It's late. Walk back together? I'd feel better knowing you're okay.",
+      "The office is so quiet at night. I'm glad you're still here, {listener}.",
+      "We should head out soon. But I'm not ready to stop talking to you."
+    ]
+  },
+  "positive": {
+    "base": [
+      "Hey {listener}! {greeting}! How's everything going?",
+      "I've been meaning to catch up with you, {listener}. It's been a while!",
+      "You know, working with you makes the tough days easier, {listener}.",
+      "I had this idea I wanted to run by you, {listener}. Got a minute?",
+      "Want to grab some coffee later, {listener}? My treat.",
+      "I was just thinking about that thing you said the other day. You were so right.",
+      "Remember when we worked on that project together? Good times, {listener}.",
+      "You always know how to lighten the mood, {listener}. I appreciate that.",
+      "I trust your judgment on stuff like this, {listener}. What do you think?",
+      "I heard something funny and immediately thought of you, {listener}.",
+      "You've been doing great work lately, {listener}. Seriously impressive.",
+      "Hey {listener}, thanks for always being supportive. It means a lot.",
+      "I feel like we make a really good team, {listener}.",
+      "Got any plans this weekend, {listener}? We should hang out!",
+      "That was a brilliant point you made in the meeting, {listener}.",
+      "I love that you're someone who {l_quirk}. Don't ever stop.",
+      "You always have such interesting things to say, {listener}. Tell me more.",
+      "I'm working on {goal} and I'd love your input, {listener}.",
+      "Not gonna lie, talking to you is the highlight of my day sometimes.",
+      "You ever notice how we always end up chatting? I'm not complaining.",
+      "I brought snacks. Want some, {listener}? I got your favorite.",
+      "I keep meaning to say this: you're a really good friend, {listener}.",
+      "Can I be honest? I'm glad you're on this team, {listener}.",
+      "I just wanted to check in. How are you really doing, {listener}?",
+      "If I'm ever stuck on something, you're the first person I think to ask."
+    ]
+  },
+  "negative": {
+    "base": [
+      "Oh. It's you.",
+      "Hmm.",
+      "I suppose.",
+      "Let's keep this brief.",
+      "What do you want, {listener}?",
+      "Can this wait? I'm busy.",
+      "I'd rather not, but fine. What is it?",
+      "Sure. Whatever you say.",
+      "...right.",
+      "Is this going to take long?",
+      "I have things to do, {listener}.",
+      "That's... one way to look at it.",
+      "Must we do this right now?",
+      "I'll keep my thoughts to myself on that one.",
+      "How nice for you.",
+      "Fascinating. Truly.",
+      "I'm going to pretend I didn't hear that.",
+      "We clearly see things differently.",
+      "Look, I'd love to chat but actually no I wouldn't.",
+      "Some of us have actual work to do.",
+      "I see you're still... like that.",
+      "Are we done here?",
+      "Noted. Moving on.",
+      "You and I never seem to agree on anything.",
+      "I'll smile and nod. That's the best I can offer right now."
+    ]
+  },
+  "neutral": {
+    "base": [
+      "Hey there, {listener}.",
+      "How's it going?",
+      "Nice weather today, don't you think?",
+      "Back to work, I guess.",
+      "{greeting}, {listener}. Getting much done today?",
+      "Have you tried the coffee today? It's... something.",
+      "Another day at the office, huh?",
+      "I keep losing track of time. Is it really {time} already?",
+      "The office is kind of quiet today, isn't it?",
+      "Did you see the new thing on the whiteboard? Interesting stuff.",
+      "I've been meaning to reorganize my desk. One of these days.",
+      "Any exciting plans for after work, {listener}?",
+      "I think someone left something in the microwave again.",
+      "How long have you been working here, {listener}? Feels like forever sometimes.",
+      "I wonder what's for lunch. Do you meal prep, {listener}?",
+      "This chair is killing my back. Is yours comfortable?",
+      "I read something interesting this morning but I already forgot what it was.",
+      "Do you ever zone out and then realize twenty minutes have passed?",
+      "The plant by the window is looking rough. Someone should water it.",
+      "Oh hey, {listener}. Didn't see you there.",
+      "I've been going back and forth on something. Nothing major, just life stuff.",
+      "Is it just me or do weeks go faster the longer you work here?",
+      "I'm trying to decide if I need more coffee or less coffee.",
+      "That clock can't be right. There's no way it's {time}.",
+      "Some days are just... days, you know? This is one of those."
+    ],
+    "late": [
+      "Working late again? We should probably both go home, {listener}.",
+      "The office is kind of eerie this late. You're braver than I am, {listener}."
+    ]
+  }
+}

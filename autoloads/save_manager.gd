@@ -363,6 +363,7 @@ func _serialize_world() -> Dictionary:
 
 
 func _deserialize_world(data: Dictionary) -> void:
+	DialoguePools.reset_session()
 	var version: int = data.get("version", 1)
 
 	TimeManager.game_minutes = data.get("game_time", 480.0)

@@ -4,18 +4,19 @@ write side). Run this on a machine with Ollama up; CI never calls it.
 
     python3 tools/generate_dialogue.py --lint
     python3 tools/generate_dialogue.py --domain confessional --per-bucket 10
-    python3 tools/generate_dialogue.py --domain confessional --url http://127.0.0.1:11500 --model gemma3:latest
+    python3 tools/generate_dialogue.py --domain conversation --url http://127.0.0.1:11500 --model gemma3:latest
 
 Reads resources/dialogue/<domain>.json, and for every kind/bucket asks the
 model for new lines in the same register, using the existing lines as
 few-shot examples. New lines are validated (known {tokens} only, sane
-length), deduplicated case-insensitively, and appended in place — rerun
+length), deduplicated case-insensitively, and appended in place -- rerun
 until the pools are as deep as you want. Nothing is ever deleted; prune by
 hand, taste is the editor.
 
---lint checks coverage without a model: every kind/bucket present with at
-least --min-lines lines, only known tokens used. Exit 1 on holes, so it can
-gate CI later if wanted.
+--lint checks coverage without a model: every expected domain present,
+every kind/bucket populated with at least --min-lines base entries (and
+at least 1 for specialized buckets), no blank or duplicate entries, and
+only domain-allowed tokens used. Exit 1 on holes.
 """
 
 import argparse
@@ -28,7 +29,19 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIALOGUE_DIR = ROOT / "resources" / "dialogue"
 
-KNOWN_TOKENS = {"name", "detail", "desc", "desc_cap", "partner", "lost", "enemy"}
+EXPECTED_DOMAINS = ("confessional", "conversation", "secrets", "goals", "quirks")
+
+DOMAIN_TOKENS = {
+    "confessional": {"name", "detail", "desc", "desc_cap", "partner", "lost", "enemy"},
+    "conversation": {
+        "speaker", "listener", "quirk", "goal", "l_quirk",
+        "greeting", "time", "deceased", "memory", "emotion",
+    },
+    "secrets": set(),
+    "goals": set(),
+    "quirks": set(),
+}
+KNOWN_TOKENS = set().union(*DOMAIN_TOKENS.values())
 TOKEN_RE = re.compile(r"\{([a-z_]+)\}")
 
 BUCKET_VOICE = {
@@ -40,6 +53,16 @@ BUCKET_VOICE = {
     "partner": "someone naming their new flame {partner}",
     "lost": "someone mourning a colleague named {lost}",
     "enemy": "someone trash-talking rival group {enemy}",
+    "late": "talking late at night when the office is quiet",
+    "emotion": "naming how they feel ({emotion}) about {memory}",
+    "openness": "a curious, imaginative, high-openness thinker",
+    "conscientiousness": "an organized, list-making, high-conscientiousness worker",
+    "extraversion": "an outgoing, chatty, high-extraversion socializer",
+    "agreeableness": "a warm, conflict-averse, high-agreeableness peacemaker",
+    "neuroticism": "an anxious, overthinking, high-neuroticism colleague",
+    "tired": "exhausted and running on fumes",
+    "hungry": "distractedly hungry and thinking about food",
+    "stressed": "overwhelmed and behind on work",
 }
 
 KIND_CONTEXT = {
@@ -50,6 +73,22 @@ KIND_CONTEXT = {
     "tragedy": "reacting to a colleague's death; subdued, human, no work-speak",
     "rivalry": "their crew is at war with another group",
     "drama": "reacting to general office chaos",
+    "confess": "confessing romantic feelings to {listener}",
+    "accept": "accepting a romantic confession",
+    "reject": "gently turning down a romantic confession",
+    "probe": "hinting that they know {listener}'s secret",
+    "deflect": "awkwardly changing the subject to hide a secret",
+    "memory": "bringing up a recent memory ({memory}) in casual conversation",
+    "trait": "making small talk shaped by their dominant personality trait",
+    "mourning": "grieving a deceased colleague ({deceased}) in conversation",
+    "need": "complaining about a pressing personal need during a chat",
+    "romantic": "flirting warmly with a crush or partner",
+    "positive": "chatting warmly with a friend at work",
+    "negative": "giving curt, chilly replies to a rival at work",
+    "neutral": "making casual office small talk with a coworker",
+    "solo": "a mid-sentence office secret phrase (e.g. 'is quietly interviewing at a rival company')",
+    "goal": "a mid-sentence personal office goal (e.g. 'make a genuine friend in the office')",
+    "quirk": "a short lowercase personal habit phrase (e.g. 'talks to plants')",
 }
 
 
@@ -58,26 +97,84 @@ def load(domain: str) -> tuple[pathlib.Path, dict]:
     return path, json.loads(path.read_text(encoding="utf-8"))
 
 
+def _slugify(text: str, used_ids: set[str]) -> str:
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    base = "_".join(words[:3]) if words else "secret"
+    candidate = base
+    n = 2
+    while candidate in used_ids:
+        candidate = f"{base}_{n}"
+        n += 1
+    return candidate
+
+
 def lint(min_lines: int) -> int:
     problems = []
+    present = {p.stem for p in DIALOGUE_DIR.glob("*.json")}
+    for domain in EXPECTED_DOMAINS:
+        if domain not in present:
+            problems.append(f"missing expected domain file: {domain}.json")
+
     for path in sorted(DIALOGUE_DIR.glob("*.json")):
-        data = json.loads(path.read_text(encoding="utf-8"))
+        domain = path.stem
+        allowed = DOMAIN_TOKENS.get(domain, KNOWN_TOKENS)
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            problems.append(f"{path.name}: invalid JSON ({exc})")
+            continue
+        if not isinstance(data, dict):
+            problems.append(f"{path.name}: root must be an object")
+            continue
+
+        kinds_found = 0
         for kind, buckets in data.items():
             if kind.startswith("_"):
                 continue
-            if not isinstance(buckets, dict):
-                problems.append(f"{path.name}/{kind}: not an object")
+            kinds_found += 1
+            if not isinstance(buckets, dict) or not buckets:
+                problems.append(f"{path.name}/{kind}: not a non-empty object")
                 continue
             for bucket, lines in buckets.items():
-                if not isinstance(lines, list) or not all(isinstance(l, str) for l in lines):
-                    problems.append(f"{path.name}/{kind}/{bucket}: not a string list")
+                if not isinstance(lines, list):
+                    problems.append(f"{path.name}/{kind}/{bucket}: not a list")
                     continue
-                if bucket == "base" and len(lines) < min_lines:
-                    problems.append(f"{path.name}/{kind}/{bucket}: {len(lines)} lines, want >= {min_lines}")
-                for line in lines:
-                    bad = set(TOKEN_RE.findall(line)) - KNOWN_TOKENS
+                required = min_lines if bucket == "base" else 1
+                if len(lines) < required:
+                    problems.append(f"{path.name}/{kind}/{bucket}: {len(lines)} entries, want >= {required}")
+                seen_texts: set[str] = set()
+                seen_ids: set[str] = set()
+                for idx, entry in enumerate(lines):
+                    if isinstance(entry, str):
+                        text = entry
+                    elif isinstance(entry, dict):
+                        eid = entry.get("id")
+                        text = entry.get("text")
+                        if not isinstance(eid, str) or not eid.strip():
+                            problems.append(f"{path.name}/{kind}/{bucket}[{idx}]: missing non-empty 'id'")
+                            continue
+                        if eid in seen_ids:
+                            problems.append(f"{path.name}/{kind}/{bucket}[{idx}]: duplicate id {eid!r}")
+                        seen_ids.add(eid)
+                        if not isinstance(text, str):
+                            problems.append(f"{path.name}/{kind}/{bucket}[{idx}]: missing string 'text'")
+                            continue
+                    else:
+                        problems.append(f"{path.name}/{kind}/{bucket}[{idx}]: entry must be string or {{id, text}}")
+                        continue
+                    if not text.strip():
+                        problems.append(f"{path.name}/{kind}/{bucket}[{idx}]: blank text")
+                        continue
+                    norm = text.strip().lower()
+                    if norm in seen_texts:
+                        problems.append(f"{path.name}/{kind}/{bucket}[{idx}]: duplicate entry {text!r}")
+                    seen_texts.add(norm)
+                    bad = set(TOKEN_RE.findall(text)) - allowed
                     if bad:
-                        problems.append(f"{path.name}/{kind}/{bucket}: unknown tokens {sorted(bad)} in: {line!r}")
+                        problems.append(f"{path.name}/{kind}/{bucket}: unknown tokens {sorted(bad)} in: {text!r}")
+        if kinds_found == 0:
+            problems.append(f"{path.name}: no kinds defined")
+
     for p in problems:
         print("LINT:", p)
     print(f"lint: {'OK' if not problems else f'{len(problems)} problem(s)'}")
@@ -104,55 +201,64 @@ def ask_model(url: str, model: str, prompt: str) -> list[str]:
     return [str(l) for l in content.get("lines", [])]
 
 
-def valid(line: str, existing_tokens: set[str]) -> bool:
-    if not (12 <= len(line) <= 140):
+def valid(line: str, existing_tokens: set[str], allowed_tokens: set[str]) -> bool:
+    if not (8 <= len(line) <= 140):
         return False
     tokens = set(TOKEN_RE.findall(line))
-    if tokens - KNOWN_TOKENS:
+    if tokens - allowed_tokens:
         return False
-    # A generated line may only use tokens the bucket already demonstrates —
+    # A generated line may only use tokens the bucket already demonstrates --
     # a {partner} in the drama pool would never fill and never be drawn.
     return tokens <= existing_tokens
 
 
 def grow(domain: str, url: str, model: str, per_bucket: int) -> None:
     path, data = load(domain)
+    allowed_tokens = DOMAIN_TOKENS.get(domain, KNOWN_TOKENS)
     total_added = 0
     for kind, buckets in data.items():
         if kind.startswith("_") or not isinstance(buckets, dict):
             continue
-        for bucket, lines in buckets.items():
-            if not isinstance(lines, list) or not lines:
+        for bucket, entries in buckets.items():
+            if not isinstance(entries, list) or not entries:
                 continue
+            structured = isinstance(entries[0], dict)
+            raw_texts = [str(e["text"]) for e in entries] if structured else [str(e) for e in entries]
             existing_tokens = set()
-            for l in lines:
-                existing_tokens |= set(TOKEN_RE.findall(l))
-            examples = "\n".join(f'- "{l}"' for l in lines)
+            for text in raw_texts:
+                existing_tokens |= set(TOKEN_RE.findall(text))
+            examples = "\n".join(f'- "{t}"' for t in raw_texts)
             prompt = (
-                "You write one-line reality-TV confessional quips for an office show.\n"
-                f"Situation: the speaker is {KIND_CONTEXT.get(kind, kind)}.\n"
+                f"You write short in-character entries for an office reality-TV simulation (domain: {domain}).\n"
+                f"Situation: {KIND_CONTEXT.get(kind, kind)}.\n"
                 f"Voice: {BUCKET_VOICE.get(bucket, bucket)}.\n"
-                f"Existing lines (match the register, NEVER duplicate or lightly rephrase them):\n{examples}\n\n"
-                f"Tokens in {{braces}} are placeholders filled by the game — reuse only the tokens "
+                f"Existing entries (match the register, NEVER duplicate or lightly rephrase them):\n{examples}\n\n"
+                f"Tokens in {{braces}} are placeholders filled by the game -- reuse only the tokens "
                 f"the examples use, keep them mid-sentence.\n"
-                f"Write {per_bucket} NEW lines. Punchy, under 120 characters, no emoji, no stage directions."
+                f"Write {per_bucket} NEW entries. Punchy, under 120 characters, no emoji, no stage directions."
             )
             try:
                 candidates = ask_model(url, model, prompt)
-            except Exception as exc:  # noqa: BLE001 — report and move on
+            except Exception as exc:  # noqa: BLE001 -- report and move on
                 print(f"{domain}/{kind}/{bucket}: model call failed ({exc}); skipping")
                 continue
-            seen = {l.strip().lower() for l in lines}
+            seen = {t.strip().lower() for t in raw_texts}
+            used_ids = {str(e["id"]) for e in entries if isinstance(e, dict) and "id" in e}
             added = 0
             for cand in candidates:
                 cand = cand.strip().strip('"').strip()
-                if not valid(cand, existing_tokens) or cand.lower() in seen:
+                if not valid(cand, existing_tokens, allowed_tokens) or cand.lower() in seen:
                     continue
-                lines.append(cand)
+                if structured:
+                    eid = _slugify(cand, used_ids)
+                    used_ids.add(eid)
+                    entries.append({"id": eid, "text": cand})
+                else:
+                    entries.append(cand)
                 seen.add(cand.lower())
                 added += 1
             total_added += added
-            print(f"{domain}/{kind}/{bucket}: +{added} (now {len(lines)})")
+            print(f"{domain}/{kind}/{bucket}: +{added} (now {len(entries)})")
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {path} (+{total_added} lines total)")
 

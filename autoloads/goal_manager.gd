@@ -341,14 +341,11 @@ func _refill(agent_name: String) -> void:
 		existing.append(goal.text)
 	if active >= 2:
 		return
-	var pool: Array = PersonalityGenerator.GOALS_POOL.duplicate()
-	pool.shuffle()
-	for candidate in pool:
-		if str(candidate) not in existing:
-			var fresh := GoalState.create(agent_name, str(candidate), TimeManager.day,
-				DEADLINE_DAYS + (randi() % 5) - 2)
-			(_goals.get(agent_name, []) as Array).append(fresh)
-			return
+	var candidate := DialoguePools.draw("goals", "goal", "base", {}, null, existing)
+	if candidate != "":
+		var fresh := GoalState.create(agent_name, candidate, TimeManager.day,
+			DEADLINE_DAYS + (randi() % 5) - 2)
+		(_goals.get(agent_name, []) as Array).append(fresh)
 
 
 func _apply_resolution(goal: GoalState, achieved: bool) -> void:

@@ -1,0 +1,39 @@
+name: unity-core
+
+# The checks on the Unity port that need no Unity Editor or licence: the sim
+# (unity/Assets/Aphae/Core) and its tests, built with plain .NET against a
+# small UnityEngine stand-in (unity/CoreTests), and whether the dialogue
+# copied from the Godot data is up to date. The view, the editor tools and
+# their tests are not covered; those still need Unity.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "unity/**"
+      - "resources/dialogue/conversation.json"
+      - ".github/workflows/unity-core.yml"
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: Core tests
+        run: dotnet test unity/CoreTests/Aphae.Tests
+
+  dialogue-in-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the Unity dialogue with the Godot pools
+        run: python3 unity/Tools/extract_dialogue.py --check

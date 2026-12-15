@@ -353,74 +353,62 @@ func _format_history() -> String:
 	return "\n".join(lines)
 
 
+## Coverage contract for resources/dialogue/conversation.json.
+const POOL_EXPECTATIONS := {
+	"confess": {"base": 8},
+	"accept": {"base": 8},
+	"reject": {"base": 8},
+	"probe": {"base": 4},
+	"deflect": {"base": 4},
+	"memory": {"base": 3, "emotion": 1},
+	"trait": {
+		"openness": 7,
+		"conscientiousness": 7,
+		"extraversion": 7,
+		"agreeableness": 7,
+		"neuroticism": 7,
+	},
+	"mourning": {"base": 8},
+	"need": {"tired": 18, "hungry": 18, "stressed": 18},
+	"romantic": {"base": 20, "late": 3},
+	"positive": {"base": 25},
+	"negative": {"base": 25},
+	"neutral": {"base": 25, "late": 2},
+}
+
+const ALLOWED_TOKENS: PackedStringArray = [
+	"speaker", "listener", "quirk", "goal", "l_quirk",
+	"greeting", "time", "deceased", "memory", "emotion",
+]
+
+
 func _heuristic_line(speaker: Node2D, listener: Node2D) -> String:
 	var rel: RelationshipEntry = speaker.relationships.get_relationship(listener.agent_name)
 	var s_name: String = speaker.agent_name
 	var l_name: String = listener.agent_name
+	var base_tokens := {"speaker": s_name, "listener": l_name}
 
-	# --- Confession lines (expanded) ---
+	# --- Confession lines ---
 	if _is_confession and _current_turn == 0:
-		var pool: Array[String] = [
-			"I've been meaning to tell you something... I really like you, %s." % l_name,
-			"I can't stop thinking about you, %s. I think I have feelings for you." % l_name,
-			"%s, this is hard to say, but... I've developed feelings for you." % l_name,
-			"I know this might change things between us, but %s... I like you. A lot." % l_name,
-			"Every time I see you, %s, my heart does this stupid thing. I had to tell you." % l_name,
-			"I've been going back and forth about this, but... %s, I have a crush on you." % l_name,
-			"Okay, deep breath. %s, I think about you way more than a coworker should." % l_name,
-			"I wrote this down so I wouldn't chicken out. %s, I have feelings for you." % l_name,
-		]
 		_line_kind = "confess"
-		return pool[randi() % pool.size()]
+		return DialoguePools.draw("conversation", "confess", "base", base_tokens)
 
 	if _is_confession and _current_turn == 1:
 		if rel.romantic_interest > 40.0:
-			var pool: Array[String] = [
-				"I... I feel the same way about you, %s." % s_name,
-				"Really? I've been hoping you'd say that!",
-				"You have no idea how long I've wanted to hear that, %s." % s_name,
-				"I thought it was just me! Yes, %s, I feel it too." % s_name,
-				"My heart is racing right now. I like you too, %s." % s_name,
-				"I've been dropping hints for weeks! Yes, absolutely yes.",
-				"I can't stop smiling. I feel exactly the same way.",
-				"You just made my whole week, %s. I like you too." % s_name,
-			]
 			_line_kind = "accept"
-			return pool[randi() % pool.size()]
+			return DialoguePools.draw("conversation", "accept", "base", base_tokens)
 		else:
-			var pool: Array[String] = [
-				"I appreciate you telling me, but I don't feel that way.",
-				"That's really sweet, but I think we're better as friends.",
-				"Oh, %s... I care about you, but not like that. I'm sorry." % s_name,
-				"I'm flattered, honestly. But I don't have those feelings.",
-				"That took courage, and I respect that. But I can't return those feelings.",
-				"I wish I felt the same, %s. You deserve someone who does." % s_name,
-				"I think you're great, but my heart's just not there. I'm sorry.",
-				"I don't want to hurt you, but I have to be honest. I see you as a friend.",
-			]
 			_line_kind = "reject"
-			return pool[randi() % pool.size()]
+			return DialoguePools.draw("conversation", "reject", "base", base_tokens)
 
 	# --- Secrets flavor (M7): the mechanics run at wrap-up in SecretManager;
 	# these lines just make the tension audible on the floor. ---
 	if SecretManager.knows(s_name, l_name) and SecretManager.has_hidden_secret(l_name) and randf() < 0.3:
-		var probe_pool: Array[String] = [
-			"People talk, %s. You'd be surprised what I hear." % l_name,
-			"So... anything you want to tell me, %s?" % l_name,
-			"You've seemed a little cagey lately, %s. Just saying." % l_name,
-			"Funny — someone mentioned your name the other day. Interesting stuff.",
-		]
 		_line_kind = "probe"
-		return probe_pool[randi() % probe_pool.size()]
+		return DialoguePools.draw("conversation", "probe", "base", base_tokens)
 	if SecretManager.has_hidden_secret(s_name) and randf() < 0.15:
-		var deflect_pool: Array[String] = [
-			"Anyway — how about literally anything else.",
-			"Ha. Why do you ask? Who's asking? Nobody's asking.",
-			"I'm fine. Everything's fine. Great quarter, right?",
-			"Let's change the subject. For no reason. Just variety.",
-		]
 		_line_kind = "deflect"
-		return deflect_pool[randi() % deflect_pool.size()]
+		return DialoguePools.draw("conversation", "deflect", "base", base_tokens)
 
 	# --- Parametric helpers ---
 	var quirk: String = _random_from_array(speaker.personality.quirks) if speaker.personality and not speaker.personality.quirks.is_empty() else ""
@@ -431,19 +419,29 @@ func _heuristic_line(speaker: Node2D, listener: Node2D) -> String:
 	var time_greeting: String = "Morning" if hour < 12 else ("Afternoon" if hour < 17 else "Evening")
 	var is_late: bool = hour >= 20 or hour < 6
 
+	var tokens := {
+		"speaker": s_name,
+		"listener": l_name,
+		"quirk": quirk if quirk != "" else "that thing I do",
+		"goal": goal if goal != "" else "what I'm working toward",
+		"l_quirk": l_quirk if l_quirk != "" else "your thing",
+		"greeting": time_greeting,
+		"time": TimeManager.time_string,
+	}
+
 	# --- Memory-driven lines (20% chance: reference a recent memory) ---
 	if speaker.memory and randf() < 0.2:
 		var recent: Array = speaker.memory.get_recent(3)
 		if not recent.is_empty():
 			var mem: MemoryEntry = recent[randi() % recent.size()]
-			var mem_line := _memory_driven_line(s_name, l_name, mem)
+			var mem_line := _memory_driven_line(s_name, mem, tokens)
 			if mem_line != "":
 				_line_kind = "memory"
 				return mem_line
 
 	# --- Personality-driven lines (25% chance: trait-specific dialogue) ---
 	if speaker.personality and randf() < 0.25:
-		var trait_line := _personality_driven_line(speaker, listener, s_name, l_name)
+		var trait_line := _personality_driven_line(speaker, tokens)
 		if trait_line != "":
 			_line_kind = "trait"
 			return trait_line
@@ -454,46 +452,50 @@ func _heuristic_line(speaker: Node2D, listener: Node2D) -> String:
 		for mod in mods:
 			if mod.get("type", "") == "mourning" and randf() < 0.5:
 				_line_kind = "mourning"
-				return _mourning_line(s_name, l_name, mod.get("target", "someone"))
+				var mourn_tokens := tokens.duplicate()
+				mourn_tokens["deceased"] = str(mod.get("target", "someone"))
+				return DialoguePools.draw("conversation", "mourning", "base", mourn_tokens)
 
 	# --- Need-based lines (40% chance if any need is critical) ---
 	var energy_val: float = speaker.needs.get_value(NeedType.Type.ENERGY)
 	var hunger_val: float = speaker.needs.get_value(NeedType.Type.HUNGER)
 	var productivity_val: float = speaker.needs.get_value(NeedType.Type.PRODUCTIVITY)
 
-	var need_pools: Array[Array] = []
+	var need_buckets: Array[String] = []
 	if energy_val < 30.0:
-		need_pools.append(_get_tired_lines(s_name, l_name))
+		need_buckets.append("tired")
 	if hunger_val < 30.0:
-		need_pools.append(_get_hungry_lines(s_name, l_name))
+		need_buckets.append("hungry")
 	if productivity_val < 30.0:
-		need_pools.append(_get_stressed_lines(s_name, l_name, goal))
+		need_buckets.append("stressed")
 
-	if not need_pools.is_empty() and randf() < 0.4:
-		var chosen_pool: Array = need_pools[randi() % need_pools.size()]
+	if not need_buckets.is_empty() and randf() < 0.4:
+		var chosen_bucket: String = need_buckets[randi() % need_buckets.size()]
 		_line_kind = "need"
-		return _apply_substitutions(chosen_pool[randi() % chosen_pool.size()], s_name, l_name, quirk, goal, l_quirk, time_greeting)
+		return DialoguePools.draw("conversation", "need", chosen_bucket, tokens)
 
 	# --- Romantic lines (romantic_interest > 40 OR dating/partners) ---
 	var is_romantic: bool = rel.romantic_interest > 40.0 or rel.relationship_status == RelationshipEntry.Status.DATING or rel.relationship_status == RelationshipEntry.Status.PARTNERS
 	if is_romantic:
-		var pool: Array[String] = _get_romantic_lines(s_name, l_name, is_late)
 		_line_kind = "romantic"
-		return _apply_substitutions(pool[randi() % pool.size()], s_name, l_name, quirk, goal, l_quirk, time_greeting)
+		var romantic_buckets: Array[String] = ["base"]
+		if is_late:
+			romantic_buckets.append("late")
+		return DialoguePools.draw_buckets("conversation", "romantic", romantic_buckets, tokens)
 
 	# --- Relationship-tier lines ---
-	var pool: Array[String] = []
 	if rel.affinity > 30.0:
 		_line_kind = "positive"
-		pool = _get_positive_lines(s_name, l_name, quirk, goal, l_quirk, time_greeting)
+		return DialoguePools.draw("conversation", "positive", "base", tokens)
 	elif rel.affinity < -20.0:
 		_line_kind = "negative"
-		pool = _get_negative_lines(s_name, l_name)
+		return DialoguePools.draw("conversation", "negative", "base", tokens)
 	else:
 		_line_kind = "neutral"
-		pool = _get_neutral_lines(s_name, l_name, time_greeting, is_late)
-
-	return _apply_substitutions(pool[randi() % pool.size()], s_name, l_name, quirk, goal, l_quirk, time_greeting)
+		var neutral_buckets: Array[String] = ["base"]
+		if is_late:
+			neutral_buckets.append("late")
+		return DialoguePools.draw_buckets("conversation", "neutral", neutral_buckets, tokens)
 
 
 func _random_from_array(arr: Array) -> String:
@@ -502,217 +504,7 @@ func _random_from_array(arr: Array) -> String:
 	return str(arr[randi() % arr.size()])
 
 
-func _apply_substitutions(line: String, s_name: String, l_name: String, quirk: String, goal: String, l_quirk: String, time_greeting: String) -> String:
-	# Replace parametric tokens with actual values
-	line = line.replace("{speaker}", s_name)
-	line = line.replace("{listener}", l_name)
-	line = line.replace("{quirk}", quirk if quirk != "" else "that thing I do")
-	line = line.replace("{goal}", goal if goal != "" else "what I'm working toward")
-	line = line.replace("{l_quirk}", l_quirk if l_quirk != "" else "your thing")
-	line = line.replace("{greeting}", time_greeting)
-	line = line.replace("{time}", TimeManager.time_string)
-	return line
-
-
-func _get_tired_lines(_s_name: String, l_name: String) -> Array:
-	var pool: Array[String] = [
-		"*yawns* Sorry, {listener}. I'm running on fumes today.",
-		"I could really use a nap right now, not gonna lie.",
-		"Is it just me or is this day lasting forever?",
-		"I think I need another coffee... or maybe three.",
-		"My eyes keep closing on their own. How are you so awake, {listener}?",
-		"I barely slept last night. Everything is a blur.",
-		"If I fall asleep mid-sentence, just... let it happen.",
-		"I need to find that couch before I collapse at my desk.",
-		"*stifles a yawn* What were we talking about?",
-		"I've hit a wall, {listener}. A big, soft, sleepy wall.",
-		"I'm basically a zombie right now. Be gentle.",
-		"You know that feeling where your brain just... stops? That's me right now.",
-		"Can we talk sitting down? Standing is... a lot right now.",
-		"I think the couch is calling my name. Do you hear it too?",
-		"Every blink is a micro-nap at this point.",
-		"I wonder if anyone would notice if I napped under my desk.",
-		"My energy level is somewhere between 'depleted' and 'nonexistent'.",
-		"*rubs eyes* Sorry, you were saying something, {listener}?",
-	]
-	return pool
-
-
-func _get_hungry_lines(_s_name: String, l_name: String) -> Array:
-	var pool: Array[String] = [
-		"Is it lunchtime yet? I'm starving.",
-		"I can't focus on anything except food right now.",
-		"My stomach just growled so loud I think the whole office heard it.",
-		"Want to grab something to eat, {listener}? I'm desperate.",
-		"I skipped breakfast and I'm paying the price.",
-		"I keep thinking about what's in the break room fridge.",
-		"If someone doesn't feed me soon, I might get cranky. Well, crankier.",
-		"Do you have any snacks? I will trade you literally anything.",
-		"I'm so hungry I'd eat whatever's been in the microwave for a week.",
-		"My brain has been replaced by a single thought: food.",
-		"*stomach growls* ...pretend you didn't hear that.",
-		"I think I could eat an entire pizza by myself right now.",
-		"Who decided we only get one lunch break? I need at least three.",
-		"Have you tried the coffee machine snacks? Asking for a very hungry friend.",
-		"I've been staring at my screen but all I see is sandwiches.",
-		"Fun fact, {listener}: I get progressively more useless when hungry. We're at stage four.",
-		"I would sell my desk for a burrito right now.",
-		"Is it weird that I keep smelling food that isn't there?",
-	]
-	return pool
-
-
-func _get_stressed_lines(_s_name: String, _l_name: String, _goal: String) -> Array:
-	var pool: Array[String] = [
-		"I'm so behind on everything. The deadlines are piling up.",
-		"I feel like I haven't accomplished anything productive all day.",
-		"There's this project I keep putting off and it's eating at me.",
-		"I really need to buckle down and get some work done.",
-		"Does it ever feel like the to-do list just keeps growing, {listener}?",
-		"I'm stressed about {goal}. It's all I can think about.",
-		"My productivity today has been absolutely abysmal.",
-		"I should be working right now but my brain won't cooperate.",
-		"The pressure is really getting to me today.",
-		"I keep staring at my tasks and none of them are getting done.",
-		"Have you ever had one of those days where nothing goes right? That's today.",
-		"I think I need to step back and reprioritize. Everything feels urgent.",
-		"I'm falling behind and it's stressing me out, {listener}.",
-		"My desk is covered in notes and I can't make sense of any of them.",
-		"I need a plan. Or a miracle. Either works.",
-		"I keep switching between tasks and finishing none of them.",
-		"If I don't make progress on {goal} soon, I'm going to lose it.",
-		"It's that kind of day where the coffee isn't strong enough and the clock isn't fast enough.",
-	]
-	return pool
-
-
-func _get_romantic_lines(_s_name: String, l_name: String, is_late: bool) -> Array[String]:
-	var pool: Array[String] = [
-		"Hey you. I was hoping I'd run into you today, {listener}.",
-		"You look really nice today, {listener}. Just thought you should know.",
-		"I always feel better when you're around, {listener}.",
-		"I saved you a spot by the coffee machine. Your usual, right?",
-		"Every time you walk by, I completely forget what I was doing.",
-		"I keep finding excuses to come talk to you. Is it obvious?",
-		"You know what I like about you, {listener}? Everything. I like everything.",
-		"I had this dream about us last night. It was... nice.",
-		"My favorite part of the day is whenever I get to see you.",
-		"I made you something. It's just a doodle, but... I was thinking of you.",
-		"You make even the boring parts of office life feel special, {listener}.",
-		"I catch myself smiling every time you laugh. It's embarrassing, honestly.",
-		"Want to sneak out for a walk later? Just the two of us.",
-		"I brought extra snacks today. The good kind. For you, obviously.",
-		"Is it cheesy if I say I missed you? Because I kind of did.",
-		"Nobody else in this office makes me feel the way you do, {listener}.",
-		"I keep replaying our last conversation in my head. Is that weird?",
-		"I wrote your name in my notebook margin. Very subtle, I know.",
-		"When you smile like that, {listener}, the whole room gets brighter.",
-		"I'm not great with words, but... being with you feels like home.",
-	]
-	if is_late:
-		pool.append("It's late. Walk back together? I'd feel better knowing you're okay.")
-		pool.append("The office is so quiet at night. I'm glad you're still here, {listener}.")
-		pool.append("We should head out soon. But I'm not ready to stop talking to you.")
-	return pool
-
-
-func _get_positive_lines(s_name: String, l_name: String, quirk: String, goal: String, l_quirk: String, time_greeting: String) -> Array[String]:
-	var pool: Array[String] = [
-		"Hey {listener}! {greeting}! How's everything going?",
-		"I've been meaning to catch up with you, {listener}. It's been a while!",
-		"You know, working with you makes the tough days easier, {listener}.",
-		"I had this idea I wanted to run by you, {listener}. Got a minute?",
-		"Want to grab some coffee later, {listener}? My treat.",
-		"I was just thinking about that thing you said the other day. You were so right.",
-		"Remember when we worked on that project together? Good times, {listener}.",
-		"You always know how to lighten the mood, {listener}. I appreciate that.",
-		"I trust your judgment on stuff like this, {listener}. What do you think?",
-		"I heard something funny and immediately thought of you, {listener}.",
-		"You've been doing great work lately, {listener}. Seriously impressive.",
-		"Hey {listener}, thanks for always being supportive. It means a lot.",
-		"I feel like we make a really good team, {listener}.",
-		"Got any plans this weekend, {listener}? We should hang out!",
-		"That was a brilliant point you made in the meeting, {listener}.",
-		"I love that you're someone who {l_quirk}. Don't ever stop.",
-		"You always have such interesting things to say, {listener}. Tell me more.",
-		"I'm working on {goal} and I'd love your input, {listener}.",
-		"Not gonna lie, talking to you is the highlight of my day sometimes.",
-		"You ever notice how we always end up chatting? I'm not complaining.",
-		"I brought snacks. Want some, {listener}? I got your favorite.",
-		"I keep meaning to say this: you're a really good friend, {listener}.",
-		"Can I be honest? I'm glad you're on this team, {listener}.",
-		"I just wanted to check in. How are you really doing, {listener}?",
-		"If I'm ever stuck on something, you're the first person I think to ask.",
-	]
-	return pool
-
-
-func _get_negative_lines(_s_name: String, l_name: String) -> Array[String]:
-	var pool: Array[String] = [
-		"Oh. It's you.",
-		"Hmm.",
-		"I suppose.",
-		"Let's keep this brief.",
-		"What do you want, {listener}?",
-		"Can this wait? I'm busy.",
-		"I'd rather not, but fine. What is it?",
-		"Sure. Whatever you say.",
-		"...right.",
-		"Is this going to take long?",
-		"I have things to do, {listener}.",
-		"That's... one way to look at it.",
-		"Must we do this right now?",
-		"I'll keep my thoughts to myself on that one.",
-		"How nice for you.",
-		"Fascinating. Truly.",
-		"I'm going to pretend I didn't hear that.",
-		"We clearly see things differently.",
-		"Look, I'd love to chat but actually no I wouldn't.",
-		"Some of us have actual work to do.",
-		"I see you're still... like that.",
-		"Are we done here?",
-		"Noted. Moving on.",
-		"You and I never seem to agree on anything.",
-		"I'll smile and nod. That's the best I can offer right now.",
-	]
-	return pool
-
-
-func _get_neutral_lines(_s_name: String, l_name: String, time_greeting: String, is_late: bool) -> Array[String]:
-	var pool: Array[String] = [
-		"Hey there, {listener}.",
-		"How's it going?",
-		"Nice weather today, don't you think?",
-		"Back to work, I guess.",
-		"{greeting}, {listener}. Getting much done today?",
-		"Have you tried the coffee today? It's... something.",
-		"Another day at the office, huh?",
-		"I keep losing track of time. Is it really {time} already?",
-		"The office is kind of quiet today, isn't it?",
-		"Did you see the new thing on the whiteboard? Interesting stuff.",
-		"I've been meaning to reorganize my desk. One of these days.",
-		"Any exciting plans for after work, {listener}?",
-		"I think someone left something in the microwave again.",
-		"How long have you been working here, {listener}? Feels like forever sometimes.",
-		"I wonder what's for lunch. Do you meal prep, {listener}?",
-		"This chair is killing my back. Is yours comfortable?",
-		"I read something interesting this morning but I already forgot what it was.",
-		"Do you ever zone out and then realize twenty minutes have passed?",
-		"The plant by the window is looking rough. Someone should water it.",
-		"Oh hey, {listener}. Didn't see you there.",
-		"I've been going back and forth on something. Nothing major, just life stuff.",
-		"Is it just me or do weeks go faster the longer you work here?",
-		"I'm trying to decide if I need more coffee or less coffee.",
-		"That clock can't be right. There's no way it's {time}.",
-		"Some days are just... days, you know? This is one of those.",
-	]
-	if is_late:
-		pool.append("Working late again? We should probably both go home, {listener}.")
-		pool.append("The office is kind of eerie this late. You're braver than I am, {listener}.")
-	return pool
-
-
-func _memory_driven_line(s_name: String, l_name: String, mem: MemoryEntry) -> String:
+func _memory_driven_line(s_name: String, mem: MemoryEntry, tokens: Dictionary) -> String:
 	## Reference a recent memory — but only one that survives being SPOKEN.
 	## Splicing raw memory prose produced bubbles like "remember when hugo had
 	## a conversation with dex: hugo said 'i...? That was something." — a
@@ -732,17 +524,15 @@ func _memory_driven_line(s_name: String, l_name: String, mem: MemoryEntry) -> St
 		desc = "that time I " + desc.substr(s_name.length() + 1)
 	desc = desc.trim_suffix(".")
 
-	var templates: Array[String] = [
-		"You know, I keep thinking about %s." % desc,
-		"I can't get it out of my head — %s." % desc,
-		"This reminds me... %s." % desc,
-	]
+	var mem_tokens := tokens.duplicate()
+	mem_tokens["memory"] = desc
 	if mem.emotion != "" and mem.emotion != "neutral":
-		templates.append("I'm still feeling %s about it — %s." % [mem.emotion, desc])
-	return templates[randi() % templates.size()]
+		mem_tokens["emotion"] = mem.emotion
+	var buckets: Array[String] = ["base", "emotion"]
+	return DialoguePools.draw_buckets("conversation", "memory", buckets, mem_tokens)
 
 
-func _personality_driven_line(speaker: Node2D, listener: Node2D, s_name: String, l_name: String) -> String:
+func _personality_driven_line(speaker: Node2D, tokens: Dictionary) -> String:
 	## Generate a line driven by the speaker's dominant personality trait.
 	var p: PersonalityProfile = speaker.personality
 	if not p:
@@ -762,76 +552,6 @@ func _personality_driven_line(speaker: Node2D, listener: Node2D, s_name: String,
 		if traits[t] > max_val:
 			max_val = traits[t]
 			max_trait = t
-
-	match max_trait:
-		"openness":
-			var pool: Array[String] = [
-				"I had the most fascinating idea last night, %s. Want to hear it?" % l_name,
-				"Have you ever wondered why things are the way they are?",
-				"I've been reading about something really interesting. It's about...",
-				"Sometimes I think we should completely rethink how this office works.",
-				"I love learning new things. Did you know...",
-				"What if we tried something completely different today?",
-				"I saw something beautiful on my way here. It made me think.",
-			]
-			return pool[randi() % pool.size()]
-		"conscientiousness":
-			var pool: Array[String] = [
-				"I've got my whole day planned out. Want to see my list?",
-				"Staying organized is the key to everything, %s." % l_name,
-				"I finished my tasks early today. Now onto the bonus list.",
-				"Have you met your goals for today, %s?" % l_name,
-				"I can't relax until everything on my desk is sorted.",
-				"Discipline is freedom, %s. Trust me on this." % l_name,
-				"I made a spreadsheet for our project. Want a copy?",
-			]
-			return pool[randi() % pool.size()]
-		"extraversion":
-			var pool: Array[String] = [
-				"I've talked to everyone today and I still want more! How are YOU, %s?" % l_name,
-				"This place is so much better when everyone's chatting.",
-				"Let's get the whole group together later. The more the merrier!",
-				"I get so much energy from talking to people like you, %s." % l_name,
-				"I was literally just looking for someone to talk to. Perfect timing!",
-				"Silence makes me uncomfortable, honestly. Let's keep talking!",
-				"Want to go say hi to everyone? I'll come with you!",
-			]
-			return pool[randi() % pool.size()]
-		"agreeableness":
-			var pool: Array[String] = [
-				"I just want everyone to get along. Is that too much to ask?",
-				"How are you really doing, %s? You can tell me anything." % l_name,
-				"I noticed you seemed a bit off today. Everything okay?",
-				"I baked... well, I planned to bake something for everyone. It's the thought that counts.",
-				"I just think it's so important that we look out for each other.",
-				"You're having a tough day? Here, take my spot by the coffee machine.",
-				"I don't like conflict. Can we all just be friends?",
-			]
-			return pool[randi() % pool.size()]
-		"neuroticism":
-			var pool: Array[String] = [
-				"I'm overthinking everything again. Do you think I'm doing okay?",
-				"What if something goes wrong today? I have a bad feeling.",
-				"Sorry, I'm a bit on edge. It's been one of those days, %s." % l_name,
-				"Do you think people actually like me here? Be honest.",
-				"I couldn't sleep last night. Too many thoughts racing around.",
-				"I need reassurance. Tell me everything's going to be fine.",
-				"I just realized I might have said something wrong earlier. Did I?",
-			]
-			return pool[randi() % pool.size()]
-	return ""
-
-
-func _mourning_line(s_name: String, l_name: String, deceased: String) -> String:
-	## Lines for an agent who is mourning a death.
-	var pool: Array[String] = [
-		"I still can't believe %s is gone..." % deceased,
-		"The office feels so different without %s." % deceased,
-		"I keep looking for %s out of habit. Then I remember." % deceased,
-		"Sorry, %s. I'm not great company today. Still thinking about %s." % [l_name, deceased],
-		"Do you remember that thing %s used to do? I miss that." % deceased,
-		"%s would have loved today. I wish they were here." % deceased,
-		"I had a dream about %s last night. It felt so real." % deceased,
-		"I don't know how to be okay yet, %s. Give me time." % l_name,
-	]
-	return pool[randi() % pool.size()]
+	if max_trait == "":
+		return ""
+	return DialoguePools.draw("conversation", "trait", max_trait, tokens)

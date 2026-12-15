@@ -186,5 +186,10 @@
     {"id": "table_3b", "displayName": "Table stool", "kind": "couch", "pose": "Perch", "approachCol": 6, "approachRow": 27, "useWorldX": -6.91, "useWorldY": 1.12, "useWorldZ": -3.41, "facingX": 1.0, "facingZ": 0.0},
     {"id": "confession_booth", "displayName": "Confession booth", "kind": "confession_booth", "pose": "Perch", "approachCol": 2, "approachRow": 27, "useWorldX": -8.53, "useWorldY": 0.55, "useWorldZ": -3.32, "facingX": 0.0, "facingZ": -1.0}
   ],
-  "walkTargets": []
+  "walkTargets": [],
+  "seatPairs": [
+    {"a": "table_1a", "b": "table_1b"},
+    {"a": "table_2a", "b": "table_2b"},
+    {"a": "table_3a", "b": "table_3b"}
+  ]
 }

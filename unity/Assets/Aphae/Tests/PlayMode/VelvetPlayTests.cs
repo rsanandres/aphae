@@ -106,6 +106,35 @@ namespace Aphae.Tests
             Assert.AreEqual("Paper", _root.Sets.CurrentLookName, "Velvet forgot its look");
         }
 
+        /// <summary>The producer panel follows the set: a move asked for here is about the people in Velvet.</summary>
+        [UnityTest]
+        public IEnumerator TheProducerPanelWorksHere()
+        {
+            Open();
+            var sim = _root.ActiveSim;
+            foreach (var agent in sim.Agents)
+            {
+                sim.Producer.SetTrust(agent, 100f);
+                agent.Needs.Set(NeedType.Hunger, 100f);
+                agent.Needs.Set(NeedType.Energy, 100f);
+            }
+            var panel = _root.Producer;
+            panel.SetOpen(true);
+            int left = sim.Producer.MovesLeft;
+            foreach (var move in new[] { ProducerMove.SeatRivals, ProducerMove.PlantRumour })
+            {
+                panel.Choose(move);
+                panel.Pick(sim.Agents[0]);
+                panel.Pick(sim.Agents[1]);
+                yield return null;
+                StringAssert.Contains("refuse", panel.ForecastText, move.ToString());
+                panel.Ask();
+                yield return null;
+                Assert.AreEqual(--left, sim.Producer.MovesLeft, move.ToString());
+            }
+            Assert.Greater(sim.Producer.Notes.Count, 0);
+        }
+
         /// <summary>The cast in the model gives way to the five who live here, and the props wear the room's own colours.</summary>
         [UnityTest]
         public IEnumerator ThePosedCastIsGoneAndThePropsAreBuiltInBothLooks()

@@ -36,6 +36,15 @@ namespace Aphae.Tests
             }
         }
 
+        /// <summary>The producer's words are the same in every set, so none of them may need an office.</summary>
+        [Test]
+        public void TheProducerSaysNothingThatNeedsAnOffice()
+        {
+            string text = UnityEngine.Resources.Load<UnityEngine.TextAsset>("Data/producer").text;
+            foreach (Match quoted in Regex.Matches(text, "\"[^\"]+\""))
+                Assert.IsFalse(OfficeTalk.IsMatch(quoted.Value), quoted.Value);
+        }
+
         [Test]
         public void EnoughIsLeftToSayInEveryPool()
         {

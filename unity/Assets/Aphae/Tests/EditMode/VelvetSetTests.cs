@@ -225,6 +225,40 @@ namespace Aphae.Tests
             Assert.AreSame(At("bar_stool_1"), decision.Object, "the only stool that is not in there, used last or not");
         }
 
+        /// <summary>Two people asked to share a table both get there, and sit facing each other.</summary>
+        [Test]
+        public void TheProducerCanSeatRivalsAtATable()
+        {
+            var set = Velvet();
+            Assert.AreEqual(3, set.seatPairs.Length);
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                var sim = PlayableSetBuilder.CreateSimulation(set, seed);
+                sim.EarlySocialHook = false;
+                sim.Brain = _ => Decision.Idle;
+                Assert.IsTrue(sim.Producer.SeatRivalsAvailable);
+                AgentSim alice = sim.Agents[0], bob = sim.Agents[1];
+                foreach (var agent in sim.Agents)
+                {
+                    sim.Producer.SetTrust(agent, 100f);
+                    agent.Needs.Set(NeedType.Hunger, 100f);
+                    agent.Needs.Set(NeedType.Energy, 100f);
+                }
+                sim.Producer.Issue(ProducerMove.SeatRivals, alice, bob);
+                for (int i = 0; i < 60 * 60; i++)
+                {
+                    sim.Tick(Frame);
+                    if (alice.UsingObject == null || bob.UsingObject == null)
+                        continue;
+                    string a = alice.UsingObject.Id, b = bob.UsingObject.Id;
+                    Assert.AreEqual(a.Substring(0, a.Length - 1), b.Substring(0, b.Length - 1), "the same table");
+                    Assert.AreNotEqual(a, b);
+                    return;
+                }
+            }
+            Assert.Fail("nobody ever sat down together");
+        }
+
         [Test]
         public void WithNoOtherSeatFreeTheNearestWillDo()
         {

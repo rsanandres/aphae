@@ -14,9 +14,6 @@ namespace Aphae.Tests
             var studio = PlayableSetDefinition.Load("studio");
             Assert.IsNotNull(studio);
             Assert.AreEqual("studio", studio.id);
-            Assert.IsNull(PlayableSetDefinition.Load("velvet"));
-            Assert.IsNull(PlayableSetDefinition.Load("arcade"));
-            Assert.IsNull(PlayableSetDefinition.Load("pool"));
             Assert.IsNull(PlayableSetDefinition.Load("office"));
 
             Assert.IsTrue(PlayableSetBuilder.ValidateReachability(studio, out string error), error);
@@ -28,14 +25,17 @@ namespace Aphae.Tests
             Assert.AreEqual(5, studio.spawns.Length);
             CollectionAssert.AreEqual(new[] { "alice", "bob", "clara", "dave", "emma" }, Ids(studio));
             Assert.AreEqual(3, Simulation.DefaultCast.Length);
+            var booth = Find(office, "confession_booth");
+            Assert.IsNotNull(booth);
+            Assert.AreEqual(OfficeObject.ConfessionBooth, booth.Type);
+            Assert.IsFalse(booth.BlocksNav);
+            Assert.Less(Vector2.Distance(booth.UsePoint, studio.CellToSim(65, 10)), 0.01f);
             int booths = 0;
             foreach (var obj in office.Objects)
             {
                 if (obj.Type == OfficeObject.ConfessionBooth)
                 {
                     booths++;
-                    Assert.AreEqual(Config.ObjectApproach, Vector2.Distance(obj.Position, obj.UsePoint), 0.01f);
-                    Assert.IsFalse(obj.BlocksNav);
                     continue;
                 }
                 Assert.That(obj.Type, Is.EqualTo("desk").Or.EqualTo("couch").Or.EqualTo("coffee_machine"));
@@ -143,8 +143,9 @@ namespace Aphae.Tests
                 if (obj.Type == OfficeObject.ConfessionBooth)
                     booth = obj;
             Assert.IsNotNull(booth);
+            Assert.AreEqual("confession_booth", booth.Id);
             Assert.IsTrue(sim.Nav.IsWalkable(booth.UsePoint), "room to stand in front of the booth");
-            Assert.AreEqual(Config.ObjectApproach, Vector2.Distance(booth.Position, booth.UsePoint), 0.01f);
+            Assert.Less(Vector2.Distance(booth.UsePoint, set.CellToSim(65, 10)), 0.01f);
 
             var agent = sim.Agents[0];
             var secret = sim.Secrets.HiddenBy(agent);

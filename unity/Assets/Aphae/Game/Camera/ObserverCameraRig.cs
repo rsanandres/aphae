@@ -168,8 +168,9 @@ namespace Aphae.Game
         }
 
         /// <summary>Frame a data set. Pan limits and the follow distance come from that set.</summary>
-        public void ApplyFraming(float yaw, float pitch, float distance, Vector3 focus, float fieldOfView, Vector2 panExtents, float followDistance, bool snap)
+        public void ApplyFraming(float yaw, float pitch, float distance, Vector3 focus, float fieldOfView, Vector2 panExtents, float followDistance, float minDistance, float maxDistance, bool snap)
         {
+            Model.SetDistanceLimits(minDistance, maxDistance);
             Model.SetPanExtents(panExtents);
             Model.FollowDistanceLimit = followDistance > 0f ? followDistance : ObserverCameraModel.FollowDistance;
             Model.SetView(yaw, pitch, distance, focus);
@@ -185,6 +186,7 @@ namespace Aphae.Game
         public void FrameOffice(bool snap)
         {
             HomeBookmark = null;
+            Model.SetDistanceLimits(ObserverCameraModel.MinDistance, ObserverCameraModel.MaxDistance);
             Model.SetPanExtents(_officeExtents);
             Model.FollowDistanceLimit = ObserverCameraModel.FollowDistance;
             Model.Reframe();

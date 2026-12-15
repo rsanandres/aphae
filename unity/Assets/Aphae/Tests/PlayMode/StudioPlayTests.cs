@@ -32,10 +32,13 @@ namespace Aphae.Tests
                 Assert.AreEqual(5, root.AgentViews.Count);
 
                 root.Loop.StartRun();
+                Assert.AreEqual(-18f, root.CameraRig.Model.Yaw, 0.05f, "Play kept the saved yaw");
+                Assert.AreEqual(34f, root.CameraRig.Model.Pitch, 0.05f, "Play kept the saved pitch");
+                Assert.AreEqual(16.5f, root.CameraRig.Model.Distance, 0.05f, "Play kept the saved distance");
                 var sim = root.ActiveSim;
                 sim.EarlySocialHook = false;
                 sim.Brain = _ => Decision.Idle;
-                sim.Clock.SetSpeed(8);
+                sim.Clock.SetSpeed(3);
 
                 var bob = FindAgent(sim, "bob");
                 var clara = FindAgent(sim, "clara");
@@ -91,7 +94,7 @@ namespace Aphae.Tests
                 root.Bubbles.Relayout();
                 AssertBubbleOverHead(camera, aliceView, root.Bubbles.FrameFor(aliceView), setButton, statusBar, overlay: false);
 
-                string room = Path.Combine(folder, "studio-room.png");
+                string room = Path.Combine(folder, "studio-bubble.png");
                 Capture(camera, taken, room);
                 Assert.IsTrue(new FileInfo(room).Length > 1000, room);
 
@@ -103,7 +106,7 @@ namespace Aphae.Tests
                 yield return null;
                 root.Bubbles.Relayout();
                 AssertBubbleOverHead(camera, aliceView, root.Bubbles.FrameFor(aliceView), setButton, statusBar, overlay: false);
-                string selected = Path.Combine(folder, "studio-selected.png");
+                string selected = Path.Combine(folder, "studio-bubble-selected.png");
                 Capture(camera, taken, selected);
                 Assert.IsTrue(new FileInfo(selected).Length > 1000, selected);
             }
@@ -120,6 +123,153 @@ namespace Aphae.Tests
                     taken.Release();
                 QualitySettings.vSyncCount = vsync;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator AChosenVisitShowsTheRoomAndTheSeats()
+        {
+            int vsync = QualitySettings.vSyncCount;
+            QualitySettings.vSyncCount = 0;
+            Camera camera = null;
+            Canvas canvas = null;
+            RenderTexture taken = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Office");
+                var root = Object.FindFirstObjectByType<GameRoot>();
+                root.Loop.StartRun();
+                var sim = root.ActiveSim;
+                sim.Clock.SetSpeed(3);
+
+                AgentSim confessor = null;
+                float waited = 0f;
+                while (confessor == null && waited < 120f)
+                {
+                    foreach (var agent in sim.Agents)
+                    {
+                        if (agent.UsingObject != null && agent.UsingObject.Type == OfficeObject.ConfessionBooth)
+                        {
+                            confessor = agent;
+                            break;
+                        }
+                    }
+                    waited += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                Assert.IsNotNull(confessor, "nobody chose the booth");
+                var view = ViewOf(root, confessor.Id);
+                float bubbleWait = 0f;
+                while (root.Bubbles.FrameFor(view) == null && bubbleWait < 8f)
+                {
+                    bubbleWait += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                sim.Clock.SetSpeed(0);
+                string reason = confessor.Reasons.Latest != null ? confessor.Reasons.Latest.Text : "";
+                Assert.IsTrue(reason.IndexOf("confession", System.StringComparison.OrdinalIgnoreCase) >= 0, reason);
+                root.CameraRig.Model.Release();
+                root.Sets.ApplySavedView(true);
+                yield return null;
+                yield return null;
+
+                camera = root.CameraRig.Camera;
+                canvas = root.Hud.Canvas;
+                taken = new RenderTexture(1280, 720, 24);
+                camera.targetTexture = taken;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = 2f;
+                Canvas.ForceUpdateCanvases();
+                yield return null;
+                yield return null;
+                root.Bubbles.Relayout();
+
+                string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../StudioShots"));
+                Directory.CreateDirectory(folder);
+                Capture(camera, taken, Path.Combine(folder, "studio-room.png"));
+                root.Selection.Select(view);
+                yield return null;
+                yield return null;
+                root.Bubbles.Relayout();
+                Capture(camera, taken, Path.Combine(folder, "studio-selected.png"));
+                root.Selection.Deselect();
+                root.CameraRig.Model.Release();
+                root.Sets.ApplySavedView(true);
+
+                sim.Brain = _ => Decision.Idle;
+                sim.Clock.SetSpeed(3);
+                var sent = new System.Collections.Generic.HashSet<string>();
+                float seated = 0f;
+                while (seated < 40f && !SeatsHeld(sim))
+                {
+                    SendToEmptySeat(sim, sent, "writer_desk_1");
+                    SendToEmptySeat(sim, sent, "lounge_left");
+                    SendToEmptySeat(sim, sent, "pouf_left");
+                    SendToEmptySeat(sim, sent, "coffee_bar");
+                    seated += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                Assert.IsTrue(SeatsHeld(sim), "a desk, a sofa, a pouf and the coffee machine should be in use");
+                sim.Clock.SetSpeed(0);
+                root.CameraRig.Model.Release();
+                root.Sets.ApplySavedView(true);
+                yield return null;
+                yield return null;
+                root.Bubbles.Relayout();
+                Capture(camera, taken, Path.Combine(folder, "studio-seats.png"));
+            }
+            finally
+            {
+                if (canvas != null)
+                {
+                    canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                    canvas.worldCamera = null;
+                }
+                if (camera != null)
+                    camera.targetTexture = null;
+                if (taken != null)
+                    taken.Release();
+                QualitySettings.vSyncCount = vsync;
+            }
+        }
+
+        static void SendToEmptySeat(Simulation sim, System.Collections.Generic.HashSet<string> sent, string stationId)
+        {
+            foreach (var agent in sim.Agents)
+                if (agent.UsingObject != null && agent.UsingObject.Id == stationId)
+                    return;
+            OfficeObject station = null;
+            foreach (var obj in sim.Office.Objects)
+                if (obj.Id == stationId)
+                    station = obj;
+            if (station == null)
+                return;
+            foreach (var agent in sim.Agents)
+            {
+                if (sent.Contains(agent.Id))
+                    continue;
+                if (agent.UsingObject != null)
+                    continue;
+                agent.Execute(Decision.GoTo(station));
+                sent.Add(agent.Id);
+                return;
+            }
+        }
+
+        static bool SeatsHeld(Simulation sim)
+        {
+            bool desk = false, sofa = false, pouf = false, coffee = false;
+            foreach (var agent in sim.Agents)
+            {
+                var used = agent.UsingObject;
+                if (used == null || used.Id == null)
+                    continue;
+                if (used.Id.StartsWith("writer_desk")) desk = true;
+                if (used.Id.StartsWith("lounge")) sofa = true;
+                if (used.Id.StartsWith("pouf")) pouf = true;
+                if (used.Id == "coffee_bar") coffee = true;
+            }
+            return desk && sofa && pouf && coffee;
         }
 
         static void AssertBubbleOverHead(Camera camera, AgentView speaker, RectTransform frame, RectTransform setButton, RectTransform statusBar, bool overlay)

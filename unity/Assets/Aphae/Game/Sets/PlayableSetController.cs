@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Aphae.Core;
 using UnityEngine;
@@ -7,8 +8,8 @@ using UnityEngine.Rendering;
 namespace Aphae.Game
 {
     /// <summary>
-    /// Switches the live simulation between the code office and a data set.
-    /// Play starts on the default set. The booth is only a walk target here.
+    /// Switches the live simulation between the code office and every data set.
+    /// Play starts on the default set. A booth is a station in that set's file.
     /// </summary>
     public sealed class PlayableSetController : MonoBehaviour
     {
@@ -27,8 +28,9 @@ namespace Aphae.Game
 
         public string ActiveSetId { get; private set; } = OfficeSetId;
         public bool IsOffice => ActiveSetId == OfficeSetId;
-        public bool AllowFurnitureDrag => IsOffice;
+        public bool AllowFurnitureDrag => IsOffice || (_definition != null && _definition.allowFurnitureDrag);
         public PlayableSetDefinition ActiveDefinition => _definition;
+        public string CurrentLookName => _paper ? "Paper" : "Night";
 
         public static PlayableSetController Create(GameRoot root, StyleAssets assets, VisualLibrary visuals, Light sun, Volume volume)
         {
@@ -46,10 +48,26 @@ namespace Aphae.Game
             return controller;
         }
 
-        public void Toggle() => Activate(IsOffice ? DefaultSetId : OfficeSetId);
+        public void Toggle()
+        {
+            var ids = DataSetIds();
+            if (ids.Count == 0)
+            {
+                Activate(OfficeSetId);
+                return;
+            }
+            if (IsOffice)
+            {
+                Activate(ids[0]);
+                return;
+            }
+            int index = ids.IndexOf(ActiveSetId);
+            Activate(index < 0 || index >= ids.Count - 1 ? OfficeSetId : ids[index + 1]);
+        }
 
         public void Activate(string setId, bool snapCamera = true)
         {
+            _root.Drag?.Cancel();
             if (setId == OfficeSetId || string.IsNullOrEmpty(setId))
                 ActivateOffice(snapCamera);
             else
@@ -73,16 +91,59 @@ namespace Aphae.Game
 
         public void HandleLookKeys(Keyboard keyboard)
         {
-            if (_definition == null || keyboard == null)
+            if (_definition?.supportedLooks == null || keyboard == null)
                 return;
-            bool night = keyboard.digit1Key.wasPressedThisFrame;
-            bool paper = keyboard.digit2Key.wasPressedThisFrame;
-            bool tab = keyboard.tabKey.wasPressedThisFrame;
-            if (!night && !paper && !tab)
+            if (keyboard.tabKey.wasPressedThisFrame)
+            {
+                var looks = _definition.supportedLooks;
+                if (looks.Length == 0)
+                    return;
+                int next = (LookIndex() + 1) % looks.Length;
+                SelectLook(looks[next]);
                 return;
-            _paper = tab ? !_paper : paper;
+            }
+            if (keyboard.digit1Key.wasPressedThisFrame)
+                SelectLookAt(0);
+            else if (keyboard.digit2Key.wasPressedThisFrame)
+                SelectLookAt(1);
+        }
+
+        public void SelectLook(string name)
+        {
+            if (_definition?.supportedLooks == null || string.IsNullOrEmpty(name))
+                return;
+            bool listed = false;
+            foreach (string look in _definition.supportedLooks)
+                if (look == name)
+                    listed = true;
+            if (!listed)
+                return;
+            if (name == "Paper")
+                _paper = true;
+            else if (name == "Night")
+                _paper = false;
+            else
+                return;
             _stage?.SetPaper(_paper);
-            _root.Hud?.ShowBanner(_paper ? "Paper" : "Night");
+            _root.Hud?.ShowBanner(name);
+            _root.Shell?.RefreshLook();
+        }
+
+        /// <summary>Play, Home, and a return to this set all use the camera saved in its data.</summary>
+        public void ApplySavedView(bool snap)
+        {
+            if (_definition == null)
+            {
+                _root.CameraRig.FrameOffice(snap);
+                return;
+            }
+            var cam = _definition.camera;
+            var focus = new Vector3(cam.focusX, cam.focusY, cam.focusZ);
+            _root.CameraRig.ApplyFraming(
+                cam.defaultYaw, cam.defaultPitch, cam.defaultDistance, focus, cam.fieldOfView,
+                new Vector2(cam.panHalfExtentX, cam.panHalfExtentZ), cam.followDistance,
+                cam.minDistance, cam.maxDistance, snap);
+            _root.CameraRig.HomeBookmark = new CameraBookmark(_definition.id, cam.defaultYaw, cam.defaultPitch, cam.defaultDistance, focus);
         }
 
         void ActivateOffice(bool snapCamera)
@@ -117,12 +178,38 @@ namespace Aphae.Game
             ShowDataPresentation();
             float scale = def.primitiveCharacterScale > 0f ? def.primitiveCharacterScale : 1f;
             RebuildViews(sim, _stage, scale);
-            var cam = def.camera;
-            var focus = new Vector3(cam.focusX, cam.focusY, cam.focusZ);
-            _root.CameraRig.ApplyFraming(
-                cam.defaultYaw, cam.defaultPitch, cam.defaultDistance, focus, cam.fieldOfView,
-                new Vector2(cam.panHalfExtentX, cam.panHalfExtentZ), cam.followDistance, snapCamera);
-            _root.CameraRig.HomeBookmark = new CameraBookmark(def.id, cam.defaultYaw, cam.defaultPitch, cam.defaultDistance, focus);
+            ApplySavedView(snapCamera);
+        }
+
+        void SelectLookAt(int index)
+        {
+            var looks = _definition.supportedLooks;
+            if (looks == null || index < 0 || index >= looks.Length)
+                return;
+            SelectLook(looks[index]);
+        }
+
+        int LookIndex()
+        {
+            var looks = _definition.supportedLooks;
+            string name = CurrentLookName;
+            for (int i = 0; i < looks.Length; i++)
+                if (looks[i] == name)
+                    return i;
+            return 0;
+        }
+
+        static List<string> DataSetIds()
+        {
+            var assets = Resources.LoadAll<TextAsset>("Data/sets");
+            var ids = new List<string>(assets.Length);
+            foreach (var asset in assets)
+            {
+                if (asset != null && !string.IsNullOrEmpty(asset.name))
+                    ids.Add(asset.name);
+            }
+            ids.Sort(StringComparer.Ordinal);
+            return ids;
         }
 
         void EnsureStage(PlayableSetDefinition def)

@@ -5,8 +5,8 @@ namespace Aphae.Core
 {
     /// <summary>
     /// One playable room, loaded from Resources/Data/sets/&lt;id&gt;.json.
-    /// A later set is another file of this shape: mask, seats, use points
-    /// and camera. No new code.
+    /// A later set is another file of this shape: mask, seats, use points,
+    /// camera limits and looks. No new code.
     /// </summary>
     [Serializable]
     public sealed class PlayableSetDefinition
@@ -31,7 +31,7 @@ namespace Aphae.Core
         public string[] blockedRows = Array.Empty<string>();
         public SetSpawnPoint[] spawns = Array.Empty<SetSpawnPoint>();
         public SetStationData[] stations = Array.Empty<SetStationData>();
-        /// <summary>Floor cells an agent can be sent to, with no interaction. The red chair and the booth entrance are these. The booth object is placed by the builder.</summary>
+        /// <summary>Floor cells an agent can be sent to, with no interaction. The red chair and the booth entrance are these. A booth someone can use is a station.</summary>
         public SetWalkTarget[] walkTargets = Array.Empty<SetWalkTarget>();
 
         public static PlayableSetDefinition Load(string setId)

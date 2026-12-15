@@ -22,6 +22,7 @@ namespace Aphae.Game
         GameRoot _root;
         Vfx _vfx;
         AudioDirector _audio;
+        Simulation _listened;
         readonly Dictionary<Transform, (Vector3 baseline, int ticket)> _pops = new();
         readonly Dictionary<AgentView, float> _stepTimers = new Dictionary<AgentView, float>();
         readonly List<AgentView> _staleSteps = new List<AgentView>();
@@ -39,23 +40,18 @@ namespace Aphae.Game
             return feel;
         }
 
+        /// <summary>Listen to the simulation on screen. The office sim is not that simulation.</summary>
+        public void Rebind(Simulation sim)
+        {
+            if (sim == null || sim == _listened)
+                return;
+            Unlisten();
+            Listen(sim);
+        }
+
         void Wire()
         {
-            var sim = _root.Sim;
-            sim.InteractionFinished += OnInteractionFinished;
-            sim.Conversations.Started += _ => _audio.SetMurmur(true);
-            sim.Conversations.Ended += (conversation, delta, completed) =>
-            {
-                _audio.SetMurmur(sim.Conversations.Active.Count > 1);
-                if (!completed || delta < 1f)
-                    return;
-                var a = _root.ViewOf(conversation.A);
-                var b = _root.ViewOf(conversation.B);
-                if (a == null || b == null)
-                    return;
-                _vfx.Burst((a.FocusPoint + b.FocusPoint) * 0.5f + Vector3.up * 0.5f, Palette.Affection, 8);
-                _audio.PlayBlip();
-            };
+            Listen(_root.Sim);
             _root.Drag.Dropped += (view, moved) =>
             {
                 if (moved)
@@ -71,8 +67,44 @@ namespace Aphae.Game
             };
             _root.Drag.Refused += _ => _audio.PlayThud();
             _root.Styles.StyleChanged += _ => _audio.PlayClick();
-            sim.Clock.SpeedChanged += _ => _audio.PlayClick();
         }
+
+        void Listen(Simulation sim)
+        {
+            _listened = sim;
+            sim.InteractionFinished += OnInteractionFinished;
+            sim.Conversations.Started += OnConversationStarted;
+            sim.Conversations.Ended += OnConversationEnded;
+            sim.Clock.SpeedChanged += OnSpeedChanged;
+        }
+
+        void Unlisten()
+        {
+            if (_listened == null)
+                return;
+            _listened.InteractionFinished -= OnInteractionFinished;
+            _listened.Conversations.Started -= OnConversationStarted;
+            _listened.Conversations.Ended -= OnConversationEnded;
+            _listened.Clock.SpeedChanged -= OnSpeedChanged;
+            _listened = null;
+        }
+
+        void OnConversationStarted(Conversation _) => _audio.SetMurmur(true);
+
+        void OnConversationEnded(Conversation conversation, float delta, bool completed)
+        {
+            _audio.SetMurmur(_listened != null && _listened.Conversations.Active.Count > 1);
+            if (!completed || delta < 1f)
+                return;
+            var a = _root.ViewOf(conversation.A);
+            var b = _root.ViewOf(conversation.B);
+            if (a == null || b == null)
+                return;
+            _vfx.Burst((a.FocusPoint + b.FocusPoint) * 0.5f + Vector3.up * 0.5f, Palette.Affection, 8);
+            _audio.PlayBlip();
+        }
+
+        void OnSpeedChanged(int _) => _audio.PlayClick();
 
         void OnInteractionFinished(AgentSim agent, OfficeObject obj)
         {

@@ -140,6 +140,9 @@ namespace Aphae.Game
             Labels?.Rebuild(_agentViews);
             Bubbles?.Rebind(ActiveSim);
             Hud?.Rebind(ActiveSim);
+            Feel?.Rebind(ActiveSim);
+            if (Audio != null && ActiveSim != null)
+                Audio.SetMurmur(ActiveSim.Conversations.Active.Count > 0);
             WireConversations();
         }
 

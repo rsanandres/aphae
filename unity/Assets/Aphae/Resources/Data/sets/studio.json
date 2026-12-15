@@ -44,7 +44,7 @@
     "keyShadowStrength": 0.65,
     "warmPosition": [-5, 4, 2],
     "warmColor": [1, 0.86, 0.7],
-    "warmIntensity": 18,
+    "warmIntensity": 1,
     "warmRange": 10,
     "coolPosition": [4, 5, 1],
     "coolColor": [0.52, 0.73, 1],
@@ -110,14 +110,15 @@
     {"id": "emma", "col": 48, "row": 14}
   ],
   "stations": [
-    {"id": "writer_desk_1", "displayName": "Writer desk", "kind": "desk", "pose": "Type", "approachCol": 64, "approachRow": 35, "useWorldX": 6.785, "useWorldY": 0.9, "useWorldZ": -2.84, "facingX": 0, "facingZ": 1},
-    {"id": "writer_desk_2", "displayName": "Writer desk", "kind": "desk", "pose": "Type", "approachCol": 50, "approachRow": 35, "useWorldX": 3.265, "useWorldY": 0.9, "useWorldZ": -2.84, "facingX": 0, "facingZ": 1},
+    {"id": "writer_desk_1", "displayName": "Writer desk", "kind": "desk", "pose": "Type", "approachCol": 64, "approachRow": 35, "useWorldX": 6.785, "useWorldY": 1.1, "useWorldZ": -2.84, "facingX": 0, "facingZ": 1},
+    {"id": "writer_desk_2", "displayName": "Writer desk", "kind": "desk", "pose": "Type", "approachCol": 50, "approachRow": 35, "useWorldX": 3.265, "useWorldY": 1.1, "useWorldZ": -2.84, "facingX": 0, "facingZ": 1},
     {"id": "coffee_bar", "displayName": "Coffee machine", "kind": "coffee_machine", "pose": "Sip", "approachCol": 12, "approachRow": 10, "useWorldX": -6.25, "useWorldY": 0, "useWorldZ": 2.375, "facingX": 0, "facingZ": 1},
-    {"id": "lounge_left", "displayName": "Lounge", "kind": "couch", "pose": "Sit", "approachCol": 23, "approachRow": 26, "useWorldX": -3.62, "useWorldY": 0.92, "useWorldZ": -0.74, "facingX": 0, "facingZ": -1},
-    {"id": "lounge_center", "displayName": "Lounge", "kind": "couch", "pose": "Sit", "approachCol": 17, "approachRow": 26, "useWorldX": -5, "useWorldY": 0.92, "useWorldZ": -0.74, "facingX": 0, "facingZ": -1},
-    {"id": "lounge_right", "displayName": "Lounge", "kind": "couch", "pose": "Sit", "approachCol": 11, "approachRow": 26, "useWorldX": -6.38, "useWorldY": 0.92, "useWorldZ": -0.74, "facingX": 0, "facingZ": -1},
-    {"id": "pouf_left", "displayName": "Pouf", "kind": "couch", "pose": "Sit", "approachCol": 27, "approachRow": 35, "useWorldX": -2.445, "useWorldY": 0.85, "useWorldZ": -2.785, "facingX": 0, "facingZ": 1},
-    {"id": "pouf_right", "displayName": "Pouf", "kind": "couch", "pose": "Sit", "approachCol": 7, "approachRow": 35, "useWorldX": -7.565, "useWorldY": 0.85, "useWorldZ": -2.785, "facingX": 0, "facingZ": 1}
+    {"id": "lounge_left", "displayName": "Lounge", "kind": "couch", "pose": "Sit", "approachCol": 21, "approachRow": 26, "useWorldX": -4.12, "useWorldY": 1.12, "useWorldZ": -0.74, "facingX": 0, "facingZ": -1},
+    {"id": "lounge_center", "displayName": "Lounge", "kind": "couch", "pose": "Sit", "approachCol": 17, "approachRow": 26, "useWorldX": -5, "useWorldY": 1.12, "useWorldZ": -0.74, "facingX": 0, "facingZ": -1},
+    {"id": "lounge_right", "displayName": "Lounge", "kind": "couch", "pose": "Sit", "approachCol": 13, "approachRow": 26, "useWorldX": -5.88, "useWorldY": 1.12, "useWorldZ": -0.74, "facingX": 0, "facingZ": -1},
+    {"id": "pouf_left", "displayName": "Pouf", "kind": "couch", "pose": "Sit", "approachCol": 27, "approachRow": 35, "useWorldX": -2.445, "useWorldY": 1.05, "useWorldZ": -2.785, "facingX": 0, "facingZ": 1},
+    {"id": "pouf_right", "displayName": "Pouf", "kind": "couch", "pose": "Sit", "approachCol": 7, "approachRow": 35, "useWorldX": -7.565, "useWorldY": 1.05, "useWorldZ": -2.785, "facingX": 0, "facingZ": 1},
+    {"id": "confession_booth", "displayName": "Confession booth", "kind": "confession_booth", "pose": "Sit", "approachCol": 65, "approachRow": 10, "useWorldX": 7.0, "useWorldY": 1.3, "useWorldZ": 3.2, "facingX": 0, "facingZ": -1}
   ],
   "walkTargets": [
     {"id": "red_chair", "col": 65, "row": 10},

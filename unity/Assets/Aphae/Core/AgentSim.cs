@@ -47,6 +47,7 @@ namespace Aphae.Core
         Vector2 _destination;
         int _navVersion;
         float _retargetTimer;
+        Vector2 _partnerAt; // where the person to talk to was when the way there was planned
 
         public string Id { get; }
         public string Name { get; }
@@ -72,6 +73,8 @@ namespace Aphae.Core
         public float InteractTimer { get; private set; }
         public float InteractDuration { get; private set; }
         public IReadOnlyList<Vector2> Path => _path;
+        /// <summary>Where the current walk ends. Only means something while walking.</summary>
+        internal Vector2 Destination => _destination;
 
         internal AgentSim(Simulation sim, PersonalityProfile personality, Vector2 position)
         {
@@ -109,14 +112,14 @@ namespace Aphae.Core
             {
                 case ActionType.Wander:
                     var offset = new Vector2(_sim.Range(-Config.WanderRange, Config.WanderRange), _sim.Range(-Config.WanderRange, Config.WanderRange));
-                    NavigateTo(_sim.Office.ClampInside(Position + offset));
+                    NavigateTo(_sim.Space.ClearSpot(this, _sim.Office.ClampInside(Position + offset)));
                     break;
                 case ActionType.GoToObject when TargetObject != null:
                     NavigateTo(TargetObject.UsePoint);
                     _sim.RaiseActionStarted(this, decision);
                     break;
                 case ActionType.TalkToAgent when TargetAgent != null:
-                    NavigateTo(TargetAgent.Position);
+                    WalkUpToPartner();
                     _sim.RaiseActionStarted(this, decision);
                     break;
                 default:
@@ -141,11 +144,41 @@ namespace Aphae.Core
             SetState(AgentState.Walking);
         }
 
+        // Head for a free place beside them. With no room around them there is no point in going.
+        void WalkUpToPartner()
+        {
+            _partnerAt = TargetAgent.Position;
+            Vector2? spot = _sim.Space.TalkSpot(this, TargetAgent);
+            if (spot.HasValue || TargetAgent.State == AgentState.Walking)
+            {
+                NavigateTo(spot ?? _partnerAt);
+                return;
+            }
+            TargetAgent = null;
+            _path = null;
+            SetState(AgentState.Idle);
+        }
+
+        // Nobody stays standing on someone or on a use point, however they came to stop there.
+        void StepAsideIfCrowded()
+        {
+            if (!_sim.Space.IsCrowded(this, Position))
+                return;
+            Vector2 spot = _sim.Space.ClearSpot(this, Position);
+            if (spot == Position)
+                return; // no room anywhere
+            Action = ActionType.Wander;
+            NavigateTo(spot);
+        }
+
         /// <summary>Advance by game-scaled seconds.</summary>
         public void Tick(float simDelta)
         {
             switch (State)
             {
+                case AgentState.Idle:
+                    StepAsideIfCrowded();
+                    break;
                 case AgentState.Walking:
                     Walk(simDelta);
                     break;
@@ -161,18 +194,18 @@ namespace Aphae.Core
         {
             if (Action == ActionType.TalkToAgent && TargetAgent != null)
             {
-                // The other person may be walking too: stop when close, and keep heading for where they are now.
-                if (Vector2.Distance(Position, TargetAgent.Position) <= Config.TalkDistance)
+                // The other person may be walking too: stop when close with room for both, and keep heading for where they are now.
+                if (_sim.Space.CanTalkHere(this, TargetAgent))
                 {
                     Arrive();
                     return;
                 }
                 _retargetTimer += simDelta;
-                bool partnerMoved = _retargetTimer >= RetargetInterval && Vector2.Distance(_destination, TargetAgent.Position) > 8f;
+                bool partnerMoved = _retargetTimer >= RetargetInterval && Vector2.Distance(_partnerAt, TargetAgent.Position) > 8f;
                 // Furniture moving changes the way there just as it does for any other walk.
                 if (partnerMoved || _navVersion != _sim.Pathfinder.Version)
                 {
-                    NavigateTo(TargetAgent.Position);
+                    WalkUpToPartner();
                     if (State != AgentState.Walking)
                         return;
                 }
@@ -183,6 +216,14 @@ namespace Aphae.Core
                 NavigateTo(Action == ActionType.GoToObject && TargetObject != null ? TargetObject.UsePoint : _destination);
                 if (State != AgentState.Walking)
                     return;
+            }
+
+            // Someone got there first: stop beside them, not on them.
+            if (Action == ActionType.GoToObject && TargetObject != null && !TargetObject.IsAvailable &&
+                Vector2.Distance(Position, TargetObject.UsePoint) <= PersonalSpace.SettleDistance)
+            {
+                Arrive();
+                return;
             }
 
             float remaining = Config.AgentMoveSpeed * simDelta;
@@ -218,10 +259,14 @@ namespace Aphae.Core
             }
             else if (Action == ActionType.TalkToAgent && TargetAgent != null)
             {
+                if (!_sim.Space.CanTalkHere(this, TargetAgent))
+                {
+                    WalkUpToPartner(); // they moved on, or someone took the place beside them
+                    return;
+                }
                 var partner = TargetAgent;
                 TargetAgent = null;
-                bool close = Vector2.Distance(Position, partner.Position) <= Config.TalkDistance * 1.5f;
-                if (!close || !_sim.TryStartConversation(this, partner))
+                if (!_sim.TryStartConversation(this, partner))
                 {
                     if (State != AgentState.Talking)
                         SetState(AgentState.Idle);

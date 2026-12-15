@@ -57,7 +57,6 @@ As of December 2026, Aphae is being rebuilt in 3D in Unity, and new work goes th
 
 - You cannot produce yet. There are no nudges, rumours or interviews. For now you watch, follow someone and cut to the booth. Goals, life events, episodes, saves and the LLM brain are also only in the Godot version.
 - The people in the Studio are stand-ins. The animal cast in the Velvet picture is the direction: a frog, a ghost, a banana, a cat and a bird. They do not move yet.
-- People crowd around the booth, and speech bubbles can cover each other.
 - Velvet, Arcade, Pool and the Story room can only be looked at so far. Nobody lives in them.
 - The interface is plain and will be restyled.
 

@@ -1,3 +1,4 @@
+using Aphae.Core;
 using Aphae.Game;
 using NUnit.Framework;
 using UnityEngine;
@@ -133,6 +134,65 @@ namespace Aphae.Tests
             Assert.IsFalse(Blocks(new Vector3(0f, -0.1f, 0f), new Vector3(20f, 0.2f, 20f)), "the floor");
             Assert.IsFalse(Blocks(Vector3.up * 2f, Vector3.one * 20f), "the room they are both in");
             Assert.IsFalse(Blocks(shot.Position + Vector3.back * 2f, Vector3.one), "behind the camera");
+        }
+
+        // --- The private area is as big as it has to be ---
+
+        const float WidestHead = 0.35f, TallestHair = 1.2f; // in the characters' own units (PrimitiveCharacter)
+
+        [Test]
+        public void NobodyOutsideThePrivateAreaReachesIntoTheCloseUp([Values(1f, 1.45f, 2f)] float castScale)
+        {
+            float pixels = castScale * Config.TileSize;
+            var area = new PrivateArea(Vector2.zero, new Vector2(0f, 1f), new Vector2(0f, 12f), pixels);
+            // Hip to anchor is 0.96 of a unit. Sim y runs towards the camera here, which is world -Z.
+            var shot = new CloseUpShot(new Vector3(0f, 1.26f * castScale, 0f), Vector3.back, 0.96f * castScale, 16f / 9f);
+            float slope = Mathf.Tan(CloseUpShot.FieldOfView * 0.5f * Mathf.Deg2Rad) * 16f / 9f;
+            int outside = 0;
+            for (float ahead = 0f; ahead <= 200f; ahead += 1f)
+                for (float aside = -120f; aside <= 120f; aside += 1f)
+                {
+                    if (area.Contains(new Vector2(aside, ahead)))
+                        continue;
+                    outside++;
+                    Vector3 person = new Vector3(aside, 0f, -ahead) / Config.TileSize;
+                    Vector3 seen = Quaternion.Inverse(shot.Rotation) * (person - shot.Position);
+                    float head = WidestHead * castScale;
+                    bool inPicture = seen.z + head > CloseUpShot.NearClip && Mathf.Abs(seen.x) - head < (seen.z + head) * slope;
+                    Assert.IsFalse(inPicture, $"someone {ahead} px in front and {aside} px to the side is in it");
+                }
+            Assert.Greater(outside, 1000);
+        }
+
+        [TestCase(26f)]
+        [TestCase(13f)]
+        [TestCase(6f)]
+        public void FromTheStudioCameraNobodyOutsideItStandsInFrontOfTheOpening(float distance)
+        {
+            var set = PlayableSetDefinition.Load("studio");
+            var booth = System.Array.Find(set.stations, s => s.kind == OfficeObject.ConfessionBooth);
+            var pod = System.Array.Find(set.floorZones, zone => zone.name == "pod");
+            var area = new PrivateArea(set.WorldXZToSim(booth.useWorldX, booth.useWorldZ), new Vector2(booth.facingX, -booth.facingZ),
+                set.CellToSim(booth.approachCol, booth.approachRow), set.primitiveCharacterScale * set.grid.pixelsPerUnit);
+            float openingZ = set.SimToWorldXZ(set.CellToSim(booth.approachCol, pod.maxRow)).y;
+            // The wide view, or the same angle zoomed in on the booth.
+            var view = new ObserverCameraModel(new Vector2(12f, 12f))
+            {
+                TargetPitch = set.camera.defaultPitch, TargetDistance = distance,
+                TargetFocus = new Vector3(0f, set.camera.focusY, distance > 20f ? set.camera.focusZ : booth.useWorldZ),
+            };
+            view.Snap();
+            for (int row = pod.maxRow + 1; row < set.grid.rows; row++)
+            {
+                Vector2 spot = set.CellToSim(booth.approachCol, row);
+                if (area.Contains(spot))
+                    continue;
+                float z = set.SimToWorldXZ(spot).y;
+                if (z <= view.Position.z)
+                    break; // behind the camera
+                float sight = Mathf.Lerp(pod.elevation, view.Position.y, (openingZ - z) / (openingZ - view.Position.z));
+                Assert.Greater(sight, TallestHair * set.primitiveCharacterScale, $"someone in row {row} hides the bottom of the opening");
+            }
         }
     }
 }

@@ -26,6 +26,8 @@ namespace Aphae.Core
         public ConversationManager Conversations { get; }
         /// <summary>Where there is room to stand.</summary>
         public PersonalSpace Space { get; }
+        /// <summary>Who is confessing, and the floor others keep off meanwhile.</summary>
+        public BoothPrivacy Privacy { get; }
         /// <summary>Who is hiding what, who has been told, and the confession booth.</summary>
         public Secrets Secrets { get; }
         public IReadOnlyList<AgentSim> Agents => _agents;
@@ -70,6 +72,7 @@ namespace Aphae.Core
             Nav = new NavGrid(Office.Bounds);
             Pathfinder = new GridPathfinder(Nav);
             Space = new PersonalSpace(this);
+            Privacy = new BoothPrivacy(this);
             RebuildNav();
             Office.ObjectAdded += _ => RebuildNav();
             Office.ObjectMoved += _ => RebuildNav();
@@ -213,7 +216,7 @@ namespace Aphae.Core
             float mostDifferent = -1f;
             foreach (var other in _agents)
             {
-                if (other == agent || other.State == AgentState.Talking)
+                if (other == agent || other.State == AgentState.Talking || Privacy.IsConfessing(other))
                     continue;
                 float difference = Relationships.Difference(agent.Personality, other.Personality);
                 if (difference > mostDifferent)

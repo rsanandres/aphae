@@ -140,6 +140,27 @@ none. A camera or UI listens to `Simulation.Secrets`:
 been told. Without a model the booth is invisible; the lines show in the
 speech bubble.
 
+### A private booth
+
+From the moment someone sets off to confess until they are done, the booth
+and the floor in front of it are theirs. `Core/BoothPrivacy.cs` holds the
+rule.
+
+- Nobody else picks a spot or a seat there. Walking past is fine.
+- Anyone already there steps out. A talk or a task going on there is not cut
+  off; nobody sets off to confess until it is over.
+- Nobody picks that person for a chat. Someone on their way to them drops
+  it, with no bad memory on either side.
+- One person heads in at a time.
+
+The area comes from the station: its seat, the way it faces and how big the
+set draws people. It reaches 2.68 of the set's character scale in front of
+the seat, 1.46 to each side and 1 behind. In front and to the sides that is
+what the close-up shows on a 16:9 screen, plus the width of a head. In the
+Studio it is 3.9 units in front, which is about 2.4 past the opening, and
+2.1 to each side. Nothing extra is needed in a set's data, and a set with no
+booth plays out as it did before.
+
 ### The close-up
 
 When someone on screen confesses, the camera can cut to their face.
@@ -214,6 +235,16 @@ for it.
   colours do not change with the look
 
 `ICharacterVisual` (in `Game/Characters`) is the whole contract.
+
+## Speech bubbles
+
+A bubble with nothing near it sits above its speaker. When bubbles would
+cover each other they move just far enough apart to be read, in the same
+left to right order as their speakers, and stay on screen and clear of the
+panels. Someone whose line is in the close-up caption has no bubble, and
+pushes nobody. `Game/UI/BubbleLayout.cs` works out the places and keeps to
+the arrangement it has until another is clearly better, so bubbles do not
+jump about.
 
 ## Dialogue
 

@@ -25,6 +25,8 @@ namespace Aphae.Core
         public bool BlocksNav { get; set; } = true;
         /// <summary>False for set geometry the player cannot drag.</summary>
         public bool IsMovable { get; set; } = true;
+        /// <summary>For a booth in a set: the floor nobody else stands on during a confession.</summary>
+        public PrivateArea? PrivateArea { get; set; }
 
         readonly List<object> _occupants = new List<object>();
         Vector2? _customUsePoint;

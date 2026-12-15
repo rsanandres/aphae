@@ -58,7 +58,7 @@ namespace Aphae.Tests
         [Test]
         public void NothingNewInAnEpisodeNeedsAnOffice()
         {
-            bool IsNew(string key) => key.StartsWith("late_") || key.StartsWith("reason_late_") || key.StartsWith("air_move_") || key.StartsWith("warn_blame_move_") ||
+            bool IsNew(string key) => key.StartsWith("late_") || key.StartsWith("reason_late_") || key.StartsWith("air_move_") || key.StartsWith("warn_blame_plain_") ||
                 key.StartsWith("tipped_") || key == "headline_late" || key == "wrap_late";
             var words = EpisodeWords.Load(1);
             var lines = words.Shared.Concat(words.People.SelectMany(v => v.lines)).Where(e => IsNew(e.key)).ToList();

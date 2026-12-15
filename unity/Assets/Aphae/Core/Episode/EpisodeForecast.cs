@@ -134,10 +134,11 @@ namespace Aphae.Core
                 case WarnAnswer.Tell: return Known("warn_tell");
                 case WarnAnswer.Quiet: return "warn_quiet";
                 default:
-                    // Why that person: it has to be the true reason.
+                    // Why that person: it has to be the true reason. A move seldom decides anything here, so
+                    // where one did pick the person, the card only says who.
                     int knowers = Fallout.Knowers().Count;
-                    if (!_episode.WasKnown && Fallout.WouldBlame() != Fallout.WouldBlame(EpisodeFallout.IsFromMove))
-                        return "warn_blame_move";
+                    if (!_episode.WasKnown && knowers > 1 && Fallout.WouldBlame() != Fallout.WouldBlame(EpisodeFallout.IsFromMove))
+                        return "warn_blame_plain";
                     return _episode.WasKnown ? "warn_blame_known" : knowers == 0 ? "warn_blame_nobody" : knowers == 1 ? "warn_blame_one" : "warn_blame_some";
             }
         }

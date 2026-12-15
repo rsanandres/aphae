@@ -429,7 +429,7 @@ namespace Aphae.Tests
                         stands += other.Id + (stand > 0.01f ? " for, " : stand < -0.01f ? " against, " : " neither, ");
                     }
                     all.Add((episode.Ending, stands, episode.Card.Lines.Any(l => l.From.Any(r => r.Kind == RecordKind.Tipped)),
-                        body.Contains("After your move today") || body.Contains("heard something about") || body.Contains("Your move today")));
+                        body.Contains("After your move today") || body.Contains("heard something about")));
                 }
             return all;
         }

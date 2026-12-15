@@ -98,12 +98,33 @@ something done between the tape and the choice, against nothing done.
 | Done | Another ending | Someone stands elsewhere | The wrap says a move decided something | The choice card speaks of one |
 |---|---|---|---|---|
 | One extra random draw | 69 | 173 | 0 | 0 of 100 |
-| Two moves, any | 80 | 146 | 63 | 45 of 100 |
-| Two moves, on the owner | 85 | 170 | 95 | 80 of 100 |
+| Two moves, any | 80 | 146 | 63 | 43 of 100 |
+| Two moves, on the owner | 85 | 170 | 95 | 77 of 100 |
 | Two rumours about the owner | 77 | 168 | 113 | 91 of 100 |
-| The owner put off a friend | 48 | 117 | 58 | 57 of 100 |
+| The owner put off a friend | 48 | 117 | 58 | 53 of 100 |
 
 Any small thing sends the rest of a day with this much talk in it another way,
 so the first two columns say little about the moves. The third does: there the
 same roll is made again without the memory, and nothing else is changed. It is
-lowest for Warn, 3 to 5 of 100.
+lowest for Warn, 3 to 5 of 100, so the Warn card never speaks of a move.
+
+### Which way they push
+
+`DoRumoursMakeItHarsher`, run once on seeds 3001 to 3500, Air and Bury, 1000
+episodes a row. The pass mark was set before the run. A harsh ending is "on
+their own" or "still in, but someone did".
+
+| Done | Harsh endings | Air | Bury |
+|---|---|---|---|
+| Nothing | 46.5% | 51.2% | 41.8% |
+| One extra random draw | 48.2% | 54.4% | 42.0% |
+| Two rumours about the owner | 53.3% | 63.8% | 42.8% |
+| A star for the owner | 35.4% | 35.4% | 35.4% |
+
+- Rumours against nothing: 6.8 points more, 95% from 3.8 to 9.7. Against the
+  extra draw: 5.1 points more, 95% from 1.7 to 8.5. Both are drawn over seeds,
+  with Air and Bury of one seed kept together.
+- So rumours about the owner make the evening harsher on average, and no more
+  than that. Nearly all of it is in Air.
+- The star was only counted for information. It was not part of the pass
+  mark.

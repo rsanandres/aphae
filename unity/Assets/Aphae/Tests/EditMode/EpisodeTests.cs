@@ -814,6 +814,35 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void WarnNeverHintsThatAMoveMatters([Values(0, 1, 2)] int know)
+        {
+            // Nothing written for it speaks of one.
+            foreach (var entry in Lines.Shared.Where(e => e.key.Contains("warn")))
+                foreach (string line in entry.say)
+                    Assert.IsFalse(Regex.IsMatch(line, @"\b(move|rumour|star|heard something)\b", RegexOptions.IgnoreCase), $"{entry.key}: {line}");
+
+            // And where a move is what picked the person to blame, the card says who and gives no reason that is not so.
+            var episode = AtTape(Still(1, Answers(WarnAnswer.Blame)));
+            StepTo(episode, "14:50");
+            var owner = episode.Owner;
+            var others = Others(episode);
+            foreach (var other in others)
+                owner.Relationships.With(other.Name).Trust = 60f;
+            owner.Relationships.With(others[0].Name).Trust = 55f;
+            for (int i = 0; i < know; i++)
+                Confide(episode, episode.Tape.Secret, others[i]);
+            var put = others[know == 2 ? 1 : 0];
+            put = know == 0 ? others[3] : put;
+            owner.Memories.Add(new Memory(MemoryKind.ProducerRumour, put.Id, -8f, episode.Sim.Clock.GameMinutes));
+            string body = AtChoice(episode).Card.Options[2].Body;
+            StringAssert.Contains(put.Personality.Name, body);
+            string key = know == 0 ? "warn_blame_nobody" : know == 1 ? "warn_blame_one" : "warn_blame_plain";
+            Assert.IsTrue(Says(key + "_probably", body), body);
+            if (know == 2)
+                Assert.IsFalse(Says("warn_blame_some_probably", body), body);
+        }
+
+        [Test]
         public void TheCardSpeaksOfAMoveOnlyWhenItShiftsTheChanceEnough()
         {
             string[] keys = { "air_move_rumour", "air_move_against", "air_move_for" };

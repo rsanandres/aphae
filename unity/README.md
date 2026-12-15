@@ -255,8 +255,8 @@ play in the same simulation.
   waiting at 15:00 or 22:00 holds nothing up.
 - What people remember of a move weighs on what they do about the tape: who
   is kind, who asks, who gets told or blamed. It counts as much as it still
-  hurts or pleases by then. The choice card says so if it shifts the chance
-  by enough, and the wrap names a move only if the same roll without that
+  hurts or pleases by then. Air on the choice card says so if it shifts the
+  chance by enough. Warn never does, because it seldom matters there. The wrap names a move only if the same roll without that
   memory would have gone the other way. The weights are under `moves` in
   `episode.json`.
 - From 11:00 the day picks up (`Core/Episode/EpisodePace.cs`, numbers under

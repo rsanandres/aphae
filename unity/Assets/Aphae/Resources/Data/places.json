@@ -45,7 +45,10 @@
     "Can someone else have it? I've got a bug open.",
     "They got a star. I got a printer to fix. Cool.",
     "Well actually, they were in a meeting then. Try again.",
-    "Really? They did? But they showed me the printer!"
+    "Really? They did? But they showed me the printer!",
+    "Is it okay if I don't? Sorry! I'll sit on the stairs!",
+    "Did everyone go to lunch? Was there a message about lunch?",
+    "No, thank you. I haven't got a column for it."
   ],
   "office_only_secrets": [
     "boo_practice",
@@ -100,6 +103,7 @@
           "producer": {
             "rumourRefuses": "That isn't in anything I've written down. I won't pass it on.",
             "rumourPass": "I'll tell one person, between songs.",
+            "starRefuses": "No, thank you. It isn't on my set list.",
             "starLeftOut": "Nobody's saving me a stool. I'll count the coasters."
           },
           "lines": [
@@ -194,7 +198,9 @@
         {
           "id": "emma",
           "producer": {
-            "rumourWorks": "Really? They did? But they saved me a stool!"
+            "seatRefuses": "Is it okay if I don't? Sorry! I'll sit on the edge of the stage!",
+            "rumourWorks": "Really? They did? But they saved me a stool!",
+            "starLeftOut": "Did everyone move tables? Was there a sign about moving tables?"
           },
           "lines": [
             "Is there a rule about which stool is mine? I don't want to take the wrong stool!",

@@ -12,7 +12,7 @@ namespace Aphae.Tests
     {
         // What gives an office away. Goals and quirks count too: they come from the characters' working lives.
         static readonly Regex OfficeTalk = new Regex(
-            @"\b(office|desks?|microwave|whiteboard|meetings?|spreadsheet|break room|coffee machine|screen|couch|deadlines?|promotion|budget|projects?|contracts|fridge|code files|printers?|e-?mails?|bugs?|any other business)\b|\{goal\}|\{quirk\}|\{l_quirk\}",
+            @"\b(office|desks?|microwave|whiteboard|meetings?|spreadsheet|break room|coffee machine|screen|couch|deadlines?|promotion|budget|projects?|contracts|fridge|code files|printers?|e-?mails?|bugs?|any other business|stairs|stairwell|corridor|car park|columns?|agenda|calendar|group chat|vending machine|intern|a message about)\b|\{goal\}|\{quirk\}|\{l_quirk\}",
             RegexOptions.IgnoreCase);
 
         static readonly string[] Own = PersonalityProfile.CastIds;
@@ -34,6 +34,24 @@ namespace Aphae.Tests
                 foreach (var secret in secrets.For(id))
                     Assert.IsFalse(OfficeTalk.IsMatch(secret.text), $"{id}: {secret.text}");
             }
+        }
+
+        // Only an episode makes these memories, and an episode stays in the set it started in.
+        static readonly MemoryKind[] FromAnEpisode =
+        {
+            MemoryKind.StoodByMe, MemoryKind.StoodByThem, MemoryKind.TurnedOnMe, MemoryKind.WentOffThem,
+            MemoryKind.DodgedMe, MemoryKind.BlamedMe, MemoryKind.BlamedThem, MemoryKind.ToldMeStraight,
+        };
+
+        [Test]
+        public void WhatTheBoothAndTheWhispersShareFitsTheBarToo()
+        {
+            var secrets = SecretPool.Load().At(PlaceLines.Load("bar"));
+            foreach (string line in secrets.WhisperOwn.Concat(secrets.WhisperOther).Concat(secrets.BoothOpeners))
+                Assert.IsFalse(OfficeTalk.IsMatch(line), line);
+            foreach (var memory in secrets.FromMemories)
+                if (!FromAnEpisode.Any(kind => kind.ToString() == memory.memory))
+                    Assert.IsFalse(OfficeTalk.IsMatch(memory.text), memory.text);
         }
 
         static readonly string[] Answers =
@@ -146,7 +164,11 @@ namespace Aphae.Tests
                 sim.Secrets.BoothLine += (_, line, __) => Check(line);
                 sim.Secrets.Whispered += (_, __, line) => Check(line);
                 for (int i = 0; i < 60 * 1440 * 4; i++)
+                {
                     sim.Tick(1f / 60f);
+                    if (i % 3600 == 0)
+                        Assert.IsFalse(sim.Agents.Any(a => a.Memories.All.Any(m => FromAnEpisode.Contains(m.Kind))), "a memory only an episode makes");
+                }
             }
             CollectionAssert.AreEquivalent(Own, own);
             Assert.Greater(added, 10);

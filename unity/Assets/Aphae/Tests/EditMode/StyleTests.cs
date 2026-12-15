@@ -164,14 +164,25 @@ namespace Aphae.Tests
         public void SetupDoesNothingWhileAnyLoadedSceneHasUnsavedChanges()
         {
             Scene active = SceneManager.GetActiveScene();
-            Assume.That(!string.IsNullOrEmpty(active.path), "a second scene cannot be opened beside an untitled one");
             Assume.That(!active.isDirty, "the open scene has unsaved changes of its own");
 
-            Scene extra = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            // Unity's batch runner starts in an untitled scene. Unity requires a
+            // saved scene before it will allow another one to open alongside it.
+            bool bootstrap = Application.isBatchMode && SceneManager.sceneCount == 1 &&
+                string.IsNullOrEmpty(active.path);
+            if (bootstrap)
+                active = EditorSceneManager.OpenScene("Assets/Scenes/Office.unity");
+            Assume.That(!string.IsNullOrEmpty(active.path), "a second scene cannot be opened beside an untitled one");
+
+            Scene extra = default;
             try
             {
+                extra = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
                 var work = new GameObject("Unsaved Work");
                 SceneManager.MoveGameObjectToScene(work, extra);
+                // NewScene can activate the additive scene. Exercise the intended
+                // case with a clean foreground and unsaved work in the background.
+                Assert.IsTrue(SceneManager.SetActiveScene(active));
                 EditorSceneManager.MarkSceneDirty(extra);
                 Assert.IsTrue(extra.isDirty);
                 Assert.IsFalse(active.isDirty, "only the scene beside the active one is unsaved");
@@ -188,6 +199,8 @@ namespace Aphae.Tests
             {
                 if (extra.IsValid())
                     EditorSceneManager.CloseScene(extra, true);
+                if (bootstrap)
+                    EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             }
         }
     }

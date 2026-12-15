@@ -40,13 +40,18 @@ jobs:
       cancel-in-progress: true
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      # Whichever Deploy try published the site. A skipped or failed try
+      # has an empty page_url.
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry_1.outputs.page_url || steps.deploy_retry_2.outputs.page_url || steps.deploy_fresh.outputs.page_url }}
     env:
       GODOT_VERSION: "4.6"
       # A workflow_run event carries the default branch's tip as github.sha,
       # which may already be a newer commit than the one that was tested.
       # Build exactly the commit whose tests passed.
       DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # A re-run is a new attempt, so it uploads a different name and
+      # Deploy ignores artifacts left by the previous attempt.
+      PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,24 +89,89 @@ jobs:
             --export-release "Web" build/web/index.html
 
       - name: Configure Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
         with:
           enablement: true
 
       - name: Upload site
-        uses: actions/upload-pages-artifact@v3
+        id: upload
+        uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ env.PAGES_ARTIFACT }}
           path: build/web
 
+      # The artifact list can miss a file that was uploaded a fraction of a
+      # second earlier. Try the same artifact again after 15s, then after 45s.
+      # If it is still missing, upload once under a second name and deploy that.
       - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@v4
+        id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
+
+      - name: Wait before the first deploy retry
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 15
+
+      - name: Deploy again
+        id: deploy_retry_1
+        if: steps.deploy.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
+
+      - name: Wait before the second deploy retry
+        if: steps.deploy_retry_1.outcome == 'failure'
+        run: sleep 45
+
+      - name: Deploy a second time
+        id: deploy_retry_2
+        if: steps.deploy_retry_1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
+
+      - name: Upload the site under a new name
+        id: upload_retry
+        if: steps.deploy_retry_2.outcome == 'failure'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          name: ${{ env.PAGES_ARTIFACT }}-retry
+          path: build/web
+
+      - name: Wait before deploying the new upload
+        if: steps.upload_retry.outcome == 'success'
+        run: sleep 15
+
+      - name: Deploy the new upload
+        id: deploy_fresh
+        if: steps.upload_retry.outcome == 'success'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}-retry
+
+      - name: Fail if the site was not published
+        if: >-
+          steps.deploy.outcome != 'success' &&
+          steps.deploy_retry_1.outcome != 'success' &&
+          steps.deploy_retry_2.outcome != 'success' &&
+          steps.deploy_fresh.outcome != 'success'
+        run: exit 1
 
       # itch.io mirror (Roadmap Track C): the same web build, pushed via
       # butler. Scaffolding until the owner creates the itch project and adds
       # the BUTLER_API_KEY repo secret — until then this step skips cleanly
       # and says so. Setup checklist: docs/ITCH.md.
       - name: Mirror to itch.io
+        if: >-
+          steps.deploy.outcome == 'success' ||
+          steps.deploy_retry_1.outcome == 'success' ||
+          steps.deploy_retry_2.outcome == 'success' ||
+          steps.deploy_fresh.outcome == 'success'
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           ITCH_TARGET: ${{ vars.ITCH_TARGET }}

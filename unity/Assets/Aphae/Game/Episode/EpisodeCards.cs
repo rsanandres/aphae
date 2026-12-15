@@ -41,7 +41,11 @@ namespace Aphae.Game
         }
 
         // The title hides the room, where everyone is just taking their places. Behind the rest it can be seen.
-        static float ScrimOf(EpisodeCardKind kind) => kind == EpisodeCardKind.Title ? 1f : 0.6f;
+        static float ScrimOf(EpisodeCardKind kind) => kind == EpisodeCardKind.Title ? 1f : IsLow(kind) ? 0.2f : 0.6f;
+
+        // Somebody is speaking, so the card stays below them.
+        static bool IsLow(EpisodeCardKind kind) => kind == EpisodeCardKind.Intro || kind == EpisodeCardKind.Exchange;
+        const float LowMargin = 14f;
 
         CanvasGroup _group;
         Image _scrim;
@@ -71,7 +75,6 @@ namespace Aphae.Game
             cards._scrim = scrim.GetComponent<Image>();
             cards._scrim.raycastTarget = true; // a click on a card is not a click on the room
             cards._frame = UiKit.MakePanel("Card", go.transform, Frame);
-            UiKit.Anchor(cards._frame, Vector2.one * 0.5f, Vector2.one * 0.5f, Vector2.one * 0.5f);
             cards.Canvas.enabled = false;
             cards._group.blocksRaycasts = false;
             return cards;
@@ -103,6 +106,9 @@ namespace Aphae.Game
             _panel = UiKit.MakePanel("Body", _frame, Face);
             UiKit.Stretch(_panel, 1f, 1f, 1f, 1f);
             Fill(card, skip);
+            var edge = new Vector2(0.5f, IsLow(card.Kind) ? 0f : 0.5f);
+            UiKit.Anchor(_frame, edge, edge, edge);
+            _frame.anchoredPosition = new Vector2(0f, IsLow(card.Kind) ? LowMargin : 0f);
             _frame.sizeDelta = new Vector2(_width, _y + Padding) + Vector2.one * 2f;
         }
 

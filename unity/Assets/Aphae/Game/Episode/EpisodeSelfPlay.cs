@@ -30,6 +30,10 @@ namespace Aphae.Game
                 return;
             int speedAt = Array.IndexOf(args, "--speed");
             int speed = speedAt >= 0 && speedAt + 1 < args.Length && int.TryParse(args[speedAt + 1], out int n) ? n : 1;
+            Application.runInBackground = true;
+            // Waiting for the display would stop it for good when that goes to sleep.
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 60;
             var play = root.gameObject.AddComponent<EpisodeSelfPlay>();
             play._folder = args[at + 2];
             play.StartCoroutine(play.Run(root, choice, speed));
@@ -37,7 +41,6 @@ namespace Aphae.Game
 
         IEnumerator Run(GameRoot root, EpisodeChoice choice, int speed)
         {
-            Application.runInBackground = true;
             Directory.CreateDirectory(_folder);
             float started = Time.realtimeSinceStartup, longest = 0f;
             int frames = 0;

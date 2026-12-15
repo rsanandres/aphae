@@ -8,8 +8,12 @@ Play starts in the Studio with five characters. The older test office has
 three agents and four looks, and O switches to it. Both have needs, the
 heuristic brain, conversations, memories and secrets.
 
+The title has two buttons. **Play the episode** is one day in the Studio
+with a start, a choice and an ending, about a quarter of an hour long.
+**Free play** just lets it run. See [The episode](#the-episode).
+
 Still only in Godot: the producer tools (nudge, interview, plant a rumour),
-goals, life events, episodes, saves and the LLM brain.
+goals, life events, seasons, saves and the LLM brain.
 [Not ported yet](#not-ported-yet) has more.
 
 - Unity **6000.3 LTS** (6000.3.29f1), URP (forward renderer), desktop
@@ -22,8 +26,10 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 
 | Input | Does |
 |---|---|
-| O | Switch between the Studio and the test office |
-| G during play | Step through the five gallery sets, then back to the game |
+| Enter on the title | Play the episode (any other key: free play) |
+| Enter or Space on a card | Next. A card with a choice needs a click |
+| O | Switch between the Studio and the test office. Not during an episode |
+| G during free play | Step through the five gallery sets, then back to the game |
 | Tab / Escape in gallery | Toggle Night and Paper / return immediately |
 | Right-drag | Orbit the camera |
 | W A S D / arrows / middle-drag | Pan |
@@ -214,6 +220,57 @@ An animated character gets pose `Sit` with `Speaking` on while they talk.
 To save pictures of all this, run the PlayMode test `TakeFrames` with
 `APHAE_SHOTS` set to a folder.
 
+## The episode
+
+One day, 08:00 to 22:00, on top of an ordinary simulation. The rules are in
+`Core/Episode`, with no scene objects. The numbers are in
+`Resources/Data/episode.json` and every word is in `episode_lines.json`.
+
+1. Title card, then one card for each of the five. The clock is held while
+   any card is up.
+2. The first secret admitted in the booth is the tape. If nobody has gone
+   by 10:30, someone is sent, and then someone else, until there is one.
+3. At 15:00 a card asks what to do with it. Each option says what is likely,
+   read from the same chances the outcome is rolled from.
+   - **Air**: everybody knows at once. Each of the others takes a side.
+   - **Bury**: the owner relaxes and tells one more person. Someone may ask
+     about the gap.
+   - **Warn**: the owner tells people themselves, blames someone, or stops
+     talking to anybody for two hours.
+4. At 22:00 the ending is read off what is true by then. It is never rolled.
+
+   - It got out, and as many stood by the owner as turned on them, or more.
+   - It got out, and more turned on them than stood by them.
+   - It stayed in, and nobody fell out with the owner over it.
+   - It stayed in, and somebody did.
+
+Then **Play again** (a new seed) or **Keep watching**, which goes on as free
+play in the same simulation.
+
+- The closing cards are made of `EpisodeRecord`s: memories, tellings, changes
+  of trust, times and moves. Every line carries the records it states, and
+  `EpisodeTests` checks them against the simulation.
+- `Episode` does the stepping while it runs: steps of 1/128 of a game minute
+  at every speed, more of them when it is faster. The same seed and the same
+  choice give the same episode however it was watched.
+- Reactions and words have random numbers of their own, so free play is the
+  one the seed always gave.
+- The seed also shuffles who joins first and where they start, or Emma would
+  have the tape in two episodes out of five.
+- While an episode runs, only its owner tells a secret. Nobody passes it on.
+- If every tape has got out by itself, one more person is sent at 13:40. If
+  that fails too, the choice is about a secret everyone knows, with its own
+  words. Neither has come up in 300 seeds.
+- `Game/Episode/EpisodeDirector.cs` runs it on screen. How the cards look is
+  all in `EpisodeCards.cs`, and the line next to the clock in `EpisodeBar.cs`.
+- It runs on any set with a booth. `episode.json` says which one it opens in.
+
+[EPISODE_PACING.md](EPISODE_PACING.md) has how a hundred seeds end.
+
+A build can play one by itself and save a picture of every card:
+`Aphae.app/Contents/MacOS/Aphae --play-episode warn /some/folder`, with
+`air` or `bury` for the other choices and `--speed 3` to hurry.
+
 ## Tests and checks
 
 - EditMode tests: Window > General > Test Runner, or with the Editor
@@ -264,7 +321,7 @@ conversation script. After editing the pools there, run
 
 ## Not ported yet
 
-The producer tools, episodes, the LLM backends, life summaries and reflections, goals, events, saves and the rest of
+The producer tools, seasons, the LLM backends, life summaries and reflections, goals, events, saves and the rest of
 the Godot roadmap systems; agent-to-agent avoidance while walking
 (nobody settles on anyone, see `Core/PersonalSpace.cs`); a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.

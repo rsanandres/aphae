@@ -17,7 +17,11 @@ namespace Aphae.Game
         GameRoot _root;
         EpisodeCards _cards;
         EpisodeBar _bar;
+        // How close an introduction looks, and how far below the person: the card is under them.
+        const float IntroDistance = 11f, IntroDrop = 0.9f;
+
         int _minute;
+        bool _introducing;
 
         public Episode Episode { get; private set; }
         public EpisodeCards Cards => _cards;
@@ -115,8 +119,21 @@ namespace Aphae.Game
             _cards.Show(card, card != null && Episode.Phase == EpisodePhase.Opening ? Episode.Words.Say("button_skip") : "");
             _bar.Show(Running ? Episode.Status() : "");
             HoldInput(card != null);
+            Introduce(card);
             if (card != null && card.Kind == EpisodeCardKind.Headline && _root.Audio != null)
                 _root.Audio.PlaySting();
+        }
+
+        // Look at whoever is being introduced, and go back to the set's own view after the last of them.
+        void Introduce(EpisodeCard card)
+        {
+            var home = _root.CameraRig.HomeBookmark;
+            if (home == null || (card?.Kind != EpisodeCardKind.Intro && !_introducing))
+                return;
+            _introducing = card?.Kind == EpisodeCardKind.Intro;
+            var view = _introducing ? _root.ViewOf(card.Who) : null;
+            _root.CameraRig.GoTo(view == null ? home.Value : new CameraBookmark("intro", home.Value.Yaw, home.Value.Pitch, IntroDistance,
+                view.transform.position - Vector3.up * IntroDrop));
         }
 
         void HoldInput(bool held)

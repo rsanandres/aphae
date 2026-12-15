@@ -57,7 +57,9 @@ namespace Aphae.Tests
         }
 
         // Both moves, of any kind and on anyone, at any two times between the tape and the choice. The same for all three choices.
-        static Episode WithMoves(int seed, Midday midday = Midday.Moves) => WithMoves(New(seed), seed, midday);
+        internal static Episode WithMoves(int seed) => WithMoves(seed, Midday.Moves);
+
+        static Episode WithMoves(int seed, Midday midday) => WithMoves(New(seed), seed, midday);
 
         static Episode WithMoves(Episode episode, int seed, Midday midday)
         {

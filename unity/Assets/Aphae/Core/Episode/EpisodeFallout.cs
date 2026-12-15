@@ -162,7 +162,7 @@ namespace Aphae.Core
             {
                 Kind = EpisodeCardKind.Exchange,
                 Who = Owner,
-                Heading = Owner.Personality.Name,
+                Heading = Words.Say("you"), // who is speaking first
                 Small = EpisodeData.Time(Now),
                 Lines = new[] { new EpisodeLine(Words.Say(Known(key)), none), new EpisodeLine(Words.Say(Owner, answer), none, Owner) },
                 Options = new[] { new EpisodeOption(Words.Say("button_next")) },

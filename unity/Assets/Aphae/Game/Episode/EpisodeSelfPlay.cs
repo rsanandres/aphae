@@ -1,0 +1,100 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using Aphae.Core;
+using UnityEngine;
+
+namespace Aphae.Game
+{
+    /// <summary>
+    /// Started with the command-line flag --play-episode air|bury|warn folder:
+    /// plays one episode from the title to the last card by pressing the
+    /// buttons a player would, as slowly as one would read, and saves a
+    /// picture of every card and one of the room each half hour. Then it goes
+    /// on as free play for a little, and quits. Run against a player build,
+    /// it proves the whole episode works in it. Add --speed 3 to hurry.
+    /// </summary>
+    public sealed class EpisodeSelfPlay : MonoBehaviour
+    {
+        public const string Flag = "--play-episode";
+
+        string _folder;
+        int _picture;
+
+        public static void BeginIfAsked(GameRoot root)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(args, Flag);
+            if (at < 0 || at + 2 >= args.Length || !Enum.TryParse(args[at + 1], true, out EpisodeChoice choice))
+                return;
+            int speedAt = Array.IndexOf(args, "--speed");
+            int speed = speedAt >= 0 && speedAt + 1 < args.Length && int.TryParse(args[speedAt + 1], out int n) ? n : 1;
+            var play = root.gameObject.AddComponent<EpisodeSelfPlay>();
+            play._folder = args[at + 2];
+            play.StartCoroutine(play.Run(root, choice, speed));
+        }
+
+        IEnumerator Run(GameRoot root, EpisodeChoice choice, int speed)
+        {
+            Application.runInBackground = true;
+            Directory.CreateDirectory(_folder);
+            float started = Time.realtimeSinceStartup, longest = 0f;
+            int frames = 0;
+            void Log(string text) => Debug.Log($"[self-play] {Time.realtimeSinceStartup - started:0.0}s {root.ActiveSim.Clock.TimeString} {text}");
+            yield return new WaitForSecondsRealtime(3f);
+            yield return Picture("title-screen");
+            Log("pressing " + root.Shell.EpisodeButton.name);
+            root.Shell.EpisodeButton.onClick.Invoke();
+            var director = root.Episode;
+            director.Episode.Said += (who, line, _) => Log($"{who.Name}: {line}");
+            root.ActiveSim.Conversations.LineSpoken += (_, who, to, line, __, ___) => Log($"{who.Name} to {to.Name}: {line}");
+            root.ActiveSim.Secrets.BoothLine += (confession, line, _) => Log($"{confession.Agent.Name} in the booth: {line}");
+            root.ActiveSim.Clock.SpeedChanged += index => Log("speed " + index);
+            int half = -1;
+            while (true)
+            {
+                var card = director.Episode.Card;
+                if (card != null)
+                {
+                    string words = string.Join(" / ", new[] { card.Small, card.Heading }.Concat(card.Lines.Select(l => l.Text)).Concat(card.People.Select(l => l.Text.Replace("\n", " ")))
+                        .Concat(card.Options.Select(o => $"[{o.Label}] {o.Body}")));
+                    Log($"card {card.Kind}: {words}");
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    yield return Picture("card-" + card.Kind);
+                    yield return new WaitForSecondsRealtime(1f + words.Split(' ').Length / 3.5f); // about how fast people read
+                    if (card.Kind == EpisodeCardKind.Wrap)
+                        break;
+                    int option = card.Kind == EpisodeCardKind.Choice ? (int)choice - 1 : 0;
+                    director.Cards.Buttons[option].onClick.Invoke();
+                    if (director.Episode.Card == null && speed != 1)
+                        root.ActiveSim.Clock.SetSpeed(speed);
+                    continue;
+                }
+                longest = Mathf.Max(longest, Time.unscaledDeltaTime);
+                frames++;
+                int now = (int)(root.ActiveSim.Clock.GameMinutes / 30f);
+                if (now != half)
+                {
+                    half = now;
+                    Log("status: " + director.Bar.Text);
+                    yield return Picture("room-" + root.ActiveSim.Clock.TimeString.Replace(":", ""));
+                }
+                yield return null;
+            }
+            Log($"over: {director.Episode.Ending}, {director.Episode.Steps} steps, {frames} frames, longest {longest * 1000f:0} ms");
+            director.Cards.Buttons[1].onClick.Invoke();
+            yield return new WaitForSecondsRealtime(10f);
+            yield return Picture("kept-watching");
+            Log($"still going: running {director.Running}, card {director.CardUp}");
+            Application.Quit(0);
+        }
+
+        IEnumerator Picture(string what)
+        {
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(_folder, $"{_picture++:00}-{what}.png"));
+            yield return null;
+        }
+    }
+}

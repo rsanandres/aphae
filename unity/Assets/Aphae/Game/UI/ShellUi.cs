@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Aphae.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -27,6 +28,8 @@ namespace Aphae.Game
         Coroutine _fade;
         bool _settingsOpen;
 
+        public UnityEngine.UI.Button EpisodeButton { get; private set; }
+        public UnityEngine.UI.Button FreePlayButton { get; private set; }
         public UnityEngine.UI.Button ResumeButton { get; private set; }
         public UnityEngine.UI.Button NewDayButton { get; private set; }
         public UnityEngine.UI.Button SettingsButton { get; private set; }
@@ -87,7 +90,6 @@ namespace Aphae.Game
             var root = UiKit.MakeRect("Title", transform);
             UiKit.Stretch(root);
             _title = root.gameObject.AddComponent<CanvasGroup>();
-            _title.blocksRaycasts = false;
 
             // The game's name at about 60% of the screen height, with a soft dark shadow behind it.
             TitleText = "APHAE";
@@ -102,10 +104,22 @@ namespace Aphae.Game
             PlaceCentred(tagline.rectTransform, 0.6f, new Vector2(0f, -40f), new Vector2(420f, 16f));
             tagline.characterSpacing = 8f;
 
-            _prompt = UiKit.MakeText("Prompt", root, "PRESS ANY KEY", 10f, Palette.WithAlpha(Palette.White, 0.7f), TextAlignmentOptions.Center);
+            var words = EpisodeWords.Load(_root.RunSeed);
+            EpisodeButton = MakeTitleButton(root, words.Say("button_play"), -70f, () => _root.Episode.Begin());
+            FreePlayButton = MakeTitleButton(root, words.Say("button_free"), 70f, () => _loop.StartRun());
+
+            _prompt = UiKit.MakeText("Prompt", root, words.Say("title_keys"), 10f, Palette.WithAlpha(Palette.White, 0.7f), TextAlignmentOptions.Center);
             PlaceCentred(_prompt.rectTransform, 0.25f, Vector2.zero, new Vector2(420f, 16f));
-            _prompt.characterSpacing = 16f;
+            _prompt.characterSpacing = 4f;
             _prompt.fontStyle = FontStyles.Bold;
+        }
+
+        UnityEngine.UI.Button MakeTitleButton(RectTransform root, string label, float x, UnityEngine.Events.UnityAction onClick)
+        {
+            var button = MakeSmallButton(root, label, Vector2.zero, Vector2.zero, onClick);
+            button.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None }; // Enter is read below
+            PlaceCentred((RectTransform)button.transform, 0.33f, new Vector2(x, 0f), new Vector2(130f, 24f));
+            return button;
         }
 
         void BuildPause()
@@ -424,7 +438,7 @@ namespace Aphae.Game
             bool on = alpha > 0.01f;
             if (group.gameObject.activeSelf != on)
                 group.gameObject.SetActive(on);
-            group.interactable = group.blocksRaycasts = alpha > 0.99f && group.name != "Title";
+            group.interactable = group.blocksRaycasts = alpha > 0.99f;
         }
 
         IEnumerator FadeTo(float title, float pause, float settings, float dim)
@@ -456,9 +470,11 @@ namespace Aphae.Game
                 // The pulsing prompt is what marks the screen as waiting for you.
                 float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2f * Mathf.PI / PromptPulseSeconds);
                 _prompt.alpha = Mathf.Lerp(0.5f, 1f, pulse);
-                bool key = Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame;
-                bool click = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
-                if (key || click)
+                // A click goes to one of the two buttons.
+                var keys = Keyboard.current;
+                if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame))
+                    _root.Episode.Begin();
+                else if (keys != null && keys.anyKey.wasPressedThisFrame)
                     _loop.StartRun();
                 return;
             }

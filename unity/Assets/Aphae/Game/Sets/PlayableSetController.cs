@@ -50,6 +50,8 @@ namespace Aphae.Game
 
         public void Toggle()
         {
+            if (_root.Episode != null && _root.Episode.Running)
+                return; // an episode stays where it is
             var ids = DataSetIds();
             if (ids.Count == 0)
             {
@@ -63,6 +65,13 @@ namespace Aphae.Game
             }
             int index = ids.IndexOf(ActiveSetId);
             Activate(index < 0 || index >= ids.Count - 1 ? OfficeSetId : ids[index + 1]);
+        }
+
+        /// <summary>Show a set with this simulation of it, which is the set's own from now on.</summary>
+        public void Show(string setId, Simulation sim)
+        {
+            _sims[setId] = sim;
+            Activate(setId);
         }
 
         public void Activate(string setId, bool snapCamera = true)

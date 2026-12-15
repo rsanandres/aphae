@@ -17,6 +17,23 @@ namespace Aphae.Core
         TurnedDown,
         /// <summary>They walked to an object, and the other person had got there first.</summary>
         SeatTaken,
+
+        // Written by secrets (Core/Secrets.cs).
+
+        /// <summary>They told a secret of their own.</summary>
+        TrustedMe,
+        /// <summary>My secret came out, and they had passed it on.</summary>
+        LeakedMine,
+        /// <summary>My secret came out, and they had known and told nobody.</summary>
+        KeptMine,
+        /// <summary>Their secret came out, and I had passed it on.</summary>
+        MyLeak,
+        /// <summary>The secret they had trusted me with came out, and not through me.</summary>
+        SecretOut,
+        /// <summary>I heard their secret from someone else.</summary>
+        HidFromMe,
+        /// <summary>It came out that they had a secret about me.</summary>
+        AboutMe,
     }
 
     /// <summary>Who did what, how it felt and when.</summary>

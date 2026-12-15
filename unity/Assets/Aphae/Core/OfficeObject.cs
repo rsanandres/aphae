@@ -68,7 +68,9 @@ namespace Aphae.Core
 
         public float EffectOn(NeedType need) => NeedEffects.TryGetValue(need, out float v) ? v : 0f;
 
-        public static readonly string[] KnownTypes = { "desk", "couch", "coffee_machine" };
+        public const string ConfessionBooth = "confession_booth";
+
+        public static readonly string[] KnownTypes = { "desk", "couch", "coffee_machine", ConfessionBooth };
 
         /// <summary>Build an object of a known type, or null for an unknown one.</summary>
         public static OfficeObject Create(string type, Vector2 position)
@@ -87,6 +89,10 @@ namespace Aphae.Core
                 case "coffee_machine": // a five minute coffee
                     obj = new OfficeObject("coffee_machine", "Coffee Machine", new Vector2Int(14, 14), 5f, 1,
                         new Dictionary<NeedType, float> { { NeedType.Hunger, 25f }, { NeedType.Energy, 10f } });
+                    break;
+                case ConfessionBooth: // time for a deep breath and one admission; it restores nothing
+                    obj = new OfficeObject(ConfessionBooth, "Confession Booth", new Vector2Int(24, 16), 15f, 1,
+                        new Dictionary<NeedType, float>());
                     break;
                 default:
                     return null;

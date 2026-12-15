@@ -154,19 +154,25 @@ namespace Aphae.Game
 
         Simulation _conversationSim;
 
-        // Conversations on screen: a bubble per line, the speaker gestures, and the result floats up at the end.
+        // Conversations and secrets on screen follow whichever simulation is showing.
         void WireConversations()
         {
             if (_conversationSim != null)
             {
                 _conversationSim.Conversations.LineSpoken -= OnConversationLine;
                 _conversationSim.Conversations.Ended -= OnConversationEnded;
+                _conversationSim.Secrets.Whispered -= OnWhisper;
+                _conversationSim.Secrets.BoothLine -= OnBoothLine;
+                _conversationSim.Secrets.ConfessionEnded -= OnConfessionEnded;
             }
             _conversationSim = ActiveSim;
             if (_conversationSim == null)
                 return;
             _conversationSim.Conversations.LineSpoken += OnConversationLine;
             _conversationSim.Conversations.Ended += OnConversationEnded;
+            _conversationSim.Secrets.Whispered += OnWhisper;
+            _conversationSim.Secrets.BoothLine += OnBoothLine;
+            _conversationSim.Secrets.ConfessionEnded += OnConfessionEnded;
         }
 
         void OnConversationLine(Conversation conversation, AgentSim speaker, AgentSim listener, string line, string kind, string tone)
@@ -191,6 +197,33 @@ namespace Aphae.Game
                 Floating.Spawn(between, $"<3 +{Mathf.RoundToInt(affinityDelta)}", Palette.Affection);
             else
                 Floating.Spawn(between, $"x {Mathf.RoundToInt(affinityDelta)}", Palette.Friction);
+        }
+
+        // A whisper shows only its harmless first words.
+        void OnWhisper(AgentSim speaker, AgentSim listener, string line)
+        {
+            var view = ViewOf(speaker);
+            if (view != null)
+                Bubbles.Show(view, line, Config.ConversationLineDuration);
+        }
+
+        // In the booth, what is said is for the player. The studio booth is not one of these.
+        void OnBoothLine(Confession confession, string line, float seconds)
+        {
+            var view = ViewOf(confession.Agent);
+            if (view == null)
+                return;
+            view.SetSpeaking(true);
+            Bubbles.Show(view, line, seconds);
+        }
+
+        void OnConfessionEnded(Confession confession)
+        {
+            var view = ViewOf(confession.Agent);
+            if (view == null)
+                return;
+            view.SetSpeaking(false);
+            Bubbles.Hide(view); // pulled away: the rest stays unsaid
         }
 
         /// <summary>Start the office over: a fresh seed, 08:00 on day one, everyone rested.</summary>

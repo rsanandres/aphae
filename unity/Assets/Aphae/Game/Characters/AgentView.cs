@@ -160,6 +160,10 @@ namespace Aphae.Game
                     pose = CharacterPose.Sit;
                     position = view.UseAnchor.position - Vector3.up * Visual.HipHeight;
                     break;
+                case OfficeObject.ConfessionBooth:
+                    pose = CharacterPose.Talk;
+                    position = view.UseAnchor.position;
+                    break;
                 default:
                     pose = CharacterPose.Sip;
                     position = view.UseAnchor.position;

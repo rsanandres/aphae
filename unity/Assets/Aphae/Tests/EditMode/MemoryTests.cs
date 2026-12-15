@@ -434,7 +434,11 @@ namespace Aphae.Tests
             }
             Assert.Greater(fromMemory, 50);
             Assert.Greater(fromElsewhere, fromMemory, "needs still run most of the day");
-            Assert.AreEqual(5, kinds.Count, "every kind of memory turns up in ordinary play");
+            // Three people can confide in each other but never expose a secret, so of the kinds secrets add only this one may turn up.
+            kinds.Remove(MemoryKind.TrustedMe);
+            CollectionAssert.AreEquivalent(
+                new[] { MemoryKind.GoodTalk, MemoryKind.ColdTalk, MemoryKind.Ignored, MemoryKind.TurnedDown, MemoryKind.SeatTaken },
+                kinds, "every kind of memory turns up in ordinary play");
         }
 
         [Test]
@@ -461,7 +465,8 @@ namespace Aphae.Tests
             Assert.AreEqual("he ignored me this morning", At(540f, 700f));
             Assert.AreEqual("he ignored me this afternoon", At(780f, 900f));
             Assert.AreEqual("he ignored me this evening", At(1080f, 1200f));
-            Assert.AreEqual("he ignored me yesterday", At(1400f, 1500f));
+            Assert.AreEqual("he ignored me last night", At(1430f, 1441f), "23:50, told just after midnight");
+            Assert.AreEqual("he ignored me yesterday", At(900f, 1500f));
             Assert.AreEqual("he ignored me 2 days ago", At(1400f, 3000f));
         }
 

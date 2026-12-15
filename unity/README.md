@@ -46,7 +46,7 @@ post-processing and the render resolution. Every colour comes from
 ```
 Assets/Aphae/
   Core/     the sim, no scene objects: clock, office, needs, pathfinding,
-            agents, brain, relationships, memories, conversations (ported from the
+            agents, brain, relationships, memories, secrets, conversations (ported from the
             Godot scripts; coordinates are the Godot world pixels)
   Game/     what you see and touch: looks, room, characters, camera, UI,
             effects, sound
@@ -90,6 +90,56 @@ different without it. Memories hold a character's id; names and pronouns
 are read from the character data when the reason is written, with "they"
 where the data uses neither "she" nor "he".
 
+## Secrets and the confession booth
+
+Everyone arrives with a secret, picked by the seed from three of their own
+in `Resources/Data/secrets.json`. `Core/Secrets.cs` holds the rules.
+
+- **Telling.** After a finished talk, someone may whisper their secret to a
+  person they trust more than 40. Whoever was told may pass it on to a
+  person they trust more than 60, never to its owner or to the person it is
+  about. Every telling is recorded: who told whom, and when.
+- **Out.** When three people besides the owner know, it is out, once. The
+  owner holds it against those who really passed it on and remembers who
+  kept quiet; the others remember their part. These are ordinary memories,
+  so they change who people walk up to, and turn up under "Why".
+  The live office has only three characters, so nothing gets out there.
+- **New ones.** With nothing left to hide, a strong memory that still
+  matters after an hour becomes a secret about that person. Nobody has more
+  than one hidden secret.
+- **Words.** Nothing outside the booth shows or speaks what a secret says.
+  A whisper shows a line like "Can you keep something to yourself?".
+
+Secrets draw from their own random numbers, so a run is the one its seed
+always gave until a secret or a booth changes something.
+
+Two settings are data:
+
+- `telling_rate` in `secrets.json` scales how often secrets are told. 1 is
+  the default; 0.5 about halves how many get out. The trust limits and the
+  three people stay as they are.
+- `Resources/Data/relationships.json` is how much each of the cast trusts
+  the others on day one. Affinity still starts at zero.
+
+`SECRET_PACING.md` has measurements of both.
+
+A set has a booth if it has an object of type `confession_booth`:
+`office.Place(OfficeObject.ConfessionBooth, position)`. One person uses it
+at a time, standing at its `UsePoint`. With no booth nobody decides to go;
+with one, they go only when no need is pressing. The default office has
+none. A camera or UI listens to `Simulation.Secrets`:
+
+| Event | When |
+|---|---|
+| `ConfessionStarted` | They have sat down. Has the agent and the booth |
+| `BoothLine` | A line, and how many game seconds to show it: an opener, then the admission |
+| `Admitted` | The admission was said to the end, and counts |
+| `ConfessionEnded` | They are out. `Said` is false if they were pulled away first |
+
+`InBooth` is who is in there now and `Admissions` is all the player has
+been told. Without a model the booth is invisible; the lines show in the
+speech bubble.
+
 ## Tests and checks
 
 - EditMode tests: Window > General > Test Runner, or with the Editor
@@ -130,7 +180,7 @@ conversation script. After editing the pools there, run
 
 ## Not in the slice
 
-The LLM backends, life summaries and reflections, goals, secrets, events, saves and the rest of
+The LLM backends, life summaries and reflections, goals, events, the confession booth's own model and camera (the sim side is there, see above), saves and the rest of
 the Godot roadmap systems; agent-to-agent avoidance; a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.
 

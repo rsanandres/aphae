@@ -1,0 +1,14 @@
+{
+    "name": "Aphae.Tests.PlayMode",
+    "rootNamespace": "Aphae.Tests",
+    "references": [
+        "Aphae.Game",
+        "Aphae.Core",
+        "Unity.InputSystem",
+        "Unity.InputSystem.TestFramework",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}

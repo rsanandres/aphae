@@ -18,10 +18,17 @@ namespace Aphae.Game
         bool IsVelvet => _index >= 0 && Sets[_index] == "Velvet";
         int _index = -1;
         bool _paper;
+        int _titleDismissedFrame = -1;
 
         public void Init(GameRoot office, StyleAssets assets, Light sun)
         {
             _office = office;
+            // ShellUi and this component can see the same G press in either order.
+            office.Loop.StateChanged += (from, _) =>
+            {
+                if (from == RunState.Title)
+                    _titleDismissedFrame = Time.frameCount;
+            };
             _assets = assets;
             _sun = sun;
             _volume = FindFirstObjectByType<UnityEngine.Rendering.Volume>();
@@ -31,7 +38,8 @@ namespace Aphae.Game
         {
             var keys = Keyboard.current;
             if (keys == null) return;
-            if (keys.gKey.wasPressedThisFrame && (_index >= 0 || _office.Loop.IsPlaying))
+            if (keys.gKey.wasPressedThisFrame && Time.frameCount != _titleDismissedFrame &&
+                (_index >= 0 || _office.Loop.IsPlaying))
                 Next();
             else if (_index >= 0 && keys.escapeKey.wasPressedThisFrame)
                 ReturnToOffice();
@@ -53,6 +61,9 @@ namespace Aphae.Game
             }
             if (_index < 0)
             {
+                // Deactivation stops coroutines, including unfinished menu fades.
+                _office.Drag.Cancel();
+                _office.Shell.Refresh(instant: true);
                 _office.gameObject.SetActive(false);
                 _office.CameraRig.Camera.enabled = false;
                 _sun.enabled = false;
@@ -168,6 +179,7 @@ namespace Aphae.Game
             _volume.enabled = true;
             _office.CameraRig.Camera.enabled = true;
             _office.gameObject.SetActive(true);
+            _office.Audio.ResumeAmbience();
             _office.Styles.Apply(_office.Styles.CurrentIndex);
         }
     }

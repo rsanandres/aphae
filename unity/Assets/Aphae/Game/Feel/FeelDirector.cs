@@ -22,11 +22,11 @@ namespace Aphae.Game
         GameRoot _root;
         Vfx _vfx;
         AudioDirector _audio;
-        readonly Dictionary<Transform, Vector3> _popBaseline = new Dictionary<Transform, Vector3>();
+        readonly Dictionary<Transform, (Vector3 baseline, int ticket)> _pops = new();
         readonly Dictionary<AgentView, float> _stepTimers = new Dictionary<AgentView, float>();
 
         public int PopsStarted { get; private set; }
-        public bool IsPopping(Transform target) => _popBaseline.ContainsKey(target);
+        public bool IsPopping(Transform target) => _pops.ContainsKey(target);
 
         public static FeelDirector Create(GameRoot root, Vfx vfx, AudioDirector audio)
         {
@@ -102,24 +102,32 @@ namespace Aphae.Game
         {
             if (target == null)
                 return;
-            if (!_popBaseline.ContainsKey(target))
-                _popBaseline[target] = target.localScale;
-            PopsStarted++;
-            StartCoroutine(PopRoutine(target, _popBaseline[target]));
+            var baseline = _pops.TryGetValue(target, out var previous) ? previous.baseline : target.localScale;
+            _pops[target] = (baseline, ++PopsStarted);
+            StartCoroutine(PopRoutine(target, baseline, PopsStarted));
         }
 
-        IEnumerator PopRoutine(Transform target, Vector3 baseline)
+        void OnDisable()
         {
-            int ticket = PopsStarted;
+            StopAllCoroutines();
+            foreach (var pop in _pops)
+                if (pop.Key != null)
+                    pop.Key.localScale = pop.Value.baseline;
+            _pops.Clear();
+        }
+
+        IEnumerator PopRoutine(Transform target, Vector3 baseline, int ticket)
+        {
+            bool Current() => _pops.TryGetValue(target, out var pop) && pop.ticket == ticket;
             yield return Ease.Tween(PopSeconds, t =>
             {
-                if (target != null)
+                if (target != null && Current())
                     target.localScale = baseline * Mathf.LerpUnclamped(PopScale, 1f, t);
             }, Ease.OutBack);
+            if (!Current()) yield break;
             if (target != null)
                 target.localScale = baseline;
-            if (ticket == PopsStarted || target == null)
-                _popBaseline.Remove(target);
+            _pops.Remove(target);
         }
 
         void Update()

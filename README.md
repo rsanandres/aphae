@@ -12,18 +12,18 @@ Aphae is a small reality show set in an office. The characters decide what to do
 ## Play it
 
 - [Play in your browser](https://rsanandres.github.io/aphae/). This is the newest build.
-- [Download for Windows or Linux](https://github.com/rsanandres/aphae/releases/latest). Unzip it and run it. There is no Mac download, so use the browser there.
+- [Download for Windows or Linux](https://github.com/rsanandres/aphae/releases/latest). Unzip and run. On a Mac, use the browser.
 
-Both are the 2D version, made in Godot. I'm also rebuilding the game in 3D in Unity, and [that part is below](#the-unity-version).
+Both are the 2D version, made in Godot. I'm also [rebuilding it in 3D in Unity](#the-unity-version).
 
 ## What you can do
 
 - Suggest that someone take a break, get coffee, work or mingle. They can say no, and disagreeable people often do.
-- Ask a character a question, or plant a rumour about one of their coworkers.
-- Watch the confessionals, where characters react to whatever just happened. About a third of them arrive with a secret. They deny it in the office and may admit it on camera.
-- Look for the mole. Sometimes one of the cast is sabotaging the others. You can call a house meeting to vote someone out, but the cast votes on what they know, and they can get it wrong.
+- Ask a character a question, or plant a rumour about a coworker.
+- Watch the confessionals, where characters react to whatever just happened. About a third of them arrive with a secret. They deny it in the office but may admit it on camera.
+- Look for the mole. Sometimes one of the cast is sabotaging the others. You can call a house meeting to vote someone out, but the cast votes on what they know and can get it wrong.
 - Earn Influence when an episode ends, then spend it on furniture and interventions such as a leaked memo.
-- Right-click and pick "Shrink to Desktop Pet" in the desktop build to keep the office in a small window on top of your work. It keeps running while you work and lists what you missed.
+- Right-click and pick "Shrink to Desktop Pet" in the desktop build to keep the office in a small window on top of your work. It lists what you missed when you come back.
 
 Characters also have goals, date, hold grudges, get old and die.
 
@@ -38,15 +38,15 @@ Characters also have goals, date, hold grudges, get old and die.
 | 1 / 2 / 3 | Speed |
 | P | Producer panel |
 | B | Catalog, where you spend Influence |
-| Tab | God mode: place furniture, add or remove characters |
+| Tab | Place furniture, which costs Influence |
 | X | Jump to the latest drama |
 | L | Log. The You tab shows what your meddling caused |
 | R | Relationships |
 | C | Past confessionals |
-| E | Episode recap, which you can export as Markdown |
+| E | Episode recap, with Markdown export |
 | F5 / F9 | Save / load |
 | F12 | Screenshot |
-| Esc | Close the open panel |
+| Esc | Close the open panel, except the log and character details |
 
 ## The Unity version
 
@@ -56,17 +56,17 @@ This one is early and has no download yet.
 
 ![Close-up of Alice in the red booth chair, with a caption of what Alice is confessing](unity/docs/screenshots/confession.jpg)
 
-What works: five characters live in the Studio, talk, and remember how they were treated. Click one to see why they made their last few choices. They pass secrets around and confess in the booth, and you can cut to a close-up when they do.
+Five characters live in the Studio. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and switch the set between Night and Paper. An older test office lets you move the furniture.
 
-What is rough: you can only watch. The producer tools, goals, events, episodes, saves and Ollama support are not in it yet. People crowd around the booth and speech bubbles cover each other. The people are stand-ins for an animal cast that can't move yet, which is why Alice confesses to ghost problems.
+You can't produce yet: no suggestions, interviews or rumours. Goals, events, episodes, saves and Ollama support are missing too. People crowd around the booth and speech bubbles cover each other. The people are stand-ins for an animal cast that can't move yet, which is why Alice confesses to ghost problems.
 
-You can look around these sets, but nobody lives in them yet. There is also a Story room.
+You can look around these sets and a Story room, but nobody lives in them yet.
 
 | Velvet | Arcade | Pool |
 |:--:|:--:|:--:|
 | ![The Velvet set: a frog sings on a small stage, a cat stands behind the bar, a bird in dark glasses sits at the bar, a ghost stands at a small table and a banana sits across from it](unity/docs/screenshots/velvet.jpg) | ![The Arcade set: six arcade cabinets, an air hockey table, a dance floor and a purple couch, with no characters](unity/docs/screenshots/arcade.jpg) | ![The Pool set: a pool with two swim rings, two sun loungers, an umbrella and string lights, with no characters](unity/docs/screenshots/pool.jpg) |
 
-To try it, open `unity/` in Unity 6000.3.29f1, open `Assets/Scenes/Office.unity` and press Play. The controls are in [unity/README.md](unity/README.md).
+To try it, open `unity/` in Unity 6000.3.29f1, load `Assets/Scenes/Office.unity` and press Play. Controls are in [unity/README.md](unity/README.md).
 
 ## Run the Godot version from source
 
@@ -80,28 +80,28 @@ godot --path .   # add --editor to open the editor
 
 ### Ollama (optional)
 
-Without a language model, characters follow written rules and pick from prewritten lines. If you run [Ollama](https://ollama.com), a model on your own computer makes their decisions and writes what they say.
+Without a language model, characters follow written rules and pick from prewritten lines. If you run [Ollama](https://ollama.com), a model on your own computer writes their lines when they talk. It also picks actions for the people on screen. Off screen they usually stick to the rules, as does everyone while the game is in the background.
 
 ```bash
 ollama pull gemma3:4b
 ```
 
-The desktop game looks for Ollama at `localhost:11434` and uses it if it's there. You can change the address under AI Backend in Settings. To use a different model, edit `ollama_model` in the game's `settings.cfg`.
+The desktop game looks for it at `localhost:11434`. You can change the address in Settings. To use a different model, edit `ollama_model` in the game's `settings.cfg`.
 
 ## Tests
 
 ```bash
-# Godot: the test suite, then a longer simulation run
+# Godot: the test suite, then a long simulation run
 GODOT=/path/to/godot bash tools/run_tests.sh
 GODOT=/path/to/godot bash tools/run_soak.sh
 
-# Unity: the simulation tests, which need .NET 10 but not Unity
+# Unity: simulation tests (needs .NET 10, not Unity)
 dotnet test unity/CoreTests/Aphae.Tests
 ```
 
-The Unity Edit Mode and Play Mode tests run from the Test Runner window in the editor.
+The other Unity tests run from the editor's Test Runner window.
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the Godot code fits together. [PLAN.md](PLAN.md) has the design decisions and the mistakes so far.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the Godot code. [PLAN.md](PLAN.md) has the design decisions and the mistakes so far.
 
 ## License
 

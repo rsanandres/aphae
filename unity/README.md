@@ -306,12 +306,32 @@ and elevated poses, so head heights are relative to the set floor.
 These groups are independent of VisualLibrary and agent IDs. Press Play
 and all five personalities start in the Studio. The test office still starts
 Alice, Bob and Clara. The Studio walk mask, seats, use points and camera
-are `Resources/Data/sets/studio.json`. Velvet, Arcade, Pool and the Story
-room stay gallery-only until each gets a data file of the same shape; that
-does not need new code. The confession booth is a station in that file:
-someone sits in the red chair, facing the room, and confesses. O, or the
-set button, cycles every playable set that has data, and the test office.
-Each set keeps the look last picked for it, Night or Paper.
+are `Resources/Data/sets/studio.json`. Velvet, the piano bar, is
+`velvet.json` next to it. Arcade, Pool and the Story room stay gallery-only
+until each gets a data file of the same shape; that does not need new code.
+The confession booth is a station in that file: someone sits in the red
+chair, facing the room, and confesses. O, or the set button, goes Studio,
+Velvet, Office and round again: every playable set that has data, by name,
+then the test office. Each set keeps the look last picked for it, Night or
+Paper.
+
+A set's data can also use these:
+
+- `hiddenPreviewGroups`: parts of the model to leave out, by name. Velvet
+  hides the five posed figures, so the people who live there can use the room.
+- `props`: simple shapes (`Box`, `Cylinder`, `Sphere`) added to the room.
+  Each wears the material of a named part of the model, so it follows Night
+  and Paper. Velvet's booth, stage step and footrests are props.
+- `blockedRows`: the floor as rows of `#` and `.`, for rooms that rectangles
+  describe badly. X runs opposite to the picture when the room is turned 180.
+- `floorZones`: how high the floor is. Velvet's round stage is one zone per row.
+- `pose` on a station: `Type`, `Sit`, `Sip`, `Perch` (a high stool), `Play`
+  (at the piano) or `Sing`. For the seated ones the use point is the hips,
+  for the others the feet.
+- `place`: the kind of place this is, from `Resources/Data/places.json`. That
+  file marks the lines and secrets that only make sense in an office, and
+  gives a place lines and secrets of its own, shared and per person. A set
+  with no `place` says everything, as the Studio does.
 
 ### Rebuild and verify gallery models
 

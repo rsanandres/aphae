@@ -25,9 +25,12 @@ namespace Aphae.Tests
                 Row("no starting trust, rate 1", first, 1f, startingTrust: false);
             foreach (float rate in new[] { 0.75f, 0.5f, 0.25f })
                 Row($"starting trust, rate {rate}", 1, rate, startingTrust: true);
+            foreach (string set in new[] { "studio", "velvet" })
+                foreach (int first in new[] { 1, 101, 201 })
+                    Row(set, first, 1f, startingTrust: true, set: set);
         }
 
-        static void Row(string setup, int firstSeed, float rate, bool startingTrust)
+        static void Row(string setup, int firstSeed, float rate, bool startingTrust, string set = null)
         {
             string json = Resources.Load<TextAsset>("Data/secrets").text;
             var pool = SecretPool.FromJson(json.Replace("\"telling_rate\": 1.0", "\"telling_rate\": " + rate.ToString(System.Globalization.CultureInfo.InvariantCulture)));
@@ -36,7 +39,7 @@ namespace Aphae.Tests
             int exposed = 0;
             for (int seed = firstSeed; seed < firstSeed + Seeds; seed++)
             {
-                var sim = SecretStage.Five(seed, pool: pool);
+                var sim = set != null ? PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load(set), seed) : SecretStage.Five(seed, pool: pool);
                 if (!startingTrust)
                     foreach (var a in sim.Agents)
                         foreach (var b in sim.Agents)

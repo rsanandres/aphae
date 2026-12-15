@@ -65,6 +65,21 @@ usually on day 2 or 3, and exposures a day rise by 2 to 6 percent. At rate
 confide and the first admission keep the same medians with starting trust,
 except that the first confide at rate 0.25 goes from 0.32 to 0.14.
 
+## The playable sets
+
+The Studio and Velvet from their own data, starting trust, rate 1. Measured
+2026-12-15 on top of commit 4cc9075. Runs had a confide and an admission
+every time here too.
+
+| Set | Seeds | First confide | First admission | First exposure | No exposure | Exposure on day 2 or 3 | Exposures a day |
+|---|---|---|---|---|---|---|---|
+| Studio | 1 to 30 | 0.03 (0.02 to 0.40) | 0.05 (0.03 to 0.12) | 1.32 (0.36 to 3.13) | 0 of 30 | 25 of 30 | 1.23 |
+| Studio | 101 to 130 | 0.03 (0.02 to 0.43) | 0.04 (0.03 to 0.13) | 1.65 (0.52 to 3.40) | 0 of 30 | 24 of 30 | 1.25 |
+| Studio | 201 to 230 | 0.02 (0.02 to 0.13) | 0.04 (0.03 to 0.27) | 1.34 (0.47 to 3.69) | 0 of 30 | 24 of 30 | 1.24 |
+| Velvet | 1 to 30 | 0.03 (0.02 to 0.31) | 0.04 (0.03 to 0.13) | 1.48 (0.63 to 2.94) | 0 of 30 | 26 of 30 | 1.19 |
+| Velvet | 101 to 130 | 0.03 (0.02 to 0.38) | 0.04 (0.03 to 0.10) | 1.81 (0.43 to 3.75) | 0 of 30 | 25 of 30 | 1.13 |
+| Velvet | 201 to 230 | 0.03 (0.02 to 0.49) | 0.04 (0.03 to 0.13) | 1.88 (0.19 to 3.99) | 0 of 30 | 20 of 30 | 1.23 |
+
 ## Run it again
 
 From the repository root, with the .NET 10 SDK (takes a few seconds):

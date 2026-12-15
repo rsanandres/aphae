@@ -1,0 +1,151 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Aphae.Core;
+using Aphae.Game;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Aphae.Tests
+{
+    /// <summary>Velvet in the running game: the room, the props, the seats, the looks and the set button.</summary>
+    public class VelvetPlayTests
+    {
+        static readonly string[] Keys = { "aphae.look.velvet", "aphae.look.studio" };
+
+        readonly Dictionary<string, string> _saved = new Dictionary<string, string>();
+        GameRoot _root;
+
+        [UnitySetUp]
+        public IEnumerator Load()
+        {
+            _saved.Clear();
+            foreach (string key in Keys)
+            {
+                if (PlayerPrefs.HasKey(key))
+                    _saved[key] = PlayerPrefs.GetString(key);
+                PlayerPrefs.DeleteKey(key);
+            }
+            Time.captureDeltaTime = 1f / 60f;
+            yield return SceneManager.LoadSceneAsync("Office");
+            _root = Object.FindFirstObjectByType<GameRoot>();
+        }
+
+        [TearDown]
+        public void Reset()
+        {
+            Time.captureDeltaTime = 0f;
+            Time.timeScale = 1f;
+            foreach (string key in Keys)
+            {
+                if (_saved.TryGetValue(key, out string look))
+                    PlayerPrefs.SetString(key, look);
+                else
+                    PlayerPrefs.DeleteKey(key);
+            }
+        }
+
+        static PlayableSetStage Stage => Object.FindFirstObjectByType<PlayableSetStage>();
+
+        void Open()
+        {
+            _root.Loop.StartRun();
+            _root.Sets.Activate("velvet");
+            _root.ActiveSim.EarlySocialHook = false;
+            _root.ActiveSim.Brain = _ => Decision.Idle;
+        }
+
+        [UnityTest]
+        public IEnumerator PlayStartsInTheStudioAndTheSetButtonGoesOnToVelvetAndTheOffice()
+        {
+            _root.Loop.StartRun();
+            Assert.AreEqual("studio", _root.Sets.ActiveSetId);
+            _root.Sets.Toggle();
+            Assert.AreEqual("velvet", _root.Sets.ActiveSetId);
+            Assert.AreEqual(5, _root.AgentViews.Count);
+            yield return null;
+            _root.Sets.Toggle();
+            Assert.AreEqual("office", _root.Sets.ActiveSetId);
+            _root.Sets.Toggle();
+            Assert.AreEqual("studio", _root.Sets.ActiveSetId);
+        }
+
+        [UnityTest]
+        public IEnumerator EachSetRemembersItsOwnLook()
+        {
+            Open();
+            Assert.AreEqual("Night", _root.Sets.CurrentLookName);
+            _root.Sets.SelectLook("Paper");
+            _root.Sets.Activate("studio");
+            Assert.AreEqual("Night", _root.Sets.CurrentLookName, "the Studio took Velvet's look");
+            yield return null;
+            _root.Sets.Activate("velvet");
+            Assert.AreEqual("Paper", _root.Sets.CurrentLookName, "Velvet forgot its look");
+        }
+
+        /// <summary>The cast in the model gives way to the five who live here, and the props wear the room's own colours.</summary>
+        [UnityTest]
+        public IEnumerator ThePosedCastIsGoneAndThePropsAreBuiltInBothLooks()
+        {
+            Open();
+            var set = _root.Sets.ActiveDefinition;
+            foreach (string look in new[] { "Night", "Paper" })
+            {
+                _root.Sets.SelectLook(look);
+                yield return null;
+                yield return null;
+                foreach (string name in set.hiddenPreviewGroups)
+                {
+                    var group = Stage.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+                    Assert.IsNotNull(group, $"{look}: '{name}' is not in the model");
+                    Assert.IsFalse(group.gameObject.activeInHierarchy, $"{look}: '{name}' is still in the room");
+                }
+                var props = Stage.transform.Find("Props");
+                Assert.AreEqual(set.props.Length, props.childCount, look);
+                foreach (var renderer in props.GetComponentsInChildren<Renderer>())
+                    Assert.IsNotNull(renderer.sharedMaterial, $"{look}: {renderer.name} has no colour");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EverybodyFitsEverySeatWithTheirFeetOnSomething()
+        {
+            Open();
+            var sim = _root.ActiveSim;
+            var set = _root.Sets.ActiveDefinition;
+            foreach (var view in _root.AgentViews)
+            {
+                foreach (var station in sim.Office.Objects)
+                {
+                    string what = $"{view.Agent.Name} at {station.Id}";
+                    view.Agent.Position = station.UsePoint;
+                    view.Agent.Execute(Decision.GoTo(station));
+                    for (int i = 0; i < 240 && view.Agent.UsingObject != station; i++)
+                        yield return null;
+                    Assert.AreSame(station, view.Agent.UsingObject, what);
+                    for (int i = 0; i < 40; i++)
+                        yield return null;
+
+                    var data = set.FindStation(station.Id);
+                    Assert.IsTrue(Stage.TryGetUsePose(station, out Vector3 at, out Vector3 forward, out CharacterPose pose));
+                    Assert.AreEqual(data.pose, pose.ToString(), what);
+                    Assert.Greater(Vector3.Dot(view.transform.forward, forward), 0.98f, what + " faces the wrong way");
+
+                    float low = float.MaxValue, high = float.MinValue;
+                    foreach (var renderer in view.GetComponentsInChildren<MeshRenderer>())
+                    {
+                        low = Mathf.Min(low, renderer.bounds.min.y);
+                        high = Mathf.Max(high, renderer.bounds.max.y);
+                    }
+                    float floor = pose.IsSeated() ? 0f : data.useWorldY;
+                    Assert.Greater(low, floor - 0.12f, what + ": feet through the floor");
+                    Assert.Greater(high, at.y + 1f, what + " has sunk into the seat");
+                    view.Agent.Execute(Decision.Idle);
+                    yield return null;
+                }
+            }
+        }
+    }
+}

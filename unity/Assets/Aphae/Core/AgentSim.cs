@@ -11,7 +11,7 @@ namespace Aphae.Core
         public readonly AgentSim Agent;
         /// <summary>Why, in a few plain words. Null if whoever decided did not say.</summary>
         public readonly string Reason;
-        /// <summary>The memory that changed the choice, or null when something else drove it.</summary>
+        /// <summary>The memory without which the choice would have been different, or null when there is no such single one.</summary>
         public readonly Memory Memory;
 
         Decision(ActionType action, OfficeObject obj, AgentSim agent, string reason = null, Memory memory = null)
@@ -56,6 +56,8 @@ namespace Aphae.Core
         public Relationships Relationships { get; } = new Relationships();
         /// <summary>What the others have done to them lately.</summary>
         public Memories Memories { get; } = new Memories();
+        /// <summary>The day it is for them, from 1.</summary>
+        public int Day => _sim.Clock.Day;
         /// <summary>Why they did the last few things they did.</summary>
         public ReasonLog Reasons { get; } = new ReasonLog();
 

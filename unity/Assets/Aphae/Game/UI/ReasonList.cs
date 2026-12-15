@@ -17,6 +17,7 @@ namespace Aphae.Game
         TMP_Text _text;
         AgentSim _agent;
         Reason _latest;
+        int _day;
 
         public string Text => _text.text;
         /// <summary>The label itself, for layout checks.</summary>
@@ -37,16 +38,21 @@ namespace Aphae.Game
             UiKit.Stretch(list._text.rectTransform, 8f, 11f, 8f, 4f);
             list._text.textWrappingMode = TextWrappingModes.Normal;
             list._text.overflowMode = TextOverflowModes.Ellipsis;
+            // Three of the longest reasons, each with its day, need slightly smaller type to fit.
+            list._text.enableAutoSizing = true;
+            list._text.fontSizeMin = 6f;
+            list._text.fontSizeMax = 7f;
             return list;
         }
 
-        /// <summary>Show an agent's reasons. Cheap to call every frame: the text is rebuilt only when there is a new one.</summary>
+        /// <summary>Show an agent's reasons. Cheap to call every frame: the text is rebuilt only when there is a new one or a new day.</summary>
         public void Show(AgentSim agent)
         {
             var latest = agent.Reasons.Latest;
-            if (agent == _agent && latest == _latest)
+            if (agent == _agent && latest == _latest && agent.Day == _day)
                 return;
             _agent = agent;
+            _day = agent.Day;
             _latest = latest;
             var recent = agent.Reasons.Recent;
             var text = new StringBuilder();
@@ -55,6 +61,9 @@ namespace Aphae.Game
                 if (text.Length > 0)
                     text.Append('\n');
                 int minutes = (int)recent[i].Minutes;
+                int day = minutes / 1440 + 1;
+                if (day < _day)
+                    text.Append($"Day {day} ");
                 text.Append($"{minutes / 60 % 24:00}:{minutes % 60:00}  {recent[i].Text}");
             }
             _text.text = text.Length > 0 ? text.ToString() : "Nothing decided yet";

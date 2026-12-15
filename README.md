@@ -62,7 +62,9 @@ Five characters live in the Studio. They talk, remember how they were treated, p
 |:--:|:--:|
 | ![Dave selected in the Studio. The panel shows need bars and a Why list, with the line "Friendlier with Alice: she trusted me with a secret this morning"](unity/docs/screenshots/info-panel.jpg) | ![The whole Studio against a light cream background, with Alice and Emma at the desks](unity/docs/screenshots/studio-paper.jpg) |
 
-You can't produce yet: no suggestions, interviews or rumours. Goals, events, episodes, saves and Ollama support are missing too. The people are stand-ins for an animal cast that can't move yet, which is why Alice confesses to ghost problems.
+![The choice card at 15:00, asking what happens to Alice's tape, with three options: Air the tape, Bury it and Warn Alice](unity/docs/screenshots/choice.jpg)
+
+You're the producer for one day, which takes about 17 minutes. Someone tells the booth a secret, and at 15:00 you choose: air the tape, bury it or warn them. You also get two smaller moves to use at any point in the day, like asking two people to sit together or starting a rumour. There are four endings. Suggestions, interviews, goals, life events, saves and Ollama support are still missing. The people are stand-ins for an animal cast that can't move yet, which is why Alice confesses to ghost problems.
 
 You can look around these sets and a Story room, but nobody lives in them yet.
 

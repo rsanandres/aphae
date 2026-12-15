@@ -823,7 +823,10 @@ namespace Aphae.Tests
         {
             yield return InCloseUp();
             var view = CloseUp.Subject;
-            var rig = view.GetComponentInChildren<PrimitiveCharacter>();
+            var rig = view.GetComponentInChildren<VelvetCharacter>();
+            Assert.IsNotNull(rig);
+            Transform arm = System.Array.Find(rig.GetComponentsInChildren<Transform>(), t => t.name == "ArmRight");
+            Transform hipAnchor = System.Array.Find(rig.GetComponentsInChildren<Transform>(), t => t.name == "HipAnchor");
             Assert.AreEqual("Alice", CloseUp.Overlay.NameText);
             var bubble = _root.Bubbles.FrameFor(view);
             Assert.IsNotNull(bubble);
@@ -831,13 +834,13 @@ namespace Aphae.Tests
             Assert.AreEqual(_root.Bubbles.TextFor("Alice"), CloseUp.Overlay.LineText);
 
             yield return Frames(60);
-            Quaternion leg = rig.Rig.LegLeft.localRotation;
+            Quaternion hip = hipAnchor.localRotation;
             Vector3 hips = view.transform.position;
-            float swing = 0f, first = Angle(rig.Rig.ArmRight);
+            float swing = 0f, first = Angle(arm);
             for (int i = 0; i < 90; i++)
             {
-                swing = Mathf.Max(swing, Mathf.Abs(Angle(rig.Rig.ArmRight) - first));
-                Assert.Less(Quaternion.Angle(leg, rig.Rig.LegLeft.localRotation), 1f);
+                swing = Mathf.Max(swing, Mathf.Abs(Angle(arm) - first));
+                Assert.Less(Quaternion.Angle(hip, hipAnchor.localRotation), 1f);
                 Assert.Less(Vector3.Distance(hips, view.transform.position), 0.01f);
                 yield return null;
             }
@@ -847,7 +850,7 @@ namespace Aphae.Tests
             Assert.IsTrue(_root.Bubbles.FrameFor(view).gameObject.activeInHierarchy, "the bubble comes back");
             yield return Until(() => _sim.Secrets.Admissions.Count == 1, 20f, "never said it");
             yield return Frames(2);
-            Assert.IsFalse(rig.Motion.Speaking, "the line is over");
+            Assert.IsFalse(rig.Speaking, "the line is over");
         }
 
         static float Angle(Transform limb) => Mathf.DeltaAngle(0f, limb.localEulerAngles.x);
@@ -1030,7 +1033,16 @@ namespace Aphae.Tests
             var camera = _root.CameraRig.Camera;
             var subject = CloseUp.Subject;
             var paint = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = Color.magenta };
-            var face = subject.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Face" || r.name == "Eye").ToArray();
+            string[] faceNames = subject.Agent.Id switch
+            {
+                "clara" => new[] { "Cheeks", "Eye", "Eye.001" },
+                "dave" => new[] { "Head", "Eye.002", "Eye.003" },
+                "bob" => new[] { "Head.001", "Shades", "Shades.001" },
+                "emma" => new[] { "Banana", "Eye.004", "Eye.005" },
+                "alice" => new[] { "Dot.011", "Eye.006", "Eye.007" },
+                _ => new[] { "Face", "Eye" }
+            };
+            var face = subject.GetComponentsInChildren<MeshRenderer>().Where(r => faceNames.Contains(r.name)).ToArray();
             Assert.AreEqual(3, face.Length, who);
             var painted = face.ToDictionary(r => r, r => r.sharedMaterials);
             var blocks = face.ToDictionary(r => r, r => { var b = new MaterialPropertyBlock(); r.GetPropertyBlock(b); return b; });

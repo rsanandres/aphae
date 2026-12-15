@@ -35,6 +35,9 @@ namespace Aphae.Tests
                 }
                 var audio = Object.FindFirstObjectByType<AudioDirector>();
                 float volume = audio.SfxVolume;
+                var persistence = typeof(AudioDirector).GetProperty("PersistSettings", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                bool persist = (bool)persistence.GetValue(audio);
+                persistence.SetValue(audio, false);
                 var speaker = (VelvetCharacter)root.AgentViews[0].Visual;
                 var source = speaker.GetComponent<AudioSource>();
                 try
@@ -51,7 +54,7 @@ namespace Aphae.Tests
                     speaker.SetSpeaking(true); speaker.Tick(0,.4f);
                     Assert.IsFalse(source.isPlaying,"paused speech must be silent");
                 }
-                finally { speaker.SetSpeaking(false); audio.SfxVolume = volume; }
+                finally { speaker.SetSpeaking(false); audio.SfxVolume = volume; persistence.SetValue(audio, persist); }
             }
             finally { QualitySettings.vSyncCount = vsync; }
         }

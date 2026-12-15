@@ -47,6 +47,9 @@ namespace Aphae.Game
             foreach (var t in go.GetComponentsInChildren<Transform>())
                 if (!actor._parts.ContainsKey(t.name)) actor._parts.Add(t.name, new Part(t));
             actor._anchor = actor._parts["BubbleAnchor"].Transform;
+            // Keep label layout stable while the body breathes, hops and floats below it.
+            actor._anchor.SetParent(go.transform, false);
+            actor._anchor.localPosition = new Vector3(0, 1.35f, 0);
             actor._voice = go.AddComponent<AudioSource>();
             actor._voice.playOnAwake = false;
             actor._voice.spatialBlend = 0f;

@@ -591,7 +591,7 @@ namespace Aphae.Tests
 
             dave.Memories.Add(new Memory(MemoryKind.ProducerRumour, "alice", -4f, sim.Clock.GameMinutes));
             string strong = sim.Producer.Forecast(ProducerMove.PlantRumour, dave, alice);
-            Assert.AreEqual("Dave will probably refuse. He still remembers the rumour.", strong);
+            Assert.AreEqual("Dave will probably refuse. She still remembers the rumour.", strong);
 
             int changed = 0, same = 0;
             for (int seed = 1; seed <= 80; seed++)

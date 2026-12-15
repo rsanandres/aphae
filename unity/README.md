@@ -342,3 +342,12 @@ For a batch run from the repository root, set `UNITY` to the Unity
 ```sh
 "$UNITY" -batchmode -projectPath "$PWD/unity" -runTests -testPlatform PlayMode -testResults "$PWD/gallery-results.xml"
 ```
+
+## Characters that act
+
+The five original Velvet performers now inhabit Studio and the test office via
+VisualLibrary: Pip (clara), Mona (dave), Dot (bob), Peel (emma), and Boo (alice).
+Their rigid parts animate independently, with five moods and synthesized speech
+blips controlled by the Effects slider. Original simulation names remain stable
+for relationship and memory compatibility. See [sources, proof frames, and
+limitations](docs/velvet-acting/README.md).

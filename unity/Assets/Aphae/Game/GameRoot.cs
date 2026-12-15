@@ -80,6 +80,8 @@ namespace Aphae.Game
                 _agentViews.Add(AgentView.Create(agents, Styles, Sim, Office, agent, visuals));
             Sim.InteractionStarted += (_, obj) => Office.ViewOf(obj)?.SetInUse(true);
             Sim.InteractionFinished += (_, obj) => Office.ViewOf(obj)?.SetInUse(false);
+            // Left early for something else: the screen goes dark too, with none of the effects of finishing.
+            Sim.InteractionCancelled += (_, obj) => Office.ViewOf(obj)?.SetInUse(false);
             Selection = AgentSelection.Create(transform, Camera.main, CameraRig, _agentViews);
 
             Hud = Hud.Create(transform, Sim);

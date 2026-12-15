@@ -41,6 +41,12 @@ namespace Aphae.Core
         public event Action<AgentSim, Decision> ActionStarted;
         public event Action<AgentSim, OfficeObject> InteractionStarted;
         public event Action<AgentSim, OfficeObject> InteractionFinished;
+        /// <summary>
+        /// An agent left an object before finishing with it (something
+        /// else came up). Nothing is restored; views that show the object
+        /// in use should stop.
+        /// </summary>
+        public event Action<AgentSim, OfficeObject> InteractionCancelled;
 
         /// <summary>Where the default cast starts, as scenes/world/office.tscn places them.</summary>
         public static readonly (string id, Vector2 position)[] DefaultCast =
@@ -68,7 +74,7 @@ namespace Aphae.Core
                 RebuildNav();
             };
 
-            Office.IsOccupied = SomeoneStandsIn;
+            Office.PeoplePositions = AgentPositions;
 
             Clock.TimeTick += _ =>
             {
@@ -87,17 +93,10 @@ namespace Aphae.Core
 
         void RebuildNav() => Nav.Rebuild(Office.Obstacles());
 
-        // The same margin the nav grid keeps round furniture, so a drop never leaves anyone inside it.
-        bool SomeoneStandsIn(Rect footprint)
+        IEnumerable<Vector2> AgentPositions()
         {
-            float r = Config.AgentRadius;
             foreach (var agent in _agents)
-            {
-                Vector2 p = agent.Position;
-                if (p.x >= footprint.xMin - r && p.x <= footprint.xMax + r && p.y >= footprint.yMin - r && p.y <= footprint.yMax + r)
-                    return true;
-            }
-            return false;
+                yield return agent.Position;
         }
 
         public AgentSim AddAgent(PersonalityProfile personality, Vector2 position)
@@ -130,7 +129,8 @@ namespace Aphae.Core
         /// Advance by real seconds in fixed steps, carrying the remainder to
         /// the next call. Every step is the same size whatever the frame
         /// times were, so a seed replays the same run on any machine. After
-        /// a long hitch the backlog is dropped rather than caught up.
+        /// a long hitch the whole steps still owed are dropped rather than
+        /// caught up; the part of a step left over is always kept.
         /// </summary>
         public void Advance(float realDelta)
         {
@@ -144,8 +144,10 @@ namespace Aphae.Core
                 Tick(FixedStep);
                 steps++;
             }
-            if (steps == MaxStepsPerAdvance)
-                _stepRemainder = 0f;
+            // Still a whole step or more behind after the most one call may take: that is a hitch.
+            // Running the most steps allowed is not one by itself, and a fraction is never backlog.
+            if (_stepRemainder >= FixedStep)
+                _stepRemainder -= Mathf.Floor(_stepRemainder / FixedStep) * FixedStep;
         }
 
         /// <summary>Advance the sim by real seconds (scaled by the clock speed).</summary>
@@ -222,5 +224,6 @@ namespace Aphae.Core
         internal void RaiseActionStarted(AgentSim agent, Decision decision) => ActionStarted?.Invoke(agent, decision);
         internal void RaiseInteractionStarted(AgentSim agent, OfficeObject obj) => InteractionStarted?.Invoke(agent, obj);
         internal void RaiseInteractionFinished(AgentSim agent, OfficeObject obj) => InteractionFinished?.Invoke(agent, obj);
+        internal void RaiseInteractionCancelled(AgentSim agent, OfficeObject obj) => InteractionCancelled?.Invoke(agent, obj);
     }
 }

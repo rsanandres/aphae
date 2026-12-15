@@ -42,10 +42,11 @@ namespace Aphae.Core
         public event Action<OfficeObject> ObjectMoved;
 
         /// <summary>
-        /// Set by the sim: true when someone is standing on a patch of floor,
-        /// so furniture is not dropped on top of them.
+        /// Set by the sim: where everyone is standing. A placement that would
+        /// block the nav cell under any of them is refused, so furniture is
+        /// never dropped on top of someone.
         /// </summary>
-        public Func<Rect, bool> IsOccupied;
+        public Func<IEnumerable<Vector2>> PeoplePositions;
 
         /// <summary>The walkable floor.</summary>
         public Rect Bounds => new Rect(Margin, Margin, Width, Height);
@@ -131,8 +132,8 @@ namespace Aphae.Core
 
         /// <summary>
         /// A spot is valid when the object is on the floor, touches nothing
-        /// else, has nobody standing on it, and every object's use point can
-        /// still be walked to.
+        /// else, blocks the nav cell under nobody, and every object's use
+        /// point can still be walked to.
         /// </summary>
         public bool IsValidPlacement(OfficeObject obj, Vector2 position)
         {
@@ -146,8 +147,16 @@ namespace Aphae.Core
             foreach (var decor in _decor)
                 if (decor.Footprint.Overlaps(footprint))
                     return false;
-            if (IsOccupied != null && IsOccupied(footprint))
-                return false;
+            if (PeoplePositions != null)
+            {
+                // Judged the way the nav grid will judge it, by the cells the object blocks and not
+                // by its outline: someone a hair outside the outline can still be in a blocked cell.
+                var under = new NavGrid(floor);
+                under.Rebuild(new[] { footprint });
+                foreach (Vector2 person in PeoplePositions())
+                    if (!under.IsFree(under.CellOf(person)))
+                        return false;
+            }
 
             var grid = new NavGrid(floor);
             grid.Rebuild(Obstacles(obj, position));

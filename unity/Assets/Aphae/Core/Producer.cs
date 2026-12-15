@@ -72,10 +72,15 @@ namespace Aphae.Core
             public int Day;
             /// <summary>The roll already said yes. Memories and the sat-together line wait until both are in the seats.</summary>
             public bool ToSit;
+            /// <summary>The roll already said yes, then one of them sat and left before the other arrived. Send them again, do not roll again.</summary>
+            public bool Agreed;
             public string SeatA;
             public string SeatB;
             public string FocusId;
             public Memory Decisive;
+            /// <summary>Seen in the seat for this attempt. A later chat does not walk them back there.</summary>
+            public bool SeenA;
+            public bool SeenB;
             /// <summary>Every free pair was inside an active booth. Not sent, and the day ending does not spend the charge.</summary>
             public bool BoothBlocked;
         }
@@ -266,7 +271,7 @@ namespace Aphae.Core
 
         /// <summary>They agreed to sit with somebody, and the two are not both in their seats yet. Sending them elsewhere loses the move.</summary>
         public bool IsOnTheWayToSit(AgentSim agent) =>
-            agent != null && _queued.Exists(queued => queued.ToSit && (queued.A == agent.Id || queued.B == agent.Id));
+            agent != null && _queued.Exists(queued => (queued.ToSit || queued.Agreed) && (queued.A == agent.Id || queued.B == agent.Id));
 
         /// <summary>Try anything that was waiting. Hunger, tiredness and a confession still come first.</summary>
         public void Tick(float simDelta)
@@ -288,13 +293,26 @@ namespace Aphae.Core
                 }
                 if (queued.ToSit)
                 {
+                    NoteSeen(a, queued.SeatA, queued, true);
+                    NoteSeen(b, queued.SeatB, queued, false);
                     if (BothSeated(a, b, queued))
                     {
                         _queued.RemoveAt(i);
                         CompleteSeat(a, b, queued);
                     }
+                    else if (LeftBeforeTheOtherArrived(a, b, queued))
+                    {
+                        PutAgreedBack(queued);
+                        i++;
+                    }
                     else
                         i++;
+                    continue;
+                }
+                if (queued.Agreed && queued.Move == ProducerMove.SeatRivals)
+                {
+                    SendAgreedSeat(queued, a, b);
+                    i++;
                     continue;
                 }
                 if (Held(a) || (b != null && NeedsTwo(queued.Move) && Held(b)))
@@ -602,14 +620,21 @@ namespace Aphae.Core
                 var queued = _queued[i];
                 if (!queued.ToSit)
                     continue;
-                string seatId = null;
-                if (queued.A == agent.Id)
-                    seatId = queued.SeatA;
-                else if (queued.B == agent.Id)
-                    seatId = queued.SeatB;
+                bool mine = queued.A == agent.Id;
+                bool partner = queued.B == agent.Id;
+                if (!mine && !partner)
+                    continue;
+                // They already took this seat, or their partner sat and left. A later chat does not send them back.
+                if (mine && queued.SeenA)
+                    return;
+                if (partner && queued.SeenB)
+                    return;
+                if (PartnerSatAndLeft(queued, mine))
+                    return;
+                string seatId = mine ? queued.SeatA : queued.SeatB;
                 if (seatId == null)
                     continue;
-                if (agent.UsingObject != null && agent.UsingObject.Id == seatId)
+                if (UsingSeat(agent, seatId))
                     return;
                 if (agent.State == AgentState.Walking && agent.TargetObject != null && agent.TargetObject.Id == seatId)
                     return;
@@ -619,6 +644,74 @@ namespace Aphae.Core
                 SendToSeat(agent, seat, "seatWorks", agent.Id == queued.FocusId ? queued.Decisive : null);
                 return;
             }
+        }
+
+        // One of them finished the seat before the other had sat down. Free both and wait, with the same yes.
+        void PutAgreedBack(Queued queued)
+        {
+            ReleaseReserved(queued);
+            queued.ToSit = false;
+            queued.Agreed = true;
+            queued.SeatA = null;
+            queued.SeatB = null;
+            queued.SeenA = false;
+            queued.SeenB = false;
+            queued.BoothBlocked = false;
+        }
+
+        // Send the pair that already agreed. Hunger, a chat, or a covered seat keeps it waiting. No new roll.
+        bool SendAgreedSeat(Queued queued, AgentSim a, AgentSim b)
+        {
+            if (a.State == AgentState.Talking || (b != null && b.State == AgentState.Talking))
+                return false;
+            if (Held(a) || (b != null && Held(b)))
+                return false;
+            if (!TryFreePair(out OfficeObject left, out OfficeObject right, out bool booth))
+            {
+                queued.BoothBlocked = booth;
+                return false;
+            }
+            var focus = Find(queued.FocusId) ?? a;
+            SendToSeat(a, left, "seatWorks", a == focus ? queued.Decisive : null);
+            SendToSeat(b, right, "seatWorks", b == focus ? queued.Decisive : null);
+            queued.ToSit = true;
+            queued.Agreed = false;
+            queued.SeatA = left.Id;
+            queued.SeatB = right.Id;
+            queued.SeenA = false;
+            queued.SeenB = false;
+            queued.BoothBlocked = false;
+            About(Note(ProducerOutcome.Waiting, _data.goingToSit, null, focus), queued);
+            return true;
+        }
+
+        static void NoteSeen(AgentSim agent, string seatId, Queued queued, bool first)
+        {
+            if (!UsingSeat(agent, seatId))
+                return;
+            if (first)
+                queued.SeenA = true;
+            else
+                queued.SeenB = true;
+        }
+
+        static bool UsingSeat(AgentSim agent, string seatId) =>
+            agent != null && !string.IsNullOrEmpty(seatId) && agent.UsingObject != null && agent.UsingObject.Id == seatId;
+
+        static bool LeftBeforeTheOtherArrived(AgentSim a, AgentSim b, Queued queued)
+        {
+            // Either one already up, including the step the other sits down. Waiting for the other to be unseen leaves the move stuck.
+            bool aLeft = queued.SeenA && !UsingSeat(a, queued.SeatA);
+            bool bLeft = queued.SeenB && !UsingSeat(b, queued.SeatB);
+            return aLeft || bLeft;
+        }
+
+        bool PartnerSatAndLeft(Queued queued, bool agentIsA)
+        {
+            bool seen = agentIsA ? queued.SeenB : queued.SeenA;
+            string seatId = agentIsA ? queued.SeatB : queued.SeatA;
+            var partner = Find(agentIsA ? queued.B : queued.A);
+            return seen && !UsingSeat(partner, seatId);
         }
 
         string Spoken(AgentSim agent, string key, Memory decisive) =>
@@ -842,7 +935,8 @@ namespace Aphae.Core
         void FreeSeat(string seatId, AgentSim agent)
         {
             var seat = ById(seatId);
-            if (agent != null)
+            // A confession or a meal is not this seat. Stopping them there cuts that short.
+            if (agent != null && seat != null && agent.TargetObject == seat)
                 agent.Halt();
             if (seat != null && agent != null && seat.IsOccupiedBy(agent))
                 seat.Release(agent);
@@ -916,6 +1010,24 @@ namespace Aphae.Core
             if (string.IsNullOrEmpty(text))
                 return "";
             return text.Replace("{Pronoun}", pronoun).Replace("{name}", name ?? "");
+        }
+    }
+
+    /// <summary>How long a result line stays up. Time counts only while the line is on screen.</summary>
+    public struct ResultStrip
+    {
+        public float Left { get; private set; }
+        public bool Showing => Left > 0f;
+
+        public void Show(float seconds) => Left = seconds;
+
+        public void Advance(float seconds, bool visible)
+        {
+            if (!visible || !(Left > 0f) || seconds <= 0f)
+                return;
+            Left -= seconds;
+            if (Left < 0f)
+                Left = 0f;
         }
     }
 }

@@ -35,7 +35,7 @@ namespace Aphae.Tests
 
         static void Tell(Simulation sim, AgentSim teller, AgentSim listener) =>
             Assert.IsTrue((bool)typeof(Secrets).GetMethod("Confide", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(sim.Secrets, new object[] { sim.Secrets.HiddenBy(teller) ?? sim.Secrets.All.Single(s => s.Owner == teller.Id), teller, listener }));
+                .Invoke(sim.Secrets, new object[] { sim.Secrets.HiddenBy(teller) ?? sim.Secrets.All.Single(s => s.Owner == teller.Id), teller, listener, null }));
 
         // What nobody but the booth said before: the lines made out of memories.
         static bool IsNews(Simulation sim, string line) => SecretPool.Load().FromMemories.Any(m => sim.Agents.Any(a =>

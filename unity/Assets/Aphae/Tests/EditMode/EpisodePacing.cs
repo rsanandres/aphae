@@ -204,11 +204,11 @@ namespace Aphae.Tests
             foreach (bool moves in new[] { false, true })
             {
                 foreach (var choice in new[] { EpisodeChoice.Air, EpisodeChoice.Bury, EpisodeChoice.Warn })
-                    Silence(moves, choice);
+                    Silence(moves, choice, 1, Seeds);
             }
         }
 
-        static void Silence(bool moves, EpisodeChoice choice)
+        static void Silence(bool moves, EpisodeChoice choice, int first, int count)
         {
             int parts = PartsOfTheDay.Length;
             var longest = Enumerable.Range(0, parts).Select(_ => new List<float>()).ToArray();
@@ -218,7 +218,7 @@ namespace Aphae.Tests
             var needs = Enumerable.Range(0, parts).Select(_ => new Dictionary<string, List<float>>()).ToArray();
             int Part(float minutes) => System.Array.FindIndex(PartsOfTheDay, p => minutes >= EpisodeData.Minutes(p.from) && minutes < EpisodeData.Minutes(p.to));
             void Count(Dictionary<string, int> into, string what) => into[what] = into.TryGetValue(what, out int n) ? n + 1 : 1;
-            for (int seed = 1; seed <= Seeds; seed++)
+            for (int seed = first; seed < first + count; seed++)
             {
                 var episode = New(seed);
                 var sim = episode.Sim;
@@ -267,20 +267,45 @@ namespace Aphae.Tests
                     silent[part].Add((int)(to - from) - spoken.Where(m => m >= from && m < to).Select(m => (int)m).Distinct().Count());
                 }
             }
-            TestContext.WriteLine($"\n{choice}, {(moves ? "both moves" : "no moves")}, {Seeds} seeds");
+            TestContext.WriteLine($"\n{choice}, {(moves ? "both moves" : "no moves")}, seeds {first} to {first + count - 1}");
             TestContext.WriteLine("| Part | Longest silence: median | one in ten over | worst | Minutes with no line: average | share |\n|---|---|---|---|---|---|");
             for (int part = 0; part < parts; part++)
             {
                 var sorted = longest[part].OrderBy(x => x).ToList();
                 float length = EpisodeData.Minutes(PartsOfTheDay[part].to) - EpisodeData.Minutes(PartsOfTheDay[part].from);
-                TestContext.WriteLine($"| {PartsOfTheDay[part].from} to {PartsOfTheDay[part].to} | {sorted[Seeds / 2]:0} | {sorted[Seeds * 9 / 10]:0} | {sorted[Seeds - 1]:0} | {silent[part].Average():0} | {100 * silent[part].Average() / length:0}% |");
+                TestContext.WriteLine($"| {PartsOfTheDay[part].from} to {PartsOfTheDay[part].to} | {sorted[count / 2]:0} | {sorted[count * 9 / 10]:0} | {sorted[count - 1]:0} | {silent[part].Average():0} | {100 * silent[part].Average() / length:0}% |");
             }
             string Top(Dictionary<string, int> of) => string.Join(", ", of.OrderByDescending(x => x.Value).Take(9).Select(x => $"{x.Key} {100f * x.Value / of.Values.Sum():0}%"));
             for (int part = 0; part < parts; part++)
             {
                 TestContext.WriteLine($"{PartsOfTheDay[part].from} while quiet: {Top(doing[part])}; " + string.Join(", ", needs[part].Select(n => $"{n.Key} {n.Value.Average():0}")));
-                TestContext.WriteLine($"   decisions ({deciding[part].Values.Sum() / Seeds} a day): {Top(deciding[part])}");
+                TestContext.WriteLine($"   decisions ({deciding[part].Values.Sum() / count} a day): {Top(deciding[part])}");
             }
+        }
+
+        /// <summary>The lowest each need of each person got in a day, in the middle seed. For a look at main next to it.</summary>
+        static void LowestNeeds(bool moves, EpisodeChoice choice, int first, int count)
+        {
+            var lowest = new SortedDictionary<string, List<float>>();
+            for (int seed = first; seed < first + count; seed++)
+            {
+                var episode = New(seed);
+                var day = new Dictionary<string, float>();
+                episode.Sim.Clock.TimeTick += _ =>
+                {
+                    foreach (var agent in episode.Sim.Agents)
+                        foreach (var need in new[] { NeedType.Energy, NeedType.Hunger, NeedType.Productivity, NeedType.Social })
+                            day[agent.Id + " " + need] = Mathf.Min(day.TryGetValue(agent.Id + " " + need, out float low) ? low : 100f, agent.Needs.Get(need));
+                };
+                EpisodeStage.Play(moves ? WithMoves(episode, seed, Midday.Moves) : episode, choice);
+                foreach (var low in day)
+                {
+                    if (!lowest.TryGetValue(low.Key, out var all))
+                        lowest[low.Key] = all = new List<float>();
+                    all.Add(low.Value);
+                }
+            }
+            TestContext.WriteLine($"lowest needs, {choice}, {(moves ? "both moves" : "no moves")}: " + string.Join(", ", lowest.Select(n => $"{n.Key} {n.Value.OrderBy(x => x).ElementAt(count / 2):0.0}")));
         }
 
         /// <summary>Every decision, line and memory of two days of free play, as one number a seed: the same here and on main if free play is as it was.</summary>
@@ -432,6 +457,111 @@ namespace Aphae.Tests
                         body.Contains("After your move today") || body.Contains("heard something about")));
                 }
             return all;
+        }
+
+        /// <summary>How far the secret on the tape goes by itself, and what comes of it, against the marks in EPISODE_PACING.md.</summary>
+        [Test, Explicit("a measurement; run it by name")]
+        public void Spreading()
+        {
+            foreach (bool moves in new[] { false, true })
+            {
+                Spreading(5001, 300, moves, EpisodeData.Load);
+                DayOf(5001, 300, moves);
+            }
+        }
+
+        internal static void DayOf(int first, int seeds, bool moves)
+        {
+            foreach (var choice in new[] { EpisodeChoice.Air, EpisodeChoice.Bury, EpisodeChoice.Warn })
+            {
+                Silence(moves, choice, first, seeds);
+                LowestNeeds(moves, choice, first, seeds);
+            }
+        }
+
+        internal static void Spreading(int first, int seeds, bool moves, System.Func<EpisodeData> data)
+        {
+            var endings = new[] { EpisodeEnding.OutAndStoodBy, EpisodeEnding.OutAndAlone, EpisodeEnding.InAndFine, EpisodeEnding.InAndFellOut };
+            string Of(int n, int of) => of == 0 ? "none" : $"{100f * n / of:0.0}%";
+            string Shares(List<Episode> runs) => string.Join(" / ", endings.Select(e => Of(runs.Count(r => r.Ending == e), runs.Count)));
+            bool Passed(Episode r, Telling t) => r.Tape.Secret.PassedOnBy(t.From) && t.From != Secret.Tape;
+            TestContext.WriteLine($"\nSeeds {first} to {first + seeds - 1}{(moves ? ", both moves used before the choice" : "")}; endings are stood by / alone / nobody fell out / fell out");
+            var all = new List<Episode>();
+            foreach (var choice in new[] { EpisodeChoice.Air, EpisodeChoice.Bury, EpisodeChoice.Warn })
+            {
+                var runs = new List<Episode>();
+                var told = new List<(int owner, int others)>();
+                int leaked = 0, out_ = 0;
+                for (int seed = first; seed < first + seeds; seed++)
+                {
+                    var episode = New(seed, data());
+                    int byOwner = 0, byOthers = 0;
+                    episode.Told += (who, _, __) => { if (who == episode.Owner) byOwner++; else byOthers++; };
+                    if (moves)
+                        WithMoves(episode, seed, Midday.Moves);
+                    EpisodeStage.Until(episode, () => EpisodeStage.AtChoice(episode), "the choice");
+                    var tape = episode.Sim.Secrets.Admissions.First(a => a.Secret != null).Secret;
+                    leaked += tape.Tellings.Any(t => tape.PassedOnBy(t.From)) ? 1 : 0;
+                    out_ += tape.Exposed ? 1 : 0;
+                    runs.Add(EpisodeStage.Play(episode, choice));
+                    told.Add((byOwner, byOthers));
+                }
+                all.AddRange(runs);
+                if (choice == EpisodeChoice.Air)
+                {
+                    TestContext.WriteLine($"leaked by the choice {Of(leaked, seeds)}, the first tape out by then {Of(out_, seeds)}");
+                    TestContext.WriteLine("whose tape: " + string.Join(", ", runs.GroupBy(r => r.Owner.Id).OrderBy(g => g.Key).Select(g => $"{g.Key} {Of(g.Count(), seeds)}")));
+                    TestContext.WriteLine($"{choice}: {Shares(runs)}");
+                    continue;
+                }
+                var after = runs.Where(r => r.Tape.Secret.Tellings.Any(t => Passed(r, t) && t.Minutes > r.ChoiceMinutes)).ToList();
+                var ever = runs.Where(r => r.Tape.Secret.Tellings.Any(t => Passed(r, t))).ToList();
+                bool Knows(Episode r) => r.Records.Any(x => x.Kind == RecordKind.FoundOut);
+                bool KnowsAll(Episode r) => r.Tape.Secret.Tellings.Where(t => Passed(r, t)).All(t => r.Records.Any(x => x.Kind == RecordKind.FoundOut && x.Other.Id == t.From));
+                TestContext.WriteLine($"{choice}: {Shares(runs)}; out {Of(runs.Count(r => r.Tape.Secret.Exposed), seeds)}; passed on after the choice {Of(after.Count, seeds)}, and then the owner knows who {Of(after.Count(Knows), after.Count)} (all of them {Of(after.Count(KnowsAll), after.Count)}); passed on at all {Of(ever.Count, seeds)}, owner knows {Of(ever.Count(Knows), ever.Count)}");
+                TestContext.WriteLine($"   whispers about the tape an episode: the owner's {told.Average(t => t.owner):0.00}, the others' {told.Average(t => t.others):0.00}, together at most {told.Max(t => t.owner + t.others)}, none in {Of(told.Count(t => t.owner + t.others == 0), seeds)}");
+                if (choice == EpisodeChoice.Warn)
+                    foreach (var group in runs.GroupBy(r => r.WarnAnswer).OrderBy(g => g.Key))
+                        TestContext.WriteLine($"   {group.Key} {group.Count()}: {Shares(group.ToList())}; out {Of(group.Count(r => r.Tape.Secret.Exposed), group.Count())}");
+            }
+            TestContext.WriteLine($"all: {Shares(all)}");
+        }
+
+        /// <summary>
+        /// Whether a rumour about the owner, told to someone who knows, gets the secret passed on more often by 22:00.
+        /// The same day with and without it, buried both times, on the days somebody knows by 14:30.
+        /// </summary>
+        [Test, Explicit("a measurement; run it by name")]
+        public void DoesARumourMakeThemTalk()
+        {
+            var difference = new List<int>();
+            int without = 0, with = 0, believed = 0;
+            for (int seed = 6001; seed <= 7000; seed++)
+            {
+                bool? Run(bool rumour)
+                {
+                    var episode = New(seed);
+                    AgentSim Knows() => episode.Tape == null ? null : episode.Sim.Agents.FirstOrDefault(a => episode.Tape.Secret.KnownBy(a.Id));
+                    EpisodeStage.Until(episode, () => Knows() != null || episode.Sim.Clock.GameMinutes >= EpisodeData.Minutes("14:30"), "someone who knows");
+                    if (Knows() == null)
+                        return null;
+                    if (rumour)
+                        episode.Sim.Producer.Issue(ProducerMove.PlantRumour, Knows(), episode.Owner);
+                    EpisodeStage.Play(episode, EpisodeChoice.Bury);
+                    if (rumour && episode.Desk.Deeds.Any(d => d.Outcome == ProducerOutcome.Worked))
+                        believed++;
+                    return episode.Tape.Secret.Tellings.Any(t => t.From != Secret.Tape && episode.Tape.Secret.PassedOnBy(t.From));
+                }
+                var plain = Run(false);
+                if (plain == null)
+                    continue;
+                bool told = Run(true).Value;
+                without += plain.Value ? 1 : 0;
+                with += told ? 1 : 0;
+                difference.Add((told ? 1 : 0) - (plain.Value ? 1 : 0));
+            }
+            double n = difference.Count, mean = difference.Average(), error = System.Math.Sqrt(difference.Sum(d => (d - mean) * (d - mean)) / (n - 1) / n);
+            TestContext.WriteLine($"{n} days with someone who knows: passed on without {100 * without / n:0.0}%, with {100 * with / n:0.0}%, the rumour was believed on {believed}; difference {100 * mean:0.0} points, 95% from {100 * (mean - 1.96 * error):0.0} to {100 * (mean + 1.96 * error):0.0}");
         }
 
         static void Table(int first, bool moves = false)

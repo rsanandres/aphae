@@ -133,6 +133,7 @@ namespace Aphae.Game
         public void SetLocomotion(float speed01) => _motion.Speed = speed01;
         public void LookAt(Vector3? worldPoint) => _motion.LookTarget = worldPoint;
         public void SetSpeaking(bool speaking) => _motion.Speaking = speaking;
+        public void SetWhispering(bool whispering) => _motion.Whispering = whispering;
         public void Tick(float gameDelta, float realDelta) => _motion.Tick(gameDelta, realDelta);
     }
 }

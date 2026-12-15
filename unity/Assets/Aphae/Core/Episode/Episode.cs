@@ -86,6 +86,8 @@ namespace Aphae.Core
         public event Action CardChanged;
         /// <summary>Someone says something to nobody in particular: who, what, and game seconds to show it.</summary>
         public event Action<AgentSim, string, float> Said;
+        /// <summary>The secret on the tape went from one person to another: who, whom, and a line that says so.</summary>
+        public event Action<AgentSim, AgentSim, string> Told;
 
         public Episode(Simulation sim, EpisodeData data = null, IProducerDesk desk = null)
         {
@@ -105,12 +107,15 @@ namespace Aphae.Core
 
             _brain = sim.Brain;
             sim.Secrets.NobodyPassesOn = true;
+            sim.Secrets.HasUnknownTeller = Fallout.Spread.HasUnknownTeller;
+            sim.Secrets.WasTold += OnTold;
             sim.Brain = Think;
             sim.Secrets.Admitted += OnAdmitted;
             sim.Secrets.Exposed += OnExposed;
             sim.Remembered += OnRemembered;
             sim.Conversations.Started += Fallout.OnTalkStarted;
             sim.Conversations.Ended += Fallout.OnTalkEnded;
+            sim.Conversations.Ended += Fallout.Spread.OnTalkEnded;
 
             Words.With("choice", Data.choice).With("end", Data.end);
             _cards.Enqueue(Opening());
@@ -282,6 +287,12 @@ namespace Aphae.Core
             Record(new EpisodeRecord { Kind = RecordKind.Admission, Who = confession.Agent, Confession = confession });
         }
 
+        void OnTold(Secret secret, AgentSim teller, AgentSim listener)
+        {
+            if (Tape != null && secret == Tape.Secret && IsRunning)
+                Told?.Invoke(teller, listener, Words.With("who", teller).With("other", listener).Say("told_note"));
+        }
+
         void OnExposed(Secret secret) => _out.Add(secret);
 
         void OnRemembered(AgentSim agent, Memory memory)
@@ -436,7 +447,11 @@ namespace Aphae.Core
                 return ""; // the card says it
             switch (Phase)
             {
-                case EpisodePhase.Morning: return Words.Say(_call.IsThere ? "status_booth" : _call.IsUnderWay ? "status_sent" : "status_waiting");
+                case EpisodePhase.Morning:
+                    if (_call.IsThere || _call.IsUnderWay)
+                        return Words.Say(_call.IsThere ? "status_booth" : "status_sent");
+                    var lastOut = LastOut();
+                    return lastOut == null ? Words.Say("status_waiting") : Words.With("names", lastOut.Agent).Say("status_out");
                 case EpisodePhase.Midday: return Words.With("owner", Owner).With("moves", Desk.MovesLeft).Say(Desk.MovesLeft > 0 ? "status_tape_moves" : "status_tape");
                 case EpisodePhase.Evening: return Words.Say(Tape == null ? "status_nothing" : "status_evening");
                 default: return "";
@@ -478,11 +493,14 @@ namespace Aphae.Core
             Sim.Brain = _brain;
             Sim.Pace = null;
             Sim.Secrets.NobodyPassesOn = false;
+            Sim.Secrets.HasUnknownTeller = null;
+            Sim.Secrets.WasTold -= OnTold;
             Sim.Secrets.Admitted -= OnAdmitted;
             Sim.Secrets.Exposed -= OnExposed;
             Sim.Remembered -= OnRemembered;
             Sim.Conversations.Started -= Fallout.OnTalkStarted;
             Sim.Conversations.Ended -= Fallout.OnTalkEnded;
+            Sim.Conversations.Ended -= Fallout.Spread.OnTalkEnded;
             Sim.Clock.SetSpeed(_speedBefore);
             CardChanged?.Invoke();
         }

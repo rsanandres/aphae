@@ -41,6 +41,8 @@ namespace Aphae.Game
         void LookAt(Vector3? worldPoint);
         /// <summary>True while this character is the one speaking.</summary>
         void SetSpeaking(bool speaking);
+        /// <summary>True while this character leans in to say or hear something in private.</summary>
+        void SetWhispering(bool whispering);
         /// <summary>Advance the animation. Gait runs on game time; breathing on real time.</summary>
         void Tick(float gameDelta, float realDelta);
     }

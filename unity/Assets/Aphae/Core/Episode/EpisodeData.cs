@@ -94,6 +94,32 @@ namespace Aphae.Core
             public string from = "20:15", until = "21:45";
         }
 
+        /// <summary>How the secret on the tape goes round, and what it does when the owner finds out who did it. See <see cref="EpisodeSpread"/>.</summary>
+        [Serializable]
+        public sealed class Spread
+        {
+            /// <summary>How likely someone who knows is to pass it on at the end of a talk, if nothing about them or the owner says otherwise.</summary>
+            public float chance;
+            /// <summary>What that is multiplied by: one, and these for each point away from the middle, or of feeling about the owner.</summary>
+            public float perAgreeableness, perNeuroticism, perFeeling, perMove;
+            public float leastUrge = 0.15f, mostUrge = 2.5f, most = 0.9f;
+            /// <summary>Nobody tells someone they trust no more than the first. From the second up trust makes no more difference.</summary>
+            public float leastTrust = 20f, fullTrust = 60f;
+            /// <summary>And what it is multiplied by once the choice is made.</summary>
+            public float afterBury, afterWarn, afterBlame, whileQuiet;
+            /// <summary>From this chance up, in one talk with the person they would most likely tell, the card says someone might.</summary>
+            public float might = 0.2f;
+            /// <summary>How likely someone who has it from a third person is to say so when they talk to the owner.</summary>
+            public float letsOn;
+            /// <summary>And to go to the owner about it, if nobody else has let it out.</summary>
+            public float ownsUp;
+            /// <summary>Minutes until they go: with it out, and without; and until the owner goes to whoever it was.</summary>
+            public float heardAfter, ownsUpAfter, confrontAfter;
+            public int tries = 12;
+            /// <summary>What the owner thinks of the one who passed it on, and that one of themselves.</summary>
+            public float toTeller, tellerTrust, ashamed;
+        }
+
         /// <summary>What the same three options do to a secret that was already out.</summary>
         [Serializable]
         public sealed class Known
@@ -130,6 +156,7 @@ namespace Aphae.Core
         public Warn warn = new Warn();
         public Known known = new Known();
         public Moves moves = new Moves();
+        public Spread spread = new Spread();
         public Evening evening = new Evening();
         /// <summary>One point of trust counts this much next to a memory's strength when the ending is read.</summary>
         public float trustWeight = 0.2f;

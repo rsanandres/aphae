@@ -434,7 +434,7 @@ namespace Aphae.Core
                 return ""; // the card says it
             switch (Phase)
             {
-                case EpisodePhase.Morning: return Words.Say(_call.IsUnderWay ? "status_sent" : "status_waiting");
+                case EpisodePhase.Morning: return Words.Say(_call.IsThere ? "status_booth" : _call.IsUnderWay ? "status_sent" : "status_waiting");
                 case EpisodePhase.Midday: return Words.With("owner", Owner).With("moves", Desk.MovesLeft).Say(Desk.MovesLeft > 0 ? "status_tape_moves" : "status_tape");
                 case EpisodePhase.Evening: return Words.Say(Tape == null ? "status_nothing" : "status_evening");
                 default: return "";

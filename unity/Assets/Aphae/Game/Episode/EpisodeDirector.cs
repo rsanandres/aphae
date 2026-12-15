@@ -20,7 +20,7 @@ namespace Aphae.Game
         // How close an introduction looks, and how far below the person: the card is under them.
         const float IntroDistance = 11f, IntroDrop = 0.9f;
 
-        int _minute;
+        int _minute, _movesLeft, _tookKeyAt = -1;
         bool _introducing;
 
         public Episode Episode { get; private set; }
@@ -28,6 +28,8 @@ namespace Aphae.Game
         public EpisodeBar Bar => _bar;
         public bool Running => Episode != null && Episode.IsRunning;
         public bool CardUp => Running && Episode.Card != null;
+        /// <summary>The keys are a card's: one is up, or was until this frame's press closed it.</summary>
+        public bool HoldsKeys => CardUp || _tookKeyAt == Time.frameCount;
 
         public static EpisodeDirector Create(GameRoot root)
         {
@@ -63,6 +65,7 @@ namespace Aphae.Game
             _root.Sets.Show(data.set, sim);
             _root.Hud.ShowSetButton(false);
             _root.Loop.StartRun();
+            _root.Shell.Refresh(instant: true); // the card is up already, so the title does not fade out over it
             _bar.Show(Episode.Status());
         }
 
@@ -138,6 +141,8 @@ namespace Aphae.Game
 
         void HoldInput(bool held)
         {
+            // Nothing behind the wrap is worth a look, and it needs the whole screen.
+            _root.Hud.Canvas.enabled = !(held && Episode.Card?.Kind == EpisodeCardKind.Wrap);
             bool playing = _root.Loop.IsPlaying && !held;
             if (_root.CameraRig != null)
                 _root.CameraRig.InputEnabled = playing;
@@ -154,14 +159,47 @@ namespace Aphae.Game
 
         void Update()
         {
+            if (Running && Episode.Desk.MovesLeft != _movesLeft)
+            {
+                // A move can be made while the clock stands still.
+                _movesLeft = Episode.Desk.MovesLeft;
+                _bar.Show(Episode.Status());
+            }
             if (!CardUp)
                 return;
-            HoldInput(true); // the menus give it back when they close
+            HoldInput(true);
             var keyboard = Keyboard.current;
-            // Only a card with one way on takes a key. A choice is never made by a stray one.
-            if (keyboard != null && _root.Loop.IsPlaying && _cards.Ready && !Episode.Card.MustChoose &&
-                (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
-                Pick(0);
+            if (keyboard != null && _root.Loop.IsPlaying && _cards.Ready && !UiKit.HasModifier(keyboard))
+                TakeKeys(keyboard);
+        }
+
+        // The keys written on the buttons. Enter and Space go on from a card with one way on, and never choose.
+        void TakeKeys(Keyboard keyboard)
+        {
+            int option = -1;
+            switch (Episode.Card.Kind)
+            {
+                case EpisodeCardKind.Choice:
+                    if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame) option = 0;
+                    else if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame) option = 1;
+                    else if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame) option = 2;
+                    break;
+                case EpisodeCardKind.Wrap:
+                    if (keyboard.pKey.wasPressedThisFrame) option = 0;
+                    else if (keyboard.kKey.wasPressedThisFrame) option = 1;
+                    break;
+                default:
+                    if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame) option = 0;
+                    break;
+            }
+            bool skip = _cards.SkipButton != null && keyboard.xKey.wasPressedThisFrame;
+            if (option < 0 && !skip)
+                return;
+            _tookKeyAt = Time.frameCount;
+            if (option >= 0)
+                Pick(option);
+            else
+                Skip();
         }
     }
 }

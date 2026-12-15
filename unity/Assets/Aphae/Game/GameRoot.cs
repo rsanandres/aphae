@@ -56,9 +56,10 @@ namespace Aphae.Game
         // Reset at startup because the Editor does not reload the domain between runs.
         static bool s_skipTitle;
         static bool s_playEpisode; // and that day is another episode
+        static bool s_restarted; // the command line had its say when the game started
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => s_skipTitle = s_playEpisode = false;
+        static void ResetStatics() => s_skipTitle = s_playEpisode = s_restarted = false;
 
         readonly List<AgentView> _agentViews = new List<AgentView>();
         bool _fixedStep;
@@ -66,7 +67,7 @@ namespace Aphae.Game
         void Awake()
         {
             // --seed=N replays a run. A new day always takes a fresh seed.
-            int requested = s_skipTitle ? 0 : SeedArgument();
+            int requested = s_restarted ? 0 : SeedArgument();
             RunSeed = requested != 0 ? requested : seed != 0 ? seed : System.Environment.TickCount;
             _fixedStep = fixedStep || HasArgument("--fixed-step");
             Sim = new Simulation(RunSeed);
@@ -107,7 +108,7 @@ namespace Aphae.Game
             Audio = AudioDirector.Create(transform);
             Feel = FeelDirector.Create(this, Vfx, Audio);
             Loop.StateChanged += (_, state) => Audio.SetDucked(state == RunState.Paused);
-            if (s_skipTitle)
+            if (s_skipTitle && !s_playEpisode)
             {
                 // A new day has just begun.
                 Audio.PlaySting();
@@ -124,13 +125,13 @@ namespace Aphae.Game
             // Create refreshes while this property is still empty, so the title still thinks it is the office.
             Shell.Refresh(instant: true);
 
-            if (s_playEpisode || HasArgument("--episode"))
+            if (s_playEpisode || (!s_restarted && HasArgument("--episode")))
                 Episode.Begin();
             s_playEpisode = false;
             // A new day, a smoke test or --skip-title goes straight into the run.
             string smokeFolder = SmokeTest.RequestedFolder();
             string checkFolder = SmokeTest.RequestedBuildCheckFolder();
-            if (s_skipTitle || smokeFolder != null || HasArgument("--skip-title"))
+            if (s_skipTitle || smokeFolder != null || (!s_restarted && HasArgument("--skip-title")))
                 Loop.StartRun();
             s_skipTitle = false;
             if (smokeFolder != null)
@@ -248,9 +249,15 @@ namespace Aphae.Game
         }
 
         /// <summary>Start the office over: a fresh seed, 08:00 on day one, everyone rested. Free play, or another episode.</summary>
-        public void NewDay(bool episode = false)
+        public void NewDay(bool episode = false) => Restart(skipTitle: true, episode);
+
+        /// <summary>Back to the title, with a fresh seed.</summary>
+        public void ToTitle() => Restart(skipTitle: false, episode: false);
+
+        static void Restart(bool skipTitle, bool episode)
         {
-            s_skipTitle = true;
+            s_restarted = true;
+            s_skipTitle = skipTitle;
             s_playEpisode = episode;
             Time.timeScale = 1f;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
@@ -288,7 +295,7 @@ namespace Aphae.Game
         void HandleKeys()
         {
             var keyboard = Keyboard.current;
-            if (keyboard == null || !Loop.IsPlaying || Episode.CardUp)
+            if (keyboard == null || !Loop.IsPlaying || Episode.HoldsKeys)
                 return;
 
             var clock = (ActiveSim ?? Sim).Clock;

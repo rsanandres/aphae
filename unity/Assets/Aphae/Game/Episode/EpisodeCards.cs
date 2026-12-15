@@ -11,7 +11,8 @@ namespace Aphae.Game
     /// The full-screen cards of an episode. Everything about how they look is
     /// in this file and nothing about what they mean: it is given a card,
     /// draws it, and says which button was pressed. Each card is one panel,
-    /// filled from the top down, in the 640x360 space of the HUD.
+    /// filled from the top down, in the 640x360 space of the HUD. A narrower
+    /// window makes that space narrower and higher, and the card follows it.
     /// </summary>
     public sealed class EpisodeCards : MonoBehaviour
     {
@@ -20,7 +21,7 @@ namespace Aphae.Game
         const float FadeSeconds = 0.2f;
         // A click meant for the room must not land on a card that has only just come up.
         const float ReadyAfter = 0.35f, ChoiceReadyAfter = 0.7f;
-        const float Padding = 16f, Gap = 8f, ButtonHeight = 22f, ButtonWidth = 112f, OptionGap = 8f, OptionPadding = 9f, NameWidth = 46f;
+        const float Padding = 16f, Gap = 8f, ButtonHeight = 22f, ButtonWidth = 112f, OptionGap = 8f, OptionPadding = 9f, NameWidth = 40f, ColumnGap = 24f;
         const float SmallSize = 9f, NoteSize = 9.5f, BodySize = 11f, QuoteSize = 13f, HeadingSize = 17f, TitleSize = 30f;
         static Color Face => Palette.WithAlpha(Palette.Outline, 0.97f);
         static Color Frame => Palette.MidGray;
@@ -34,7 +35,7 @@ namespace Aphae.Game
             switch (kind)
             {
                 case EpisodeCardKind.Choice: return 590f;
-                case EpisodeCardKind.Wrap: return 560f;
+                case EpisodeCardKind.Wrap: return 620f;
                 case EpisodeCardKind.Headline: return 460f;
                 default: return 400f;
             }
@@ -46,11 +47,15 @@ namespace Aphae.Game
         // Somebody is speaking, so the card stays below them.
         static bool IsLow(EpisodeCardKind kind) => kind == EpisodeCardKind.Intro || kind == EpisodeCardKind.Exchange;
         const float LowMargin = 14f;
+        // What a card leaves free at the sides, and a low one more, for the Producer button in the corner.
+        const float Margin = 8f, LowSideMargin = 92f;
 
         CanvasGroup _group;
         Image _scrim;
         RectTransform _frame, _panel;
-        float _width, _y, _shownAt;
+        float _left, _width, _y, _shownAt;
+        Vector2 _space;
+        string _skip = "";
         readonly List<Button> _buttons = new List<Button>();
 
         /// <summary>The button of an option was pressed, by its place in the card.</summary>
@@ -85,8 +90,25 @@ namespace Aphae.Game
         {
             bool wasUp = Shown != null;
             Shown = card;
+            _skip = skip;
             Canvas.enabled = card != null;
             _group.blocksRaycasts = card != null;
+            if (card == null)
+            {
+                Clear();
+                return;
+            }
+            _shownAt = Time.unscaledTime;
+            // From card to card only the words change. The title covers the room at once.
+            _group.alpha = wasUp || card.Kind == EpisodeCardKind.Title ? 1f : 0f;
+            _scrim.color = Palette.WithAlpha(Palette.Outline, ScrimOf(card.Kind));
+            LayOut();
+        }
+
+        Vector2 Space => ((RectTransform)Canvas.transform).rect.size;
+
+        void Clear()
+        {
             if (_panel != null)
             {
                 _panel.gameObject.SetActive(false);
@@ -95,25 +117,33 @@ namespace Aphae.Game
             }
             _buttons.Clear();
             SkipButton = null;
-            if (card == null)
-                return;
-            _shownAt = Time.unscaledTime;
-            // From card to card only the words change. The title covers the room at once.
-            _group.alpha = wasUp || card.Kind == EpisodeCardKind.Title ? 1f : 0f;
-            _scrim.color = Palette.WithAlpha(Palette.Outline, ScrimOf(card.Kind));
-            _width = WidthOf(card.Kind);
+        }
+
+        void LayOut()
+        {
+            Clear();
+            _space = Space;
+            bool low = IsLow(Shown.Kind);
+            float width = Mathf.Min(WidthOf(Shown.Kind), _space.x - (low ? LowSideMargin : Margin) * 2f);
+            _left = Padding;
+            _width = width - Padding * 2f;
             _y = Padding;
             _panel = UiKit.MakePanel("Body", _frame, Face);
             UiKit.Stretch(_panel, 1f, 1f, 1f, 1f);
-            Fill(card, skip);
-            var edge = new Vector2(0.5f, IsLow(card.Kind) ? 0f : 0.5f);
+            Fill(Shown, _skip);
+            var edge = new Vector2(0.5f, low ? 0f : 0.5f);
             UiKit.Anchor(_frame, edge, edge, edge);
-            _frame.anchoredPosition = new Vector2(0f, IsLow(card.Kind) ? LowMargin : 0f);
-            _frame.sizeDelta = new Vector2(_width, _y + Padding) + Vector2.one * 2f;
+            _frame.anchoredPosition = new Vector2(0f, low ? LowMargin : 0f);
+            _frame.sizeDelta = new Vector2(width, _y + Padding);
+            // Every card fits at 16:9 and 4:3 as it is. In a stranger window it shrinks before its buttons leave the screen.
+            float room = _space.y - (low ? LowMargin : Margin) * 2f;
+            _frame.localScale = Vector3.one * Mathf.Min(1f, room / _frame.sizeDelta.y);
         }
 
         void Update()
         {
+            if (Shown != null && Space != _space)
+                LayOut(); // the window changed shape
             if (Shown != null && _group.alpha < 1f)
                 _group.alpha = Mathf.MoveTowards(_group.alpha, 1f, Time.unscaledDeltaTime / FadeSeconds);
         }
@@ -160,38 +190,52 @@ namespace Aphae.Game
                     break;
                 default:
                     Put(card.Heading, HeadingSize, Heading, bold: true);
-                    foreach (var line in card.Lines)
-                        Put(line.Text, NoteSize, Body, 4f);
-                    _y += 4f;
-                    var rule = UiKit.MakePanel("Rule", _panel, Frame);
-                    Place(rule, Padding, _y, _width - Padding * 2f, 1f);
-                    _y += 1f + Gap;
-                    foreach (var line in card.People)
-                    {
-                        float top = _y;
-                        Put(line.Who.Personality.Name, NoteSize, Heading, bold: true);
-                        _y = top;
-                        // How it moved, and then what they say about it themselves.
-                        var parts = line.Text.Split('\n');
-                        Put(parts[0] + (parts.Length > 1 ? $"\n<color=#{ColorUtility.ToHtmlStringRGB(Quote)}>\"{parts[1]}\"</color>" : ""), NoteSize, Dim, 5f, left: NameWidth);
-                    }
+                    Wrap(card);
                     break;
             }
             _y += Gap;
             Row(card, skip);
         }
 
+        // What happened on the left, and on the right what each of them makes of the producer now.
+        void Wrap(EpisodeCard card)
+        {
+            float left = _left, width = _width, top = _y, half = (width - ColumnGap) * 0.5f;
+            _width = half;
+            foreach (var line in card.Lines)
+                Put(line.Text, NoteSize, Body, 5f);
+            float bottom = _y;
+            _y = top;
+            foreach (var line in card.People)
+            {
+                _left = left + half + ColumnGap;
+                _width = NameWidth;
+                float from = _y;
+                Put(line.Who.Personality.Name, NoteSize, Heading, bold: true);
+                _left += NameWidth;
+                _width = half - NameWidth;
+                _y = from;
+                // How it moved, and then what they say about it themselves.
+                var parts = line.Text.Split('\n');
+                Put(parts[0] + (parts.Length > 1 ? $"\n{Tint(Quote)}\"{parts[1]}\"</color>" : ""), NoteSize, Dim, 5f);
+            }
+            _y = Mathf.Max(bottom, _y);
+            _left = left;
+            _width = width;
+            Place(UiKit.MakePanel("Rule", _panel, Frame), left + half + ColumnGap * 0.5f, top, 1f, _y - top - 5f);
+        }
+
         // Three things to pick from, each with what is likely under its name.
         void Options(EpisodeCard card)
         {
             int count = card.Options.Count;
-            float width = (_width - Padding * 2f - OptionGap * (count - 1)) / count, inner = width - OptionPadding * 2f, height = 0f;
+            float width = (_width - OptionGap * (count - 1)) / count, inner = width - OptionPadding * 2f, height = 0f;
             var rects = new List<RectTransform>();
             for (int i = 0; i < count; i++)
             {
                 var button = MakeButton("Option " + i, i);
                 var rect = (RectTransform)button.transform;
-                var label = UiKit.MakeText("Label", rect, card.Options[i].Label, BodySize, Heading, TextAlignmentOptions.TopLeft);
+                var label = UiKit.MakeText("Label", rect, WithKey(KeyOf(card, i), card.Options[i].Label), BodySize, Heading, TextAlignmentOptions.TopLeft);
                 label.fontStyle = FontStyles.Bold;
                 float labelHeight = Fit(label, OptionPadding, OptionPadding, inner);
                 var body = UiKit.MakeText("Body", rect, card.Options[i].Body, NoteSize, Body, TextAlignmentOptions.TopLeft);
@@ -200,19 +244,19 @@ namespace Aphae.Game
                 rects.Add(rect);
             }
             for (int i = 0; i < count; i++)
-                Place(rects[i], Padding + i * (width + OptionGap), _y, width, height);
+                Place(rects[i], _left + i * (width + OptionGap), _y, width, height);
             _y += height;
         }
 
         // The plain buttons, from the right, and the way out of the opening on the left.
         void Row(EpisodeCard card, string skip)
         {
-            float right = _width - Padding;
+            float right = _left + _width;
             for (int i = card.Options.Count - 1; i >= 0; i--)
             {
                 var button = MakeButton("Option " + i, i);
                 Place((RectTransform)button.transform, right - ButtonWidth, _y, ButtonWidth, ButtonHeight);
-                Label(button, card.Options[i].Label);
+                Label(button, WithKey(KeyOf(card, i), card.Options[i].Label));
                 right -= ButtonWidth + OptionGap;
             }
             if (card.Options.Count > 1)
@@ -220,20 +264,31 @@ namespace Aphae.Game
             if (skip != "")
             {
                 SkipButton = MakeButton("Skip", -1);
-                Place((RectTransform)SkipButton.transform, Padding, _y, ButtonWidth, ButtonHeight);
-                Label(SkipButton, skip);
+                Place((RectTransform)SkipButton.transform, _left, _y, ButtonWidth, ButtonHeight);
+                Label(SkipButton, WithKey(SkipKey, skip));
             }
             _y += ButtonHeight;
         }
 
+        // --- Keys ---
+
+        // Not a key the game behind the cards uses for anything: O, G, WASD and the numbers are all taken there.
+        const string SkipKey = "X", AgainKey = "P", WatchKey = "K", NextKey = "ENTER";
+
+        static string KeyOf(EpisodeCard card, int option) =>
+            card.Kind == EpisodeCardKind.Choice ? (option + 1).ToString() : card.Kind == EpisodeCardKind.Wrap ? option == 0 ? AgainKey : WatchKey : NextKey;
+
+        static string WithKey(string key, string label) => $"{Tint(Dim)}{key}</color>  {label}";
+        static string Tint(Color color) => $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>";
+
         // --- Pieces ---
 
-        void Put(string text, float size, Color color, float after = Gap, bool bold = false, float left = 0f)
+        void Put(string text, float size, Color color, float after = Gap, bool bold = false)
         {
             var label = UiKit.MakeText("Text", _panel, text, size, color, TextAlignmentOptions.TopLeft);
             if (bold)
                 label.fontStyle = FontStyles.Bold;
-            _y += Fit(label, Padding + left, _y, _width - Padding * 2f - left) + after;
+            _y += Fit(label, _left, _y, _width) + after;
         }
 
         static float Fit(TMP_Text label, float left, float top, float width)

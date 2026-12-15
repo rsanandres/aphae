@@ -38,6 +38,9 @@ namespace Aphae.Core
         /// <summary>Somebody is in a booth or on the way to one.</summary>
         public bool IsUnderWay => _order.Exists(_episode.Sim.Privacy.IsConfessing);
 
+        /// <summary>Somebody has sat down in one.</summary>
+        public bool IsThere => _order.Exists(agent => agent.UsingObject != null && agent.UsingObject.Type == OfficeObject.ConfessionBooth);
+
         /// <summary>It was admitted by someone who had been sent to do it.</summary>
         public bool Brought(Confession confession) => _brought.Contains(confession);
 

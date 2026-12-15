@@ -26,8 +26,10 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 
 | Input | Does |
 |---|---|
-| Enter on the title | Play the episode (any other key: free play) |
-| Enter or Space on a card | Next. A card with a choice needs a click |
+| Enter on the title | Play the episode (Space or a letter: free play) |
+| Enter or Space on a card | Next. Neither one makes a choice |
+| 1, 2 or 3 on the choice | Pick that one |
+| X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |
 | O | Switch between the Studio and the test office. Not during an episode |
 | G during free play | Step through the five gallery sets, then back to the game |
 | Tab / Escape in gallery | Toggle Night and Paper / return immediately |
@@ -40,7 +42,7 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | 1, 2 or Tab in the Studio | 1 is Night, 2 is Paper, Tab switches between them |
 | 1 2 3 4 or Tab, test office only | Pick one of the four looks, or go to the next one |
 | Left-drag furniture, test office only | Move it (green ghost: allowed, red: not) |
-| Escape | Leave a confession close-up, let go of the selected agent, then the pause menu |
+| Escape | Leave a confession close-up, let go of the selected agent, then the pause menu. New day there is another episode during an episode, and Title goes back to the title |
 
 ## The four office looks
 

@@ -110,23 +110,131 @@ namespace Aphae.Tests
             }
         }
 
-        void CheckLayout()
+        // The canvas as a window of that shape makes it: 1280x720, then 1024x768 and 800x600, which are the same to it.
+        static readonly Vector2[] Shapes = { new Vector2(640f, 360f), new Vector2(554.3f, 415.7f) };
+
+        IEnumerator CheckLayout()
         {
-            var card = Cards.Shown;
-            Canvas.ForceUpdateCanvases();
-            Assert.Less(Cards.Panel.rect.width, Hud.ReferenceWidth - 10f, $"{card.Kind} is too wide");
-            Assert.Less(Cards.Panel.rect.height, Hud.ReferenceHeight - 10f, $"{card.Kind} is too high");
-            foreach (var label in Cards.GetComponentsInChildren<TMP_Text>())
+            foreach (var shape in Shapes)
             {
-                label.ForceMeshUpdate();
-                Assert.IsFalse(label.isTextOverflowing, $"{card.Kind} cuts off: {label.text}");
-                Assert.GreaterOrEqual(label.fontSize, 9f, label.text); // 18 pixels at 1280x720
-                Assert.LessOrEqual(label.textBounds.size.y, label.rectTransform.rect.height + 2f, $"{card.Kind} runs on: {label.text}");
+                // Free of the Game view's own size, whatever that is in this run.
+                var canvas = (RectTransform)Cards.Canvas.transform;
+                var scaler = Cards.Canvas.GetComponent<UnityEngine.UI.CanvasScaler>();
+                scaler.enabled = false;
+                Cards.Canvas.renderMode = RenderMode.WorldSpace;
+                canvas.sizeDelta = shape;
+                yield return null;
+                yield return null;
+                CheckFits($"{Cards.Shown.Kind} at {shape.x:0}x{shape.y:0}");
+                Cards.Canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                scaler.enabled = true;
+                yield return null;
+                yield return null;
             }
         }
 
+        void CheckFits(string where)
+        {
+            Canvas.ForceUpdateCanvases();
+            var canvas = (RectTransform)Cards.Canvas.transform;
+            Rect In(RectTransform rect)
+            {
+                var corners = new Vector3[4];
+                rect.GetWorldCorners(corners);
+                Vector2 low = canvas.InverseTransformPoint(corners[0]), high = canvas.InverseTransformPoint(corners[2]);
+                return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
+            }
+            Rect screen = canvas.rect, card = In(Cards.Panel);
+            void Inside(Rect inner, Rect outer, float margin, string what)
+            {
+                Assert.GreaterOrEqual(inner.xMin, outer.xMin + margin, $"{where}: {what} runs off the left");
+                Assert.LessOrEqual(inner.xMax, outer.xMax - margin, $"{where}: {what} runs off the right");
+                Assert.GreaterOrEqual(inner.yMin, outer.yMin + margin, $"{where}: {what} runs off the bottom");
+                Assert.LessOrEqual(inner.yMax, outer.yMax - margin, $"{where}: {what} runs off the top");
+            }
+            Inside(card, screen, 4f, "the card");
+            Assert.AreEqual(1f, Cards.Panel.localScale.x, $"{where}: it only fits because it was shrunk");
+            foreach (var button in Cards.GetComponentsInChildren<UnityEngine.UI.Button>())
+                Inside(In((RectTransform)button.transform), card, 0f, button.name);
+            if (Cards.Shown.Kind == EpisodeCardKind.Intro)
+            {
+                // The Producer button is 78 wide, 6 from the corner.
+                Assert.LessOrEqual(card.xMax, screen.xMax - 84f, $"{where}: the card touches the Producer button");
+            }
+            var labels = Cards.GetComponentsInChildren<TMP_Text>();
+            foreach (var label in labels)
+            {
+                label.ForceMeshUpdate();
+                Assert.IsFalse(label.isTextOverflowing, $"{where} cuts off: {label.text}");
+                Assert.GreaterOrEqual(label.fontSize * Cards.Panel.localScale.x, 9f, $"{where} is too small to read: {label.text}"); // 18 pixels at 1280x720
+                Assert.LessOrEqual(label.textBounds.size.y, label.rectTransform.rect.height + 2f, $"{where} runs on: {label.text}");
+                Inside(In(label.rectTransform), card, 0f, label.text);
+                foreach (var other in labels)
+                    Assert.IsTrue(other == label || !In(other.rectTransform).Overlaps(In(label.rectTransform)), $"{where}: \"{label.text}\" is over \"{other.text}\"");
+            }
+        }
+
+        // --- The most a card could ever have to hold ---
+
+        static EpisodeCard MakeCard(params (string name, object value)[] fields)
+        {
+            var card = new EpisodeCard();
+            foreach (var (name, value) in fields)
+                typeof(EpisodeCard).GetProperty(name).SetValue(card, value);
+            return card;
+        }
+
+        static EpisodeLine Line(string text, AgentSim who = null) => new EpisodeLine(text, new EpisodeRecord[0], who);
+
+        // Two moves made, and for every line the longest the data has for its place.
+        EpisodeCard LongestWrap()
+        {
+            var words = Episode.Words;
+            var agents = Episode.Sim.Agents.OrderByDescending(a => a.Personality.Name.Length).ToList();
+            words.With("owner", agents[0]).With("who", agents[0]).With("other", agents[1]).With("focus", agents[0]).With("third", agents[2]).With("time", "11:45").With("when", "15:00")
+                .With("until", "22:00").With("names", EpisodeWords.Names(agents.Skip(1).ToList()));
+            string Longest(params string[] starts) => words.Shared.Where(e => starts.Any(s => e.key.StartsWith(s))).Select(e => words.Say(e.key)).OrderByDescending(t => t.Length).First();
+            var lines = new List<EpisodeLine>
+            {
+                Line(Longest("wrap_tape")), Line(Longest("wrap_before")), Line(Longest("chose_", "known_chose_") + " " + words.Say("came_stood_by") + " " + words.Say("came_blamed")),
+                Line(Longest("wrap_in_")), Line(Longest("move_")), Line(Longest("move_")),
+            };
+            var people = new List<EpisodeLine>();
+            foreach (var agent in agents)
+                people.Add(Line(new[] { "feel_up", "feel_same", "feel_down" }.Select(key => words.Say(key) + "\n" +
+                    words.People.First(v => v.id == agent.Id).lines.First(e => e.key == key).say.OrderByDescending(t => t.Length).First()).OrderByDescending(t => t.Length).First(), agent));
+            return MakeCard(("Kind", EpisodeCardKind.Wrap), ("Heading", words.Say("wrap_heading")), ("Lines", lines), ("People", people),
+                ("Options", new[] { new EpisodeOption(words.Say("button_again")), new EpisodeOption(words.Say("button_watch")) }));
+        }
+
+        EpisodeCard LongestChoice()
+        {
+            var words = Episode.Words;
+            var agents = Episode.Sim.Agents.OrderByDescending(a => a.Personality.Name.Length).ToList();
+            words.With("owner", agents[0]).With("other", agents[1]).With("names", EpisodeWords.Names(agents.Skip(1).ToList()));
+            string Longest(params string[] starts) => words.Shared.Where(e => starts.Any(s => e.key.StartsWith(s))).Select(e => words.Say(e.key)).OrderByDescending(t => t.Length).First();
+            string tape = SecretPool.Load().Characters.SelectMany(c => c.secrets).Select(e => e.text).OrderByDescending(t => t.Length).First();
+            return MakeCard(("Kind", EpisodeCardKind.Choice), ("Small", "15:00"), ("Heading", Longest("known_choice_heading")),
+                ("Lines", new[] { Line(tape, agents[0]), Line(words.Say("known_by_owner")) }),
+                ("Options", new[]
+                {
+                    new EpisodeOption(words.Say("known_air_label"), words.Say("known_air_body") + " " + words.Say("air_kind") + " " + words.Say("air_unkind")),
+                    new EpisodeOption(words.Say("bury_label"), words.Say("bury_body") + " " + words.Say("bury_tells_last") + " " + words.Say("bury_asks_probably")),
+                    new EpisodeOption(words.Say("known_warn_label"), words.Say("warn_body") + " " + Longest("warn_blame_") + " " + Longest("warn_tell_", "warn_quiet_")),
+                }));
+        }
+
         [UnityTest]
-        public IEnumerator EnterPlaysTheEpisodeAndAnyOtherKeyPlaysFree()
+        public IEnumerator TheFullestCardsFitEveryWindow([Values(EpisodeCardKind.Choice, EpisodeCardKind.Wrap)] EpisodeCardKind kind)
+        {
+            _root.Episode.Begin();
+            yield return null;
+            Cards.Show(kind == EpisodeCardKind.Wrap ? LongestWrap() : LongestChoice());
+            yield return CheckLayout();
+        }
+
+        [UnityTest]
+        public IEnumerator EnterPlaysTheEpisodeAndOnlyADeliberateKeyPlaysFree()
         {
             Assert.IsTrue(_root.Shell.TitleVisible);
             Assert.IsFalse(_root.Episode.Running);
@@ -135,7 +243,21 @@ namespace Aphae.Tests
             Assert.IsTrue(_root.Loop.IsPlaying);
             Assert.AreEqual(EpisodeCardKind.Title, Cards.Shown.Kind, "the same press went through to the card");
             yield return Scene();
-            yield return Tap(Key.F);
+            foreach (var key in new[] { Key.Tab, Key.Escape, Key.UpArrow, Key.DownArrow, Key.LeftArrow, Key.RightArrow, Key.LeftMeta, Key.RightMeta,
+                Key.LeftShift, Key.RightShift, Key.LeftCtrl, Key.LeftAlt, Key.CapsLock, Key.F5 })
+            {
+                yield return Tap(key);
+                Assert.AreEqual(RunState.Title, _root.Loop.State, key + " left the title");
+            }
+            foreach (var key in new[] { Key.Space, Key.Enter, Key.F })
+            {
+                _keys.State = new KeyboardState(Key.LeftMeta, key);
+                yield return null;
+                _keys.State = new KeyboardState();
+                yield return null;
+                Assert.AreEqual(RunState.Title, _root.Loop.State, "Cmd and " + key + " left the title");
+            }
+            yield return Tap(Key.Space);
             Assert.IsTrue(_root.Loop.IsPlaying);
             Assert.IsFalse(_root.Episode.Running);
             Assert.IsFalse(Cards.Canvas.enabled);
@@ -148,6 +270,8 @@ namespace Aphae.Tests
             yield return null;
             Press(_root.Shell.EpisodeButton);
             Assert.AreEqual(EpisodeCardKind.Title, Cards.Shown.Kind);
+            Assert.IsFalse(_root.Shell.transform.Find("Title").gameObject.activeSelf, "the title screen is still there under the first card");
+            Assert.IsFalse(_root.CameraRig.InputEnabled || _root.Selection.InputEnabled, "input got through as it began");
             Assert.AreSame(Episode.Sim, _root.ActiveSim);
             Assert.AreEqual(5, _root.AgentViews.Count);
             foreach (var view in _root.AgentViews)
@@ -163,13 +287,12 @@ namespace Aphae.Tests
             {
                 yield return Ready();
                 kinds.Add(Cards.Shown.Kind);
-                CheckLayout();
+                yield return CheckLayout();
                 yield return Tap(Key.Space);
             }
             CollectionAssert.AreEqual(new[] { EpisodeCardKind.Title, EpisodeCardKind.Intro }, kinds);
             Assert.AreEqual(start, Episode.Sim.Clock.GameMinutes);
             yield return Ready();
-            yield return new WaitForSecondsRealtime(0.4f); // the title has faded from over it
             Press(Cards.SkipButton);
             Assert.IsNull(Episode.Card);
             Assert.IsFalse(Cards.Canvas.enabled);
@@ -187,7 +310,7 @@ namespace Aphae.Tests
             Episode.SkipOpening();
             RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Choice);
             yield return new WaitForSecondsRealtime(0.4f);
-            CheckLayout();
+            yield return CheckLayout();
             Assert.AreEqual(3, Cards.Buttons.Count);
             foreach (var key in new[] { Key.Enter, Key.Space, Key.O })
                 yield return Tap(key);
@@ -207,13 +330,13 @@ namespace Aphae.Tests
             {
                 if (Episode.Card == null)
                     RunTo(() => Episode.Card != null);
-                CheckLayout();
+                yield return CheckLayout();
                 seen.Add(Cards.Shown.Kind);
                 yield return Ready();
                 Press(Cards.Buttons[0]);
             }
             Assert.IsTrue(seen.Contains(EpisodeCardKind.Headline));
-            CheckLayout();
+            yield return CheckLayout();
             yield return Ready();
 
             // And on, as free play, in the same simulation.
@@ -230,6 +353,127 @@ namespace Aphae.Tests
             Assert.IsTrue(_root.Sets.IsOffice);
             yield return Tap(Key.O);
             Assert.AreSame(sim, _root.ActiveSim, "the set came back with another simulation");
+        }
+
+        // What the keys do in the game behind the cards.
+        (string set, string look, int style, bool paused, int speed) Behind() =>
+            (_root.Sets.ActiveSetId, _root.Hud.LookText, _root.Styles.CurrentIndex, _root.Loop.State == RunState.Paused, Episode.Sim.Clock.SpeedIndex);
+
+        [UnityTest]
+        public IEnumerator EveryCardHasAKeyThatDoesNothingElse()
+        {
+            _root.Episode.Begin();
+            yield return Ready();
+            var before = Behind();
+            // X skips, and the last Next is a Space: neither may reach the game, where Space stops the clock.
+            yield return Tap(Key.X);
+            Assert.IsNull(Episode.Card);
+            Assert.AreEqual(1, Episode.Sim.Clock.SpeedIndex);
+            for (int i = 0; i < 3; i++)
+            {
+                if (i > 0)
+                {
+                    yield return Scene();
+                    _root.Episode.Begin();
+                    Episode.SkipOpening();
+                }
+                RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Choice);
+                yield return Ready();
+                before = Behind();
+                yield return Tap(new[] { Key.Digit1, Key.Digit2, Key.Numpad3 }[i]);
+                Assert.AreEqual((EpisodeChoice)(i + 1), Episode.Choice);
+                Assert.AreEqual(before, Behind());
+                yield return Ready();
+                yield return Tap(Key.Space);
+                Assert.IsNull(Episode.Card);
+                Assert.AreEqual(1, Episode.Sim.Clock.SpeedIndex, "the Space that closed the card also stopped the clock");
+                Assert.AreEqual(before.look, _root.Hud.LookText);
+            }
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
+            yield return Ready();
+            before = Behind();
+            foreach (var key in new[] { Key.Space, Key.Enter, Key.Digit1, Key.Digit2, Key.X, Key.O, Key.G })
+                yield return Tap(key);
+            Assert.AreEqual(EpisodeCardKind.Wrap, Cards.Shown.Kind);
+            Assert.AreEqual(before, Behind());
+            Assert.IsFalse(_root.Hud.Canvas.enabled, "the clock shows around the wrap");
+            yield return Tap(Key.K);
+            Assert.IsFalse(_root.Episode.Running);
+            Assert.IsTrue(_root.Hud.Canvas.enabled);
+        }
+
+        [UnityTest]
+        public IEnumerator ThePauseMenuKnowsItIsAnEpisodeAndLeadsBackToTheTitle()
+        {
+            IEnumerator FromPause(Func<UnityEngine.UI.Button> button)
+            {
+                _root.Loop.Pause();
+                yield return new WaitForSecondsRealtime(0.4f);
+                DropKeyboard();
+                Press(button());
+                yield return null;
+                yield return null;
+                _root = Object.FindFirstObjectByType<GameRoot>();
+            }
+
+            _root.Episode.Begin();
+            Episode.SkipOpening();
+            yield return FromPause(() => _root.Shell.NewDayButton);
+            Assert.IsTrue(_root.Episode.Running, "New day left the episode");
+            Assert.AreEqual(EpisodeCardKind.Title, Cards.Shown.Kind);
+            yield return FromPause(() => _root.Shell.TitleButton);
+            Assert.AreEqual(RunState.Title, _root.Loop.State);
+            Assert.IsTrue(_root.Shell.TitleVisible);
+            Assert.IsFalse(_root.Episode.Running);
+            _root.Loop.StartRun();
+            yield return FromPause(() => _root.Shell.NewDayButton);
+            Assert.IsTrue(_root.Loop.IsPlaying);
+            Assert.IsFalse(_root.Episode.Running, "New day in free play started an episode");
+        }
+
+        [UnityTest]
+        public IEnumerator MovesLeftFollowsAMoveMadeWhileTheClockStandsStill()
+        {
+            _root.Episode.Begin();
+            Episode.SkipOpening();
+            RunTo(() => Episode.Phase == EpisodePhase.Midday);
+            yield return null;
+            StringAssert.Contains("Moves left: 2", _root.Episode.Bar.Text);
+            Episode.Sim.Clock.SetSpeed(0);
+            _root.Producer.SetOpen(true);
+            _root.Producer.Choose(ProducerMove.PlantRumour);
+            _root.Producer.Pick(Episode.Sim.Agents[0]);
+            _root.Producer.Pick(Episode.Sim.Agents[1]);
+            _root.Producer.Ask();
+            yield return null;
+            yield return null;
+            StringAssert.Contains("Moves left: 1", _root.Episode.Bar.Text);
+        }
+
+        [UnityTest]
+        public IEnumerator TheBoothWaitsBehindACard()
+        {
+            var was = _root.CloseUp.Mode;
+            try
+            {
+                _root.Episode.Begin();
+                Episode.SkipOpening();
+                _root.CloseUp.Mode = ConfessionCamera.Always;
+                RunTo(() => Episode.Sim.Secrets.InBooth.Count > 0);
+                // A card comes up while they are still in there.
+                typeof(Episode).GetMethod("Show", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(Episode, new object[] { LongestChoice() });
+                float until = Time.realtimeSinceStartup + 2f;
+                while (Time.realtimeSinceStartup < until)
+                {
+                    yield return null;
+                    Assert.IsFalse(_root.CloseUp.Active, "it cut to the booth behind a card");
+                    Assert.IsFalse(_root.CloseUp.Overlay.Prompt.gameObject.activeInHierarchy, "the booth prompt is up behind a card");
+                }
+            }
+            finally
+            {
+                _root.CloseUp.Mode = was;
+            }
         }
 
         [UnityTest]
@@ -250,6 +494,8 @@ namespace Aphae.Tests
             Assert.IsTrue(_root.Episode.Running);
             Assert.AreEqual(EpisodeCardKind.Title, Cards.Shown.Kind);
             Assert.AreEqual(0, Episode.Steps);
+            Assert.AreEqual(0, _root.Audio.PlayedCount, "it started with the free play sting");
+            Assert.AreEqual(0, _root.Vfx.transform.Find("Confetti").GetComponent<ParticleSystem>().particleCount, "confetti over the first card");
         }
 
         [UnityTest]

@@ -612,6 +612,26 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void TheCornerSaysOnTheWayOnlyUntilTheySitDown()
+        {
+            var episode = EpisodeStage.New(3);
+            episode.SkipOpening();
+            var seen = new HashSet<string>();
+            while (episode.Phase == EpisodePhase.Morning)
+            {
+                episode.Step();
+                if (episode.Phase != EpisodePhase.Morning)
+                    break;
+                bool sitting = episode.Sim.Agents.Any(a => a.UsingObject?.Type == OfficeObject.ConfessionBooth);
+                bool going = !sitting && episode.Sim.Agents.Any(episode.Sim.Privacy.IsConfessing);
+                string key = sitting ? "status_booth" : going ? "status_sent" : "status_waiting";
+                Assert.AreEqual(episode.Words.Say(key), episode.Status());
+                seen.Add(key);
+            }
+            Assert.AreEqual(3, seen.Count);
+        }
+
+        [Test]
         public void TheLineUnderTheHeadlineAddsSomethingToIt()
         {
             string Under(Episode episode, EpisodeChoice choice)

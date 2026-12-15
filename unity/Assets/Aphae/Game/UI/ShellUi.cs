@@ -32,6 +32,7 @@ namespace Aphae.Game
         public UnityEngine.UI.Button FreePlayButton { get; private set; }
         public UnityEngine.UI.Button ResumeButton { get; private set; }
         public UnityEngine.UI.Button NewDayButton { get; private set; }
+        public UnityEngine.UI.Button TitleButton { get; private set; }
         public UnityEngine.UI.Button SettingsButton { get; private set; }
         public UnityEngine.UI.Button QuitButton { get; private set; }
         public UnityEngine.UI.Button BackButton { get; private set; }
@@ -124,11 +125,12 @@ namespace Aphae.Game
 
         void BuildPause()
         {
-            var panel = MakeMenuPanel("Pause", new Vector2(170f, 168f), "PAUSED", out _pause);
+            var panel = MakeMenuPanel("Pause", new Vector2(170f, 194f), "PAUSED", out _pause);
             ResumeButton = MakeButton(panel, "Resume", 44f, () => _loop.Resume());
-            NewDayButton = MakeButton(panel, "New day", 70f, () => _root.NewDay());
+            NewDayButton = MakeButton(panel, "New day", 70f, () => _root.NewDay(episode: _root.Episode.Running)); // another of whatever this is
             SettingsButton = MakeButton(panel, "Settings", 96f, () => OpenSettings(true));
-            QuitButton = MakeButton(panel, "Quit", 122f, Quit);
+            TitleButton = MakeButton(panel, "Title", 122f, () => _root.ToTitle());
+            QuitButton = MakeButton(panel, "Quit", 148f, Quit);
         }
 
         void BuildSettings()
@@ -390,11 +392,12 @@ namespace Aphae.Game
 
             Time.timeScale = state == RunState.Paused ? 0f : 1f;
             bool playing = state == RunState.Playing;
+            bool card = _root.Episode != null && _root.Episode.CardUp; // an episode's card keeps the room behind it still
             if (_root.Hud != null)
                 _root.Hud.gameObject.SetActive(state != RunState.Title); // the title is the office with no HUD
             if (_root.CameraRig != null)
             {
-                _root.CameraRig.InputEnabled = playing;
+                _root.CameraRig.InputEnabled = playing && !card;
                 // The Studio has no wall cutaway, so the title must not swing around to the back wall.
                 bool officeTitle = _root.Sets == null || _root.Sets.IsOffice;
                 _root.CameraRig.Model.IdleOrbit = state == RunState.Title && officeTitle;
@@ -410,7 +413,7 @@ namespace Aphae.Game
             }
             // After the drag: ending one hands input back to selection, which a menu must not have.
             if (_root.Selection != null)
-                _root.Selection.InputEnabled = playing;
+                _root.Selection.InputEnabled = playing && !card;
 
             float title = state == RunState.Title ? 1f : 0f;
             float pause = state == RunState.Paused && !_settingsOpen ? 1f : 0f;
@@ -430,6 +433,15 @@ namespace Aphae.Game
             {
                 _fade = StartCoroutine(FadeTo(title, pause, settings, dim));
             }
+        }
+
+        // Not Tab, Escape or the arrows: those are pressed on the way to something else.
+        static bool LetterPressed(Keyboard keys)
+        {
+            for (var key = Key.A; key <= Key.Z; key++)
+                if (keys[key].wasPressedThisFrame)
+                    return true;
+            return false;
         }
 
         static void Set(CanvasGroup group, float alpha)
@@ -472,9 +484,11 @@ namespace Aphae.Game
                 _prompt.alpha = Mathf.Lerp(0.5f, 1f, pulse);
                 // A click goes to one of the two buttons.
                 var keys = Keyboard.current;
-                if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame))
+                if (keys == null || UiKit.HasModifier(keys))
+                    return;
+                if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)
                     _root.Episode.Begin();
-                else if (keys != null && keys.anyKey.wasPressedThisFrame)
+                else if (keys.spaceKey.wasPressedThisFrame || LetterPressed(keys))
                     _loop.StartRun();
                 return;
             }

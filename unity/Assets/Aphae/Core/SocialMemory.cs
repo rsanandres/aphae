@@ -29,9 +29,11 @@ namespace Aphae.Core
 
         // --- Writing ---
 
-        internal static void Remember(Simulation sim, AgentSim agent, AgentSim about, MemoryKind kind, float strength, string obj = "")
+        internal static void Remember(Simulation sim, AgentSim agent, AgentSim about, MemoryKind kind, float strength, string obj = "", Secret over = null)
         {
-            agent.Memories.Add(new Memory(kind, about.Id, strength, sim.Clock.GameMinutes, obj));
+            var memory = new Memory(kind, about.Id, strength, sim.Clock.GameMinutes, obj, over);
+            agent.Memories.Add(memory);
+            sim.RaiseRemembered(agent, memory);
         }
 
         /// <summary>A talk ran to its end. Each remembers how the other spoke to them.</summary>
@@ -214,6 +216,14 @@ namespace Aphae.Core
                 case MemoryKind.SecretOut: return $"{Their(pronoun)} secret came out";
                 case MemoryKind.HidFromMe: return $"I found out {pronoun} hid something from me";
                 case MemoryKind.AboutMe: return $"{Their(pronoun)} {(memory.Strength > 0f ? "kind " : "")}secret about me came out";
+                case MemoryKind.StoodByMe: return pronoun + " stood by me";
+                case MemoryKind.StoodByThem: return "I stood by " + Them(pronoun);
+                case MemoryKind.TurnedOnMe: return pronoun + " turned on me over the tape";
+                case MemoryKind.WentOffThem: return "I went off " + Them(pronoun) + " over the tape";
+                case MemoryKind.DodgedMe: return pronoun + " wouldn't say what was cut";
+                case MemoryKind.BlamedMe: return pronoun + " said I'd been talking";
+                case MemoryKind.BlamedThem: return "I told " + Them(pronoun) + " to stop talking about me";
+                case MemoryKind.ToldMeStraight: return pronoun + " came and talked to me about it";
                 case MemoryKind.ProducerTension: return "we were sat together and it went cold";
                 case MemoryKind.ProducerMadeUp: return "we made up";
                 case MemoryKind.ProducerRumour: return "I heard a rumour about " + Them(pronoun);

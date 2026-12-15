@@ -32,6 +32,12 @@ namespace Aphae.Core
         /// <summary>The memory without which this attempt would have landed differently, or null.</summary>
         public Memory Memory { get; }
         public AgentSim Who { get; }
+        /// <summary>What was asked, of whom and about whom. A is null on a note about no move in particular.</summary>
+        public ProducerMove Move { get; internal set; }
+        public AgentSim A { get; internal set; }
+        public AgentSim B { get; internal set; }
+        /// <summary>Whoever a believed rumour was passed on to, or null.</summary>
+        public AgentSim PassedTo { get; internal set; }
 
         public ProducerNote(ProducerOutcome outcome, string text, float minutes, Memory memory, AgentSim who)
         {
@@ -195,7 +201,7 @@ namespace Aphae.Core
             _queued.RemoveAt(_queued.Count - 1);
             ReleaseReserved(queued);
             RefundOne();
-            Note(ProducerOutcome.Returned, _data.cancelled, null, null);
+            About(Note(ProducerOutcome.Returned, _data.cancelled, null, null), queued);
             return true;
         }
 
@@ -231,12 +237,12 @@ namespace Aphae.Core
             if (Held(a) || (b != null && NeedsTwo(move) && Held(b)))
             {
                 _queued.Add(new Queued { Move = move, A = a.Id, B = b != null ? b.Id : null, Day = _sim.Clock.Day });
-                return Note(ProducerOutcome.Waiting, _data.waiting, null, a);
+                return About(Note(ProducerOutcome.Waiting, _data.waiting, null, a), move, a, b);
             }
             if (move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out bool booth))
             {
                 _queued.Add(new Queued { Move = move, A = a.Id, B = b.Id, Day = _sim.Clock.Day, BoothBlocked = booth });
-                return Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a);
+                return About(Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a), move, a, b);
             }
             return Resolve(move, a, b);
         }
@@ -253,6 +259,10 @@ namespace Aphae.Core
             return move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out _);
         }
 
+        /// <summary>They agreed to sit with somebody, and the two are not both in their seats yet. Sending them elsewhere loses the move.</summary>
+        public bool IsOnTheWayToSit(AgentSim agent) =>
+            agent != null && _queued.Exists(queued => (queued.ToSit || queued.Agreed) && (queued.A == agent.Id || queued.B == agent.Id));
+
         /// <summary>Try anything that was waiting. Hunger, tiredness and a confession still come first.</summary>
         public void Tick(float simDelta)
         {
@@ -268,7 +278,7 @@ namespace Aphae.Core
                     _queued.RemoveAt(i);
                     ReleaseReserved(queued);
                     RefundOne();
-                    Note(ProducerOutcome.Returned, _data.cancelled, null, null);
+                    About(Note(ProducerOutcome.Returned, _data.cancelled, null, null), queued);
                     continue;
                 }
                 if (queued.ToSit)
@@ -446,9 +456,9 @@ namespace Aphae.Core
             var decisive = MemoryThatChangesRoll(move, a, b, roll, outcome, picture.Who);
             switch (move)
             {
-                case ProducerMove.SeatRivals: return FinishSeat(a, b, picture.Who, outcome, decisive);
-                case ProducerMove.PlantRumour: return FinishRumour(a, b, picture.Who, outcome, decisive);
-                default: return FinishStar(a, picture.Who, outcome, decisive);
+                case ProducerMove.SeatRivals: return About(FinishSeat(a, b, picture.Who, outcome, decisive), move, a, b);
+                case ProducerMove.PlantRumour: return About(FinishRumour(a, b, picture.Who, outcome, decisive), move, a, b);
+                default: return About(FinishStar(a, picture.Who, outcome, decisive), move, a, null);
             }
         }
 
@@ -509,7 +519,9 @@ namespace Aphae.Core
                     Say(third, Fill(_data.heardRumour, Cap(SocialMemory.PronounOf(third.Personality)), subject.Name), null);
                 }
                 string text = Quote(third != null ? "Believed, and passed on once." : "Believed it.", listener, lineKey, decisive);
-                return Note(outcome, text, decisive, listener);
+                var note = Note(outcome, text, decisive, listener);
+                note.PassedTo = third;
+                return note;
             }
             if (outcome == ProducerOutcome.Refused)
             {
@@ -659,7 +671,7 @@ namespace Aphae.Core
             queued.SeenA = false;
             queued.SeenB = false;
             queued.BoothBlocked = false;
-            Note(ProducerOutcome.Waiting, _data.goingToSit, null, focus);
+            About(Note(ProducerOutcome.Waiting, _data.goingToSit, null, focus), queued);
             return true;
         }
 
@@ -724,7 +736,7 @@ namespace Aphae.Core
             var focus = Find(queued.FocusId) ?? a;
             Remember(a, b.Id, MemoryKind.ProducerTension, _data.tension);
             Remember(b, a.Id, MemoryKind.ProducerTension, _data.tension);
-            Note(ProducerOutcome.Worked, Quote("Sat together, and it got cold.", focus, "seatWorks", queued.Decisive), queued.Decisive, focus);
+            About(Note(ProducerOutcome.Worked, Quote("Sat together, and it got cold.", focus, "seatWorks", queued.Decisive), queued.Decisive, focus), queued);
         }
 
         bool Held(AgentSim agent)
@@ -806,11 +818,11 @@ namespace Aphae.Core
                 if (queued.BoothBlocked && !queued.ToSit)
                 {
                     RefundOne();
-                    Note(ProducerOutcome.Returned, _data.cancelled, null, null);
+                    About(Note(ProducerOutcome.Returned, _data.cancelled, null, null), queued);
                     continue;
                 }
                 ReleaseReserved(queued);
-                Note(ProducerOutcome.Expired, _data.expired, null, null);
+                About(Note(ProducerOutcome.Expired, _data.expired, null, null), queued);
             }
             _used = 0;
         }
@@ -965,6 +977,16 @@ namespace Aphae.Core
             _notes.Add(note);
             return note;
         }
+
+        static ProducerNote About(ProducerNote note, ProducerMove move, AgentSim a, AgentSim b)
+        {
+            note.Move = move;
+            note.A = a;
+            note.B = NeedsTwo(move) ? b : null;
+            return note;
+        }
+
+        void About(ProducerNote note, Queued queued) => About(note, queued.Move, Find(queued.A), Find(queued.B));
 
         static string Cap(string word)
         {

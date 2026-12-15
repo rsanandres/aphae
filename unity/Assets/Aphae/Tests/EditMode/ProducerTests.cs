@@ -957,8 +957,8 @@ namespace Aphae.Tests
                 else
                     someoneElse++;
                 string said = Who(sim, "bob").Reasons.Latest != null ? Who(sim, "bob").Reasons.Latest.Text : "";
-                StringAssert.Contains("One person. Then I delete it from my head.", said);
-                StringAssert.Contains("One person. Then I delete it from my head.", note.Text);
+                StringAssert.Contains(ProducerData.Load().Line("bob", "rumourPass"), said);
+                StringAssert.Contains(ProducerData.Load().Line("bob", "rumourPass"), note.Text);
                 StringAssert.DoesNotContain("I'm not saying I buy it", note.Text);
             }
             Assert.Greater(passes, 5, "not enough rumours were passed on to see who hears them");
@@ -1274,6 +1274,7 @@ namespace Aphae.Tests
             Assert.IsTrue(aliceSeat.IsAvailable, "the seat they left stayed reserved");
             Assert.IsTrue(bobSeat.IsAvailable, "the seat the other never reached stayed reserved");
             Assert.AreEqual(1, sim.Producer.WaitingCount, "the agreed move was dropped instead of put back to waiting");
+            Assert.IsTrue(sim.Producer.IsOnTheWayToSit(alice) && sim.Producer.IsOnTheWayToSit(bob), "the booth could call them before the same yes is sent again");
             Assert.AreEqual(AgentState.Talking, bob.State, "putting the move back pulled him out of the second chat");
             Assert.AreNotEqual(AgentState.Walking, alice.State, "she was sent back to the seat she had already left");
 

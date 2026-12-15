@@ -89,6 +89,10 @@ namespace Aphae.Core
                 Needs.SetDecayRate(need, Config.NeedDecayBase(need) * personality.DecayMultiplier(need));
         }
 
+        /// <summary>Until then, in game minutes, they turn down every chat. Only an episode sets it.</summary>
+        internal float QuietUntil;
+        public bool KeepsToThemselves => _sim.Clock.GameMinutes < QuietUntil;
+
         /// <summary>Free to make a new decision (not walking, busy or talking).</summary>
         public bool CanThink => State == AgentState.Idle || State == AgentState.Deciding;
 

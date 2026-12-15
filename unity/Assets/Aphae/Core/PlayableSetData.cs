@@ -33,6 +33,8 @@ namespace Aphae.Core
         public SetStationData[] stations = Array.Empty<SetStationData>();
         /// <summary>Floor cells an agent can be sent to, with no interaction. The red chair and the booth entrance are these. A booth someone can use is a station.</summary>
         public SetWalkTarget[] walkTargets = Array.Empty<SetWalkTarget>();
+        /// <summary>Stations that sit next to each other, by id. Seat rivals needs one of these pairs and is unavailable when the list is empty.</summary>
+        public SetSeatPair[] seatPairs = Array.Empty<SetSeatPair>();
 
         public static PlayableSetDefinition Load(string setId)
         {
@@ -75,6 +77,7 @@ namespace Aphae.Core
             spawns ??= Array.Empty<SetSpawnPoint>();
             stations ??= Array.Empty<SetStationData>();
             walkTargets ??= Array.Empty<SetWalkTarget>();
+            seatPairs ??= Array.Empty<SetSeatPair>();
         }
 
         public Rect FloorBounds => new Rect(
@@ -282,6 +285,14 @@ namespace Aphae.Core
         public float facingZ = -1f;
         public float durationMinutes;
         public int maxOccupants = 1;
+    }
+
+    /// <summary>Two stations a producer may ask people to share. The ids are station ids.</summary>
+    [Serializable]
+    public sealed class SetSeatPair
+    {
+        public string a = "";
+        public string b = "";
     }
 
     /// <summary>A place to walk to that is not a seat or a machine.</summary>

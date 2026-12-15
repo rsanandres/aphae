@@ -44,6 +44,11 @@ namespace Aphae.Core
                         new Vector2(station.facingX, -station.facingZ), approachSim, set.primitiveCharacterScale * set.grid.pixelsPerUnit);
                 office.PlaceExisting(obj);
             }
+            if (set.seatPairs != null)
+            {
+                foreach (var pair in set.seatPairs)
+                    office.AddSeatNeighbour(pair.a, pair.b);
+            }
             return office;
         }
 

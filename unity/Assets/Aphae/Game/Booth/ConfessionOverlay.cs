@@ -16,7 +16,7 @@ namespace Aphae.Game
         const string PromptText = "Confession in the booth", RecText = "REC";
         static readonly Vector2 PromptSize = new Vector2(150f, 20f);
         const float PromptTextSize = 9f, LineSize = 14f, NameSize = 10f, RecSize = 8f, RecDot = 5f;
-        const float BottomMargin = 12f, SideMargin = 12f, CaptionWidth = 430f, PromptGap = 5f, Padding = 9f, HeaderHeight = 15f;
+        const float BottomMargin = 12f, SideMargin = 12f, CaptionWidth = 430f, MinCaptionWidth = 280f, PromptGap = 5f, Padding = 9f, HeaderHeight = 15f;
         static Color CaptionFill => Palette.WithAlpha(Palette.Outline, 0.88f);
 
         RectTransform _rect, _prompt, _caption;
@@ -92,28 +92,105 @@ namespace Aphae.Game
                 _prompt.gameObject.SetActive(show);
         }
 
+        /// <summary>A long line has less than <see cref="MinCaptionWidth"/> beside the info panel, so that panel should wait.</summary>
+        public bool CaptionNeedsLeftClear(float screenWidth, float rightReserve)
+        {
+            if (!CaptionVisible || string.IsNullOrEmpty(_line.text))
+                return false;
+            if (_line.GetPreferredValues(_line.text, 4000f, 0f).x <= CaptionWidth)
+                return false;
+            float room = screenWidth - AgentInspector.Width - rightReserve - SideMargin * 2f;
+            return room < MinCaptionWidth;
+        }
+
         /// <summary>Show a line, clear of a panel that takes this much of the left side. An empty line hides the caption.</summary>
-        public void ShowCaption(string speaker, string line, float leftInUse)
+        public void ShowCaption(string speaker, string line, float leftInUse, float rightInUse = 0f)
         {
             bool show = !string.IsNullOrEmpty(line);
             if (_caption.gameObject.activeSelf != show)
                 _caption.gameObject.SetActive(show);
-            _prompt.anchoredPosition = new Vector2(0f, BottomMargin);
             if (!show)
-                return;
-            float left = leftInUse + SideMargin, room = _rect.rect.width - left - SideMargin;
-            float width = Mathf.Min(CaptionWidth, room);
-            _caption.anchoredPosition = new Vector2(left + room * 0.5f, BottomMargin);
-            _name.text = speaker;
-            if (_line.text != line || !Mathf.Approximately(width, _shownWidth))
             {
-                _line.text = line;
-                _shownWidth = width;
-                float height = _line.GetPreferredValues(line, width - Padding * 2f, 0f).y;
-                _caption.sizeDelta = new Vector2(width, height + HeaderHeight + Padding * 2f);
+                PlacePrompt(leftInUse, rightInUse, 0f, false);
+                return;
             }
-            // Someone else may sit down before this has been read: their button goes above it.
-            _prompt.anchoredPosition += new Vector2(0f, _caption.sizeDelta.y + PromptGap);
+            _name.text = speaker;
+            _line.text = line;
+            bool longLine = _line.GetPreferredValues(line, 4000f, 0f).x > CaptionWidth;
+            if (longLine && leftInUse > 0f && RoomFor(leftInUse, rightInUse) < MinCaptionWidth)
+            {
+                var inspector = Inspector();
+                if (inspector != null)
+                    inspector.HoldAside(true);
+                leftInUse = 0f;
+            }
+            float room = RoomFor(leftInUse, rightInUse);
+            bool lift = longLine && room < MinCaptionWidth;
+            float width = lift
+                ? Mathf.Min(CaptionWidth, Mathf.Max(40f, _rect.rect.width - SideMargin * 2f))
+                : Mathf.Min(CaptionWidth, Mathf.Max(40f, room));
+            float height = _line.GetPreferredValues(line, width - Padding * 2f, 0f).y + HeaderHeight + Padding * 2f;
+            _shownWidth = width;
+            _caption.sizeDelta = new Vector2(width, height);
+            float bottom = lift ? SideTop() + PromptGap : BottomMargin;
+            float center = lift ? _rect.rect.width * 0.5f : leftInUse + SideMargin + Mathf.Max(0f, room) * 0.5f;
+            _caption.anchoredPosition = new Vector2(center, bottom);
+            PlacePrompt(leftInUse, rightInUse, height, lift);
         }
+
+        float RoomFor(float leftInUse, float rightInUse) =>
+            _rect.rect.width - (leftInUse + SideMargin) - (rightInUse + SideMargin);
+
+        void PlacePrompt(float leftInUse, float rightInUse, float captionHeight, bool captionLifted)
+        {
+            float width = _rect.rect.width;
+            float gapLeft = leftInUse;
+            float gapRight = width - rightInUse;
+            float gap = gapRight - gapLeft;
+            float y = BottomMargin + (captionHeight > 0f ? captionHeight + PromptGap : 0f);
+            float centerFromLeft = width * 0.5f;
+            if (captionLifted)
+                y = SideTop() + PromptGap + captionHeight + PromptGap;
+            else if (gap >= PromptSize.x + 8f)
+                centerFromLeft = (gapLeft + gapRight) * 0.5f;
+            else
+                y = Mathf.Max(y, SideTop() + PromptGap);
+            _prompt.anchoredPosition = new Vector2(centerFromLeft - width * 0.5f, y);
+        }
+
+        // How high the side panels reach, measured from the bottom of this overlay.
+        float SideTop()
+        {
+            float top = 0f;
+            var producer = _rect.parent != null ? _rect.parent.GetComponentInChildren<ProducerPanel>(true) : null;
+            if (producer != null)
+            {
+                top = Mathf.Max(top, TopOf(producer.WindowRect));
+                top = Mathf.Max(top, TopOf(producer.ButtonRect));
+            }
+            var inspector = Inspector();
+            if (inspector != null)
+                top = Mathf.Max(top, TopOf(inspector.Panel));
+            return top;
+        }
+
+        float TopOf(RectTransform panel)
+        {
+            if (panel == null || !panel.gameObject.activeInHierarchy)
+                return 0f;
+            var corners = new Vector3[4];
+            panel.GetWorldCorners(corners);
+            float top = 0f;
+            for (int i = 0; i < 4; i++)
+            {
+                float fromBottom = ((Vector2)_rect.InverseTransformPoint(corners[i])).y - _rect.rect.yMin;
+                if (fromBottom > top)
+                    top = fromBottom;
+            }
+            return top;
+        }
+
+        AgentInspector Inspector() =>
+            _rect.parent != null ? _rect.parent.GetComponentInChildren<AgentInspector>(true) : null;
     }
 }

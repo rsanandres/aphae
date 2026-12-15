@@ -47,8 +47,32 @@ namespace Aphae.Core
 
         readonly List<OfficeObject> _objects = new List<OfficeObject>();
         readonly List<Decor> _decor = new List<Decor>();
+        readonly List<SeatNeighbour> _seatNeighbours = new List<SeatNeighbour>();
         public IReadOnlyList<OfficeObject> Objects => _objects;
         public IReadOnlyList<Decor> Decorations => _decor;
+        /// <summary>Seats the set data says are next to each other. Empty when the set names none.</summary>
+        public IReadOnlyList<SeatNeighbour> SeatNeighbours => _seatNeighbours;
+
+        /// <summary>Two stations that sit side by side, by id.</summary>
+        public readonly struct SeatNeighbour
+        {
+            public readonly string A;
+            public readonly string B;
+
+            public SeatNeighbour(string a, string b)
+            {
+                A = a;
+                B = b;
+            }
+        }
+
+        /// <summary>Remember a neighbouring pair from set data. A pair that names one seat twice is ignored.</summary>
+        public void AddSeatNeighbour(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b) || a == b)
+                return;
+            _seatNeighbours.Add(new SeatNeighbour(a, b));
+        }
 
         public event Action<OfficeObject> ObjectAdded;
         public event Action<OfficeObject> ObjectRemoved;

@@ -30,6 +30,8 @@ namespace Aphae.Core
         public BoothPrivacy Privacy { get; }
         /// <summary>Who is hiding what, who has been told, and the confession booth.</summary>
         public Secrets Secrets { get; }
+        /// <summary>The player's moves. Null only in a test that asked for the sim without them. Its own random numbers; it never draws from <see cref="Value"/>.</summary>
+        public Producer Producer { get; }
         public IReadOnlyList<AgentSim> Agents => _agents;
         /// <summary>How many think ticks have been handed out so far.</summary>
         public int ThinkCount { get; private set; }
@@ -63,7 +65,7 @@ namespace Aphae.Core
             ("clara", new Vector2(240f, 110f)),
         };
 
-        public Simulation(int seed, Office office = null, bool spawnCast = true, SecretPool secrets = null)
+        public Simulation(int seed, Office office = null, bool spawnCast = true, SecretPool secrets = null, bool withProducer = true)
         {
             Seed = seed;
             _rng = new System.Random(seed);
@@ -97,6 +99,8 @@ namespace Aphae.Core
             Brain = new HeuristicBrain(this).Decide;
             Conversations = new ConversationManager(this, DialogueLines.Load());
             Secrets = new Secrets(this, secrets ?? SecretPool.Load());
+            if (withProducer)
+                Producer = new Producer(this);
             if (spawnCast)
             {
                 foreach (var (id, position) in DefaultCast)
@@ -123,6 +127,7 @@ namespace Aphae.Core
             }
             _agents.Add(agent);
             Secrets.Join(agent);
+            Producer?.Join(agent);
             return agent;
         }
 
@@ -190,6 +195,7 @@ namespace Aphae.Core
                 agent.Tick(simDelta);
             Conversations.Tick(simDelta);
             Secrets.Tick(simDelta);
+            Producer?.Tick(simDelta);
         }
 
         // One agent thinks per interval, in turn.

@@ -47,6 +47,7 @@ namespace Aphae.Game
         public Simulation ActiveSim { get; private set; }
         public PlayableSetController Sets { get; private set; }
         public ConfessionCloseUp CloseUp { get; private set; }
+        public ProducerPanel Producer { get; private set; }
         public Transform AgentsRoot { get; private set; }
         public bool AllowFurnitureDrag => Sets == null || Sets.AllowFurnitureDrag;
 
@@ -111,6 +112,7 @@ namespace Aphae.Game
                 Vfx.Confetti(Office.Room.transform.position);
             }
 
+            Producer = ProducerPanel.Create(Hud.transform, Sim);
             Shell = ShellUi.Create(this);
             new GameObject("Set Gallery").AddComponent<SetGallery>().Init(this, assets, keyLight);
             CameraRig.Model.Snap();
@@ -147,6 +149,7 @@ namespace Aphae.Game
             Labels?.Rebuild(_agentViews);
             Bubbles?.Rebind(ActiveSim);
             Hud?.Rebind(ActiveSim);
+            Producer?.Rebind(ActiveSim);
             Feel?.Rebind(ActiveSim);
             if (Audio != null && ActiveSim != null)
                 Audio.SetMurmur(ActiveSim.Conversations.Active.Count > 0);

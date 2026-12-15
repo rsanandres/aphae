@@ -148,7 +148,7 @@ namespace Aphae.Core
             Memory best = null;
             foreach (var memory in file.Agent.Memories.All)
             {
-                if (memory == without || Mathf.Abs(memory.Strength) < StrongMemory || Mathf.Abs(memory.StrengthAt(now)) < SocialMemory.Threshold || now - memory.Minutes < age || file.Used.Contains(memory) ||
+                if (memory == without || IsProducerMove(memory.Kind) || Mathf.Abs(memory.Strength) < StrongMemory || Mathf.Abs(memory.StrengthAt(now)) < SocialMemory.Threshold || now - memory.Minutes < age || file.Used.Contains(memory) ||
                     _pool.For(memory.Kind) == null || AgentOf(memory.Who) == null)
                     continue;
                 if (best == null || Mathf.Abs(memory.StrengthAt(now)) >= Mathf.Abs(best.StrengthAt(now)))
@@ -303,6 +303,25 @@ namespace Aphae.Core
             _inBooth.Add(confession);
             ConfessionStarted?.Invoke(confession);
             BoothLine?.Invoke(confession, Pick(_pool.BoothOpeners), Confession.OpenerSeconds);
+        }
+
+        // A producer move is made up for the show. It can sour a mood. It is not a secret, and it never becomes one.
+        static bool IsProducerMove(MemoryKind kind)
+        {
+            switch (kind)
+            {
+                case MemoryKind.ProducerTension:
+                case MemoryKind.ProducerMadeUp:
+                case MemoryKind.ProducerRumour:
+                case MemoryKind.ProducerPassed:
+                case MemoryKind.ProducerStar:
+                case MemoryKind.ProducerLeftOut:
+                case MemoryKind.ProducerBonded:
+                case MemoryKind.ProducerRefused:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         static bool Remembers(AgentSim agent, Memory memory)

@@ -36,7 +36,7 @@ namespace Aphae.Tests
             Assert.AreEqual(set.stations.Length, office.Objects.Count, "every station is of a kind the sim knows");
             string[] Of(string type) => office.Objects.Where(o => o.Type == type).Select(o => o.Id).ToArray();
             CollectionAssert.AreEquivalent(new[] { "microphone", "piano" }, Of("desk"));
-            Assert.AreEqual(6, Of("coffee_machine").Length, "the bar stools");
+            Assert.AreEqual(4, Of("coffee_machine").Length, "two bar stools at each end, with standing room between them");
             Assert.AreEqual(6, Of("couch").Length, "two stools at each of three tables");
             Assert.AreEqual(1, Of(OfficeObject.ConfessionBooth).Length);
         }
@@ -134,7 +134,7 @@ namespace Aphae.Tests
             foreach (var (name, x, z) in new[]
             {
                 ("piano", 6.4f, 3f), ("piano bench", 6.41f, 1.49f), ("microphone stand", 4.3f, 0.72f),
-                ("counter", -3.4f, 1.47f), ("counter, left end", 1.9f, 1.47f), ("behind the bar", -3.4f, 3.1f), ("booth", 2.82f, 4.28f),
+                ("counter", -3.4f, 1.47f), ("counter, left end", 1.9f, 1.47f), ("behind the bar", -3.4f, 3.1f), ("booth", -8.53f, -3.32f),
                 ("left table", 6.445f, -3.165f), ("middle table", 0.805f, -3.165f), ("right table", -5.675f, -3.165f),
                 ("first bar stool", 1.1f, -0.33f), ("last bar stool", -7.9f, -0.33f),
             })
@@ -150,13 +150,84 @@ namespace Aphae.Tests
             return set.SimToWorldXZ(agent.Position);
         }
 
+        // Half of someone's widest side, as PrimitiveCharacter builds them: hair for two of them, arms for the rest.
+        static float HalfWidth(AgentSim agent) => agent.Id == "emma" ? 0.35f : agent.Id == "alice" ? 0.3f : 0.26f;
+
+        /// <summary>The office keeps people 12 pixels apart at 16 pixels to a unit. A bigger cast needs more, or they stand in each other.</summary>
+        [Test]
+        public void PeopleKeepRoomForTheirSize()
+        {
+            var set = Velvet();
+            float widestPair = (0.35f + 0.3f) * set.primitiveCharacterScale * set.grid.pixelsPerUnit;
+            var space = Open(1).Space;
+            Assert.GreaterOrEqual(space.Crowded, widestPair);
+            Assert.AreEqual(PersonalSpace.SettleDistance * set.personalSpace, space.Settle, 0.001f);
+            Assert.AreEqual(Config.TalkDistance * set.personalSpace, space.Talk, 0.001f);
+            Assert.AreEqual(1f, PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("studio"), 1).Space.Scale, "the Studio keeps the office distances");
+
+            var sim = Quiet();
+            var alice = sim.Agents[0];
+            var emma = sim.Agents[4];
+            alice.Position = emma.Position + new Vector2(13f, 0f);
+            Assert.IsTrue(sim.Space.IsCrowded(alice, alice.Position), "13 pixels is enough in the office and too close here");
+        }
+
+        /// <summary>The floor a confession keeps clear reaches 5.4 in front of the seat and 2.9 to each side. The singer, the pianist and the busy tables are not on it, so nobody waits for a song to end.</summary>
+        [Test]
+        public void TheBoothIsOutOfTheWayOfTheStage()
+        {
+            var set = Velvet();
+            var booth = set.FindStation("confession_booth");
+            Assert.AreEqual(-1f, booth.facingZ, "it faces the camera");
+            float size = set.primitiveCharacterScale;
+            var near = set.stations.Where(s =>
+            {
+                Vector2 at = set.SimToWorldXZ(set.CellToSim(s.approachCol, s.approachRow));
+                float ahead = booth.useWorldZ - at.y;
+                return s != booth && ahead < 2.68f * size && ahead > -size && Mathf.Abs(at.x - booth.useWorldX) < 1.46f * size;
+            }).Select(s => s.id);
+            CollectionAssert.AreEquivalent(new[] { "bar_stool_5", "bar_stool_6", "table_3b" }, near.ToArray());
+        }
+
+        /// <summary>Two people set off to talk to each other where nobody has room to stand beside anyone.</summary>
+        [Test]
+        public void TwoWhoWalkUpToEachOtherWithNoRoomGiveUp()
+        {
+            var set = Velvet();
+            set.stations = Array.Empty<SetStationData>();
+            // A room five cells across: everywhere is closer than people stand to talk.
+            for (int row = 0; row < set.grid.rows; row++)
+            {
+                var line = new StringBuilder(new string('#', set.grid.columns));
+                if (row >= 10 && row < 13)
+                    for (int col = 10; col < 15; col++)
+                        line[col] = '.';
+                set.blockedRows[row] = line.ToString();
+            }
+            foreach (var spawn in set.spawns)
+                (spawn.col, spawn.row) = (12, 11);
+            var sim = PlayableSetBuilder.CreateSimulation(set, 1);
+            sim.EarlySocialHook = false;
+            sim.Brain = _ => Decision.Idle;
+            AgentSim alice = sim.Agents[0], bob = sim.Agents[1];
+            alice.Position = set.CellToSim(10, 11);
+            bob.Position = set.CellToSim(14, 11);
+            alice.Execute(Decision.Wander); // so that each of them sees the other on the move
+            Assert.AreEqual(AgentState.Walking, alice.State);
+            bob.Execute(Decision.TalkTo(alice));
+            alice.Execute(Decision.TalkTo(bob));
+            Assert.AreEqual(AgentState.Walking, alice.State);
+            Assert.AreEqual(AgentState.Walking, bob.State);
+            for (int i = 0; i < 5 * 60; i++)
+                sim.Tick(Frame);
+            Assert.IsFalse(alice.State == AgentState.Walking && bob.State == AgentState.Walking && alice.TargetAgent == bob && bob.TargetAgent == alice, "still going round each other");
+        }
+
         [Test]
         public void OverThreeDaysNobodyOverlapsGetsStuckOrGoesWithout([Values(1, 2, 3, 4)] int seed)
         {
             var set = Velvet();
             var sim = Open(seed);
-            // A little under a head across: closer than this and two people are drawn inside each other.
-            float headAcross = 11f / set.grid.pixelsPerUnit;
             int talks = 0, uses = 0;
             sim.InteractionFinished += (_, __) => uses++;
             sim.Conversations.Started += _ => talks++;
@@ -183,7 +254,7 @@ namespace Aphae.Tests
                         // People pass each other on the way. Nobody stops there, bar the one step before they move aside.
                         var b = sim.Agents[j];
                         bool passing = a.State == AgentState.Walking || b.State == AgentState.Walking;
-                        inside[i, j] = !passing && Vector2.Distance(Drawn(set, a), Drawn(set, b)) < headAcross ? inside[i, j] + 1 : 0;
+                        inside[i, j] = !passing && Vector2.Distance(Drawn(set, a), Drawn(set, b)) < (HalfWidth(a) + HalfWidth(b)) * set.primitiveCharacterScale ? inside[i, j] + 1 : 0;
                         Assert.LessOrEqual(inside[i, j], 2, $"{a.Name} {a.State} is inside {b.Name} {b.State}");
                     }
                 }

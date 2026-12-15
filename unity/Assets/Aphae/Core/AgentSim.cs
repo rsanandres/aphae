@@ -152,7 +152,9 @@ namespace Aphae.Core
         {
             _partnerAt = TargetAgent.Position;
             Vector2? spot = _sim.Space.TalkSpot(this, TargetAgent);
-            if (spot.HasValue || TargetAgent.State == AgentState.Walking)
+            // Two who walk up to each other where there is no room would go round each other for good: the first to get there gives up.
+            bool there = Vector2.Distance(Position, _partnerAt) < Config.AgentArriveDistance;
+            if (spot.HasValue || (TargetAgent.State == AgentState.Walking && !there))
             {
                 NavigateTo(spot ?? _partnerAt);
                 return;
@@ -243,7 +245,7 @@ namespace Aphae.Core
             // A seat reserved for this person is not someone else getting there first.
             if (Action == ActionType.GoToObject && TargetObject != null && !TargetObject.IsAvailable &&
                 !TargetObject.IsOccupiedBy(this) &&
-                Vector2.Distance(Position, TargetObject.UsePoint) <= PersonalSpace.SettleDistance)
+                Vector2.Distance(Position, TargetObject.UsePoint) <= _sim.Space.Settle)
             {
                 Arrive();
                 return;

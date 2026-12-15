@@ -58,6 +58,7 @@ namespace Aphae.Core
             var place = PlaceLines.Load(set.place);
             var sim = new Simulation(seed, office, spawnCast: false, secrets: SecretPool.Load().At(place));
             sim.Conversations.Lines = sim.Conversations.Lines.At(place);
+            sim.Space.Scale = set.personalSpace > 0f ? set.personalSpace : 1f;
 
             foreach (var spawn in set.spawns)
             {

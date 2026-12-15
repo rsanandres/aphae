@@ -17,6 +17,12 @@ namespace Aphae.Core
         /// <summary>Pixels: standing closer than this to someone or to a use point, they step aside.</summary>
         public const float CrowdedDistance = 12f;
 
+        /// <summary>How much more room people take here than in the office, where the distances above hold. From the set data.</summary>
+        public float Scale { get; internal set; } = 1f;
+        public float Settle => SettleDistance * Scale;
+        public float Crowded => CrowdedDistance * Scale;
+        public float Talk => Config.TalkDistance * Scale;
+
         readonly Simulation _sim;
         readonly Queue<Vector2Int> _queue = new Queue<Vector2Int>();
         readonly HashSet<Vector2Int> _seen = new HashSet<Vector2Int>();
@@ -47,7 +53,7 @@ namespace Aphae.Core
             {
                 float distance = Vector2.Distance(p, at);
                 // A pixel inside the talking distance, because a walk may end that much short.
-                return distance >= SettleDistance && distance <= Config.TalkDistance - 1f &&
+                return distance >= Settle && distance <= Talk - 1f &&
                     HasRoom(who, p, SettleDistance, partner, countWalkers: true) && _sim.Nav.LineClear(p, at);
             });
         }
@@ -59,15 +65,16 @@ namespace Aphae.Core
         public bool CanTalkHere(AgentSim who, AgentSim partner)
         {
             float distance = Vector2.Distance(who.Position, partner.Position);
-            if (distance > Config.TalkDistance)
+            if (distance > Talk)
                 return false;
             if (partner.State == AgentState.Interacting || partner.State == AgentState.Talking)
                 return true;
-            return distance >= CrowdedDistance && !IsCrowded(who, who.Position, partner) && !IsCrowded(partner, partner.Position, who);
+            return distance >= Crowded && !IsCrowded(who, who.Position, partner) && !IsCrowded(partner, partner.Position, who);
         }
 
         // Walkers count where they are going to stop, and only when choosing a new spot:
         // whoever already stands there stays, and the walker finds another on arrival.
+        // The room asked for is in office pixels, like the distances above.
         bool HasRoom(AgentSim who, Vector2 point, float room, AgentSim except, bool countWalkers)
         {
             if (_sim.Privacy.IsOffLimits(who, point))
@@ -75,7 +82,7 @@ namespace Aphae.Core
             // Asked of everyone idle on every step, so no enumerators.
             var objects = _sim.Office.Objects;
             for (int i = 0; i < objects.Count; i++)
-                if ((objects[i].UsePoint - point).sqrMagnitude < room * room)
+                if ((objects[i].UsePoint - point).sqrMagnitude < Square(room * Scale))
                     return false;
             var agents = _sim.Agents;
             for (int i = 0; i < agents.Count; i++)
@@ -86,11 +93,13 @@ namespace Aphae.Core
                 bool walking = other.State == AgentState.Walking;
                 if (walking && !countWalkers)
                     continue;
-                if (((walking ? other.Destination : other.Position) - point).sqrMagnitude < room * room)
+                if (((walking ? other.Destination : other.Position) - point).sqrMagnitude < Square(room * Scale))
                     return false;
             }
             return true;
         }
+
+        static float Square(float x) => x * x;
 
         // Spreads out over the free cells, so whatever it finds can be walked to.
         Vector2? Nearest(Vector2 from, Func<Vector2, bool> suits)

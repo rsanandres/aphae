@@ -324,6 +324,9 @@ A set's data can also use these:
   and Paper. Velvet's booth, stage step and footrests are props.
 - `blockedRows`: the floor as rows of `#` and `.`, for rooms that rectangles
   describe badly. X runs opposite to the picture when the room is turned 180.
+- `personalSpace`: how much more room people keep than in the office. The
+  office distances suit people 16 pixels to a unit; Velvet's are 23.2, and the
+  widest two side by side need 1.26 times as much.
 - `floorZones`: how high the floor is. Velvet's round stage is one zone per row.
 - `pose` on a station: `Type`, `Sit`, `Sip`, `Perch` (a high stool), `Play`
   (at the piano) or `Sing`. For the seated ones the use point is the hips,

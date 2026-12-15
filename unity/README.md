@@ -247,12 +247,16 @@ One day, 08:00 to 22:00, on top of an ordinary simulation. The rules are in
 Then **Play again** (a new seed) or **Keep watching**, which goes on as free
 play in the same simulation.
 
+- The producer's two moves a day work as they do in free play, before and
+  after the choice, and their backfires cost the same trust the choice does.
+  The wrap says what each one was and what came of it. One that is still
+  waiting at 15:00 or 22:00 holds nothing up.
 - The closing cards are made of `EpisodeRecord`s: memories, tellings, changes
   of trust, times and moves. Every line carries the records it states, and
   `EpisodeTests` checks them against the simulation.
 - `Episode` does the stepping while it runs: steps of 1/128 of a game minute
-  at every speed, more of them when it is faster. The same seed and the same
-  choice give the same episode however it was watched.
+  at every speed, more of them when it is faster. The same seed, the same
+  moves and the same choice give the same episode however it was watched.
 - Reactions and words have random numbers of their own, so free play is the
   one the seed always gave.
 - The seed also shuffles who joins first and where they start, or Emma would
@@ -269,7 +273,8 @@ play in the same simulation.
 
 A build can play one by itself and save a picture of every card:
 `Aphae.app/Contents/MacOS/Aphae --play-episode warn /some/folder`, with
-`air` or `bury` for the other choices and `--speed 3` to hurry.
+`air` or `bury` for the other choices, `--speed 3` to hurry and `--moves` to
+make both moves on the way.
 
 ## Tests and checks
 

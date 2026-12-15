@@ -1,8 +1,8 @@
 # How a hundred episodes end
 
 Measured 2026-12-15, for comparing after tuning. Every seed is played with
-each of the three choices: 300 episodes a table, in the Studio, without the
-producer's moves. Run it again with
+each of the three choices: 300 episodes a table, in the Studio. Run it again
+with
 
 ```
 dotnet test unity/CoreTests/Aphae.Tests --filter "FullyQualifiedName~EpisodePacing" --logger "console;verbosity=detailed"
@@ -30,6 +30,15 @@ All three choices together, other seeds:
 | 1001 to 1100 | 31% | 13% | 31% | 25% |
 
 Being left alone only comes from airing it.
+
+With both of the producer's moves used: any move, on anyone, at any two times
+between the tape and the choice.
+
+| Seeds | Stood by | On their own | Nobody fell out | Fell out |
+|---|---|---|---|---|
+| 1 to 100 | 31% | 12% | 31% | 26% |
+| 101 to 200 | 34% | 11% | 30% | 26% |
+| 1001 to 1100 | 36% | 11% | 25% | 27% |
 
 ## Whose tape it is
 

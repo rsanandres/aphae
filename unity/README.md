@@ -1,30 +1,39 @@
-# Aphae — Unity port (3D vertical slice)
+# Aphae in Unity (3D, in testing)
 
-A 3D diorama of the Aphae office, built to try out art styles. The Godot
-project at the repo root remains the main version; this is a slice of it:
-the office, three agents with needs, the heuristic brain, and
-conversations.
+This is the 3D version of Aphae, and new work goes here. The Godot project
+at the repo root is the older version that features are ported from. The web
+demo and the downloads are still that one.
 
-- Unity **6000.3 LTS**, URP (forward renderer), desktop
-- The live office is built in code. The set gallery loads imported Blender
-  models. Both share the Office scene.
+Play starts in the Studio with five characters. The older test office has
+three agents and four looks, and O switches to it. Both have needs, the
+heuristic brain, conversations, memories and secrets.
+
+Still only in Godot: the producer tools (nudge, interview, plant a rumour),
+goals, life events, episodes, saves and the LLM brain.
+[Not ported yet](#not-ported-yet) has more.
+
+- Unity **6000.3 LTS** (6000.3.29f1), URP (forward renderer), desktop
+- The test office is built in code. The Studio and the set gallery load
+  imported Blender models. All of them share the Office scene.
 
 ## Run it
 
-Open `unity/` in Unity 6000.3 and press Play in `Assets/Scenes/Office.unity`.
+Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity`.
 
 | Input | Does |
 |---|---|
-| G during play | Cycle the five gallery sets and return to the office |
+| O | Switch between the Studio and the test office |
+| G during play | Step through the five gallery sets, then back to the game |
 | Tab / Escape in gallery | Toggle Night and Paper / return immediately |
 | Right-drag | Orbit the camera |
 | W A S D / arrows / middle-drag | Pan |
 | Mouse wheel | Zoom |
 | Home | Back to the whole room |
 | Left-click an agent | Follow them and open their inspector (click them again to pick the follow back up after a pan) |
-| Left-drag furniture | Move it (green ghost: allowed, red: not) |
 | Space, `,` and `.` | Pause time, slower, faster |
-| 1 2 3 4, Tab | Switch look |
+| 1, 2 or Tab in the Studio | 1 is Night, 2 is Paper, Tab switches between them |
+| 1 2 3 4 or Tab, test office only | Pick one of the four looks, or go to the next one |
+| Left-drag furniture, test office only | Move it (green ghost: allowed, red: not) |
 | Escape | Leave a confession close-up, let go of the selected agent, then the pause menu |
 
 ## The four office looks
@@ -103,7 +112,8 @@ in `Resources/Data/secrets.json`. `Core/Secrets.cs` holds the rules.
   owner holds it against those who really passed it on and remembers who
   kept quiet; the others remember their part. These are ordinary memories,
   so they change who people walk up to, and turn up under "Why".
-  The live office has only three characters, so nothing gets out there.
+  Secrets can get out in the Studio, which has five characters. The test
+  office has only three, so nothing gets out there.
 - **New ones.** With nothing left to hide, a strong memory that still
   matters after an hour becomes a secret about that person. Nobody has more
   than one hidden secret.
@@ -126,8 +136,8 @@ Two settings are data:
 A set has a booth if it has an object of type `confession_booth`:
 `office.Place(OfficeObject.ConfessionBooth, position)`. One person uses it
 at a time, standing at its `UsePoint`. With no booth nobody decides to go;
-with one, they go only when no need is pressing. The default office has
-none. A camera or UI listens to `Simulation.Secrets`:
+with one, they go only when no need is pressing. The Studio has one and
+the test office has none. A camera or UI listens to `Simulation.Secrets`:
 
 | Event | When |
 |---|---|
@@ -221,25 +231,25 @@ for it.
 conversation script. After editing the pools there, run
 `python3 unity/Tools/extract_dialogue.py`.
 
-## Not in the slice
+## Not ported yet
 
-The LLM backends, life summaries and reflections, goals, events, saves and the rest of
+The producer tools, episodes, the LLM backends, life summaries and reflections, goals, events, saves and the rest of
 the Godot roadmap systems; agent-to-agent avoidance while walking
 (nobody settles on anyone, see `Core/PersonalSpace.cs`); a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.
 
 ## Set gallery
 
-Start a run in Office and press **G** to visit Studio, Velvet, Arcade, Pool,
-Story room and then the live office. **Tab** alternates Night and Paper in
-the gallery. **Escape** goes straight back. The existing office controls
-and four looks resume with the same simulation. The gallery suspends the
+During a run, press **G** to visit Studio, Velvet, Arcade, Pool, Story room
+and then go back to the game. **Tab** alternates Night and Paper in
+the gallery. **Escape** goes straight back. The same
+simulation, controls and look resume. The gallery suspends the
 office hierarchy. G on the title starts the run. Press G again to visit
 Studio. Entering cancels active furniture drags and finishes menu fades.
 The gallery has static poses and no navigation, collisions or seat logic.
 
 SetGallery loads one room at a time from Resources/Gallery using glTFast.
-Office.glb is the Story room study. The live office still uses OfficeView.
+Office.glb is the Story room study. The test office still uses OfficeView.
 The six editable sources in `Tools/design-tests` come from 340a6a9.
 The gallery exporter replaces each Arcade cabinet sprite
 with a nine-bar sound wave in the original screen color.
@@ -258,13 +268,13 @@ At 16 pixels per unit, the 18.75 × 10 floor spans 300 × 160 simulation
 pixels or 75 × 40 four-pixel navigation cells. The cast includes seated
 and elevated poses, so head heights are relative to the set floor.
 These groups are independent of VisualLibrary and agent IDs. Press Play
-and all five personalities start in the Studio. The old office still starts
+and all five personalities start in the Studio. The test office still starts
 Alice, Bob and Clara. The Studio walk mask, seats, use points and camera
 are `Resources/Data/sets/studio.json`. Velvet, Arcade, Pool and the Story
 room stay gallery-only until each gets a data file of the same shape; that
 does not need new code. The confession booth is a station in that file:
 someone sits in the red chair, facing the room, and confesses. O, or the
-set button, cycles every playable set that has data, and the old office.
+set button, cycles every playable set that has data, and the test office.
 Each set keeps the look last picked for it, Night or Paper.
 
 ### Rebuild and verify gallery models

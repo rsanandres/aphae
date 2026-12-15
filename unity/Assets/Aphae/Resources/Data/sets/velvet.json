@@ -10,6 +10,7 @@
   "supportedLooks": ["Night", "Paper"],
   "primitiveCharacterScale": 2.0,
   "personalSpace": 1.26,
+  "seatsPassedOver": 2,
   "hiddenPreviewGroups": [
     "Boo • ghost",
     "Dot • undercover pigeon",

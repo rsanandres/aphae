@@ -327,6 +327,9 @@ A set's data can also use these:
 - `personalSpace`: how much more room people keep than in the office. The
   office distances suit people 16 pixels to a unit; Velvet's are 23.2, and the
   widest two side by side need 1.26 times as much.
+- `seatsPassedOver`: people take the nearest free seat, so in a long room one
+  seat is used all day. With 2, the last two of a kind are passed over for the
+  nearest other that is free. 0, the default, changes nothing.
 - `floorZones`: how high the floor is. Velvet's round stage is one zone per row.
 - `pose` on a station: `Type`, `Sit`, `Sip`, `Perch` (a high stool), `Play`
   (at the piano) or `Sing`. For the seated ones the use point is the hips,

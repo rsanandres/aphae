@@ -22,6 +22,8 @@ namespace Aphae.Core
         public float primitiveCharacterScale = 1f;
         /// <summary>How much more room people need here than in the office: their size in pixels against the office's 16 a unit. 1 keeps the office distances.</summary>
         public float personalSpace = 1f;
+        /// <summary>How many of the seats of a kind used last are passed over for another free one. 0: everybody takes the nearest.</summary>
+        public int seatsPassedOver;
         /// <summary>Parts of the room model left out when the set is played, by name.</summary>
         public string[] hiddenPreviewGroups = Array.Empty<string>();
         /// <summary>Simple shapes added to the room model, such as a booth it was made without.</summary>

@@ -191,6 +191,34 @@ namespace Aphae.Tests
 
         /// <summary>Two people set off to talk to each other where nobody has room to stand beside anyone.</summary>
         [Test]
+        public void TheSameStoolIsNotTakenAllDay()
+        {
+            var set = Velvet();
+            Assert.AreEqual(2, set.seatsPassedOver);
+            Assert.AreEqual(0, PlayableSetDefinition.Load("studio").seatsPassedOver, "the Studio takes the nearest, as it always did");
+            var sim = PlayableSetBuilder.CreateSimulation(set, 1);
+            var uses = sim.Office.Objects.Where(o => o.Type == "coffee_machine").ToDictionary(o => o, o => 0);
+            sim.InteractionStarted += (agent, obj) => { if (uses.ContainsKey(obj)) uses[obj]++; };
+            for (int i = 0; i < 2 * Day; i++)
+                sim.Tick(Frame);
+            Assert.Less(uses.Values.Max(), uses.Values.Sum() / 2, string.Join(", ", uses.Select(u => $"{u.Key.Id} {u.Value}")));
+            Assert.GreaterOrEqual(uses.Values.Count(n => n > 0), 3);
+        }
+
+        [Test]
+        public void WithNoOtherSeatFreeTheNearestWillDo()
+        {
+            var set = Velvet();
+            set.stations = set.stations.Where(s => s.kind != "coffee_machine" || s.id == "bar_stool_1").ToArray();
+            var sim = PlayableSetBuilder.CreateSimulation(set, 1);
+            int uses = 0;
+            sim.InteractionStarted += (agent, obj) => { if (obj.Id == "bar_stool_1") uses++; };
+            for (int i = 0; i < Day; i++)
+                sim.Tick(Frame);
+            Assert.Greater(uses, 1);
+        }
+
+        [Test]
         public void TwoWhoWalkUpToEachOtherWithNoRoomGiveUp()
         {
             var set = Velvet();

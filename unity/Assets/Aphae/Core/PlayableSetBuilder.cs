@@ -59,6 +59,8 @@ namespace Aphae.Core
             var sim = new Simulation(seed, office, spawnCast: false, secrets: SecretPool.Load().At(place));
             sim.Conversations.Lines = sim.Conversations.Lines.At(place);
             sim.Space.Scale = set.personalSpace > 0f ? set.personalSpace : 1f;
+            if (set.seatsPassedOver > 0)
+                SeatTurns.Add(sim, set.seatsPassedOver);
 
             foreach (var spawn in set.spawns)
             {

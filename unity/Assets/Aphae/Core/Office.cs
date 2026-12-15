@@ -11,9 +11,22 @@ namespace Aphae.Core
     /// </summary>
     public sealed class Office
     {
-        public float Margin { get; } = Config.OfficeMargin;
-        public float Width { get; } = Config.DesktopOfficeWidth;
-        public float Height { get; } = Config.DesktopOfficeHeight;
+        public float Margin { get; }
+        public float Width { get; }
+        public float Height { get; }
+        /// <summary>True when the furniture is part of the set and cannot be dragged.</summary>
+        public bool IsFixedLayout { get; set; }
+        /// <summary>Pre-authored blocked cells (Columns x Rows), or null for the draggable office.</summary>
+        public bool[] StaticBlockedCells { get; set; }
+
+        public Office() : this(Config.OfficeMargin, Config.DesktopOfficeWidth, Config.DesktopOfficeHeight) { }
+
+        public Office(float margin, float width, float height)
+        {
+            Margin = margin;
+            Width = width;
+            Height = height;
+        }
 
         /// <summary>Something that takes up floor but cannot be used: a plant, a floor lamp.</summary>
         public readonly struct Decor
@@ -77,6 +90,16 @@ namespace Aphae.Core
             return obj;
         }
 
+        /// <summary>Register an object that was built already, such as a station from set data.</summary>
+        public OfficeObject PlaceExisting(OfficeObject obj)
+        {
+            if (obj == null)
+                return null;
+            _objects.Add(obj);
+            ObjectAdded?.Invoke(obj);
+            return obj;
+        }
+
         /// <summary>Add an object the way the player does: snapped to the tile grid.</summary>
         public OfficeObject AddObject(string type, Vector2 position) => Place(type, SnapToGrid(position));
 
@@ -99,6 +122,8 @@ namespace Aphae.Core
         /// </summary>
         public bool MoveObject(OfficeObject obj, Vector2 position)
         {
+            if (IsFixedLayout || obj == null || !obj.IsMovable)
+                return false;
             Vector2 snapped = SnapInside(obj, position);
             if (snapped == obj.Position)
                 return true;
@@ -125,7 +150,8 @@ namespace Aphae.Core
         public IEnumerable<Rect> Obstacles(OfficeObject moved = null, Vector2 movedTo = default)
         {
             foreach (var obj in _objects)
-                yield return obj == moved ? obj.FootprintAt(movedTo) : obj.Footprint;
+                if (obj.BlocksNav)
+                    yield return obj == moved ? obj.FootprintAt(movedTo) : obj.Footprint;
             foreach (var decor in _decor)
                 yield return decor.Footprint;
         }
@@ -137,6 +163,8 @@ namespace Aphae.Core
         /// </summary>
         public bool IsValidPlacement(OfficeObject obj, Vector2 position)
         {
+            if (IsFixedLayout || obj == null || !obj.IsMovable)
+                return false;
             Rect floor = Bounds;
             Rect footprint = obj.FootprintAt(position);
             if (footprint.xMin < floor.xMin || footprint.xMax > floor.xMax || footprint.yMin < floor.yMin || footprint.yMax > floor.yMax)

@@ -15,6 +15,11 @@ dist/builds/
 # Exported builds
 build/
 
+# Play-mode frames of the studio set. Proof stays on disk; it is not source.
+/StudioShots/
+/editmode-results.xml
+/playmode-results.xml
+
 # Steam dev-only: tells the Steam API which app this is while testing outside
 # a Steam launch. Must NEVER ship in a depot or a commit.
 steam_appid.txt

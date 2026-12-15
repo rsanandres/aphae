@@ -296,6 +296,17 @@ namespace Aphae.Core
                 SetState(AgentState.Idle);
         }
 
+        /// <summary>Walk to a floor point and stop there, without using anything.</summary>
+        public bool WalkTo(Vector2 destination)
+        {
+            LeaveObjectInUse();
+            Action = ActionType.Wander;
+            TargetObject = null;
+            TargetAgent = null;
+            NavigateTo(destination);
+            return State == AgentState.Walking;
+        }
+
         /// <summary>Stop whatever the agent is doing and stand idle (a conversation interrupts a walk).</summary>
         internal void Halt()
         {

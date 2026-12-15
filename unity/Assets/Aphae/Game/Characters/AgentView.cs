@@ -14,6 +14,7 @@ namespace Aphae.Game
 
         Simulation _sim;
         OfficeView _office;
+        IStationPlacement _placement;
         StyledRenderer _ring;
         Vector3 _lastPosition;
 
@@ -57,6 +58,21 @@ namespace Aphae.Game
             return view;
         }
 
+        /// <summary>Stand on a data set instead of the code office. Scale is the view root only.</summary>
+        public void ApplySetPlacement(IStationPlacement placement, float scale)
+        {
+            _placement = placement;
+            transform.localScale = Vector3.one * Mathf.Max(0.01f, scale);
+            Snap();
+        }
+
+        public void ClearSetPlacement()
+        {
+            _placement = null;
+            transform.localScale = Vector3.one;
+            Snap();
+        }
+
         /// <summary>True while this agent is the one speaking in a conversation.</summary>
         public void SetSpeaking(bool speaking) => Visual.SetSpeaking(speaking);
 
@@ -86,7 +102,12 @@ namespace Aphae.Game
             bool walking = Agent.State == AgentState.Walking && gameSpeed > 0f;
             Visual.SetPose(pose);
             Visual.SetLocomotion(walking ? 1f : 0f);
-            Visual.LookAt(Agent.TalkingTo != null ? WorldSpace.ToUnity(Agent.TalkingTo.Position, 0.9f) : (Vector3?)null);
+            Vector3? gaze = null;
+            if (Agent.TalkingTo != null)
+                gaze = _placement != null
+                    ? _placement.ToWorld(Agent.TalkingTo.Position, 1.15f)
+                    : WorldSpace.ToUnity(Agent.TalkingTo.Position, 0.9f);
+            Visual.LookAt(gaze);
             Visual.Tick(realDelta * gameSpeed, realDelta);
 
             if (Selected)
@@ -96,9 +117,29 @@ namespace Aphae.Game
 
         void ResolveTarget(out Vector3 position, out Quaternion rotation, out CharacterPose pose)
         {
+            if (_placement != null)
+            {
+                position = _placement.ToWorld(Agent.Position, 0f);
+                Vector3 facing = _placement.Direction(Agent.Facing);
+                rotation = facing.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(facing, Vector3.up) : transform.rotation;
+                pose = Agent.State == AgentState.Walking ? CharacterPose.Walk
+                    : Agent.State == AgentState.Talking ? CharacterPose.Talk : CharacterPose.Idle;
+                var usedHere = Agent.UsingObject;
+                if (usedHere != null && _placement.TryGetUsePose(usedHere, out Vector3 seat, out Vector3 forward, out CharacterPose usePose))
+                {
+                    pose = usePose;
+                    rotation = Quaternion.LookRotation(forward, Vector3.up);
+                    // Sit and type poses are hip points. Sip is where the feet stand.
+                    position = usePose == CharacterPose.Sip
+                        ? seat
+                        : seat - Vector3.up * (Visual.HipHeight * Mathf.Abs(transform.lossyScale.y));
+                }
+                return;
+            }
+
             position = WorldSpace.ToUnity(Agent.Position);
-            Vector3 facing = WorldSpace.Direction(Agent.Facing);
-            rotation = facing.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(facing, Vector3.up) : transform.rotation;
+            Vector3 officeFacing = WorldSpace.Direction(Agent.Facing);
+            rotation = officeFacing.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(officeFacing, Vector3.up) : transform.rotation;
             pose = Agent.State == AgentState.Walking ? CharacterPose.Walk
                 : Agent.State == AgentState.Talking ? CharacterPose.Talk : CharacterPose.Idle;
 

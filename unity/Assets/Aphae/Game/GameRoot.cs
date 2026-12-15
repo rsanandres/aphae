@@ -43,6 +43,11 @@ namespace Aphae.Game
         public FeelDirector Feel { get; private set; }
         public ShellUi Shell { get; private set; }
         public int RunSeed { get; private set; }
+        /// <summary>The simulation currently on screen. The office sim stays on <see cref="Sim"/>.</summary>
+        public Simulation ActiveSim { get; private set; }
+        public PlayableSetController Sets { get; private set; }
+        public Transform AgentsRoot { get; private set; }
+        public bool AllowFurnitureDrag => Sets == null || Sets.AllowFurnitureDrag;
 
         // Carried across a scene reload so "New day" goes straight back into play.
         // Reset at startup because the Editor does not reload the domain between runs.
@@ -61,6 +66,7 @@ namespace Aphae.Game
             RunSeed = requested != 0 ? requested : seed != 0 ? seed : System.Environment.TickCount;
             _fixedStep = fixedStep || HasArgument("--fixed-step");
             Sim = new Simulation(RunSeed);
+            ActiveSim = Sim;
             Debug.Log($"[seed] {RunSeed}");
             Loop = new GameLoop(RunState.Title);
 
@@ -74,10 +80,8 @@ namespace Aphae.Game
             Camera.main.transform.SetPositionAndRotation(CameraRig.Model.Position, CameraRig.Model.Rotation);
             Cutaway.Apply(snap: true);
 
-            var agents = new GameObject("Agents").transform;
-            agents.SetParent(transform, false);
-            foreach (var agent in Sim.Agents)
-                _agentViews.Add(AgentView.Create(agents, Styles, Sim, Office, agent, visuals));
+            AgentsRoot = new GameObject("Agents").transform;
+            AgentsRoot.SetParent(transform, false);
             Sim.InteractionStarted += (_, obj) => Office.ViewOf(obj)?.SetInUse(true);
             Sim.InteractionFinished += (_, obj) => Office.ViewOf(obj)?.SetInUse(false);
             // Left early for something else: the screen goes dark too, with none of the effects of finishing.
@@ -109,6 +113,7 @@ namespace Aphae.Game
             Shell = ShellUi.Create(this);
             new GameObject("Set Gallery").AddComponent<SetGallery>().Init(this, assets, keyLight);
             CameraRig.Model.Snap();
+            Sets = PlayableSetController.Create(this, assets, visuals, keyLight, FindFirstObjectByType<Volume>());
 
             // A new day, a smoke test or --skip-title goes straight into the run.
             string smokeFolder = SmokeTest.RequestedFolder();
@@ -123,31 +128,69 @@ namespace Aphae.Game
 
         public AgentView ViewOf(AgentSim agent) => _agentViews.Find(view => view.Agent == agent);
 
+        /// <summary>Point bubbles, labels and the clock at the simulation now on screen.</summary>
+        public void RebindPlayableWorld(Simulation sim, IReadOnlyList<AgentView> views)
+        {
+            _agentViews.Clear();
+            if (views != null)
+                _agentViews.AddRange(views);
+            ActiveSim = sim ?? Sim;
+            if (Selection != null)
+                Selection.Deselect();
+            Labels?.Rebuild(_agentViews);
+            Bubbles?.Rebind(ActiveSim);
+            Hud?.Rebind(ActiveSim);
+            WireConversations();
+        }
+
+        /// <summary>Lights and post after the gallery. Does not move the camera.</summary>
+        public void RestorePresentation()
+        {
+            if (Sets != null)
+                Sets.RestorePresentation();
+            else
+                Styles.Apply(Styles.CurrentIndex);
+        }
+
+        Simulation _conversationSim;
+
         // Conversations on screen: a bubble per line, the speaker gestures, and the result floats up at the end.
         void WireConversations()
         {
-            Sim.Conversations.LineSpoken += (conversation, speaker, listener, line, kind, tone) =>
+            if (_conversationSim != null)
             {
-                ViewOf(speaker)?.SetSpeaking(true);
-                ViewOf(listener)?.SetSpeaking(false);
-                var view = ViewOf(speaker);
-                if (view != null)
-                    Bubbles.Show(view, line, Config.ConversationLineDuration, tone);
-            };
-            Sim.Conversations.Ended += (conversation, affinityDelta, completed) =>
-            {
-                var a = ViewOf(conversation.A);
-                var b = ViewOf(conversation.B);
-                a?.SetSpeaking(false);
-                b?.SetSpeaking(false);
-                if (!completed || a == null || b == null || Mathf.Abs(affinityDelta) < 1f)
-                    return;
-                Vector3 between = (a.Visual.BubbleAnchor.position + b.Visual.BubbleAnchor.position) * 0.5f;
-                if (affinityDelta > 0f)
-                    Floating.Spawn(between, $"<3 +{Mathf.RoundToInt(affinityDelta)}", Palette.Affection);
-                else
-                    Floating.Spawn(between, $"x {Mathf.RoundToInt(affinityDelta)}", Palette.Friction);
-            };
+                _conversationSim.Conversations.LineSpoken -= OnConversationLine;
+                _conversationSim.Conversations.Ended -= OnConversationEnded;
+            }
+            _conversationSim = ActiveSim;
+            if (_conversationSim == null)
+                return;
+            _conversationSim.Conversations.LineSpoken += OnConversationLine;
+            _conversationSim.Conversations.Ended += OnConversationEnded;
+        }
+
+        void OnConversationLine(Conversation conversation, AgentSim speaker, AgentSim listener, string line, string kind, string tone)
+        {
+            ViewOf(speaker)?.SetSpeaking(true);
+            ViewOf(listener)?.SetSpeaking(false);
+            var view = ViewOf(speaker);
+            if (view != null)
+                Bubbles.Show(view, line, Config.ConversationLineDuration, tone);
+        }
+
+        void OnConversationEnded(Conversation conversation, float affinityDelta, bool completed)
+        {
+            var a = ViewOf(conversation.A);
+            var b = ViewOf(conversation.B);
+            a?.SetSpeaking(false);
+            b?.SetSpeaking(false);
+            if (!completed || a == null || b == null || Mathf.Abs(affinityDelta) < 1f)
+                return;
+            Vector3 between = (a.Visual.BubbleAnchor.position + b.Visual.BubbleAnchor.position) * 0.5f;
+            if (affinityDelta > 0f)
+                Floating.Spawn(between, $"<3 +{Mathf.RoundToInt(affinityDelta)}", Palette.Affection);
+            else
+                Floating.Spawn(between, $"x {Mathf.RoundToInt(affinityDelta)}", Palette.Friction);
         }
 
         /// <summary>Start the office over: a fresh seed, 08:00 on day one, everyone rested.</summary>
@@ -164,10 +207,11 @@ namespace Aphae.Game
             // Frame times differ from machine to machine, and the sim's decisions with them. Fixed
             // stepping gives the same steps everywhere, at the cost of motion that is not smoothed
             // between steps, so it is opt-in: for replaying a seed, not for ordinary play.
+            var sim = ActiveSim ?? Sim;
             if (_fixedStep)
-                Sim.Advance(Time.deltaTime);
+                sim.Advance(Time.deltaTime);
             else
-                Sim.Tick(Time.deltaTime);
+                sim.Tick(Time.deltaTime);
         }
 
         static bool HasArgument(string flag) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), flag) >= 0;
@@ -190,15 +234,25 @@ namespace Aphae.Game
             if (keyboard == null || !Loop.IsPlaying)
                 return;
 
+            var clock = (ActiveSim ?? Sim).Clock;
             // Same time keys as the Godot build: space pauses, comma and period step the speed.
             if (keyboard.spaceKey.wasPressedThisFrame)
-                Sim.Clock.TogglePause();
+                clock.TogglePause();
             if (keyboard.periodKey.wasPressedThisFrame)
-                Sim.Clock.IncreaseSpeed();
+                clock.IncreaseSpeed();
             if (keyboard.commaKey.wasPressedThisFrame)
-                Sim.Clock.DecreaseSpeed();
+                clock.DecreaseSpeed();
 
-            // Looks: 1-4 pick one, Tab cycles.
+            if (keyboard.oKey.wasPressedThisFrame && Sets != null)
+                Sets.Toggle();
+
+            // A data set has Night and Paper. The four office looks stay with the office.
+            if (Sets != null && !Sets.IsOffice)
+            {
+                Sets.HandleLookKeys(keyboard);
+                return;
+            }
+
             if (keyboard.digit1Key.wasPressedThisFrame) Styles.Apply(0);
             if (keyboard.digit2Key.wasPressedThisFrame) Styles.Apply(1);
             if (keyboard.digit3Key.wasPressedThisFrame) Styles.Apply(2);

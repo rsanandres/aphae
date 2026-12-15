@@ -94,7 +94,7 @@ namespace Aphae.Core
             }
         }
 
-        void RebuildNav() => Nav.Rebuild(Office.Obstacles());
+        void RebuildNav() => Nav.Rebuild(Office.Obstacles(), Office.StaticBlockedCells);
 
         IEnumerable<Vector2> AgentPositions()
         {

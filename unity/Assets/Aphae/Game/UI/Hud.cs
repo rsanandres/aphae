@@ -1,6 +1,8 @@
+using System;
 using Aphae.Core;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Aphae.Game
 {
@@ -20,7 +22,10 @@ namespace Aphae.Game
         int _shownSpeed = -1;
         RectTransform _lookPill;
         TMP_Text _lookLabel;
+        TMP_Text _setLabel;
         float _lookPillUntil;
+
+        public event Action SetToggleRequested;
 
         public Canvas Canvas { get; private set; }
         public string TimeText => _timeLabel.text;
@@ -29,11 +34,27 @@ namespace Aphae.Game
         public bool LookPillVisible => _lookPill.gameObject.activeSelf;
 
         /// <summary>Briefly name the look that was just switched to.</summary>
-        public void ShowLook(string lookName, int index, int count)
+        public void ShowLook(string lookName, int index, int count) => ShowBanner($"Look: {lookName} ({index + 1}/{count})");
+
+        public void ShowBanner(string text)
         {
-            _lookLabel.text = $"Look: {lookName} ({index + 1}/{count})";
+            _lookLabel.text = text;
             _lookPill.gameObject.SetActive(true);
             _lookPillUntil = Time.unscaledTime + 2f;
+        }
+
+        public void SetActiveSetName(string name)
+        {
+            if (_setLabel != null)
+                _setLabel.text = string.IsNullOrEmpty(name) ? "Set" : "Set: " + name;
+        }
+
+        public void Rebind(Simulation sim)
+        {
+            _sim = sim;
+            _shownMinute = -1;
+            _shownSpeed = -1;
+            Refresh();
         }
 
         public static Hud Create(Transform parent, Simulation sim)
@@ -69,6 +90,17 @@ namespace Aphae.Game
             _lookLabel = UiKit.MakeText("LookLabel", _lookPill, "", 10f, Palette.UiText, TextAlignmentOptions.Center);
             UiKit.Stretch(_lookLabel.rectTransform, 6f, 0f, 6f, 0f);
             _lookPill.gameObject.SetActive(false);
+
+            var setButton = UiKit.MakePanel("SetButton", transform, Palette.UiPanel);
+            setButton.GetComponent<Image>().raycastTarget = true;
+            UiKit.Anchor(setButton, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f));
+            setButton.anchoredPosition = new Vector2(-6f, -6f);
+            setButton.sizeDelta = new Vector2(88f, 18f);
+            _setLabel = UiKit.MakeText("SetLabel", setButton, "Set", 10f, Palette.UiText, TextAlignmentOptions.Center);
+            UiKit.Stretch(_setLabel.rectTransform, 4f, 0f, 4f, 0f);
+            var button = setButton.gameObject.AddComponent<Button>();
+            button.targetGraphic = setButton.GetComponent<Image>();
+            button.onClick.AddListener(() => SetToggleRequested?.Invoke());
 
             Refresh();
         }

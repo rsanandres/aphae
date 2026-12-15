@@ -305,7 +305,7 @@ namespace Aphae.Game
             {
                 if (!playing)
                     _root.Drag.Cancel();
-                _root.Drag.InputEnabled = playing;
+                _root.Drag.InputEnabled = playing && _root.AllowFurnitureDrag;
             }
             // After the drag: ending one hands input back to selection, which a menu must not have.
             if (_root.Selection != null)

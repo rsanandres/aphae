@@ -10,6 +10,7 @@ namespace Aphae.Core
     /// </summary>
     public sealed class OfficeObject
     {
+        public string Id { get; private set; }
         public string Type { get; }
         public string DisplayName { get; }
         /// <summary>Centre of the object in world pixels.</summary>
@@ -20,8 +21,13 @@ namespace Aphae.Core
         public float InteractionDuration { get; }
         public int MaxOccupants { get; }
         public IReadOnlyDictionary<NeedType, float> NeedEffects { get; }
+        /// <summary>False when the set mask already blocks this station, so it is not an obstacle twice.</summary>
+        public bool BlocksNav { get; set; } = true;
+        /// <summary>False for set geometry the player cannot drag.</summary>
+        public bool IsMovable { get; set; } = true;
 
         readonly List<object> _occupants = new List<object>();
+        Vector2? _customUsePoint;
 
         OfficeObject(string type, string displayName, Vector2Int size, float duration, int maxOccupants,
             Dictionary<NeedType, float> effects)
@@ -43,7 +49,7 @@ namespace Aphae.Core
         /// (down the screen). The Godot build walks agents onto the object's
         /// centre; in 3D they stop here instead.
         /// </summary>
-        public Vector2 UsePoint => UsePointAt(Position);
+        public Vector2 UsePoint => _customUsePoint ?? UsePointAt(Position);
         public Vector2 UsePointAt(Vector2 centre) => centre + new Vector2(0f, Config.ObjectApproach);
 
         public bool IsAvailable => _occupants.Count < MaxOccupants;
@@ -87,6 +93,36 @@ namespace Aphae.Core
             }
             obj.Position = position;
             return obj;
+        }
+
+        /// <summary>
+        /// A fixed station. It keeps the need effects of a known kind and
+        /// sends agents to an explicit approach point. It does not block
+        /// navigation; the set mask does that.
+        /// </summary>
+        public static OfficeObject CreateStation(string id, string type, string displayName, Vector2 position,
+            Vector2 usePoint, float? durationMinutes = null, int? maxOccupants = null)
+        {
+            var template = Create(type, position);
+            if (template == null)
+                return null;
+            var effects = new Dictionary<NeedType, float>();
+            foreach (var kv in template.NeedEffects)
+                effects[kv.Key] = kv.Value;
+            return new OfficeObject(
+                template.Type,
+                string.IsNullOrEmpty(displayName) ? template.DisplayName : displayName,
+                template.Size,
+                durationMinutes ?? template.InteractionDuration,
+                maxOccupants ?? template.MaxOccupants,
+                effects)
+            {
+                Id = id,
+                Position = position,
+                _customUsePoint = usePoint,
+                BlocksNav = false,
+                IsMovable = false,
+            };
         }
     }
 }

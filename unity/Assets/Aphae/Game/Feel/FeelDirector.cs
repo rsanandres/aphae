@@ -24,6 +24,7 @@ namespace Aphae.Game
         AudioDirector _audio;
         readonly Dictionary<Transform, (Vector3 baseline, int ticket)> _pops = new();
         readonly Dictionary<AgentView, float> _stepTimers = new Dictionary<AgentView, float>();
+        readonly List<AgentView> _staleSteps = new List<AgentView>();
 
         public int PopsStarted { get; private set; }
         public bool IsPopping(Transform target) => _pops.ContainsKey(target);
@@ -133,9 +134,17 @@ namespace Aphae.Game
         void Update()
         {
             // Footstep puffs, paced on game time like the walk itself.
-            float simDelta = Time.deltaTime * _root.Sim.Clock.CurrentSpeed;
+            float simDelta = Time.deltaTime * (_root.ActiveSim ?? _root.Sim).Clock.CurrentSpeed;
+            _staleSteps.Clear();
+            foreach (var pair in _stepTimers)
+                if (pair.Key == null)
+                    _staleSteps.Add(pair.Key);
+            foreach (var dead in _staleSteps)
+                _stepTimers.Remove(dead);
             foreach (var view in _root.AgentViews)
             {
+                if (view == null)
+                    continue;
                 if (view.Agent.State != AgentState.Walking)
                 {
                     _stepTimers[view] = 0f;

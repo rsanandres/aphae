@@ -55,6 +55,14 @@ namespace Aphae.Game
             return layer;
         }
 
+        /// <summary>Clear bubbles and follow the simulation that is on screen.</summary>
+        public void Rebind(Simulation sim)
+        {
+            for (int i = _bubbles.Count - 1; i >= 0; i--)
+                Drop(_bubbles[i]);
+            _sim = sim;
+        }
+
         /// <summary>Show a line over a speaker for a number of game-scaled seconds.</summary>
         public void Show(AgentView speaker, string text, float duration, string tone = "")
         {

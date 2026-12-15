@@ -38,8 +38,11 @@ namespace Aphae.Game
         Transform _pivot;
         CinemachineOrbitalFollow _orbit;
         StyleManager _styles;
+        Vector2 _officeExtents;
 
         public ObserverCameraModel Model { get; private set; }
+        /// <summary>Where Home returns. Empty uses the whole-office frame.</summary>
+        public CameraBookmark? HomeBookmark { get; set; }
         public CinemachineCamera VirtualCamera { get; private set; }
         public Camera Camera { get; private set; }
         /// <summary>Set false to ignore mouse and keyboard (menus, comparison shots).</summary>
@@ -63,7 +66,8 @@ namespace Aphae.Game
         {
             Camera = camera;
             _styles = styles;
-            Model = new ObserverCameraModel(new Vector2(room.Width * 0.5f + 1f, room.Depth * 0.5f + 1f));
+            _officeExtents = new Vector2(room.Width * 0.5f + 1f, room.Depth * 0.5f + 1f);
+            Model = new ObserverCameraModel(_officeExtents);
             Model.Snap();
 
             // Beside the virtual camera, never under it: Cinemachine moves this transform, and several times a
@@ -138,7 +142,12 @@ namespace Aphae.Game
                 if (pan != Vector2.zero)
                     Model.Pan(pan.normalized * PanKeySpeed * Time.unscaledDeltaTime);
                 if (keyboard.homeKey.wasPressedThisFrame)
-                    Model.Reframe();
+                {
+                    if (HomeBookmark.HasValue)
+                        GoTo(HomeBookmark.Value);
+                    else
+                        Model.Reframe();
+                }
             }
 
             var mouse = Mouse.current;
@@ -156,6 +165,47 @@ namespace Aphae.Game
             // values, which used to count as a full step each and sent the zoom straight to its limit.
             if (!overUi && Mathf.Abs(wheel) > 0.01f)
                 Model.Zoom(Mathf.Clamp(wheel, -1f, 1f));
+        }
+
+        /// <summary>Frame a data set. Pan limits and the follow distance come from that set.</summary>
+        public void ApplyFraming(float yaw, float pitch, float distance, Vector3 focus, float fieldOfView, Vector2 panExtents, float followDistance, bool snap)
+        {
+            Model.SetPanExtents(panExtents);
+            Model.FollowDistanceLimit = followDistance > 0f ? followDistance : ObserverCameraModel.FollowDistance;
+            Model.SetView(yaw, pitch, distance, focus);
+            SetFieldOfView(fieldOfView);
+            if (snap)
+            {
+                Model.Snap();
+                Apply();
+            }
+        }
+
+        /// <summary>The original office frame: wide, and Home clears any set bookmark.</summary>
+        public void FrameOffice(bool snap)
+        {
+            HomeBookmark = null;
+            Model.SetPanExtents(_officeExtents);
+            Model.FollowDistanceLimit = ObserverCameraModel.FollowDistance;
+            Model.Reframe();
+            SetFieldOfView(FieldOfView);
+            if (snap)
+            {
+                Model.Snap();
+                Apply();
+            }
+        }
+
+        void SetFieldOfView(float fieldOfView)
+        {
+            if (Camera != null)
+                Camera.fieldOfView = fieldOfView;
+            if (VirtualCamera != null)
+            {
+                var lens = VirtualCamera.Lens;
+                lens.FieldOfView = fieldOfView;
+                VirtualCamera.Lens = lens;
+            }
         }
     }
 }

@@ -29,9 +29,18 @@ namespace Aphae.Core
         }
 
         /// <summary>Block the cells under each rectangle, grown by the agent radius.</summary>
-        public void Rebuild(IEnumerable<Rect> obstacles)
+        public void Rebuild(IEnumerable<Rect> obstacles) => Rebuild(obstacles, null);
+
+        /// <summary>
+        /// Block a pre-authored mask (one flag per cell, row-major) and then
+        /// each rectangle, grown by the agent radius. A null mask is the
+        /// office: only the rectangles count.
+        /// </summary>
+        public void Rebuild(IEnumerable<Rect> obstacles, bool[] staticBlocked)
         {
             System.Array.Clear(_blocked, 0, _blocked.Length);
+            if (staticBlocked != null && staticBlocked.Length == _blocked.Length)
+                System.Array.Copy(staticBlocked, _blocked, _blocked.Length);
             foreach (Rect obstacle in obstacles)
             {
                 float r = Config.AgentRadius;

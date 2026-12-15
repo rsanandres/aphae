@@ -1090,7 +1090,7 @@ namespace Aphae.Tests
                 int confessions = 0, cuts = 0;
                 bool was = false;
                 _sim.Secrets.ConfessionStarted += _ => confessions++;
-                for (int i = 0; i < 60 * 120; i++)
+                for (int i = 0; i < 60 * 240; i++) // long enough for three confessions
                 {
                     yield return null;
                     if (CloseUp.Active && !was)

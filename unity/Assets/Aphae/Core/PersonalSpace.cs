@@ -26,7 +26,7 @@ namespace Aphae.Core
 
         public PersonalSpace(Simulation sim) => _sim = sim;
 
-        /// <summary>Someone standing here would be on top of a person or a use point.</summary>
+        /// <summary>Someone standing here would be on top of a person or a use point, or in on a confession.</summary>
         public bool IsCrowded(AgentSim who, Vector2 point, AgentSim except = null) =>
             !HasRoom(who, point, CrowdedDistance, except, countWalkers: false);
 
@@ -70,6 +70,8 @@ namespace Aphae.Core
         // whoever already stands there stays, and the walker finds another on arrival.
         bool HasRoom(AgentSim who, Vector2 point, float room, AgentSim except, bool countWalkers)
         {
+            if (_sim.Privacy.IsOffLimits(who, point))
+                return false;
             // Asked of everyone idle on every step, so no enumerators.
             var objects = _sim.Office.Objects;
             for (int i = 0; i < objects.Count; i++)

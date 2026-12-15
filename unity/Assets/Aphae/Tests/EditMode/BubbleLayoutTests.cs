@@ -216,5 +216,15 @@ namespace Aphae.Tests
             Assert.IsFalse(RectOf(second).Overlaps(above));
             Assert.IsFalse(RectOf(first).Overlaps(above));
         }
+
+        [Test]
+        public void SpeechBubblesKeepClearOfTheProducerButtonAndPanel()
+        {
+            var field = typeof(SpeechBubbleLayer).GetField("Panels", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.IsNotNull(field, "the panel list moved");
+            var panels = (string[])field.GetValue(null);
+            CollectionAssert.Contains(panels, "Producer/ProducerButton");
+            CollectionAssert.Contains(panels, "Producer/ProducerWindow");
+        }
     }
 }

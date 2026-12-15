@@ -53,6 +53,26 @@ namespace Aphae.Core
         BlamedThem,
         /// <summary>It was out already, and they came and talked to me about it themselves.</summary>
         ToldMeStraight,
+
+        // Written by the producer (Core/Producer.cs). A rumour here is made up:
+        // it is never a secret, and it never changes who knows one.
+
+        /// <summary>The producer sat us together and it went cold.</summary>
+        ProducerTension,
+        /// <summary>We saw through a producer move and ended up closer.</summary>
+        ProducerMadeUp,
+        /// <summary>I believed a rumour the producer made up about them.</summary>
+        ProducerRumour,
+        /// <summary>Someone passed me that made-up rumour.</summary>
+        ProducerPassed,
+        /// <summary>They were given the day's star.</summary>
+        ProducerStar,
+        /// <summary>They got the star and the rest of us were shut out.</summary>
+        ProducerLeftOut,
+        /// <summary>We closed ranks after the star was handed out.</summary>
+        ProducerBonded,
+        /// <summary>I turned down something the producer asked.</summary>
+        ProducerRefused,
     }
 
     /// <summary>Who did what, how it felt and when.</summary>

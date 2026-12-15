@@ -123,5 +123,9 @@
   "walkTargets": [
     {"id": "red_chair", "col": 61, "row": 10},
     {"id": "booth_entrance", "col": 65, "row": 13}
+  ],
+  "seatPairs": [
+    {"a": "lounge_left", "b": "lounge_center"},
+    {"a": "lounge_center", "b": "lounge_right"}
   ]
 }

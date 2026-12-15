@@ -285,6 +285,11 @@ A build can play one by itself and save a picture of every card:
   at all while any open scene has unsaved changes.
 - A built player started with `--smoke-test [folder]` shows each look,
   saves a frame of it and quits; `--skip-title` starts in the run.
+  `--build-check [folder]` runs a standalone build check (Title, live
+  Studio soak and FPS, following an agent, confession close-up, Set
+  Gallery, Settings, audio, and Quit), saves screenshots to `[folder]`,
+  leaves saved player settings untouched, and exits non-zero if any
+  check fails.
 
 ## Replacing live office primitives with models
 

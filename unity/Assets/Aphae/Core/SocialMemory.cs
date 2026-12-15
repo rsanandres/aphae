@@ -224,12 +224,19 @@ namespace Aphae.Core
                 case MemoryKind.BlamedMe: return pronoun + " said I'd been talking";
                 case MemoryKind.BlamedThem: return "I told " + Them(pronoun) + " to stop talking about me";
                 case MemoryKind.ToldMeStraight: return pronoun + " came and talked to me about it";
+                case MemoryKind.ProducerTension: return "we were sat together and it went cold";
+                case MemoryKind.ProducerMadeUp: return "we made up";
+                case MemoryKind.ProducerRumour: return "I heard a rumour about " + Them(pronoun);
+                case MemoryKind.ProducerPassed: return "a rumour about " + Them(pronoun) + " reached me";
+                case MemoryKind.ProducerStar: return pronoun + " had the star";
+                case MemoryKind.ProducerLeftOut: return pronoun + " got the star and I was left out";
+                case MemoryKind.ProducerBonded: return "we stuck together";
+                case MemoryKind.ProducerRefused: return "I turned the producer down";
                 default: return $"{pronoun} took the {memory.Object} I wanted";
             }
         }
 
         static string Their(string pronoun) => pronoun == "she" ? "her" : pronoun == "he" ? "his" : "their";
-
         static string Them(string pronoun) => pronoun == "she" ? "her" : pronoun == "he" ? "him" : "them";
 
         static string When(float then, float now)

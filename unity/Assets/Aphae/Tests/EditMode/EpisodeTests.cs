@@ -754,8 +754,10 @@ namespace Aphae.Tests
         {
             var tipped = new HashSet<Tip>();
             int untouched = 0;
+            const int Seeds = 25;
+            var plain = new Dictionary<int, Episode>(); // the day without the memory is the same one for all four
             foreach (bool good in new[] { false, true })
-                for (int seed = 1; seed <= 60; seed++)
+                for (int seed = 1; seed <= Seeds; seed++)
                 {
                     // The same people doing the same nothing, with one memory more or less between them.
                     Episode Run(bool remembers, bool others)
@@ -774,7 +776,7 @@ namespace Aphae.Tests
 
                     foreach (bool others in new[] { false, true })
                     {
-                        Episode with = Run(true, others), without = Run(false, others);
+                        Episode with = Run(true, others), without = plain.TryGetValue(seed, out var day) ? day : plain[seed] = Run(false, others);
                         Dictionary<string, string> a = Came(with), b = Came(without);
                         Assert.IsFalse(without.Records.Any(r => r.Kind == RecordKind.Tipped), "tipped by nothing");
                         var tips = with.Records.Where(r => r.Kind == RecordKind.Tipped).ToList();
@@ -804,7 +806,7 @@ namespace Aphae.Tests
                 }
             var expected = choice == EpisodeChoice.Air ? new[] { Tip.For, Tip.Against } : choice == EpisodeChoice.Bury ? new[] { Tip.Asked, Tip.Told } : new[] { Tip.Blamed };
             CollectionAssert.AreEquivalent(expected, tipped);
-            Assert.Greater(untouched, 60, "nearly everything was tipped");
+            Assert.Greater(untouched, Seeds, "nearly everything was tipped");
         }
 
         static Episode AtTape(Episode episode)

@@ -4,9 +4,9 @@
 
 ## What to prototype
 
-**Blocks with Switchboard**. The broad forehead keeps the brow gesture readable. An opaque face survives small portraits, and the three camera tiles give Dot a reaction shot even when the other two are talking. Use Radar for the playable floor when proximity matters. For a confessional, Encore makes Dot's surprise the focus.
+**Prototype Switchboard with the supplied toy cast.** All 13 UI screens show this line. Blocks is a separate Blender study that I would test next for its broad forehead and readable brow gesture. An opaque face survives small portraits, and the three camera tiles give Dot a reaction shot even when the other two are talking. Use Radar for the playable floor when proximity matters. For a confessional, Encore makes Dot's surprise the focus.
 
-The first four looks come from the original Paper, Pixel, Noir and Night scenes. All ten use the Velvet framing and gestures. Both obstructing pendant assemblies move sideways in memory on every pass. Pixel keeps the 400 × 225 raster. The other frames are 1280 × 720. The six studies test squared volumes, flat facets, wire shells, transmissive glass, wide ribbed fabric and emissive contours respectively. The reusable GLBs are a separate, simplified toy line for Unity. The studies use Blender shaders and are not ten sets of GLBs.
+The first four looks come from the original Paper, Pixel, Noir and Night scenes. All ten use the Velvet framing and gestures. Both obstructing pendant assemblies move sideways in memory for these ten comparison frames. The separate UI backdrop keeps the original pendant positions. Pixel keeps the 400 × 225 raster. The other frames are 1280 × 720. The six studies test squared volumes, flat facets, wire shells, transmissive glass, wide ribbed fabric and emissive contours respectively. The reusable GLBs are a separate, simplified toy line for Unity. The studies use Blender shaders and are not ten sets of GLBs.
 
 ## Producer comparison
 
@@ -33,6 +33,8 @@ Reviewed PR #10 at 2920a3b via gh pr view and gh pr diff against unity/Assets/Ap
 
 Pip, Mona, Dot, Peel and Boo return alongside Fern the sprout, Rusk the toast bear, Sola the flower and Inky the little octopus. One file per character or prop. Import at unit scale with a glTF 2.0 importer that preserves node names and local transforms. Y is up in the GLB. Origins are at the floor or supporting surface, so place tabletop items at tabletop height. The 1.82–2.20 unit cast fits the 18.75 × 10 set. The square proof cells auto-frame each asset. Use the CSV for relative scale.
 
+The booth now has a 1.72 wide × 1.64 deep × 2.34 high standing area in front of the bench. For the Blender source orientation place a standing actor at (0, −0.57, 0.14) relative to the booth. This leaves room for the tallest head and widest hat without requiring a seated pose.
+
 Each actor has a Body and six sibling face meshes. Happy starts at unit scale, others at zero. In the imported prefab, cache each named node. Restore localScale to Vector3.one on the active face and deactivate unused faces to skip their draws. Keep Body active. Check that the importer preserves zero-scale nodes. Example for a dictionary of face transforms only:
 
 ```cs
@@ -42,7 +44,7 @@ foreach (var pair in faces) {
 }
 ```
 
-Keys are Happy, Angry, Sad, Shocked, Smug and InLove. Materials use core glTF metallic/roughness and solid colors. Meshes are static, with no rig, colliders or navigation metadata. The CSV includes all six faces in the total. Unity Editor was unavailable. Import, shader appearance, camera-facing orientation, prefab hookup, raycasts, UI scaling and play tests still need Unity verification. PR #10's model library resolves characters only.
+Keys are Happy, Angry, Sad, Shocked, Smug and InLove. Materials use core glTF metallic/roughness and solid colors. Meshes are static, with no rig, colliders or navigation metadata. The CSV includes all six faces in the total. Unity 6000.3.29f1 was unlicensed during the transform follow-up. Import, shader appearance, camera-facing orientation, prefab hookup, raycasts, UI scaling and play tests still need Unity verification. PR #10's model library resolves characters only.
 
 ## Rebuild and checks
 
@@ -60,7 +62,21 @@ done
 ```
 
 - assets.py exports and reimports 34 files. It switches all 54 faces, asserts one face plus body, checks visible world-space minimum Z within 0.002 of zero after Blender import and all extents between 0.03 and 4 units, then renders the proof cells. The CSV records width, depth and height in set units.
-- verify.py independently parses GLB JSON to check indexed triangle totals, node names, default face scales, byte counts, image count and frame size. It checks every top-level file against the strict 10,000,000-byte limit.
+- verify.py independently parses GLB JSON to check indexed triangle totals, node names, default face scales, identity rotation and zero translation on all 88 nodes (including matrix encodings, tolerance 1e-6), byte counts, image count and frame size. It checks every top-level file against the strict 10,000,000-byte limit.
 - Visual review covered the cast matrix, props, looks and UI at 1280 × 720 and 800 × 450. Cuts included a second wire treatment too close to Filament, a deep block shell hiding Boo's eyes, a decimated cube that collapsed Mona's head, and a rectangular wire cage obscuring her ears. Lantern gained a lighter core. The mug gained a raised rim and coffee to separate it from the kettle. Splice switched to portraits after the old staging put feet on tables. Dollhouse gained a floor and contact shadows. A color-only highlight gave way to a chevron.
 
 Blender Freestyle reported automatic degenerate triangle corrections while rendering the legacy outline scenes. These scenes are only used for stills. The new GLBs use independent meshes. Re-export can vary binary layout and byte counts, so regenerate inventory.csv with the models.
+
+
+## Transform regression
+
+At 0674e88 the active leaf, cushion or lens passed its rotation to the joined object. The current verifier rejects Plant (53.29°), Sofa (12.61°), Speaker and Spotlight (90.01° each) from that revision. To reproduce from batch1 without modifying the checkout, run the current verifier against a temporary copy of the original files.
+
+```sh
+old=$(mktemp -d)
+git archive 0674e88:batch1 | tar -x -C "$old"
+cp verify.py "$old/"
+(cd "$old" && /tmp/velvet-env/bin/python verify.py)
+```
+
+The exporter bakes rotation before assigning the floor pivot. All four keep the original bounds and triangle counts. Plant, Speaker and Spotlight match the earlier world vertices within 0.000001 units. Sofa also has small upholstery insets to remove coplanar seams. Only the microphone changed triangle count, from 860 to 2,452. The smaller mug is 0.198 units tall. The booth needs 2.845 units of depth including its sign.

@@ -61,6 +61,8 @@ def group(name):
         if a.name.startswith(("Cube", "Sphere", "Cylinder", "Cone", "Torus")):
             a.select_set(True)
     ops.object.join()
+    # The active part supplies the joined axes. Bake them before centering the pivot.
+    ops.object.transform_apply(location=False, rotation=True, scale=False)
     ops.object.origin_set(type="ORIGIN_CURSOR")
     b.context.object.name = name
     return b.context.object
@@ -215,26 +217,27 @@ def prop(i):
 
     if i in (0, 24):
         w = 2.3 if i == 0 else 3.4
-        p(ink, 0, 0, 0.07, w, 1.53 if not i else 0.6, 0.14)
+        p(ink, 0, 0, 0.07, w, 2.78 if not i else 0.6, 0.14)
         for j in range(17):
             p(
                 red if j % 2 else "aa2449",
                 (j - 8) * w / 18,
-                0.48 if not i else 0,
+                1.12 if not i else 0,
                 1.35,
                 w / 13,
                 0.32,
                 2.5,
                 "round",
             )
-        p(gold, 0, 0.44 if not i else 0, 2.56, w, 0.44, 0.12)
+        p(gold, 0, 1.08 if not i else 0, 2.56, w, 0.44, 0.12)
         if not i:
-            p(red, 0, 0, 0.42, 1.59, 1, 0.59)
-            p(pink, 0, 0.28, 1, 1.59, 0.36, 0.83)
+            # Leave 1.64 units of clear standing room ahead of the bench.
+            p(red, 0, 0.65, 0.42, 1.59, 0.8, 0.59)
+            p(pink, 0, 0.92, 1, 1.56, 0.36, 0.83)
             for j in [-1, 1]:
-                p(ink, j * 0.99, 0, 1.35, 0.26, 1.44, 2.55)
-            p(ink, 0, 0, 2.58, w, 1.55, 0.2)
-            p(red, 0, -0.78, 2.58, 0.57, 0.07, 0.12)
+                p(ink, j * 0.99, 0, 1.35, 0.26, 2.72, 2.55)
+            p(ink, 0, 0, 2.58, w, 2.8, 0.2)
+            p(red, 0, -1.41, 2.58, 0.57, 0.07, 0.12)
     if i in (1, 2, 16):
         stand(1.55)
         if i == 2:
@@ -294,14 +297,14 @@ def prop(i):
     if i in (7, 19, 23):
         w = 2.25 if i == 7 else 0.78
         legs(w / 2 - 0.09, 0.29, 0.43)
-        p(teal, 0, 0, 0.44, w, 0.83, 0.22)
-        p(teal, 0, 0.33, 0.8, w, 0.17, 0.77)
+        p(teal, 0, 0, 0.44, w - 0.02 if i == 7 else w, 0.83, 0.22)
+        p(teal, 0, 0.33, 0.8, w - 0.04, 0.15, 0.77)
         if i == 7:
             for x in [-1, 1]:
                 p(teal, x, 0, 0.6, 0.25, 0.87, 0.47)
                 p(gold, x * 0.62, 0, 0.74, 0.51, 0.24, 0.51, "box", x * 0.22)
         if i == 23:
-            for x in [-0.35, 0.35]:
+            for x in [-0.34, 0.34]:
                 p(gold, x, 0, 0.58, 0.07, 0.69, 0.33)
             p(cream, 0, 0.23, 0.97, 0.52, 0.04, 0.11)
     if i in (9, 10, 11, 18):
@@ -311,7 +314,14 @@ def prop(i):
             p(ink, 0, 0, 1.08, 0.82, 0.59, 0.1)
             ball(gold, 0, 0.75, 0.27, y=-0.2)
         if i == 10:
-            ball(ink, 0, 1.57, 0.17, 0.33)
+            # Suspended grille with a two-sided yoke and three grille bars.
+            p(ink, 0, 0, 1.53, 0.42, 0.11, 0.085)
+            for side in (-1, 1):
+                p(ink, side * 0.18, 0, 1.63, 0.065, 0.095, 0.26)
+                p(gold, side * 0.15, 0, 1.71, 0.12, 0.09, 0.085)
+            p(ink, 0, 0, 1.73, 0.25, 0.2, 0.32)
+            for z in (1.66, 1.73, 1.80):
+                p(cream, 0, -0.1, z, 0.17, 0.018, 0.023)
         if i == 11:
             p(red, 0, 0, 0.69, 0.65, 0.65, 0.19, "round")
         if i == 18:
@@ -360,7 +370,10 @@ def prop(i):
             p(cream, (j - 2) * 0.155, -0.05, 0.51, 0.08, 0.02, 0.11, "box", 0.42)
         for z in [0.13, 0.29]:
             p(cream, 0, -0.05, z, 0.67, 0.02, 0.019)
-    group(props[i])
+    obj = group(props[i])
+    if i == 15:
+        obj.scale = (0.55,) * 3
+        ops.object.transform_apply(location=False, rotation=False, scale=True)
 
 
 def light(loc, power):

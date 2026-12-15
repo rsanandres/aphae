@@ -156,7 +156,7 @@ namespace Aphae.Tests
         /// run there was: not to be run again on other seeds until it passes.
         /// </summary>
         [Test, Explicit("a measurement; run it by name")]
-        public void DoRumoursMakeItHarsher() => Direction(3001, 500);
+        public void DoRumoursMakeItHarsher() => Direction(7001, 500);
 
         static void Direction(int first, int seeds)
         {

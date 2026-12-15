@@ -286,7 +286,23 @@ play in the same simulation.
   one the seed always gave.
 - The seed also shuffles who joins first and where they start, or Emma would
   have the tape in two episodes out of five.
-- While an episode runs, only its owner tells a secret. Nobody passes it on.
+- **The secret on the tape goes round** (`Core/Episode/EpisodeSpread.cs`,
+  numbers under `spread`). Every other secret stays with whoever was told.
+  - Someone who was told may pass it on at the end of a finished talk, once
+    each, to a person they trust. Less agreeable and more nervous people do it
+    more, and so do people with something against the owner. Three who know and
+    it is out.
+  - Before 15:00 it goes one step at most, and only while exactly one person
+    knows. After Bury it goes further than after Warn. Someone the owner has
+    blamed is the most likely to talk.
+  - The owner is not told that it happened. Whoever was told can go to the
+    owner and say they have heard, and from whom, or say it when the two of
+    them talk anyway. Then the owner holds it against the one who passed it on
+    and goes to ask them.
+  - The room shows it: the two lean in, and a line by the clock says who told
+    whom for four real seconds at any speed. The wrap names the chain.
+  - It has random numbers of its own, so an episode in which nobody passes it
+    on goes as it would without this.
 - If every tape has got out by itself, one more person is sent at 13:40. If
   that fails too, the choice is about a secret everyone knows, with its own
   words. Neither has come up in 300 seeds.

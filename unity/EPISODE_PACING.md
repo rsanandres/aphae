@@ -100,6 +100,26 @@ or less everywhere.
 | Without `strollMinutes` | 2.39 | 26 | 17 min |
 | As it is | 1.09 | 6 | 20 min |
 
+## How the secret goes round
+
+The numbers under `spread` in `episode.json` were set on seeds 4001 to 4300.
+These marks were fixed before that, and are checked once on seeds 5001 to
+5300, with `Spreading`. They hold with and without the producer's moves.
+
+| What | Mark |
+|---|---|
+| Passed on before 15:00 | 8 to 18% |
+| Out by 15:00 | at most 3% |
+| Out by 22:00, Bury | 35 to 55% |
+| Out by 22:00, Warn | 20 to 40% |
+| Bury over Warn | at least 10 points |
+| When someone passed it on after Bury or Warn, the owner knows who by 22:00 | at least half |
+| Every ending, all three choices together | at least 10% |
+| Whose tape it is | 12 to 30% each |
+| Longest silence in the middle seed, every part of the day | under 45 seconds |
+| Anyone's lowest need of the day in the middle seed | at most 2 points under main |
+| Nobody stuck, and free play as on main | |
+
 ## What the moves do
 
 `DoTheMovesMatter`, 300 episodes a row: the same seed and choice with

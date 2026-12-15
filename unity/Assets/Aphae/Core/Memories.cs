@@ -26,10 +26,8 @@ namespace Aphae.Core
         public const float HalfLifePerPoint = 60f;
 
         public MemoryKind Kind { get; }
-        /// <summary>The name of the person it is about.</summary>
+        /// <summary>The id of the person it is about. What they are called is looked up when it is put into words.</summary>
         public string Who { get; }
-        /// <summary>"she", "he" or "they", for putting the memory into words.</summary>
-        public string Pronoun { get; }
         /// <summary>How it felt at the time: below zero hurt, above zero was good.</summary>
         public float Strength { get; }
         /// <summary>When it happened, in game minutes.</summary>
@@ -37,13 +35,12 @@ namespace Aphae.Core
         /// <summary>The object involved, or empty.</summary>
         public string Object { get; }
 
-        public Memory(MemoryKind kind, string who, float strength, float minutes, string pronoun = "they", string obj = "")
+        public Memory(MemoryKind kind, string who, float strength, float minutes, string obj = "")
         {
             Kind = kind;
             Who = who;
             Strength = strength;
             Minutes = minutes;
-            Pronoun = pronoun;
             Object = obj;
         }
 

@@ -30,7 +30,7 @@ namespace Aphae.Core
 
         static void Remember(Simulation sim, AgentSim agent, AgentSim about, MemoryKind kind, float strength, string obj = "")
         {
-            agent.Memories.Add(new Memory(kind, about.Name, strength, sim.Clock.GameMinutes, PronounOf(about.Personality), obj));
+            agent.Memories.Add(new Memory(kind, about.Id, strength, sim.Clock.GameMinutes, obj));
         }
 
         /// <summary>A talk ran to its end. Each remembers how the other spoke to them.</summary>
@@ -80,14 +80,14 @@ namespace Aphae.Core
             {
                 if (other == pick)
                     continue;
-                float theirs = agent.Memories.FeelingAbout(other.Name, now);
+                float theirs = agent.Memories.FeelingAbout(other.Id, now);
                 if (best == null || theirs > bestFeeling) // the first of equals, in cast order
                 {
                     best = other;
                     bestFeeling = theirs;
                 }
             }
-            float feeling = agent.Memories.FeelingAbout(pick.Name, now);
+            float feeling = agent.Memories.FeelingAbout(pick.Id, now);
             if (best == null || bestFeeling <= feeling)
                 return pick;
 
@@ -95,12 +95,12 @@ namespace Aphae.Core
             {
                 if (spare >= Mathf.Min(MaxAvoidChance, -feeling / Memories.FeelingLimit * 1.5f))
                     return pick;
-                cause = agent.Memories.Strongest(pick.Name, good: false, now);
+                cause = agent.Memories.Strongest(pick.Id, good: false, now);
                 return best;
             }
             if (bestFeeling >= Threshold && spare < Mathf.Min(MaxSeekChance, (bestFeeling - feeling) / (Memories.FeelingLimit * 2f)))
             {
-                cause = agent.Memories.Strongest(best.Name, good: true, now);
+                cause = agent.Memories.Strongest(best.Id, good: true, now);
                 return best;
             }
             return pick;
@@ -112,9 +112,9 @@ namespace Aphae.Core
         /// </summary>
         public static Memory KeepsAway(AgentSim agent, AgentSim other, float now)
         {
-            if (agent.Needs.Get(NeedType.Social) < TooLonelyToAvoid || agent.Memories.FeelingAbout(other.Name, now) > -Threshold)
+            if (agent.Needs.Get(NeedType.Social) < TooLonelyToAvoid || agent.Memories.FeelingAbout(other.Id, now) > -Threshold)
                 return null;
-            return agent.Memories.Strongest(other.Name, good: false, now);
+            return agent.Memories.Strongest(other.Id, good: false, now);
         }
 
         // --- Choosing a line ---
@@ -126,7 +126,7 @@ namespace Aphae.Core
         public static float Warmth(AgentSim speaker, AgentSim listener, float now)
         {
             float affinity = speaker.Relationships.With(listener.Name).Affinity;
-            float feeling = speaker.Memories.FeelingAbout(listener.Name, now);
+            float feeling = speaker.Memories.FeelingAbout(listener.Id, now);
             return (feeling < 0f ? Mathf.Min(affinity, 40f) : affinity) + feeling * 6f;
         }
 
@@ -139,29 +139,31 @@ namespace Aphae.Core
             string without = Tone(speaker.Relationships.With(listener.Name).Affinity);
             if (kind != Tone(Warmth(speaker, listener, now)) || kind == without)
                 return null; // a line about a need or a trait, or one they would have said anyway
-            bool good = speaker.Memories.FeelingAbout(listener.Name, now) > 0f;
-            var memory = speaker.Memories.Strongest(listener.Name, good, now);
+            bool good = speaker.Memories.FeelingAbout(listener.Id, now) > 0f;
+            var memory = speaker.Memories.Strongest(listener.Id, good, now);
             string manner = good ? "Friendlier with " : kind == "negative" ? "Short with " : "Cooler with ";
-            return new Reason($"{manner}{listener.Name}: {Describe(memory, now)}", now, memory);
+            return new Reason($"{manner}{listener.Personality.Name}: {Describe(memory, listener, now)}", now, memory);
         }
 
         // --- Putting it into words ---
 
-        public static string Avoiding(Memory memory, float now) => $"Avoiding {memory.Who}: {Describe(memory, now)}";
-        public static string Seeking(Memory memory, float now) => $"Looking for {memory.Who}: {Describe(memory, now)}";
+        // Names and pronouns come from the character data each time, so a recast changes them here too.
+
+        public static string Avoiding(AgentSim who, Memory memory, float now) => $"Avoiding {who.Personality.Name}: {Describe(memory, who, now)}";
+        public static string Seeking(AgentSim who, Memory memory, float now) => $"Looking for {who.Personality.Name}: {Describe(memory, who, now)}";
 
         /// <summary>"he ignored me this morning"</summary>
-        public static string Describe(Memory memory, float now) => $"{What(memory)} {When(memory.Minutes, now)}";
+        public static string Describe(Memory memory, AgentSim who, float now) => $"{What(memory, PronounOf(who.Personality))} {When(memory.Minutes, now)}";
 
-        static string What(Memory memory)
+        static string What(Memory memory, string pronoun)
         {
             switch (memory.Kind)
             {
                 case MemoryKind.GoodTalk: return "we had a good talk";
-                case MemoryKind.ColdTalk: return memory.Pronoun + " gave me the cold shoulder";
-                case MemoryKind.Ignored: return memory.Pronoun + " ignored me";
-                case MemoryKind.TurnedDown: return memory.Pronoun + " had no time for me";
-                default: return $"{memory.Pronoun} took the {memory.Object} I wanted";
+                case MemoryKind.ColdTalk: return pronoun + " gave me the cold shoulder";
+                case MemoryKind.Ignored: return pronoun + " ignored me";
+                case MemoryKind.TurnedDown: return pronoun + " had no time for me";
+                default: return $"{pronoun} took the {memory.Object} I wanted";
             }
         }
 

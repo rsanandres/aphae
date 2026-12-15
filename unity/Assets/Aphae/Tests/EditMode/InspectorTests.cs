@@ -11,7 +11,7 @@ namespace Aphae.Tests
         public void ThePanelShowsTheLatestReasonsNewestFirstAndTheyFit()
         {
             var sim = new Simulation(7) { EarlySocialHook = false };
-            var alice = sim.AgentNamed("Alice");
+            var alice = sim.AddAgent(new PersonalityProfile { Id = "a", Name = "Alma" }, new Vector2(150f, 100f));
             var root = new GameObject("Hud Test", typeof(RectTransform));
             try
             {
@@ -22,16 +22,17 @@ namespace Aphae.Tests
 
                 // The longest there is: three reasons that each name a lost seat.
                 alice.Reasons.Add(new Reason("Too old to show", 480f));
-                foreach (string who in new[] { "Bob", "Emma", "Clara" })
+                foreach (string name in new[] { "Boris", "Emily", "Clive" })
                 {
-                    var memory = new Memory(MemoryKind.SeatTaken, who, SocialMemory.SeatTaken, 780f, "they", "coffee machine");
-                    alice.Reasons.Add(new Reason(SocialMemory.Avoiding(memory, 900f), 900f, memory));
+                    var who = sim.AddAgent(new PersonalityProfile { Id = name.ToLowerInvariant(), Name = name }, new Vector2(150f, 100f));
+                    var memory = new Memory(MemoryKind.SeatTaken, who.Id, SocialMemory.SeatTaken, 780f, "coffee machine");
+                    alice.Reasons.Add(new Reason(SocialMemory.Avoiding(who, memory, 900f), 900f, memory));
                 }
                 inspector.Show(alice);
 
                 string text = inspector.Reasons.Text;
-                StringAssert.StartsWith("15:00  Avoiding Clara: they took the coffee machine I wanted this afternoon\n", text);
-                StringAssert.EndsWith("Avoiding Bob: they took the coffee machine I wanted this afternoon", text);
+                StringAssert.StartsWith("15:00  Avoiding Clive: they took the coffee machine I wanted this afternoon\n", text);
+                StringAssert.EndsWith("Avoiding Boris: they took the coffee machine I wanted this afternoon", text);
                 StringAssert.DoesNotContain("Too old", text);
 
                 var label = inspector.Reasons.Label;

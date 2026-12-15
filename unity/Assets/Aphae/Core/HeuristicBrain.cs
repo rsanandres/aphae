@@ -148,14 +148,14 @@ namespace Aphae.Core
             {
                 var grudge = SocialMemory.KeepsAway(agent, nearby[0], now);
                 if (grudge != null)
-                    return Decision.Wander.Because(SocialMemory.Avoiding(grudge, now), grudge);
+                    return Decision.Wander.Because(SocialMemory.Avoiding(nearby[0], grudge, now), grudge);
             }
             var first = PickSocialTarget(agent, nearby, out float spare);
             var target = SocialMemory.Reconsider(agent, nearby, first, spare, now, out var cause);
             if (cause == null)
-                return Decision.TalkTo(target).Because($"{feeling}: going over to {target.Name}");
+                return Decision.TalkTo(target).Because($"{feeling}: going over to {target.Personality.Name}");
             return Decision.TalkTo(target).Because(
-                cause.Who == target.Name ? SocialMemory.Seeking(cause, now) : SocialMemory.Avoiding(cause, now), cause);
+                cause.Who == target.Id ? SocialMemory.Seeking(target, cause, now) : SocialMemory.Avoiding(first, cause, now), cause);
         }
 
         /// <summary>

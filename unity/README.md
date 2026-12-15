@@ -86,7 +86,9 @@ with a memory can be compared with the same seed without it.
 
 Every decision records a reason, and the agent panel shows the last three
 under "Why". A memory is named only when the choice would have been
-different without it.
+different without it. Memories hold a character's id; names and pronouns
+are read from the character data when the reason is written, with "they"
+where the data uses neither "she" nor "he".
 
 ## Tests and checks
 

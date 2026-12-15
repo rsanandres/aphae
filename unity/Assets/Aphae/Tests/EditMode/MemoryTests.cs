@@ -26,17 +26,20 @@ namespace Aphae.Tests
             return sim;
         }
 
-        static Memory Snub(string who, float minutes) =>
-            new Memory(MemoryKind.Ignored, who, SocialMemory.Ignored, minutes, "he");
+        // By id: what they are called is up to the character data.
+        static AgentSim Who(Simulation sim, string id) => sim.Agents.Single(agent => agent.Id == id);
+        static string They(AgentSim agent) => SocialMemory.PronounOf(agent.Personality);
+
+        static Memory Snub(string who, float minutes) => new Memory(MemoryKind.Ignored, who, SocialMemory.Ignored, minutes);
 
         // --- The effect ---
 
         // Alice wants company and both the others are near. Everything from here is the sim's own
         // doing: her first think tick, the default brain, the walk it starts.
-        static (Decision decision, AgentSim alice, float nextRoll) FirstMove(int seed, Memory planted, System.Action<AgentSim> setUp = null)
+        static (Decision decision, AgentSim alice, AgentSim bob, float nextRoll) FirstMove(int seed, Memory planted, System.Action<AgentSim> setUp = null)
         {
             var sim = new Simulation(seed) { EarlySocialHook = false };
-            var alice = sim.AgentNamed("Alice");
+            var alice = Who(sim, "alice");
             alice.Needs.Set(NeedType.Social, 55f);
             setUp?.Invoke(alice);
             if (planted != null)
@@ -50,7 +53,7 @@ namespace Aphae.Tests
             for (int i = 0; i < 60 * 6 && first == null; i++)
                 sim.Tick(Frame);
             Assert.IsTrue(first.HasValue, $"seed {seed}: Alice never made a move");
-            return (first.Value, alice, sim.Value());
+            return (first.Value, alice, Who(sim, "bob"), sim.Value());
         }
 
         [Test]
@@ -58,18 +61,18 @@ namespace Aphae.Tests
         {
             const int seed = 1;
             var without = FirstMove(seed, null);
-            var memory = Snub("Bob", GameClock.StartMinutes);
+            var memory = Snub("bob", GameClock.StartMinutes);
             var with = FirstMove(seed, memory);
 
             Assert.AreEqual(ActionType.TalkToAgent, without.decision.Action);
-            Assert.AreEqual("Bob", without.decision.Agent.Name);
+            Assert.AreEqual("bob", without.decision.Agent.Id);
             Assert.IsNull(without.alice.Reasons.Latest.Memory);
-            Assert.AreEqual("Wanting company: going over to Bob", without.alice.Reasons.Latest.Text);
+            Assert.AreEqual("Wanting company: going over to " + without.bob.Name, without.alice.Reasons.Latest.Text);
 
             Assert.AreEqual(ActionType.TalkToAgent, with.decision.Action);
-            Assert.AreEqual("Clara", with.decision.Agent.Name);
+            Assert.AreEqual("clara", with.decision.Agent.Id);
             Assert.AreSame(memory, with.alice.Reasons.Latest.Memory);
-            Assert.AreEqual("Avoiding Bob: he ignored me just now", with.alice.Reasons.Latest.Text);
+            Assert.AreEqual($"Avoiding {with.bob.Name}: {They(with.bob)} ignored me just now", with.alice.Reasons.Latest.Text);
             Assert.AreEqual(without.nextRoll, with.nextRoll, "looking memories up drew a random number");
         }
 
@@ -80,15 +83,15 @@ namespace Aphae.Tests
             for (int seed = 1; seed <= 300; seed++)
             {
                 var without = FirstMove(seed, null);
-                var with = FirstMove(seed, Snub("Bob", GameClock.StartMinutes));
+                var with = FirstMove(seed, Snub("bob", GameClock.StartMinutes));
                 Assert.AreEqual(without.nextRoll, with.nextRoll, $"seed {seed}: the random numbers moved on differently");
-                string before = without.decision.Agent.Name, after = with.decision.Agent.Name;
-                if (before == "Bob") bobWithout++;
-                if (after == "Bob") bobWith++;
-                if (before == "Clara")
-                    Assert.AreEqual("Clara", after, $"seed {seed}: a snub by Bob is no reason to leave Clara");
+                string before = without.decision.Agent.Id, after = with.decision.Agent.Id;
+                if (before == "bob") bobWithout++;
+                if (after == "bob") bobWith++;
+                if (before == "clara")
+                    Assert.AreEqual("clara", after, $"seed {seed}: a snub by Bob is no reason to leave Clara");
                 Assert.AreEqual(before != after, with.alice.Reasons.Latest.Memory != null, $"seed {seed}");
-                Assert.AreEqual(before != after, with.alice.Reasons.Latest.Text.StartsWith("Avoiding Bob"), $"seed {seed}");
+                Assert.AreEqual(before != after, with.alice.Reasons.Latest.Text.StartsWith("Avoiding " + with.bob.Name), $"seed {seed}");
             }
             Assert.That(bobWithout, Is.InRange(120, 180), "about even without the memory");
             Assert.Less(bobWith, bobWithout / 2, "far fewer with it");
@@ -102,15 +105,15 @@ namespace Aphae.Tests
             for (int seed = 1; seed <= 300; seed++)
             {
                 var without = FirstMove(seed, null);
-                var with = FirstMove(seed, new Memory(MemoryKind.GoodTalk, "Bob", 8f, GameClock.StartMinutes));
+                var with = FirstMove(seed, new Memory(MemoryKind.GoodTalk, "bob", 8f, GameClock.StartMinutes));
                 Assert.AreEqual(without.nextRoll, with.nextRoll);
-                if (without.decision.Agent == null || without.decision.Agent.Name == with.decision.Agent.Name)
+                if (without.decision.Agent == null || without.decision.Agent.Id == with.decision.Agent.Id)
                 {
                     Assert.IsNull(with.alice.Reasons.Latest.Memory);
                     continue;
                 }
-                Assert.AreEqual("Bob", with.decision.Agent.Name);
-                Assert.AreEqual("Looking for Bob: we had a good talk just now", with.alice.Reasons.Latest.Text);
+                Assert.AreEqual("bob", with.decision.Agent.Id);
+                Assert.AreEqual($"Looking for {with.bob.Name}: we had a good talk just now", with.alice.Reasons.Latest.Text);
                 drawn++;
             }
             Assert.That(drawn, Is.InRange(30, 90), "a pull, not a rule");
@@ -121,7 +124,7 @@ namespace Aphae.Tests
         {
             for (int seed = 1; seed <= 20; seed++)
             {
-                var move = FirstMove(seed, new Memory(MemoryKind.GoodTalk, "Bob", 10f, GameClock.StartMinutes),
+                var move = FirstMove(seed, new Memory(MemoryKind.GoodTalk, "bob", 10f, GameClock.StartMinutes),
                     alice => alice.Needs.Set(NeedType.Hunger, 25f));
                 Assert.AreEqual("coffee_machine", move.decision.Object?.Type);
                 Assert.IsNull(move.alice.Reasons.Latest.Memory);
@@ -134,23 +137,23 @@ namespace Aphae.Tests
         {
             var sim = new Simulation(3, spawnCast: false) { EarlySocialHook = false };
             var alice = sim.AddAgent(PersonalityProfile.Load("alice"), new Vector2(90f, 120f));
-            sim.AddAgent(PersonalityProfile.Load("bob"), new Vector2(160f, 130f));
+            var bob = sim.AddAgent(PersonalityProfile.Load("bob"), new Vector2(160f, 130f));
             alice.Needs.Set(NeedType.Social, 55f);
-            alice.Memories.Add(Snub("Bob", GameClock.StartMinutes));
+            alice.Memories.Add(Snub("bob", GameClock.StartMinutes));
             var brain = new HeuristicBrain(sim);
 
             var decision = brain.Decide(alice);
             Assert.AreEqual(ActionType.Wander, decision.Action);
-            Assert.AreEqual("Avoiding Bob: he ignored me just now", decision.Reason);
+            Assert.AreEqual($"Avoiding {bob.Name}: {They(bob)} ignored me just now", decision.Reason);
 
             alice.Needs.Set(NeedType.Social, 30f);
             decision = brain.Decide(alice);
-            Assert.AreEqual("Bob", decision.Agent?.Name, "lonely enough to let it go");
+            Assert.AreEqual("bob", decision.Agent?.Id, "lonely enough to let it go");
             Assert.IsNull(decision.Memory);
 
             alice.Needs.Set(NeedType.Social, 55f);
             sim.Clock.SetTimeOfDay(14); // six hours on
-            Assert.AreEqual("Bob", brain.Decide(alice).Agent?.Name, "one snub is over by the afternoon");
+            Assert.AreEqual("bob", brain.Decide(alice).Agent?.Id, "one snub is over by the afternoon");
         }
 
         [Test]
@@ -163,7 +166,7 @@ namespace Aphae.Tests
             int Chats() => Enumerable.Range(0, 200).Count(_ => brain.Decide(alice).Action == ActionType.TalkToAgent);
 
             Assert.Greater(Chats(), 60);
-            var snub = Snub("Bob", GameClock.StartMinutes);
+            var snub = Snub("bob", GameClock.StartMinutes);
             alice.Memories.Add(snub);
             Assert.AreEqual(0, Chats());
             var decisions = Enumerable.Range(0, 200).Select(_ => brain.Decide(alice)).ToList();
@@ -177,10 +180,10 @@ namespace Aphae.Tests
             (string first, string kind, float nextRoll, Simulation sim) Speak(int seed, Memory planted)
             {
                 var sim = QuietSim(seed);
-                var alice = sim.AgentNamed("Alice");
+                var alice = Who(sim, "alice");
                 if (planted != null)
                     alice.Memories.Add(planted);
-                string line = sim.Conversations.Lines.Pick(sim, alice, sim.AgentNamed("Bob"), out string kind);
+                string line = sim.Conversations.Lines.Pick(sim, alice, Who(sim, "bob"), out string kind);
                 return (line, kind, sim.Value(), sim);
             }
 
@@ -188,7 +191,7 @@ namespace Aphae.Tests
             for (int seed = 1; seed <= 100; seed++)
             {
                 var without = Speak(seed, null);
-                var with = Speak(seed, Snub("Bob", GameClock.StartMinutes));
+                var with = Speak(seed, Snub("bob", GameClock.StartMinutes));
                 Assert.AreEqual(without.nextRoll, with.nextRoll);
                 if (without.kind == "trait")
                 {
@@ -208,8 +211,8 @@ namespace Aphae.Tests
         [Test]
         public void StrongMemoriesOutlastWeakOnes()
         {
-            var weak = new Memory(MemoryKind.GoodTalk, "Bob", 2f, 0f);
-            var strong = new Memory(MemoryKind.Ignored, "Bob", -6f, 0f);
+            var weak = new Memory(MemoryKind.GoodTalk, "bob", 2f, 0f);
+            var strong = new Memory(MemoryKind.Ignored, "bob", -6f, 0f);
             Assert.AreEqual(1f, weak.StrengthAt(120f), 0.001f, "two hours halve a 2");
             Assert.AreEqual(-3f, strong.StrengthAt(360f), 0.001f, "a 6 takes six");
             Assert.Less(weak.StrengthAt(600f) / weak.Strength, strong.StrengthAt(600f) / strong.Strength);
@@ -229,8 +232,8 @@ namespace Aphae.Tests
         public void TheSimFadesMemoriesOnItsOwnClock()
         {
             var sim = QuietSim();
-            var alice = sim.AgentNamed("Alice");
-            alice.Memories.Add(new Memory(MemoryKind.GoodTalk, "Bob", 1f, sim.Clock.GameMinutes));
+            var alice = Who(sim, "alice");
+            alice.Memories.Add(new Memory(MemoryKind.GoodTalk, "bob", 1f, sim.Clock.GameMinutes));
             sim.Clock.SetSpeed(0);
             Run(sim, 120f);
             Assert.AreEqual(1, alice.Memories.All.Count, "paused");
@@ -262,9 +265,9 @@ namespace Aphae.Tests
         {
             var memories = new Memories();
             for (int i = 0; i < Memories.Cap; i++)
-                memories.Add(Snub("Bob", 0f));
-            Assert.AreEqual(-Memories.FeelingLimit, memories.FeelingAbout("Bob", 0f));
-            Assert.AreEqual(0f, memories.FeelingAbout("Clara", 0f));
+                memories.Add(Snub("bob", 0f));
+            Assert.AreEqual(-Memories.FeelingLimit, memories.FeelingAbout("bob", 0f));
+            Assert.AreEqual(0f, memories.FeelingAbout("clara", 0f));
         }
 
         // --- Each real event ---
@@ -280,8 +283,8 @@ namespace Aphae.Tests
 
         static (AgentSim alice, AgentSim bob) StandTogether(Simulation sim)
         {
-            var alice = sim.AgentNamed("Alice");
-            var bob = sim.AgentNamed("Bob");
+            var alice = Who(sim, "alice");
+            var bob = Who(sim, "bob");
             alice.Position = new Vector2(150f, 120f);
             bob.Position = new Vector2(160f, 120f);
             return (alice, bob);
@@ -296,9 +299,9 @@ namespace Aphae.Tests
             Run(sim, 20f);
             Assert.IsEmpty(alice.Memories.All, "not before it is over");
             Run(sim, 10f);
-            var memory = Only(alice, MemoryKind.GoodTalk, "Bob", SocialMemory.GoodTalk);
+            var memory = Only(alice, MemoryKind.GoodTalk, "bob", SocialMemory.GoodTalk);
             Assert.That(memory.Minutes, Is.InRange(GameClock.StartMinutes + 27f, GameClock.StartMinutes + 29f));
-            Only(bob, MemoryKind.GoodTalk, "Alice", SocialMemory.GoodTalk);
+            Only(bob, MemoryKind.GoodTalk, "alice", SocialMemory.GoodTalk);
         }
 
         [Test]
@@ -306,7 +309,7 @@ namespace Aphae.Tests
         {
             var sim = QuietSim();
             var (alice, bob) = StandTogether(sim);
-            alice.Memories.Add(Snub("Bob", sim.Clock.GameMinutes)); // she is cross with him
+            alice.Memories.Add(Snub("bob", sim.Clock.GameMinutes)); // she is cross with him
             bool wasCold = false;
             sim.Conversations.LineSpoken += (_, speaker, __, ___, kind, tone) =>
             {
@@ -317,9 +320,9 @@ namespace Aphae.Tests
             bob.Execute(Decision.TalkTo(alice));
             Run(sim, 30f);
             Assert.IsTrue(wasCold);
-            Only(bob, MemoryKind.ColdTalk, "Alice", SocialMemory.ColdTalk);
+            Only(bob, MemoryKind.ColdTalk, "alice", SocialMemory.ColdTalk);
             Assert.AreEqual(MemoryKind.GoodTalk, alice.Memories.All.Last().Kind, "he was friendly enough to her");
-            Assert.AreEqual(1, alice.Reasons.Recent.Count(r => r.Text == "Short with Bob: he ignored me just now"), "said once, not per line");
+            Assert.AreEqual(1, alice.Reasons.Recent.Count(r => r.Text == $"Short with {bob.Name}: {They(bob)} ignored me just now"), "said once, not per line");
         }
 
         [Test]
@@ -340,12 +343,12 @@ namespace Aphae.Tests
         {
             var sim = QuietSim();
             var (alice, bob) = StandTogether(sim);
-            var clara = sim.AgentNamed("Clara");
+            var clara = Who(sim, "clara");
             alice.Execute(Decision.TalkTo(bob));
             clara.Execute(Decision.TalkTo(bob));
             Run(sim, 10f);
             Assert.AreEqual(AgentState.Idle, clara.State);
-            Only(clara, MemoryKind.Ignored, "Bob", SocialMemory.Ignored);
+            Only(clara, MemoryKind.Ignored, "bob", SocialMemory.Ignored);
             Assert.IsEmpty(bob.Memories.All, "it is only she who minds");
         }
 
@@ -353,29 +356,29 @@ namespace Aphae.Tests
         public void SomeoneWhoStaysAtTheirDeskTurnsYouDown()
         {
             var sim = QuietSim();
-            var alice = sim.AgentNamed("Alice");
-            var bob = sim.AgentNamed("Bob");
+            var alice = Who(sim, "alice");
+            var bob = Who(sim, "bob");
             bob.Position = sim.Office.Objects[0].UsePoint;
             bob.Execute(Decision.GoTo(sim.Office.Objects[0]));
             alice.Execute(Decision.TalkTo(bob));
             Run(sim, 5f);
             Assert.AreEqual(AgentState.Interacting, bob.State);
-            Only(alice, MemoryKind.TurnedDown, "Bob", SocialMemory.TurnedDown);
+            Only(alice, MemoryKind.TurnedDown, "bob", SocialMemory.TurnedDown);
         }
 
         [Test]
         public void LosingASeatIsHeldAgainstWhoeverTookIt()
         {
             var sim = QuietSim();
-            var alice = sim.AgentNamed("Alice");
-            var clara = sim.AgentNamed("Clara");
+            var alice = Who(sim, "alice");
+            var clara = Who(sim, "clara");
             var couch = sim.Office.Objects.Single(o => o.Type == "couch");
             alice.Execute(Decision.GoTo(couch));
             clara.Execute(Decision.GoTo(couch)); // much nearer
             Run(sim, 12f);
             Assert.IsTrue(couch.IsOccupiedBy(clara));
-            var memory = Only(alice, MemoryKind.SeatTaken, "Clara", SocialMemory.SeatTaken);
-            Assert.AreEqual("she took the couch I wanted just now", SocialMemory.Describe(memory, sim.Clock.GameMinutes));
+            var memory = Only(alice, MemoryKind.SeatTaken, "clara", SocialMemory.SeatTaken);
+            Assert.AreEqual(They(clara) + " took the couch I wanted just now", SocialMemory.Describe(memory, clara, sim.Clock.GameMinutes));
             Assert.IsEmpty(clara.Memories.All);
         }
 
@@ -397,9 +400,9 @@ namespace Aphae.Tests
                     Assert.AreSame(decision.Memory, agent.Reasons.Latest.Memory);
                     // Avoiding someone never means walking over to them; looking for them always does.
                     if (decision.Reason.StartsWith("Avoiding "))
-                        Assert.AreNotEqual(decision.Memory.Who, decision.Agent?.Name);
+                        Assert.AreNotEqual(decision.Memory.Who, decision.Agent?.Id);
                     if (decision.Reason.StartsWith("Looking for "))
-                        Assert.AreEqual(decision.Memory.Who, decision.Agent.Name);
+                        Assert.AreEqual(decision.Memory.Who, decision.Agent.Id);
                 };
                 for (int i = 0; i < 60 * 2880; i++)
                 {
@@ -422,7 +425,8 @@ namespace Aphae.Tests
                         }
                         fromMemory++;
                         CollectionAssert.Contains(agent.Memories.All, reason.Memory);
-                        StringAssert.Contains($"{reason.Memory.Who}: {SocialMemory.Describe(reason.Memory, reason.Minutes)}", reason.Text);
+                        var about = Who(sim, reason.Memory.Who);
+                        StringAssert.Contains($"{about.Name}: {SocialMemory.Describe(reason.Memory, about, reason.Minutes)}", reason.Text);
                         bool good = reason.Text.StartsWith("Looking for ") || reason.Text.StartsWith("Friendlier with ");
                         Assert.AreEqual(good, reason.Memory.Strength > 0f, reason.Text);
                     }
@@ -450,7 +454,9 @@ namespace Aphae.Tests
         [Test]
         public void ItIsPutIntoWordsByTheTimeOfDay()
         {
-            string At(float then, float now) => SocialMemory.Describe(Snub("Bob", then), now);
+            var sim = new Simulation(1, spawnCast: false);
+            var someone = sim.AddAgent(new PersonalityProfile { Id = "x", Description = "He is new here." }, new Vector2(150f, 100f));
+            string At(float then, float now) => SocialMemory.Describe(Snub("x", then), someone, now);
             Assert.AreEqual("he ignored me just now", At(540f, 545f));
             Assert.AreEqual("he ignored me this morning", At(540f, 700f));
             Assert.AreEqual("he ignored me this afternoon", At(780f, 900f));
@@ -462,11 +468,30 @@ namespace Aphae.Tests
         [Test]
         public void PronounsComeFromTheCharacterDataOrAreThey()
         {
-            string[] expected = { "she", "he", "she", "he", "she" };
-            for (int i = 0; i < expected.Length; i++)
-                Assert.AreEqual(expected[i], SocialMemory.PronounOf(PersonalityProfile.Load(PersonalityProfile.CastIds[i])), PersonalityProfile.CastIds[i]);
+            Assert.AreEqual("she", SocialMemory.PronounOf(new PersonalityProfile { Description = "The boss. She's always early." }));
+            Assert.AreEqual("he", SocialMemory.PronounOf(new PersonalityProfile { Description = "A designer.", Backstory = "Everyone asks him first." }));
             Assert.AreEqual("they", SocialMemory.PronounOf(new PersonalityProfile { Name = "Bob" }), "never from the name");
             Assert.AreEqual("they", SocialMemory.PronounOf(new PersonalityProfile { Description = "She trained under him." }));
+        }
+
+        [Test]
+        public void AReasonFollowsTheNameInTheCharacterData()
+        {
+            var renamed = PersonalityProfile.Load("bob");
+            renamed.Name = "Zebedee";
+            renamed.Description = "They keep the plants alive.";
+            renamed.Backstory = "";
+            var sim = new Simulation(3, spawnCast: false) { EarlySocialHook = false };
+            var alice = sim.AddAgent(PersonalityProfile.Load("alice"), new Vector2(90f, 120f));
+            sim.AddAgent(renamed, new Vector2(160f, 130f));
+            alice.Needs.Set(NeedType.Social, 55f);
+            var brain = new HeuristicBrain(sim);
+
+            Assert.AreEqual("Wanting company: going over to Zebedee", brain.Decide(alice).Reason);
+            alice.Memories.Add(Snub("bob", GameClock.StartMinutes)); // remembered by id
+            Assert.AreEqual("Avoiding Zebedee: they ignored me just now", brain.Decide(alice).Reason);
+            renamed.Name = "Zeb"; // even after the memory was made
+            Assert.AreEqual("Avoiding Zeb: they ignored me just now", brain.Decide(alice).Reason);
         }
 
         // --- Replays ---

@@ -52,19 +52,23 @@ Characters also have goals, date, hold grudges, get old and die.
 
 This one is early and has no download yet.
 
-![The Studio set in the Unity version: five characters around two desks, a blue couch, a coffee counter and a red confession booth with an On Air sign](unity/docs/screenshots/studio.jpg)
+![The Studio: five characters, two desks, a blue couch, a coffee counter and a red confession booth](unity/docs/screenshots/studio.jpg)
 
-![Close-up of Alice in the red booth chair, with a caption of what Alice is confessing](unity/docs/screenshots/confession.jpg)
+![Close-up of Alice confessing in the red booth chair, with a caption](unity/docs/screenshots/confession.jpg)
 
 Five characters live in the Studio. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and switch the set between Night and Paper. An older test office lets you move the furniture.
 
-You can't produce yet: no suggestions, interviews or rumours. Goals, events, episodes, saves and Ollama support are missing too. People crowd around the booth and speech bubbles cover each other. The people are stand-ins for an animal cast that can't move yet, which is why Alice confesses to ghost problems.
+| The panel you get by clicking Dave | The Studio in Paper |
+|:--:|:--:|
+| ![Dave selected in the Studio. The panel shows need bars and a Why list, with the line "Friendlier with Alice: she trusted me with a secret this morning"](unity/docs/screenshots/info-panel.jpg) | ![The whole Studio against a light cream background, with Alice and Emma at the desks](unity/docs/screenshots/studio-paper.jpg) |
+
+You can't produce yet: no suggestions, interviews or rumours. Goals, events, episodes, saves and Ollama support are missing too. The people are stand-ins for an animal cast that can't move yet, which is why Alice confesses to ghost problems.
 
 You can look around these sets and a Story room, but nobody lives in them yet.
 
 | Velvet | Arcade | Pool |
 |:--:|:--:|:--:|
-| ![The Velvet set: a frog sings on a small stage, a cat stands behind the bar, a bird in dark glasses sits at the bar, a ghost stands at a small table and a banana sits across from it](unity/docs/screenshots/velvet.jpg) | ![The Arcade set: six arcade cabinets, an air hockey table, a dance floor and a purple couch, with no characters](unity/docs/screenshots/arcade.jpg) | ![The Pool set: a pool with two swim rings, two sun loungers, an umbrella and string lights, with no characters](unity/docs/screenshots/pool.jpg) |
+| ![A bar with a frog singing on stage, a cat, a bird, a ghost and a banana](unity/docs/screenshots/velvet.jpg) | ![Arcade cabinets, an air hockey table and a dance floor, with no characters](unity/docs/screenshots/arcade.jpg) | ![A pool with swim rings, sun loungers and an umbrella, with no characters](unity/docs/screenshots/pool.jpg) |
 
 To try it, open `unity/` in Unity 6000.3.29f1, load `Assets/Scenes/Office.unity` and press Play. Controls are in [unity/README.md](unity/README.md).
 

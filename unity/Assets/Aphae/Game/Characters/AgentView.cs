@@ -132,10 +132,9 @@ namespace Aphae.Game
                 {
                     pose = usePose;
                     rotation = Quaternion.LookRotation(forward, Vector3.up);
-                    // Sit and type are hip points. Talk, sip and walk are where the feet stand,
+                    // Seats are hip points. Everything else is where the feet stand,
                     // so a new pose does not sink into the floor.
-                    bool hipPoint = usePose == CharacterPose.Sit || usePose == CharacterPose.Type;
-                    position = hipPoint
+                    position = usePose.IsSeated()
                         ? seat - Vector3.up * (Visual.HipHeight * Mathf.Abs(transform.lossyScale.y))
                         : seat;
                 }

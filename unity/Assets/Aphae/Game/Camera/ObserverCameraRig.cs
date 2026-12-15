@@ -33,12 +33,15 @@ namespace Aphae.Game
     public sealed class ObserverCameraRig : MonoBehaviour
     {
         public const float FieldOfView = 30f;
+        /// <summary>The narrowest window the saved views are framed for. A narrower one sees more above and below, never less at the sides.</summary>
+        public const float NarrowestAspect = 1.6f;
         const float OrbitSpeed = 0.25f, PanKeySpeed = 0.55f, PanDragSpeed = 0.0016f;
 
         Transform _pivot;
         CinemachineOrbitalFollow _orbit;
         StyleManager _styles;
         Vector2 _officeExtents;
+        float _fieldOfView = FieldOfView;
 
         public ObserverCameraModel Model { get; private set; }
         /// <summary>Where Home returns. Empty uses the whole-office frame.</summary>
@@ -131,6 +134,7 @@ namespace Aphae.Game
 
         void Apply()
         {
+            FitWindow();
             _pivot.position = Model.Focus;
             _orbit.Radius = Model.Distance;
             _orbit.HorizontalAxis.Value = Model.Yaw;
@@ -210,14 +214,25 @@ namespace Aphae.Game
 
         void SetFieldOfView(float fieldOfView)
         {
-            if (Camera != null)
-                Camera.fieldOfView = fieldOfView;
-            if (VirtualCamera != null)
-            {
-                var lens = VirtualCamera.Lens;
-                lens.FieldOfView = fieldOfView;
-                VirtualCamera.Lens = lens;
-            }
+            _fieldOfView = fieldOfView;
+            FitWindow();
+            if (Camera != null && VirtualCamera != null)
+                Camera.fieldOfView = VirtualCamera.Lens.FieldOfView;
         }
+
+        // The window can change shape at any time, so this follows it.
+        void FitWindow()
+        {
+            if (Camera == null || VirtualCamera == null)
+                return;
+            var lens = VirtualCamera.Lens;
+            lens.FieldOfView = FieldOfViewFor(_fieldOfView, Camera.aspect);
+            VirtualCamera.Lens = lens;
+        }
+
+        /// <summary>The same view in a wide window, and one just as wide across in a narrow one.</summary>
+        public static float FieldOfViewFor(float fieldOfView, float aspect) => aspect >= NarrowestAspect || aspect <= 0f
+            ? fieldOfView
+            : 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad) * NarrowestAspect / aspect);
     }
 }

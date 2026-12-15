@@ -160,6 +160,13 @@ namespace Aphae.Core
         /// <summary>What a secret says, in its owner's words. Only for the booth: nothing else may show or speak it.</summary>
         public string Say(Secret secret) => Fill(secret.Template, secret.Source);
 
+        /// <summary>How somebody would put a memory into words for a third person, or null if there are no words for it.</summary>
+        internal string Retell(Memory memory)
+        {
+            var words = _pool.For(memory.Kind);
+            return words == null || AgentOf(memory.Who) == null ? null : Fill(words.text, memory);
+        }
+
         // Names come from the character data each time, so a recast changes them here too.
         string Fill(string template, Memory memory) => memory == null ? template : template
             .Replace("{who}", AgentOf(memory.Who)?.Personality.Name ?? "someone")
@@ -186,7 +193,7 @@ namespace Aphae.Core
                 Tell(own, teller, listener);
                 return;
             }
-            if (trust <= PassTrustGate)
+            if (trust <= PassTrustGate || NobodyPassesOn)
                 return;
             var heard = _all.Find(secret => !secret.Exposed && secret.KnownBy(teller.Id) && MayHear(secret, listener));
             if (heard == null)
@@ -206,7 +213,7 @@ namespace Aphae.Core
             bool own = teller.Id == secret.Owner;
             secret.Told(teller.Id, listener.Id, now);
             if (own)
-                SocialMemory.Remember(_sim, listener, teller, MemoryKind.TrustedMe, TrustedMe);
+                SocialMemory.Remember(_sim, listener, teller, MemoryKind.TrustedMe, TrustedMe, over: secret);
             teller.Reasons.Add(new Reason((own ? "Trusting a secret to " : "Passing on a secret to ") + listener.Personality.Name, now));
             if (secret.Tellings.Count >= ExposureCount)
                 Expose(secret);
@@ -225,27 +232,66 @@ namespace Aphae.Core
 
             foreach (var telling in secret.Tellings)
             {
+                if (telling.From == Secret.Tape)
+                    continue; // they heard it from the producer, and the episode says how they took it
                 var knower = AgentOf(telling.To);
                 bool direct = secret.ToldByOwner(knower.Id);
                 if (secret.PassedOnBy(knower.Id))
                 {
-                    SocialMemory.Remember(_sim, owner, knower, MemoryKind.LeakedMine, direct ? LeakedMine : LeakedMineHeard);
-                    SocialMemory.Remember(_sim, knower, owner, MemoryKind.MyLeak, MyLeak);
+                    SocialMemory.Remember(_sim, owner, knower, MemoryKind.LeakedMine, direct ? LeakedMine : LeakedMineHeard, over: secret);
+                    SocialMemory.Remember(_sim, knower, owner, MemoryKind.MyLeak, MyLeak, over: secret);
                 }
                 else if (direct)
                 {
-                    SocialMemory.Remember(_sim, owner, knower, MemoryKind.KeptMine, KeptMine);
-                    SocialMemory.Remember(_sim, knower, owner, MemoryKind.SecretOut, SecretOut);
+                    SocialMemory.Remember(_sim, owner, knower, MemoryKind.KeptMine, KeptMine, over: secret);
+                    SocialMemory.Remember(_sim, knower, owner, MemoryKind.SecretOut, SecretOut, over: secret);
                 }
                 else
                 {
-                    SocialMemory.Remember(_sim, knower, owner, MemoryKind.HidFromMe, HidFromMe);
+                    SocialMemory.Remember(_sim, knower, owner, MemoryKind.HidFromMe, HidFromMe, over: secret);
                 }
             }
             var subject = AgentOf(secret.About);
             if (subject != null)
-                SocialMemory.Remember(_sim, subject, owner, MemoryKind.AboutMe, secret.Warm ? AboutMe : -AboutMe);
+                SocialMemory.Remember(_sim, subject, owner, MemoryKind.AboutMe, secret.Warm ? AboutMe : -AboutMe, over: secret);
             Exposed?.Invoke(secret);
+        }
+
+        // --- What an episode can do ---
+
+        /// <summary>While an episode runs, only its owner tells a secret: no card has words for anyone else doing it.</summary>
+        internal bool NobodyPassesOn;
+
+        /// <summary>Somebody tells a secret they know, without the chance and the trust it usually takes. False if the listener may not hear it.</summary>
+        internal bool Confide(Secret secret, AgentSim teller, AgentSim listener)
+        {
+            if (secret.Exposed || !MayHear(secret, listener) || (teller.Id != secret.Owner && !secret.KnownBy(teller.Id)))
+                return false;
+            Tell(secret, teller, listener);
+            return true;
+        }
+
+        /// <summary>Whether someone could still be told this.</summary>
+        internal static bool CanHear(Secret secret, AgentSim listener) => MayHear(secret, listener);
+
+        /// <summary>Play the tape to everyone. Whoever had not been told hears it now, and it is out.</summary>
+        internal void Air(Secret secret)
+        {
+            foreach (var file in _files)
+                if (MayHear(secret, file.Agent))
+                    secret.Told(Secret.Tape, file.Agent.Id, _sim.Clock.GameMinutes);
+            Expose(secret);
+        }
+
+        /// <summary>Send someone to the booth to admit what they are hiding. Null if there is no free booth or nothing left to admit.</summary>
+        internal Decision? SendToBooth(AgentSim agent)
+        {
+            var booth = HeuristicBrain.FindAvailable(agent, _sim.Privacy.Open(agent, _sim.Office.Objects), OfficeObject.ConfessionBooth);
+            var file = FileOf(agent);
+            if (booth == null || file?.Hidden == null || file.Hidden.Admitted)
+                return null;
+            file.Plan = (file.Hidden, null);
+            return Decision.GoTo(booth);
         }
 
         // --- The booth ---
@@ -306,7 +352,7 @@ namespace Aphae.Core
         }
 
         // A producer move is made up for the show. It can sour a mood. It is not a secret, and it never becomes one.
-        static bool IsProducerMove(MemoryKind kind)
+        internal static bool IsProducerMove(MemoryKind kind)
         {
             switch (kind)
             {

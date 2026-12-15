@@ -233,6 +233,55 @@ namespace Aphae.Tests
             return hits[0].gameObject;
         }
 
+        [UnityTest]
+        public IEnumerator EverySetFitsANarrowWindowAndAWideOneIsAsItWas()
+        {
+            RenderTexture wide = null, narrow = null;
+            Camera camera = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Office");
+                var root = Object.FindFirstObjectByType<GameRoot>();
+                root.Loop.StartRun();
+                camera = root.CameraRig.Camera;
+                wide = new RenderTexture(1280, 720, 24);
+                narrow = new RenderTexture(1024, 768, 24);
+                foreach (var asset in Resources.LoadAll<TextAsset>("Data/sets"))
+                {
+                    camera.targetTexture = wide;
+                    root.Sets.Activate(asset.name);
+                    yield return null;
+                    yield return null;
+                    var def = root.Sets.ActiveDefinition;
+                    Assert.AreEqual(def.camera.fieldOfView, camera.fieldOfView, 0.01f, asset.name);
+
+                    // The window changes shape while the set is open.
+                    camera.targetTexture = narrow;
+                    yield return null;
+                    yield return null;
+                    var stage = Object.FindFirstObjectByType<PlayableSetStage>();
+                    var grid = def.grid;
+                    foreach (int col in new[] { 0, grid.columns })
+                    foreach (int row in new[] { 0, grid.rows })
+                    {
+                        var sim = new Vector2(grid.marginPixels + col * grid.cellSizePixels, grid.marginPixels + row * grid.cellSizePixels);
+                        Vector3 seen = camera.WorldToViewportPoint(stage.ToWorld(sim, 0f));
+                        Assert.That(seen.x, Is.InRange(0f, 1f), $"{asset.name}: the corner at {col}, {row} is off the side");
+                        Assert.That(seen.y, Is.InRange(0f, 1f), $"{asset.name}: the corner at {col}, {row} is off the top or bottom");
+                    }
+                }
+            }
+            finally
+            {
+                if (camera != null)
+                    camera.targetTexture = null;
+                if (wide != null)
+                    wide.Release();
+                if (narrow != null)
+                    narrow.Release();
+            }
+        }
+
         static void AssertSavedWideView(GameRoot root, string when)
         {
             Assert.AreEqual(0f, root.CameraRig.Model.Yaw, 0.05f, when);

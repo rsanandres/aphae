@@ -89,6 +89,15 @@ namespace Aphae.Core
                 Needs.SetDecayRate(need, Config.NeedDecayBase(need) * personality.DecayMultiplier(need));
         }
 
+        /// <summary>How long they have been standing idle, in game minutes.</summary>
+        internal float IdleFor { get; private set; }
+
+        float _strolledAt = float.NegativeInfinity;
+
+        /// <summary>Until then, in game minutes, they turn down every chat. Only an episode sets it.</summary>
+        internal float QuietUntil;
+        public bool KeepsToThemselves => _sim.Clock.GameMinutes < QuietUntil;
+
         /// <summary>Free to make a new decision (not walking, busy or talking).</summary>
         public bool CanThink => State == AgentState.Idle || State == AgentState.Deciding;
 
@@ -97,8 +106,17 @@ namespace Aphae.Core
         {
             if (!CanThink)
                 return;
+            IdleFor = 0f;
             SetState(AgentState.Deciding);
-            Execute(_sim.Brain != null ? _sim.Brain(this) : Decision.Idle);
+            var decision = _sim.Brain != null ? _sim.Brain(this) : Decision.Idle;
+            if (_sim.Pace != null && decision.Action == ActionType.Wander)
+            {
+                if (_sim.Clock.GameMinutes < _strolledAt + _sim.Pace.StrollMinutes)
+                    decision = Decision.Idle.Because(decision.Memory == null ? decision.Reason?.Split(':')[0] : decision.Reason, decision.Memory); // not "stretching my legs"
+                else
+                    _strolledAt = _sim.Clock.GameMinutes;
+            }
+            Execute(decision);
         }
 
         public void Execute(Decision decision)
@@ -152,7 +170,9 @@ namespace Aphae.Core
         {
             _partnerAt = TargetAgent.Position;
             Vector2? spot = _sim.Space.TalkSpot(this, TargetAgent);
-            if (spot.HasValue || TargetAgent.State == AgentState.Walking)
+            // Two who walk up to each other where there is no room would go round each other for good: the first to get there gives up.
+            bool there = Vector2.Distance(Position, _partnerAt) < Config.AgentArriveDistance;
+            if (spot.HasValue || (TargetAgent.State == AgentState.Walking && !there))
             {
                 NavigateTo(spot ?? _partnerAt);
                 return;
@@ -193,6 +213,7 @@ namespace Aphae.Core
         /// <summary>Advance by game-scaled seconds.</summary>
         public void Tick(float simDelta)
         {
+            IdleFor = State == AgentState.Idle ? IdleFor + simDelta : 0f;
             switch (State)
             {
                 case AgentState.Idle:
@@ -243,7 +264,7 @@ namespace Aphae.Core
             // A seat reserved for this person is not someone else getting there first.
             if (Action == ActionType.GoToObject && TargetObject != null && !TargetObject.IsAvailable &&
                 !TargetObject.IsOccupiedBy(this) &&
-                Vector2.Distance(Position, TargetObject.UsePoint) <= PersonalSpace.SettleDistance)
+                Vector2.Distance(Position, TargetObject.UsePoint) <= _sim.Space.Settle)
             {
                 Arrive();
                 return;

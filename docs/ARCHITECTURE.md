@@ -88,7 +88,7 @@ All user persistence lives under Godot's `user://` directory (derived from `conf
 - **CI and release workflows (`.github/workflows/`)**:
   - `ci.yml`: Runs `tools/run_tests.sh` and `tools/run_soak.sh` on Godot 4.6 (`ubuntu-latest`) for pushes and PRs outside `unity/**`. Uploads `build/soak/report.json`.
   - `web-demo.yml`: Triggered via `workflow_run` only after `tests` succeeds on `main` (or manual `workflow_dispatch`). Exports no-threads Web build to GitHub Pages and optionally mirrors to itch.io via `butler` if `BUTLER_API_KEY` is set.
-  - `release.yml`: On `v*` tags (or manual dispatch), exports Windows and Linux builds, smoke-tests the Linux binary (`--headless --quit-after 300`), and publishes a GitHub Release.
+  - `release.yml`: Manual dispatch only. It exports the Windows and Linux Godot builds and smoke-tests the Linux binary (`--headless --quit-after 300`). It does not run on tags and it does not publish a release. Unity releases are made by hand. See `docs/unity-builds.md`.
 
 ## Data & Control Flow
 

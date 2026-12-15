@@ -19,6 +19,26 @@ namespace Aphae.Core
             public string seatWorks, seatRefuses, seatBackfire;
             public string rumourWorks, rumourRefuses, rumourBackfire, rumourPass;
             public string starWorks, starRefuses, starBackfire, starLeftOut;
+
+            /// <summary>Their line for one outcome, by its name in the file. Null when there is none.</summary>
+            public string Line(string key)
+            {
+                switch (key)
+                {
+                    case "seatWorks": return seatWorks;
+                    case "seatRefuses": return seatRefuses;
+                    case "seatBackfire": return seatBackfire;
+                    case "rumourWorks": return rumourWorks;
+                    case "rumourRefuses": return rumourRefuses;
+                    case "rumourBackfire": return rumourBackfire;
+                    case "rumourPass": return rumourPass;
+                    case "starWorks": return starWorks;
+                    case "starRefuses": return starRefuses;
+                    case "starBackfire": return starBackfire;
+                    case "starLeftOut": return starLeftOut;
+                    default: return null;
+                }
+            }
         }
 
         [Serializable]
@@ -155,22 +175,7 @@ namespace Aphae.Core
             var voice = Array.Find(voices, item => item.id == id) ?? Array.Find(voices, item => item.id == "*");
             if (voice == null)
                 return "...";
-            string line;
-            switch (key)
-            {
-                case "seatWorks": line = voice.seatWorks; break;
-                case "seatRefuses": line = voice.seatRefuses; break;
-                case "seatBackfire": line = voice.seatBackfire; break;
-                case "rumourWorks": line = voice.rumourWorks; break;
-                case "rumourRefuses": line = voice.rumourRefuses; break;
-                case "rumourBackfire": line = voice.rumourBackfire; break;
-                case "rumourPass": line = voice.rumourPass; break;
-                case "starWorks": line = voice.starWorks; break;
-                case "starRefuses": line = voice.starRefuses; break;
-                case "starBackfire": line = voice.starBackfire; break;
-                case "starLeftOut": line = voice.starLeftOut; break;
-                default: line = null; break;
-            }
+            string line = voice.Line(key);
             return string.IsNullOrEmpty(line) ? "..." : line;
         }
     }

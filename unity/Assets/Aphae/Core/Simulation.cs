@@ -38,6 +38,8 @@ namespace Aphae.Core
 
         /// <summary>Decides what a free agent does next. The heuristic brain by default.</summary>
         public Func<AgentSim, Decision> Brain;
+        /// <summary>Keeps an episode from going quiet. Null in free play.</summary>
+        internal EpisodePace Pace;
         /// <summary>
         /// In the first round of thinks, each agent who is still idle at
         /// their turn seeks out the colleague least like them who is not
@@ -56,6 +58,8 @@ namespace Aphae.Core
         /// in use should stop.
         /// </summary>
         public event Action<AgentSim, OfficeObject> InteractionCancelled;
+        /// <summary>Someone has something new to remember about somebody else.</summary>
+        public event Action<AgentSim, Memory> Remembered;
 
         /// <summary>Where the default cast starts, as scenes/world/office.tscn places them.</summary>
         public static readonly (string id, Vector2 position)[] DefaultCast =
@@ -181,9 +185,23 @@ namespace Aphae.Core
             Clock.Advance(realDelta);
             if (Clock.IsPaused || realDelta <= 0f)
                 return;
-            // Everything below runs on game time, so pacing per game day holds at any speed.
-            float simDelta = realDelta * Clock.CurrentSpeed;
+            // Everything in there runs on game time, so pacing per game day holds at any speed.
+            Run(realDelta * Clock.CurrentSpeed);
+        }
 
+        /// <summary>
+        /// Advance by game time, whatever the speed or a pause says. An episode
+        /// takes equal steps of these at every speed, so its length in steps is
+        /// the same however it was watched.
+        /// </summary>
+        internal void Step(float gameDelta)
+        {
+            Clock.AdvanceGame(gameDelta);
+            Run(gameDelta);
+        }
+
+        void Run(float simDelta)
+        {
             _thinkTimer += simDelta;
             while (_thinkTimer >= Config.AgentThinkInterval)
             {
@@ -192,7 +210,11 @@ namespace Aphae.Core
             }
 
             foreach (var agent in _agents)
+            {
                 agent.Tick(simDelta);
+                if (Pace != null && agent.IdleFor >= Pace.IdleMinutes)
+                    agent.RequestThink();
+            }
             Conversations.Tick(simDelta);
             Secrets.Tick(simDelta);
             Producer?.Tick(simDelta);
@@ -251,6 +273,7 @@ namespace Aphae.Core
         internal void RaiseActionStarted(AgentSim agent, Decision decision) => ActionStarted?.Invoke(agent, decision);
         internal void RaiseInteractionStarted(AgentSim agent, OfficeObject obj) => InteractionStarted?.Invoke(agent, obj);
         internal void RaiseInteractionFinished(AgentSim agent, OfficeObject obj) => InteractionFinished?.Invoke(agent, obj);
+        internal void RaiseRemembered(AgentSim agent, Memory memory) => Remembered?.Invoke(agent, memory);
         internal void RaiseInteractionCancelled(AgentSim agent, OfficeObject obj) => InteractionCancelled?.Invoke(agent, obj);
     }
 }

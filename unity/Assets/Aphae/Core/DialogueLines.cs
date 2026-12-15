@@ -15,7 +15,7 @@ namespace Aphae.Core
     {
 #pragma warning disable 0649
         [Serializable]
-        sealed class Data
+        internal sealed class Data
         {
             public string[] tired, hungry, stressed, positive, negative, neutral, neutral_late;
             public string[] trait_openness, trait_conscientiousness, trait_extraversion, trait_agreeableness, trait_neuroticism;
@@ -23,8 +23,36 @@ namespace Aphae.Core
 #pragma warning restore 0649
 
         readonly Data _data;
+        readonly PlaceLines _place; // null where everything may be said
 
-        DialogueLines(Data data) => _data = data;
+        DialogueLines(Data data, PlaceLines place = null)
+        {
+            _data = data;
+            _place = place;
+        }
+
+        /// <summary>The same lines without the ones that make no sense in a place, and with the place's own. A null place changes nothing.</summary>
+        public DialogueLines At(PlaceLines place)
+        {
+            if (place == null)
+                return this;
+            var own = place.Pools;
+            return new DialogueLines(WithoutGaps(new Data
+            {
+                tired = place.Fit(_data.tired, own.tired),
+                hungry = place.Fit(_data.hungry, own.hungry),
+                stressed = place.Fit(_data.stressed, own.stressed),
+                positive = place.Fit(_data.positive, own.positive),
+                negative = place.Fit(_data.negative, own.negative),
+                neutral = place.Fit(_data.neutral, own.neutral),
+                neutral_late = place.Fit(_data.neutral_late, own.neutral_late),
+                trait_openness = place.Fit(_data.trait_openness, own.trait_openness),
+                trait_conscientiousness = place.Fit(_data.trait_conscientiousness, own.trait_conscientiousness),
+                trait_extraversion = place.Fit(_data.trait_extraversion, own.trait_extraversion),
+                trait_agreeableness = place.Fit(_data.trait_agreeableness, own.trait_agreeableness),
+                trait_neuroticism = place.Fit(_data.trait_neuroticism, own.trait_neuroticism),
+            }), place);
+        }
 
         /// <summary>Every pool by name, for checks.</summary>
         public IEnumerable<KeyValuePair<string, string[]>> Pools()
@@ -54,6 +82,11 @@ namespace Aphae.Core
             var data = JsonUtility.FromJson<Data>(json);
             if (data == null || data.neutral == null || data.neutral.Length == 0)
                 return Fallback();
+            return new DialogueLines(WithoutGaps(data));
+        }
+
+        static Data WithoutGaps(Data data)
+        {
             // A pool the file left out or left empty borrows the neutral lines, so a pick never fails.
             data.tired = Filled(data.tired, data.neutral);
             data.hungry = Filled(data.hungry, data.neutral);
@@ -66,7 +99,7 @@ namespace Aphae.Core
             data.trait_agreeableness = Filled(data.trait_agreeableness, data.neutral);
             data.trait_neuroticism = Filled(data.trait_neuroticism, data.neutral);
             data.neutral_late ??= new string[0]; // only ever added to the neutral pool, so empty is fine
-            return new DialogueLines(data);
+            return data;
         }
 
         static string[] Filled(string[] pool, string[] fallback) => pool != null && pool.Length > 0 ? pool : fallback;
@@ -97,9 +130,9 @@ namespace Aphae.Core
             string line;
             if (sim.Chance(0.25f))
             {
-                // A quarter of the time, the speaker's strongest trait does the talking.
+                // A quarter of the time, the speaker's strongest trait does the talking, or what they alone say in this place.
                 kind = "trait";
-                line = sim.Pick(TraitPool(p));
+                line = sim.Pick(_place == null ? TraitPool(p) : _place.WithOwn(speaker.Id, TraitPool(p)));
             }
             else
             {

@@ -8,8 +8,12 @@ Play starts in the Studio with five characters. The older test office has
 three agents and four looks, and O switches to it. Both have needs, the
 heuristic brain, conversations, memories and secrets.
 
-Still only in Godot: the producer tools (nudge, interview, plant a rumour),
-goals, life events, episodes, saves and the LLM brain.
+The title has two buttons. **Play the episode** is one day in the Studio
+with a start, a choice and an ending, about a quarter of an hour long.
+**Free play** just lets it run. See [The episode](#the-episode).
+
+Still only in Godot: two of the producer tools (nudge and interview), goals,
+life events, seasons, saves and the LLM brain.
 [Not ported yet](#not-ported-yet) has more.
 
 - Unity **6000.3 LTS** (6000.3.29f1), URP (forward renderer), desktop
@@ -22,8 +26,12 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 
 | Input | Does |
 |---|---|
-| O | Switch between the Studio and the test office |
-| G during play | Step through the five gallery sets, then back to the game |
+| Enter on the title | Play the episode (Space or a letter: free play) |
+| Enter or Space on a card | Next. Neither one makes a choice |
+| 1, 2 or 3 on the choice | Pick that one |
+| X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |
+| O | Switch between the Studio and the test office. Not during an episode |
+| G during free play | Step through the five gallery sets, then back to the game |
 | Tab / Escape in gallery | Toggle Night and Paper / return immediately |
 | Right-drag | Orbit the camera |
 | W A S D / arrows / middle-drag | Pan |
@@ -34,7 +42,7 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | 1, 2 or Tab in the Studio | 1 is Night, 2 is Paper, Tab switches between them |
 | 1 2 3 4 or Tab, test office only | Pick one of the four looks, or go to the next one |
 | Left-drag furniture, test office only | Move it (green ghost: allowed, red: not) |
-| Escape | Leave a confession close-up, let go of the selected agent, then the pause menu |
+| Escape | Leave a confession close-up, let go of the selected agent, then the pause menu. New day there is another episode during an episode, and Title goes back to the title |
 
 ## The four office looks
 
@@ -214,6 +222,85 @@ An animated character gets pose `Sit` with `Speaking` on while they talk.
 To save pictures of all this, run the PlayMode test `TakeFrames` with
 `APHAE_SHOTS` set to a folder.
 
+## The episode
+
+One day, 08:00 to 22:00, on top of an ordinary simulation. The rules are in
+`Core/Episode`, with no scene objects. The numbers are in
+`Resources/Data/episode.json` and every word is in `episode_lines.json`.
+
+1. Title card, then one card for each of the five. The clock is held while
+   any card is up.
+2. The first secret admitted in the booth is the tape. If nobody has gone
+   by 10:30, someone is sent, and then someone else, until there is one.
+3. At 15:00 a card asks what to do with it. Each option says what is likely,
+   read from the same chances the outcome is rolled from.
+   - **Air**: everybody knows at once. Each of the others takes a side.
+   - **Bury**: the owner relaxes and tells one more person. Someone may ask
+     about the gap.
+   - **Warn**: the owner tells people themselves, blames someone, or stops
+     talking to anybody for two hours.
+4. At 22:00 the ending is read off what is true by then. It is never rolled.
+
+   - It got out, and as many stood by the owner as turned on them, or more.
+   - It got out, and more turned on them than stood by them.
+   - It stayed in, and nobody fell out with the owner over it.
+   - It stayed in, and somebody did.
+
+Then **Play again** (a new seed) or **Keep watching**, which goes on as free
+play in the same simulation.
+
+- The producer's two moves a day work as they do in free play, before and
+  after the choice, and their backfires cost the same trust the choice does.
+  The wrap says what each one was and what came of it. One that is still
+  waiting at 15:00 or 22:00 holds nothing up.
+- What people remember of a move weighs on what they do about the tape: who
+  is kind, who asks, who gets told or blamed. It counts as much as it still
+  hurts or pleases by then. Air on the choice card says so if it shifts the
+  chance by enough. Warn never does, because it seldom matters there. The
+  wrap names a move only if the same roll without that memory would have gone
+  the other way. The weights are under `moves` in
+  `episode.json`.
+- From 11:00 the day picks up (`Core/Episode/EpisodePace.cs`, numbers under
+  `pace`). Whoever has finished something decides what is next within a
+  minute, instead of waiting for their turn. Nobody strolls twice within ten
+  minutes (`strollMinutes`), so nobody paces while what they need is taken.
+  Nobody stops someone with a need
+  below 60 for a chat. In a chat people first bring up what has happened: the
+  tape, then the producer's moves, then how somebody treated them. Never to
+  that person's face, and never about a secret that is still in. The lines
+  are the ones the booth has for memories. Free play has none of this.
+- At 20:15 there can be one more scene about the tape: someone who was told
+  it and kept it is thanked, someone who was refused asks again, or an owner
+  who had gone quiet comes back. With nothing on record to go on there is none.
+- A confession under way at 20:00 is waited for. One that comes later still
+  makes no tape, and the wrap says it came too late.
+- Two people on their way to seats they agreed to are not called to the booth.
+  Somebody else is. From 14:30, with nobody else left, they are called anyway.
+- The closing cards are made of `EpisodeRecord`s: memories, tellings, changes
+  of trust, times and moves. Every line carries the records it states, and
+  `EpisodeTests` checks them against the simulation.
+- `Episode` does the stepping while it runs: steps of 1/128 of a game minute
+  at every speed, more of them when it is faster. The same seed, the same
+  moves and the same choice give the same episode however it was watched.
+- Reactions and words have random numbers of their own, so free play is the
+  one the seed always gave.
+- The seed also shuffles who joins first and where they start, or Emma would
+  have the tape in two episodes out of five.
+- While an episode runs, only its owner tells a secret. Nobody passes it on.
+- If every tape has got out by itself, one more person is sent at 13:40. If
+  that fails too, the choice is about a secret everyone knows, with its own
+  words. Neither has come up in 300 seeds.
+- `Game/Episode/EpisodeDirector.cs` runs it on screen. How the cards look is
+  all in `EpisodeCards.cs`, and the line next to the clock in `EpisodeBar.cs`.
+- It runs on any set with a booth. `episode.json` says which one it opens in.
+
+[EPISODE_PACING.md](EPISODE_PACING.md) has how a hundred seeds end.
+
+A build can play one by itself and save a picture of every card:
+`Aphae.app/Contents/MacOS/Aphae --play-episode warn /some/folder`, with
+`air` or `bury` for the other choices, `--speed 3` to hurry and `--moves` to
+make both moves on the way.
+
 ## Tests and checks
 
 - EditMode tests: Window > General > Test Runner, or with the Editor
@@ -269,7 +356,7 @@ conversation script. After editing the pools there, run
 
 ## Not ported yet
 
-The producer tools, episodes, the LLM backends, life summaries and reflections, goals, events, saves and the rest of
+Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events, saves and the rest of
 the Godot roadmap systems; agent-to-agent avoidance while walking
 (nobody settles on anyone, see `Core/PersonalSpace.cs`); a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.
@@ -306,12 +393,38 @@ and elevated poses, so head heights are relative to the set floor.
 These groups are independent of VisualLibrary and agent IDs. Press Play
 and all five personalities start in the Studio. The test office still starts
 Alice, Bob and Clara. The Studio walk mask, seats, use points and camera
-are `Resources/Data/sets/studio.json`. Velvet, Arcade, Pool and the Story
-room stay gallery-only until each gets a data file of the same shape; that
-does not need new code. The confession booth is a station in that file:
-someone sits in the red chair, facing the room, and confesses. O, or the
-set button, cycles every playable set that has data, and the test office.
-Each set keeps the look last picked for it, Night or Paper.
+are `Resources/Data/sets/studio.json`. Velvet, the piano bar, is
+`velvet.json` next to it. Arcade, Pool and the Story room stay gallery-only
+until each gets a data file of the same shape; that does not need new code.
+The confession booth is a station in that file: someone sits in the red
+chair, facing the room, and confesses. O, or the set button, goes Studio,
+Velvet, Office and round again: every playable set that has data, by name,
+then the test office. Each set keeps the look last picked for it, Night or
+Paper.
+
+A set's data can also use these:
+
+- `hiddenPreviewGroups`: parts of the model to leave out, by name. Velvet
+  hides the five posed figures, so the people who live there can use the room.
+- `props`: simple shapes (`Box`, `Cylinder`, `Sphere`) added to the room.
+  Each wears the material of a named part of the model, so it follows Night
+  and Paper. Velvet's booth, stage step and footrests are props.
+- `blockedRows`: the floor as rows of `#` and `.`, for rooms that rectangles
+  describe badly. X runs opposite to the picture when the room is turned 180.
+- `personalSpace`: how much more room people keep than in the office. The
+  office distances suit people 16 pixels to a unit; Velvet's are 23.2, and the
+  widest two side by side need 1.26 times as much.
+- `seatsPassedOver`: people take the nearest free seat, so in a long room one
+  seat is used all day. With 2, the last two of a kind are passed over for the
+  nearest other that is free. 0, the default, changes nothing.
+- `floorZones`: how high the floor is. Velvet's round stage is one zone per row.
+- `pose` on a station: `Type`, `Sit`, `Sip`, `Perch` (a high stool), `Play`
+  (at the piano) or `Sing`. For the seated ones the use point is the hips,
+  for the others the feet.
+- `place`: the kind of place this is, from `Resources/Data/places.json`. That
+  file marks the lines and secrets that only make sense in an office, and
+  gives a place lines and secrets of its own, shared and per person. A set
+  with no `place` says everything, as the Studio does.
 
 ### Rebuild and verify gallery models
 

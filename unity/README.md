@@ -6,9 +6,8 @@ the office, three agents with needs, the heuristic brain, and
 conversations.
 
 - Unity **6000.3 LTS**, URP (forward renderer), desktop
-- Everything on screen is built from code at runtime: there are no art
-  assets, and the scene holds only a camera, a light, a volume, an event
-  system and one `Game` object
+- The live office is built in code. The set gallery loads imported Blender
+  models. Both share the Office scene.
 
 ## Run it
 
@@ -16,6 +15,8 @@ Open `unity/` in Unity 6000.3 and press Play in `Assets/Scenes/Office.unity`.
 
 | Input | Does |
 |---|---|
+| G during play | Cycle the five gallery sets and return to the office |
+| Tab / Escape in gallery | Toggle Night and Paper / return immediately |
 | Right-drag | Orbit the camera |
 | W A S D / arrows / middle-drag | Pan |
 | Mouse wheel | Zoom |
@@ -26,7 +27,7 @@ Open `unity/` in Unity 6000.3 and press Play in `Assets/Scenes/Office.unity`.
 | 1 2 3 4, Tab | Switch look |
 | Escape | Let go of the selected agent, then the pause menu |
 
-## The four looks
+## The four office looks
 
 | Key | Look | What it is |
 |---|---|---|
@@ -52,7 +53,7 @@ Assets/Aphae/
   Shaders/  Toon, Glow, Transparent, and two full-screen passes
   Editor/   ProjectSetup (renderer, features, materials, scene),
             StyleStateGuard (keeps shared render assets neutral)
-  Tests/    EditMode tests, one file per system
+  Tests/    EditMode system tests and PlayMode gallery regressions
 ```
 
 The sim never knows about the view. Every run logs its seed as `[seed] N`
@@ -78,7 +79,7 @@ those steps, so this is for replaying, not for normal play.
 - A built player started with `--smoke-test [folder]` shows each look,
   saves a frame of it and quits; `--skip-title` starts in the run.
 
-## Replacing primitives with models
+## Replacing live office primitives with models
 
 Characters are built from primitives unless
 `Assets/Settings/VisualLibrary.asset` lists a prefab for them. Furniture
@@ -106,3 +107,66 @@ conversation script. After editing the pools there, run
 The LLM backends, memory, goals, secrets, events, saves and the rest of
 the Godot roadmap systems; agent-to-agent avoidance; a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.
+
+## Set gallery
+
+Start a run in Office and press **G** to visit Studio, Velvet, Arcade, Pool,
+Story room and then the live office. **Tab** alternates Night and Paper in
+the gallery. **Escape** goes straight back. The existing office controls
+and four looks resume with the same simulation. The gallery suspends the
+office hierarchy. G on the title starts the run. Press G again to visit
+Studio. Entering cancels active furniture drags and finishes menu fades.
+The gallery has static poses and no navigation, collisions or seat logic.
+
+SetGallery loads one room at a time from Resources/Gallery using glTFast.
+Office.glb is the Story room study. The live office still uses OfficeView.
+The six editable sources in `Tools/design-tests` come from 340a6a9.
+The gallery exporter replaces each Arcade cabinet sprite
+with a nine-bar sound wave in the original screen color.
+
+Velvet.glb and VelvetPaper.glb come from styles/Night.blend and
+styles/Paper.blend. They preserve the authored palettes and static poses
+of Pip at the mic, Mona behind the bar, Dot in dark glasses, and Peel
+and Boo at the table. Two hanging lamps move sideways for visibility.
+The study's dialogue card is omitted. Both exports have 535 meshes,
+five head anchors and no zero-scale nodes. The closer camera uses the
+17.6-unit framing from the studies. The other four sets share the wide
+camera and use lighting changes for Paper. Gallery looks skip the office
+edge filter to keep faces and floorboards clean.
+
+At 16 pixels per unit, the 18.75 × 10 floor spans 300 × 160 simulation
+pixels or 75 × 40 four-pixel navigation cells. The cast includes seated
+and elevated poses, so head heights are relative to the set floor.
+These groups are independent of VisualLibrary and agent IDs. Gameplay
+integration still needs walkable masks, use points, agent mapping,
+animation rigs, expressions, seating and tests for bubbles and selection.
+
+### Rebuild and verify gallery models
+
+Run from the repository root with Blender 5.3.1. The exporter reads the
+six original scenes, converts lettering to meshes, and applies the Arcade
+and Velvet edits in memory. It writes only to the supplied directory.
+Use a fresh directory to compare with the committed files.
+
+```sh
+out=$(mktemp -d)
+blender -b --python-exit-code 1 -P unity/Tools/design-tests/export_gallery.py -- "$out" &&
+for name in Studio Velvet VelvetPaper Arcade Pool Office; do
+    cmp "$out/$name.glb" "unity/Assets/Resources/Gallery/$name.glb" || exit 1
+done
+```
+
+All six comparisons were byte-identical with Blender 5.3.1 and glTF
+exporter 5.3.43. Other exporter versions can change the serialized bytes.
+Each cabinet has nine waveform bars. The mesh data can retain the original
+Pixel names. The exported objects are named Sound wave.
+
+### Test the gallery
+
+In Unity Test Runner, run PlayMode > GalleryTests with audio enabled.
+For a batch run from the repository root, set `UNITY` to the Unity
+6000.3.29f1 editor executable and close this project's editor first.
+
+```sh
+"$UNITY" -batchmode -projectPath "$PWD/unity" -runTests -testPlatform PlayMode -testResults "$PWD/gallery-results.xml"
+```

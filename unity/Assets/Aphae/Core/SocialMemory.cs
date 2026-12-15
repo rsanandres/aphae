@@ -172,9 +172,9 @@ namespace Aphae.Core
             if (now - then <= 10f)
                 return "just now";
             int days = (int)(now / 1440f) - (int)(then / 1440f);
-            if (days > 0)
-                return days == 1 ? "yesterday" : days + " days ago";
             int hour = (int)(then / 60f) % 24;
+            if (days > 0)
+                return days > 1 ? days + " days ago" : hour >= 17 ? "last night" : "yesterday";
             return hour < 5 ? "last night" : hour < 12 ? "this morning" : hour < 17 ? "this afternoon" : "this evening";
         }
 

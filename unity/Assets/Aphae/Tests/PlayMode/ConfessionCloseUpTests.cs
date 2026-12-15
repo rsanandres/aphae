@@ -33,6 +33,9 @@ namespace Aphae.Tests
         Simulation _sim;
         GalleryKeyboard _keys;
         InputTestFixture _fixture;
+        Mouse _mouse;
+        InputSettings.BackgroundBehavior _background;
+        InputSettings.EditorInputBehaviorInPlayMode _editorInput;
         bool _hadMode, _hadPaper;
         int _mode, _vsync;
         string _paper;
@@ -61,6 +64,13 @@ namespace Aphae.Tests
             Time.captureDeltaTime = 0f;
             Time.timeScale = 1f;
             QualitySettings.vSyncCount = _vsync;
+            if (_mouse != null)
+            {
+                InputSystem.RemoveDevice(_mouse);
+                InputSystem.settings.backgroundBehavior = _background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = _editorInput;
+            }
+            _mouse = null;
             if (_fixture != null)
                 _fixture.TearDown();
             _fixture = null;
@@ -107,6 +117,23 @@ namespace Aphae.Tests
             yield return null;
         }
 
+        void UseMouse()
+        {
+            var settings = InputSystem.settings;
+            _background = settings.backgroundBehavior;
+            _editorInput = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            _mouse = InputSystem.AddDevice<Mouse>();
+        }
+
+        IEnumerator Point(Vector2 at, bool down)
+        {
+            _mouse.MakeCurrent();
+            InputSystem.QueueStateEvent(_mouse, new MouseState { position = at }.WithButton(MouseButton.Left, down));
+            yield return Frames(3);
+        }
+
         static IEnumerator Frames(int count)
         {
             for (int i = 0; i < count; i++)
@@ -121,6 +148,9 @@ namespace Aphae.Tests
                 yield return null;
             }
         }
+
+        // A free spot for a booth in the old office, which has none of its own.
+        static readonly Vector2 OfficeBooth = new Vector2(140f, 48f);
 
         static OfficeObject Booth(Simulation sim) => sim.Office.Objects.First(o => o.Type == OfficeObject.ConfessionBooth);
         AgentSim Agent(string id) => _sim.Agents.First(a => a.Id == id);
@@ -477,6 +507,200 @@ namespace Aphae.Tests
         }
 
         [UnityTest]
+        public IEnumerator LeavingWhileFollowingSomeoneKeepsFollowingThemFromTheSameView([Values("escape", "pause menu", "gallery")] string way)
+        {
+            yield return Play(ConfessionCamera.Always);
+            Model.SetView(20f, 35f, 15f, new Vector3(1f, 0.6f, 0f));
+            var emma = _root.ViewOf(Agent("emma"));
+            _root.Selection.Select(emma);
+            Model.Snap();
+            UseKeyboard();
+            yield return Frames(30);
+            var before = View.Of(_root);
+            Assert.IsTrue(before.Following);
+            yield return Confess("alice");
+            yield return Frames(30);
+            Assert.IsTrue(CloseUp.Active);
+
+            switch (way)
+            {
+                case "escape": yield return Tap(Key.Escape); break;
+                case "pause menu": _root.Loop.Pause(); break;
+                case "gallery": yield return Tap(Key.G); break;
+            }
+            AssertNormal(way);
+            before.AssertSame(View.Of(_root), way);
+            Assert.AreSame(emma, _root.Selection.Selected, way + " let go of them");
+            if (way == "gallery")
+            {
+                Assert.IsFalse(_root.gameObject.activeInHierarchy);
+                yield return Tap(Key.Escape);
+                Assert.IsTrue(_root.gameObject.activeInHierarchy);
+            }
+            if (way == "pause menu")
+                _root.Loop.Resume();
+            yield return Frames(5);
+            Assert.IsTrue(_root.Loop.IsPlaying);
+            before.AssertSame(View.Of(_root), "back from " + way);
+            Assert.AreSame(emma, _root.Selection.Selected);
+            // The same person, still followed: they walk off and the view goes with them.
+            Vector3 was = emma.FocusPoint;
+            Agent("emma").Execute(Decision.Wander);
+            yield return Frames(120);
+            Assert.Greater(Vector3.Distance(was, emma.FocusPoint), 0.3f, "they never walked");
+            Assert.Less(Vector3.Distance(Model.TargetFocus, emma.FocusPoint), 0.05f);
+        }
+
+        // A set change also moves the camera and lets go of the selection, and both of those leave too.
+        // Here there is only the news that another simulation is on screen.
+        [UnityTest]
+        public IEnumerator AnotherSimulationOnScreenIsEnoughToLeave()
+        {
+            yield return Play(ConfessionCamera.Always);
+            var before = View.Of(_root);
+            yield return Confess("alice");
+            yield return null;
+            Assert.IsTrue(CloseUp.Active);
+            CloseUp.Rebind(_root.Sim);
+            AssertNormal("rebound");
+            before.AssertSame(View.Of(_root), "rebound");
+            Assert.IsFalse(CloseUp.Overlay.CaptionVisible);
+            Assert.IsFalse(CloseUp.Overlay.PromptVisible);
+        }
+
+        [UnityTest]
+        public IEnumerator AfterASetChangeNobodyWhoWasAlreadyInThereIsCutTo()
+        {
+            yield return Play(ConfessionCamera.Always);
+            UseKeyboard();
+            _keys.State = new KeyboardState(Key.D);
+            yield return Frames(5);
+            yield return Confess("alice");
+            yield return Frames(5);
+            Assert.IsFalse(CloseUp.Active, "cut in on a moving camera");
+            string line = CloseUp.Overlay.LineText;
+
+            // Away and back, with the pan key down all the while.
+            foreach (bool office in new[] { true, false })
+            {
+                _keys.State = new KeyboardState(Key.D, Key.O);
+                yield return null;
+                _keys.State = new KeyboardState(Key.D);
+                yield return Frames(5);
+                Assert.AreEqual(office, _root.Sets.IsOffice);
+                Assert.IsFalse(CloseUp.Active);
+            }
+            Assert.AreSame(_sim, _root.ActiveSim);
+            Assert.AreEqual(1, _sim.Secrets.InBooth.Count, "still in there");
+
+            _keys.State = new KeyboardState();
+            for (int i = 0; i < 60; i++)
+            {
+                yield return null;
+                Assert.IsFalse(CloseUp.Active, "cut in by itself after the set change");
+            }
+            Assert.IsTrue(CloseUp.Overlay.PromptVisible, "but they may look in");
+            ClickPrompt();
+            yield return null;
+            Assert.IsTrue(CloseUp.Active);
+            Assert.AreEqual(line, CloseUp.Overlay.LineText, "the line they are in the middle of");
+        }
+
+        [UnityTest]
+        public IEnumerator GoingAwayAndBackLeavesNobodyOnTheListWhoHasLeftTheBooth()
+        {
+            yield return Play(ConfessionCamera.Always);
+            yield return Confess("alice");
+            yield return null;
+            Assert.IsTrue(CloseUp.Active);
+            Assert.AreEqual(1, VisitCount);
+
+            _root.Sets.Activate(PlayableSetController.OfficeSetId);
+            // Off screen, Alice finishes and Bob sits down. The close-up hears none of it.
+            void Pass(Func<bool> done, string what)
+            {
+                for (int i = 0; !done(); i++)
+                {
+                    Assert.Less(i, 60 * 60, what);
+                    _sim.Tick(1f / 60f);
+                }
+            }
+            Pass(() => _sim.Secrets.InBooth.Count == 0, "Alice never came out");
+            _root.Sets.Activate("studio");
+            Assert.AreEqual(0, VisitCount, "Alice is still on the list");
+            yield return Frames(2);
+            Assert.IsFalse(CloseUp.Active || CloseUp.Overlay.PromptVisible);
+
+            _root.Sets.Activate(PlayableSetController.OfficeSetId);
+            Agent("bob").Position = Booth(_sim).UsePoint;
+            Agent("bob").Execute(Decision.GoTo(Booth(_sim)));
+            Pass(() => _sim.Secrets.InBooth.Count == 1, "Bob never sat down");
+            _root.Sets.Activate("studio");
+            _root.Sets.Activate("studio");
+            Assert.AreEqual(1, VisitCount, "Bob, once");
+            yield return Frames(30);
+            Assert.IsFalse(CloseUp.Active, "Bob sat down before the set was on screen");
+            Assert.IsTrue(CloseUp.Overlay.PromptVisible);
+        }
+
+        int VisitCount => ((ICollection)typeof(ConfessionCloseUp).GetField("_visits", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(CloseUp)).Count;
+
+        [UnityTest]
+        public IEnumerator FurnitureCanBeDraggedAgainAfterTheCloseUpWhereTheSetAllowsIt()
+        {
+            // Not in the Studio, before or after.
+            yield return InCloseUp();
+            CloseUp.Leave();
+            Assert.IsFalse(_root.Drag.InputEnabled, "the Studio's furniture stays put");
+
+            // In the old office it can.
+            _root.Sim.Office.Place(OfficeObject.ConfessionBooth, OfficeBooth);
+            _root.Sets.Activate(PlayableSetController.OfficeSetId);
+            _sim = _root.ActiveSim;
+            yield return Play(ConfessionCamera.Always);
+            Assert.IsTrue(_root.Drag.InputEnabled);
+            UseMouse();
+            var camera = _root.CameraRig.Camera;
+            ObjectView piece = null;
+            Vector2 from = default, to = default, spot = default;
+            foreach (var view in _root.Office.ObjectViews)
+            {
+                from = camera.WorldToScreenPoint(view.GetComponentInChildren<Collider>().bounds.center);
+                if (view.Model.OccupantCount > 0 || view.Model.Type == OfficeObject.ConfessionBooth ||
+                    _root.Drag.Pick(from) != view || _root.Selection.Pick(from) != null)
+                    continue;
+                foreach (var step in new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down })
+                {
+                    spot = FurnitureDrag.Resolve(_sim.Office, view.Model, view.Model.Position + step * 64f, out bool valid);
+                    if (!valid || spot == view.Model.Position)
+                        continue;
+                    piece = view;
+                    to = camera.WorldToScreenPoint(WorldSpace.ToUnity(spot));
+                    break;
+                }
+                if (piece != null)
+                    break;
+            }
+            Assert.IsNotNull(piece, "nothing here can be moved");
+            Vector2 was = piece.Model.Position;
+
+            yield return Confess(_sim.Agents[0].Id);
+            yield return null;
+            Assert.IsTrue(CloseUp.Active);
+            Assert.IsFalse(_root.Drag.InputEnabled, "nothing to drag in a close-up");
+            yield return Until(() => !CloseUp.Active, 30f, "never cut back");
+            Assert.IsTrue(_root.Drag.InputEnabled, "dragging is still off");
+
+            yield return Point(from, false);
+            yield return Point(from, true);
+            yield return Point(to, true);
+            Assert.AreSame(piece, _root.Drag.Dragged);
+            yield return Point(to, false);
+            Assert.AreNotEqual(was, piece.Model.Position, "it did not move");
+            Assert.AreEqual(spot, piece.Model.Position);
+        }
+
+        [UnityTest]
         public IEnumerator PauseSpeedAndLookKeysDoNotLeave()
         {
             yield return InCloseUp();
@@ -532,36 +756,16 @@ namespace Aphae.Tests
             var emma = _root.ViewOf(Agent("emma"));
             _root.Selection.Select(emma);
             yield return Frames(2);
-            var settings = InputSystem.settings;
-            var background = settings.backgroundBehavior;
-            var editor = settings.editorInputBehaviorInPlayMode;
-            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
-            {
-                Vector2 at = Centre(CloseUp.Overlay.Prompt);
-                IEnumerator Send(bool down)
-                {
-                    mouse.MakeCurrent();
-                    InputSystem.QueueStateEvent(mouse, new MouseState { position = at }.WithButton(MouseButton.Left, down));
-                    yield return Frames(3);
-                }
-                yield return Send(false);
-                Assert.IsTrue(EventSystem.current.IsPointerOverGameObject(), "the pointer is not over the button");
-                yield return Send(true);
-                Assert.AreSame(emma, _root.Selection.Selected, "the press let go of the person behind the button");
-                Assert.IsFalse(CloseUp.Active, "a press alone is not a click");
-                yield return Send(false);
-                Assert.IsTrue(CloseUp.Active, "the click did not cut");
-                Assert.AreSame(emma, _root.Selection.Selected);
-            }
-            finally
-            {
-                InputSystem.RemoveDevice(mouse);
-                settings.backgroundBehavior = background;
-                settings.editorInputBehaviorInPlayMode = editor;
-            }
+            UseMouse();
+            Vector2 at = Centre(CloseUp.Overlay.Prompt);
+            yield return Point(at, false);
+            Assert.IsTrue(EventSystem.current.IsPointerOverGameObject(), "the pointer is not over the button");
+            yield return Point(at, true);
+            Assert.AreSame(emma, _root.Selection.Selected, "the press let go of the person behind the button");
+            Assert.IsFalse(CloseUp.Active, "a press alone is not a click");
+            yield return Point(at, false);
+            Assert.IsTrue(CloseUp.Active, "the click did not cut");
+            Assert.AreSame(emma, _root.Selection.Selected);
         }
 
         // --- Where nothing may happen ---
@@ -588,7 +792,7 @@ namespace Aphae.Tests
             var hidden = _root.Sim; // the old office, with a booth put in it
             hidden.EarlySocialHook = false;
             hidden.Brain = _ => Decision.Idle;
-            var booth = hidden.Office.Place(OfficeObject.ConfessionBooth, new Vector2(140f, 48f));
+            var booth = hidden.Office.Place(OfficeObject.ConfessionBooth, OfficeBooth);
             hidden.Agents[0].Position = booth.UsePoint;
             hidden.Agents[0].Execute(Decision.GoTo(booth));
             for (int i = 0; i < 300; i++)

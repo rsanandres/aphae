@@ -129,7 +129,11 @@ namespace Aphae.Game
             sim.Secrets.ConfessionStarted += OnStarted;
             sim.Secrets.BoothLine += OnLine;
             sim.Secrets.ConfessionEnded += OnEnded;
-            // Someone who was already in there can be looked in on, but is never cut to.
+            // Nobody who sat down before this change of set is cut to. They can still be looked in on.
+            foreach (var visit in _visits)
+                visit.MayCut = false;
+            // An end that came while the set was off screen was never heard.
+            _visits.RemoveAll(visit => Holds(sim.Agents, visit.Confession.Agent) && !Holds(sim.Secrets.InBooth, visit.Confession));
             foreach (var confession in sim.Secrets.InBooth)
                 if (!_visits.Exists(visit => visit.Confession == confession))
                     _visits.Add(new Visit { Confession = confession });
@@ -199,11 +203,13 @@ namespace Aphae.Game
 
         bool CutsByItself(Visit visit) => visit.MayCut && _mode == ConfessionCamera.Always && _root.Loop.IsPlaying;
 
-        bool IsHere(Confession confession)
+        bool IsHere(Confession confession) => Holds(_sim.Secrets.InBooth, confession) && _root.ViewOf(confession.Agent) != null;
+
+        static bool Holds<T>(IReadOnlyList<T> list, T wanted) where T : class
         {
-            foreach (var inside in _sim.Secrets.InBooth)
-                if (inside == confession)
-                    return _root.ViewOf(confession.Agent) != null;
+            foreach (var each in list)
+                if (each == wanted)
+                    return true;
             return false;
         }
 

@@ -1,0 +1,9 @@
+{
+  "starting_trust": [
+    { "from": "alice", "toward": [ { "id": "bob", "trust": 50 }, { "id": "clara", "trust": 50 }, { "id": "dave", "trust": 45 }, { "id": "emma", "trust": 30 } ] },
+    { "from": "bob", "toward": [ { "id": "alice", "trust": 50 }, { "id": "clara", "trust": 50 }, { "id": "dave", "trust": 45 }, { "id": "emma", "trust": 45 } ] },
+    { "from": "clara", "toward": [ { "id": "alice", "trust": 50 }, { "id": "bob", "trust": 50 }, { "id": "dave", "trust": 35 }, { "id": "emma", "trust": 50 } ] },
+    { "from": "dave", "toward": [ { "id": "alice", "trust": 45 }, { "id": "bob", "trust": 45 }, { "id": "clara", "trust": 35 }, { "id": "emma", "trust": 20 } ] },
+    { "from": "emma", "toward": [ { "id": "alice", "trust": 60 }, { "id": "bob", "trust": 55 }, { "id": "clara", "trust": 55 }, { "id": "dave", "trust": 20 } ] }
+  ]
+}

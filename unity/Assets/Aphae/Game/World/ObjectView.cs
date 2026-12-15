@@ -30,6 +30,10 @@ namespace Aphae.Game
                 case "desk": view.BuildDesk(styles, room); break;
                 case "couch": view.BuildCouch(styles); break;
                 case "coffee_machine": view.BuildCoffee(styles); break;
+                default: // no model yet, as for the confession booth: just where its user stands, facing out into the room
+                    view.UseAnchor = Build.Group("Use Anchor", go.transform, new Vector3(0f, 0f, -WorldSpace.Units(Config.ObjectApproach)));
+                    view.UseAnchor.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                    break;
             }
 
             // The collider comes from the sim footprint, so picking is the same in every look.

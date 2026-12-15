@@ -40,6 +40,18 @@ namespace Aphae.Tests
                 Assert.Greater(label.textInfo.characterCount, 0);
                 Assert.IsFalse(label.isTextTruncated, "cut off");
                 Assert.IsFalse(label.isTextOverflowing, "runs out of the panel");
+
+                // The same for the longest reasons for going to the booth.
+                foreach (string name in new[] { "Boris", "Emily", "Clive" })
+                {
+                    var memory = new Memory(MemoryKind.SeatTaken, name.ToLowerInvariant(), SocialMemory.SeatTaken, 780f, "coffee machine");
+                    alice.Reasons.Add(new Reason($"To the confession booth about {name}: {SocialMemory.Describe(memory, sim.AgentNamed(name), 900f)}", 900f, memory));
+                }
+                inspector.Show(alice);
+                StringAssert.StartsWith("15:00  To the confession booth about Clive: they took the coffee machine I wanted this afternoon\n", inspector.Reasons.Text);
+                label.ForceMeshUpdate(true, true);
+                Assert.IsFalse(label.isTextTruncated, "cut off");
+                Assert.IsFalse(label.isTextOverflowing, "runs out of the panel");
             }
             finally
             {

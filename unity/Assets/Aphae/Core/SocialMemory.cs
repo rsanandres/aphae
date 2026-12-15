@@ -28,7 +28,7 @@ namespace Aphae.Core
 
         // --- Writing ---
 
-        static void Remember(Simulation sim, AgentSim agent, AgentSim about, MemoryKind kind, float strength, string obj = "")
+        internal static void Remember(Simulation sim, AgentSim agent, AgentSim about, MemoryKind kind, float strength, string obj = "")
         {
             agent.Memories.Add(new Memory(kind, about.Id, strength, sim.Clock.GameMinutes, obj));
         }
@@ -163,18 +163,27 @@ namespace Aphae.Core
                 case MemoryKind.ColdTalk: return pronoun + " gave me the cold shoulder";
                 case MemoryKind.Ignored: return pronoun + " ignored me";
                 case MemoryKind.TurnedDown: return pronoun + " had no time for me";
+                case MemoryKind.TrustedMe: return pronoun + " trusted me with a secret";
+                case MemoryKind.LeakedMine: return pronoun + " let my secret out";
+                case MemoryKind.KeptMine: return pronoun + " kept quiet when my secret came out";
+                case MemoryKind.MyLeak: return $"I let {Their(pronoun)} secret out";
+                case MemoryKind.SecretOut: return $"{Their(pronoun)} secret came out";
+                case MemoryKind.HidFromMe: return $"I found out {pronoun} hid something from me";
+                case MemoryKind.AboutMe: return $"{Their(pronoun)} {(memory.Strength > 0f ? "kind " : "")}secret about me came out";
                 default: return $"{pronoun} took the {memory.Object} I wanted";
             }
         }
+
+        static string Their(string pronoun) => pronoun == "she" ? "her" : pronoun == "he" ? "his" : "their";
 
         static string When(float then, float now)
         {
             if (now - then <= 10f)
                 return "just now";
             int days = (int)(now / 1440f) - (int)(then / 1440f);
-            if (days > 0)
-                return days == 1 ? "yesterday" : days + " days ago";
             int hour = (int)(then / 60f) % 24;
+            if (days > 0)
+                return days > 1 ? days + " days ago" : hour >= 17 ? "last night" : "yesterday";
             return hour < 5 ? "last night" : hour < 12 ? "this morning" : hour < 17 ? "this afternoon" : "this evening";
         }
 

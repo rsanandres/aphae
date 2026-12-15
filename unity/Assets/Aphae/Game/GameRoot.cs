@@ -63,6 +63,7 @@ namespace Aphae.Game
 
         readonly List<AgentView> _agentViews = new List<AgentView>();
         bool _fixedStep;
+        int _titleDismissedFrame = -1;
 
         void Awake()
         {
@@ -108,6 +109,11 @@ namespace Aphae.Game
             Audio = AudioDirector.Create(transform);
             Feel = FeelDirector.Create(this, Vfx, Audio);
             Loop.StateChanged += (_, state) => Audio.SetDucked(state == RunState.Paused);
+            Loop.StateChanged += (from, _) =>
+            {
+                if (from == RunState.Title)
+                    _titleDismissedFrame = Time.frameCount;
+            };
             if (s_skipTitle && !s_playEpisode)
             {
                 // A new day has just begun.
@@ -295,7 +301,7 @@ namespace Aphae.Game
         void HandleKeys()
         {
             var keyboard = Keyboard.current;
-            if (keyboard == null || !Loop.IsPlaying || Episode.HoldsKeys)
+            if (keyboard == null || !Loop.IsPlaying || Episode.HoldsKeys || Time.frameCount == _titleDismissedFrame) // the key that left the title did its work
                 return;
 
             var clock = (ActiveSim ?? Sim).Clock;

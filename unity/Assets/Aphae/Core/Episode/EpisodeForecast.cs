@@ -65,7 +65,7 @@ namespace Aphae.Core
             if (kind.Count > 0)
                 text += " " + Words.With("names", EpisodeWords.Names(kind)).Say("air_kind");
             if (unkind.Count > 0)
-                text += " " + Words.With("names", EpisodeWords.Names(unkind)).Say("air_unkind");
+                text += " " + Words.With("names", EpisodeWords.Names(unkind)).Say(kind.Count > 0 ? "air_unkind" : "air_unkind_only"); // on its own it has to say what they wouldn't do
             return kind.Count + unkind.Count > 0 ? text : text + " " + Words.Say("air_unsure");
         }
 

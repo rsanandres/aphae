@@ -39,6 +39,7 @@
     {"key": "known_air_body", "say": ["They know the story. Now they'd hear {owner} tell it. {owner.He} would trust you less."]},
     {"key": "air_kind", "say": ["{names} would probably be decent about it."]},
     {"key": "air_unkind", "say": ["{names} probably wouldn't."]},
+    {"key": "air_unkind_only", "say": ["{names} probably wouldn't be decent about it."]},
     {"key": "air_unsure", "say": ["The others could go either way."]},
     {"key": "bury_label", "say": ["Bury it"]},
     {"key": "known_bury_label", "say": ["Leave it out"]},

@@ -1032,7 +1032,7 @@ namespace Aphae.Tests
         {
             string kind = AtChoice(Still(1, Kind(1f))).Card.Options[0].Body, unkind = AtChoice(Still(1, Kind(0f))).Card.Options[0].Body, unsure = AtChoice(Still(1, Kind(0.5f))).Card.Options[0].Body;
             Assert.IsTrue(Says("air_kind", kind) && !Says("air_unkind", kind), kind);
-            Assert.IsTrue(Says("air_unkind", unkind) && !Says("air_kind", unkind), unkind);
+            Assert.IsTrue(Says("air_unkind_only", unkind) && !Says("air_unkind", unkind) && !Says("air_kind", unkind), unkind);
             Assert.IsTrue(Says("air_unsure", unsure), unsure);
         }
 

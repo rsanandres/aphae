@@ -114,6 +114,8 @@ namespace Aphae.Game
             new GameObject("Set Gallery").AddComponent<SetGallery>().Init(this, assets, keyLight);
             CameraRig.Model.Snap();
             Sets = PlayableSetController.Create(this, assets, visuals, keyLight, FindFirstObjectByType<Volume>());
+            // Create refreshes while this property is still empty, so the title still thinks it is the office.
+            Shell.Refresh(instant: true);
 
             // A new day, a smoke test or --skip-title goes straight into the run.
             string smokeFolder = SmokeTest.RequestedFolder();

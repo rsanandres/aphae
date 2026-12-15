@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using Aphae.Core;
 using Aphae.Game;
@@ -6,8 +7,10 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace Aphae.Tests
 {
@@ -171,6 +174,63 @@ namespace Aphae.Tests
                     taken.Release();
                 QualitySettings.vSyncCount = vsync;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator TitleStaysInFrontAndPauseBlocksTheSetButton()
+        {
+            yield return SceneManager.LoadSceneAsync("Office");
+            var root = Object.FindFirstObjectByType<GameRoot>();
+            Assert.IsFalse(root.CameraRig.Model.IdleOrbit, "the title is orbiting the Studio");
+            float yaw = root.CameraRig.Model.Yaw;
+            float waited = 0f;
+            while (waited < 3f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Assert.AreEqual(yaw, root.CameraRig.Model.Yaw, 0.5f, "the title camera moved");
+
+            root.Loop.StartRun();
+            root.Loop.Pause();
+            var pause = root.Shell.transform.Find("Pause").GetComponent<CanvasGroup>();
+            float faded = 0f;
+            while ((!pause.blocksRaycasts || pause.alpha < 0.99f) && faded < 2f)
+            {
+                faded += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            yield return null;
+            Assert.IsTrue(pause.blocksRaycasts, "the pause menu never started taking clicks");
+
+            var dim = root.Shell.transform.Find("Dim").GetComponent<Image>();
+            Assert.IsTrue(dim.raycastTarget);
+            Assert.IsTrue(dim.GetComponent<CanvasGroup>().blocksRaycasts);
+            var setButton = root.Hud.transform.Find("SetButton") as RectTransform;
+            var resume = root.Shell.transform.Find("Pause/Body/Button Resume") as RectTransform;
+            var settings = root.Shell.transform.Find("Pause/Body/Button Settings") as RectTransform;
+            Assert.AreEqual("Dim", TopHit(Centre(setButton)).name, "the set button still takes the click");
+            Assert.AreEqual("Button Resume", TopHit(Centre(resume)).name);
+            Assert.AreEqual("Button Settings", TopHit(Centre(settings)).name);
+
+            var pointer = new PointerEventData(EventSystem.current) { position = Centre(resume) };
+            ExecuteEvents.Execute(resume.gameObject, pointer, ExecuteEvents.pointerClickHandler);
+            Assert.IsTrue(root.Loop.IsPlaying, "Resume did not leave the pause menu");
+        }
+
+        static Vector2 Centre(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return (corners[0] + corners[2]) * 0.5f;
+        }
+
+        static GameObject TopHit(Vector2 screen)
+        {
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = screen }, hits);
+            Assert.IsNotEmpty(hits, "nothing was hit at " + screen);
+            return hits[0].gameObject;
         }
 
         static void AssertSavedWideView(GameRoot root, string when)

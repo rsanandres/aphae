@@ -71,6 +71,7 @@ namespace Aphae.Game
         {
             // A scrim in the palette's darkest colour, never pure black.
             var dim = UiKit.MakePanel("Dim", transform, Palette.Outline);
+            dim.GetComponent<UnityEngine.UI.Image>().raycastTarget = true; // the kit leaves clicks off, so the scrim never caught them
             UiKit.Stretch(dim);
             _dim = dim.gameObject.AddComponent<CanvasGroup>();
             _dim.blocksRaycasts = false;

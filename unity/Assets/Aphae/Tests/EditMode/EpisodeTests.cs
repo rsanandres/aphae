@@ -922,6 +922,29 @@ namespace Aphae.Tests
                 Assert.Greater(seen[key], 0, key);
         }
 
+        [Test]
+        public void NobodyAsksLateAboutWhatTheyHaveHeardOnTheWay()
+        {
+            int set = 0;
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                var episode = EpisodeStage.New(seed, Untold());
+                AgentSim asker = null;
+                episode.Sim.ActionStarted += (who, decision) =>
+                {
+                    if (asker != null || decision.Action != ActionType.TalkToAgent || !Says("reason_late_asks", decision.Reason))
+                        return;
+                    asker = who;
+                    Confide(episode, episode.Tape.Secret, who);
+                };
+                episode.Sim.Conversations.LineSpoken += (_, who, __, line, ___, ____) =>
+                    Assert.IsFalse(Lines.People.Single(v => v.id == who.Id).lines.Single(l => l.key == "late_asks").say.Contains(line), $"seed {seed}: {who.Name} knows already");
+                EpisodeStage.Play(episode, EpisodeChoice.Bury);
+                set += asker != null ? 1 : 0;
+            }
+            Assert.Greater(set, 0, "nobody set off to ask");
+        }
+
         // Buried, and the owner never gets round to telling anyone.
         static EpisodeData Untold()
         {

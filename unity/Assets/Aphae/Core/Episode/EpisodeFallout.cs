@@ -20,6 +20,8 @@ namespace Aphae.Core
             public float NotBefore, Until;
             public int Tries = 4, Times = 1;
             public string Reason;
+            /// <summary>Whether there is still a point to it. Null where there always is.</summary>
+            public Func<bool> Holds;
             /// <summary>The move without which it would not be this person, as they set off. Null where that cannot be said.</summary>
             public Func<AgentSim, Memory> TipFor;
             public Tip TipWas;
@@ -424,9 +426,9 @@ namespace Aphae.Core
             if (_episode.Choice != EpisodeChoice.Bury || _episode.WasKnown)
                 return null;
             if (told != null && !HasPassedItOn(told.Other))
-                return Scene(Owner, told.Other, "late_kept", "positive");
+                return Scene(Owner, told.Other, "late_kept", "positive", () => !HasPassedItOn(told.Other));
             if (asked != null && !Secret.KnownBy(asked.Who.Id))
-                return Scene(asked.Who, Owner, "late_asks", "neutral");
+                return Scene(asked.Who, Owner, "late_asks", "neutral", () => !Secret.KnownBy(asked.Who.Id));
             return null;
         }
 
@@ -438,8 +440,9 @@ namespace Aphae.Core
             return false;
         }
 
-        Errand Scene(AgentSim who, AgentSim to, string key, string manner) => new Errand
+        Errand Scene(AgentSim who, AgentSim to, string key, string manner, Func<bool> holds = null) => new Errand
         {
+            Holds = holds, // it may take until the end of the evening, and people talk
             Who = () => who,
             To = () => to,
             NotBefore = Now,
@@ -481,6 +484,8 @@ namespace Aphae.Core
         {
             if (errand.Talk != null)
                 return true;
+            if (errand.Holds?.Invoke() == false)
+                return false;
             if (errand.Walker != null)
             {
                 if (errand.Walker.State == AgentState.Walking && errand.Walker.Action == ActionType.TalkToAgent && errand.Walker.TargetAgent == errand.Target)
@@ -519,6 +524,11 @@ namespace Aphae.Core
             var errand = _errands.Find(e => e.Walker == talk.A && e.Target == talk.B);
             if (errand == null)
                 return;
+            if (errand.Holds?.Invoke() == false)
+            {
+                _errands.Remove(errand); // they just talk
+                return;
+            }
             errand.Talk = talk;
             Words.With("other", talk.B);
             talk.Script = errand.Script(talk.A, talk.B);

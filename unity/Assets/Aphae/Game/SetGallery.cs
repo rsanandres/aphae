@@ -39,7 +39,7 @@ namespace Aphae.Game
             var keys = Keyboard.current;
             if (keys == null) return;
             if (keys.gKey.wasPressedThisFrame && Time.frameCount != _titleDismissedFrame &&
-                (_index >= 0 || _office.Loop.IsPlaying))
+                (_index >= 0 || (_office.Loop.IsPlaying && !_office.Episode.Running)))
                 Next();
             else if (_index >= 0 && keys.escapeKey.wasPressedThisFrame)
                 ReturnToOffice();

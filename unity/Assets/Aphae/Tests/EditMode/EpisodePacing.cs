@@ -48,9 +48,12 @@ namespace Aphae.Tests
         }
 
         // Both moves, of any kind and on anyone, at any two times between the tape and the choice. The same for all three choices.
-        static Episode WithMoves(int seed)
+        static Episode WithMoves(int seed, Midday midday = Midday.Moves) => WithMoves(EpisodeStage.New(seed), seed, midday);
+
+        static Episode WithMoves(Episode episode, int seed, Midday midday)
         {
-            var episode = EpisodeStage.New(seed);
+            if (midday == Midday.Nothing)
+                return episode;
             var rng = new System.Random(seed * 31 + 17);
             EpisodeStage.Until(episode, () => episode.Tape != null, "a tape");
             var sim = episode.Sim;
@@ -58,10 +61,71 @@ namespace Aphae.Tests
             foreach (float at in new[] { now + (float)rng.NextDouble() * left, now + (float)rng.NextDouble() * left }.OrderBy(t => t))
             {
                 EpisodeStage.Until(episode, () => sim.Clock.GameMinutes >= Mathf.Floor(at), "the next move");
-                int a = rng.Next(sim.Agents.Count), b = (a + 1 + rng.Next(sim.Agents.Count - 1)) % sim.Agents.Count;
-                sim.Producer.Issue((ProducerMove)rng.Next(3), sim.Agents[a], sim.Agents[b]);
+                if (midday == Midday.Nudge)
+                {
+                    sim.Value();
+                    return episode;
+                }
+                var cast = sim.Agents.ToList();
+                if (midday == Midday.MovesOnOthers)
+                    cast.Remove(episode.Owner);
+                int a = rng.Next(cast.Count), b = (a + 1 + rng.Next(cast.Count - 1)) % cast.Count;
+                var move = (ProducerMove)rng.Next(3);
+                if (midday == Midday.MovesOnOwner && cast[a] != episode.Owner && (move == ProducerMove.PickStar || cast[b] != episode.Owner))
+                    a = cast.IndexOf(episode.Owner); // told the rumour, given the star, or sat with whoever it was
+                if (a == b)
+                    b = (a + 1) % cast.Count;
+                sim.Producer.Issue(move, cast[a], cast[b]);
             }
             return episode;
+        }
+
+        enum Midday { Nothing, Nudge, Moves, MovesOnOwner, MovesOnOthers }
+
+        /// <summary>
+        /// How much the moves change, against the same seed and choice without
+        /// them. Any small thing sends the rest of a day another way, so the
+        /// same is asked of one extra draw from the cast's random numbers.
+        /// </summary>
+        [Test, Explicit("a measurement; run it by name")]
+        public void DoTheMovesMatter()
+        {
+            var plain = Outcomes(Midday.Nothing);
+            foreach (var midday in new[] { Midday.Nothing, Midday.Nudge, Midday.Moves, Midday.MovesOnOwner, Midday.MovesOnOthers })
+            {
+                var other = midday == Midday.Nothing ? Outcomes(Midday.Nothing) : Outcomes(midday);
+                int endings = 0, stands = 0;
+                var each = new int[3];
+                for (int i = 0; i < plain.Count; i++)
+                {
+                    if (plain[i].ending != other[i].ending) { endings++; each[i / Seeds]++; }
+                    if (plain[i].stands != other[i].stands) stands++;
+                }
+                TestContext.WriteLine($"{midday}: another ending in {endings} of {plain.Count} (Air {each[0]}, Bury {each[1]}, Warn {each[2]}), someone stands differently in {stands}");
+            }
+        }
+
+        static List<(EpisodeEnding ending, string stands)> Outcomes(Midday midday)
+        {
+            var all = new List<(EpisodeEnding, string)>();
+            foreach (var choice in new[] { EpisodeChoice.Air, EpisodeChoice.Bury, EpisodeChoice.Warn })
+                for (int seed = 1; seed <= Seeds; seed++)
+                {
+                    var episode = EpisodeStage.New(seed);
+                    var memories = new List<(AgentSim who, Memory memory)>();
+                    episode.Sim.Remembered += (who, memory) => { if (episode.Choice != EpisodeChoice.None) memories.Add((who, memory)); };
+                    EpisodeStage.Play(WithMoves(episode, seed, midday), choice);
+                    var owner = episode.Owner;
+                    string stands = "";
+                    foreach (var other in episode.Sim.Agents.Where(a => a != owner)) // the way the closing cards add it up
+                    {
+                        float stand = memories.Where(m => m.memory.Over == episode.Tape.Secret && ((m.who == owner && m.memory.Who == other.Id) || (m.who == other && m.memory.Who == owner.Id))).Sum(m => m.memory.Strength)
+                            + episode.Records.Where(r => r.Kind == RecordKind.Trust && ((r.Who == owner && r.Other == other) || (r.Who == other && r.Other == owner))).Sum(r => r.Amount) * episode.Data.trustWeight;
+                        stands += other.Id + (stand > 0.01f ? " for, " : stand < -0.01f ? " against, " : " neither, ");
+                    }
+                    all.Add((episode.Ending, stands));
+                }
+            return all;
         }
 
         static void Table(int first, bool moves = false)

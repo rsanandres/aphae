@@ -107,6 +107,7 @@ namespace Aphae.Game
             }
 
             Shell = ShellUi.Create(this);
+            new GameObject("Set Gallery").AddComponent<SetGallery>().Init(this, assets, keyLight);
             CameraRig.Model.Snap();
 
             // A new day, a smoke test or --skip-title goes straight into the run.

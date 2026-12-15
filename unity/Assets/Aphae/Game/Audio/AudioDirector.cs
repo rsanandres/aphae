@@ -59,12 +59,19 @@ namespace Aphae.Game
             _bed = MakeSource("Ambient Bed", _roomTone, loop: true);
             _murmur = MakeSource("Murmur", _murmurClip, loop: true);
             _oneShot = MakeSource("One Shots", null, loop: false);
+            ResumeAmbience();
+        }
+
+        // Called after the entire office hierarchy, including the child sources, is active.
+        internal void ResumeAmbience()
+        {
+            if (_bed == null || _murmur == null || _oneShot == null)
+                return;
             ApplyVolumes();
-            if (Application.isPlaying)
-            {
-                _bed.Play();
-                _murmur.Play();
-            }
+            if (!Application.isPlaying || !isActiveAndEnabled)
+                return;
+            if (!_bed.isPlaying) _bed.Play();
+            if (!_murmur.isPlaying) _murmur.Play();
         }
 
         // The clips are made at runtime and marked DontSave, so nothing else ever frees them:

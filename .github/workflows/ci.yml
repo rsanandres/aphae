@@ -1,11 +1,14 @@
 name: tests
 
-# The Unity port lives under unity/ and Godot never reads it (unity/.gdignore),
-# so a change that touches nothing else has no Godot suite to run.
+# Every push runs the suite, even one that only touches the Unity port under
+# unity/, which Godot never reads (unity/.gdignore). The web demo is rebuilt
+# when this workflow finishes on main, and GitHub's own Pages build puts the
+# README over the demo on every push to main. So a push to main that skipped
+# this workflow left the README there with nothing to put the game back.
+# The pull request run is the duplicate that is safe to skip for unity/.
 on:
   push:
     branches: ["**"]
-    paths-ignore: ["unity/**"]
   pull_request:
     paths-ignore: ["unity/**"]
 

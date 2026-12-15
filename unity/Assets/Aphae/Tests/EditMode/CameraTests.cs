@@ -1,3 +1,4 @@
+using Aphae.Core;
 using Aphae.Game;
 using NUnit.Framework;
 using UnityEngine;
@@ -86,6 +87,18 @@ namespace Aphae.Tests
             model.Pan(new Vector2(0.01f, 0f));
             Assert.IsFalse(model.IsFollowing);
             Assert.AreEqual(ObserverCameraModel.DefaultDistance, model.TargetDistance, "zoom returns to where it was");
+        }
+
+        // At about 12 frames a second and below this sent the camera off into the distance.
+        [Test]
+        public void MovingTheCameraDoesNotDragThePointItLooksAt()
+        {
+            using var stage = new TestStage();
+            var office = stage.BuildOffice(new Simulation(1, spawnCast: false));
+            var rig = ObserverCameraRig.Create(stage.Root.transform, stage.Camera, office.Room, stage.Styles);
+            Vector3 focus = rig.VirtualCamera.Follow.position;
+            rig.transform.position += new Vector3(3f, 2f, 1f);
+            Assert.AreEqual(focus, rig.VirtualCamera.Follow.position);
         }
 
         [Test]

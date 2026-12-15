@@ -19,9 +19,13 @@
        (Aphae.Game) or the editor tools needs the real engine, so it is left to
        Unity's Test Runner and named in the build output. -->
   <Target Name="PickCoreTests" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <!-- A using directive at the start of a line, so a comment that mentions one does not count. -->
+      <NeedsUnityPattern>(?m)^\s*using\s[^;/]*\bAphae\.(Game|EditorTools)\b</NeedsUnityPattern>
+    </PropertyGroup>
     <ItemGroup>
       <EditModeFile Include="$(AphaeAssets)Tests/EditMode/**/*.cs" />
-      <NeedsUnity Include="@(EditModeFile)" Condition="$([System.IO.File]::ReadAllText('%(FullPath)').Contains('using Aphae.Game')) Or $([System.IO.File]::ReadAllText('%(FullPath)').Contains('using Aphae.EditorTools'))" />
+      <NeedsUnity Include="@(EditModeFile)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($([System.IO.File]::ReadAllText('%(FullPath)')), $(NeedsUnityPattern)))" />
       <CoreTestFile Include="@(EditModeFile)" Exclude="@(NeedsUnity)" />
       <Compile Include="@(CoreTestFile)" />
     </ItemGroup>

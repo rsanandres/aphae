@@ -43,8 +43,8 @@ def extract() -> dict:
     data = {}
     for name, (kind, bucket) in POOLS.items():
         lines = source.get(kind, {}).get(bucket)
-        if not lines:
-            raise SystemExit(f"no lines at {kind}/{bucket} in {SOURCE.relative_to(REPO)}: has its shape changed?")
+        if not isinstance(lines, list) or not lines or not all(isinstance(line, str) for line in lines):
+            raise SystemExit(f"expected a list of lines at {kind}/{bucket} in {SOURCE.relative_to(REPO)}: has its shape changed?")
         data[name] = lines
     return data
 

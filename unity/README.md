@@ -105,3 +105,34 @@ conversation script. After editing the pools there, run
 The LLM backends, memory, goals, secrets, events, saves and the rest of
 the Godot roadmap systems; agent-to-agent avoidance; a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.
+
+## Set gallery
+
+Start a run in Office and press **G** to visit Studio, Velvet, Arcade, Pool,
+Story room and then the live office. **Tab** alternates Night and Paper in
+the gallery. **Escape** goes straight back. The existing office controls
+and four looks resume with the same simulation. The gallery suspends the
+office hierarchy. These sets have no navigation, collision or seating.
+
+SetGallery loads one set at a time from Resources/Gallery. The Office GLB
+is the Story room study. The live office still uses OfficeView. The GLBs
+come from design-tests/export_sets.py at 340a6a9 run with Blender 5.3.1.
+The mesh counts match the 4.3 notes (Studio 487, Velvet 451, Arcade 424,
+Pool 412, Story room 462). Export excludes lights and cameras, so the
+orthographic camera, key and two fills are Unity approximations. Paper
+uses the office outline feature. Only Velvet has cast look references.
+
+The five characters come from batch1 at dca6e88. Dot was adapted from
+the bird model into an owl by replacing the hat with ear tufts and adding
+pale facial discs. Keep Body and one named expression active. The other
+five expressions arrive at zero scale. SetGallery restores unit scale and
+disables unused meshes. The bartender is elevated for visibility behind
+the counter. All five are static, independent of agent IDs and VisualLibrary.
+
+At 16 pixels per unit, the 18.75 × 10 floor spans 300 × 160 simulation
+pixels or 75 × 40 four-pixel navigation cells. Cast heights span 1.82–2.20
+units, taller than the primitive office cast. Each BubbleAnchor sits 0.05
+units above the imported body bounds. For gameplay, beep boop i code will
+need walkable masks, object footprints and use points, agent-to-cast
+mapping, expression triggers, rigs and seated poses, plus bubble and
+selection tests at gallery scale.

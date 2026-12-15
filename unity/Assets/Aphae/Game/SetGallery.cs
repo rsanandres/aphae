@@ -40,7 +40,7 @@ namespace Aphae.Game
                 _camera.orthographicSize = Mathf.Max(6.55f, 11.65f / _camera.aspect);
         }
 
-        public void Next()
+        void Next()
         {
             if (_index == Sets.Length - 1)
             {
@@ -54,7 +54,7 @@ namespace Aphae.Game
                 _sun.enabled = false;
                 _volume.enabled = false;
             }
-            else Destroy(_stage);
+            else RemoveStage();
             string set = Sets[++_index];
             _stage = new GameObject(set);
             _stage.transform.SetParent(transform, false);
@@ -64,8 +64,8 @@ namespace Aphae.Game
             if (set == "Velvet")
             {
                 Cast("Pip", "Happy", new Vector3(-4.6f, .44f, 1.5f), -10);
-                Cast("Mona", "Angry", new Vector3(1.5f, 1.3f, 2.95f), -8);
-                Cast("Dot", "Smug", new Vector3(-1.45f, 0, -.85f), -8);
+                Cast("Mona", "Angry", new Vector3(.62f, 1.3f, 2.95f), -8);
+                Cast("Dot", "Smug", new Vector3(-2.45f, 0, -.85f), -8);
                 Cast("Peel", "Shocked", new Vector3(.9f, 0, -4.1f), 12);
                 Cast("Boo", "Sad", new Vector3(-2.5f, 0, -4.1f), -36);
             }
@@ -115,7 +115,7 @@ namespace Aphae.Game
             }
         }
 
-        public void ToggleLook()
+        void ToggleLook()
         {
             _paper = !_paper;
             ApplyLook();
@@ -124,6 +124,7 @@ namespace Aphae.Game
         void ApplyLook()
         {
             _assets.pipeline.renderScale = 1;
+            _assets.pipeline.msaaSampleCount = 4;
             _assets.outlineFeature.SetActive(_paper);
             _assets.quantizeFeature.SetActive(false);
             _assets.ambientOcclusionFeature.SetActive(true);
@@ -132,17 +133,23 @@ namespace Aphae.Game
             RenderSettings.ambientEquatorColor = _paper ? Color.gray : new Color(.44f, .37f, .55f);
             RenderSettings.ambientGroundColor = new Color(.32f, .21f, .26f);
             _camera.backgroundColor = _paper ? new Color(.92f, .83f, .73f) : new Color(.14f, .1f, .22f);
-            Shader.SetGlobalFloat("_AphaeOutlineThickness", .65f);
-            _warm.intensity = _paper ? 12 : 34;
-            _cool.intensity = _paper ? 8 : 42;
+            Shader.SetGlobalFloat("_AphaeOutlineThickness", 1f);
+            _warm.intensity = _paper ? 7 : 18;
+            _cool.intensity = _paper ? 6 : 24;
             _key.shadowStrength = .65f;
             _key.color = new Color(1, .84f, .73f);
             _key.intensity = _paper ? 1.48f : .86f;
         }
 
+        void RemoveStage()
+        {
+            _stage.SetActive(false);
+            Destroy(_stage);
+        }
+
         void ReturnToOffice()
         {
-            Destroy(_stage);
+            RemoveStage();
             _index = -1;
             _sun.enabled = true;
             _volume.enabled = true;

@@ -68,17 +68,17 @@ except that the first confide at rate 0.25 goes from 0.32 to 0.14.
 ## The playable sets
 
 The Studio and Velvet from their own data, starting trust, rate 1. Measured
-2026-12-15 on top of commit 4cc9075. Runs had a confide and an admission
+2026-12-15 on top of commit f1ab69d, so with the private booth. Runs had a confide and an admission
 every time here too.
 
 | Set | Seeds | First confide | First admission | First exposure | No exposure | Exposure on day 2 or 3 | Exposures a day |
 |---|---|---|---|---|---|---|---|
-| Studio | 1 to 30 | 0.03 (0.02 to 0.40) | 0.05 (0.03 to 0.12) | 1.32 (0.36 to 3.13) | 0 of 30 | 25 of 30 | 1.23 |
-| Studio | 101 to 130 | 0.03 (0.02 to 0.43) | 0.04 (0.03 to 0.13) | 1.65 (0.52 to 3.40) | 0 of 30 | 24 of 30 | 1.25 |
-| Studio | 201 to 230 | 0.02 (0.02 to 0.13) | 0.04 (0.03 to 0.27) | 1.34 (0.47 to 3.69) | 0 of 30 | 24 of 30 | 1.24 |
-| Velvet | 1 to 30 | 0.03 (0.02 to 0.54) | 0.05 (0.03 to 0.14) | 1.81 (0.12 to 3.32) | 0 of 30 | 21 of 30 | 1.15 |
-| Velvet | 101 to 130 | 0.03 (0.02 to 0.44) | 0.04 (0.03 to 0.09) | 1.72 (0.49 to 2.75) | 0 of 30 | 26 of 30 | 1.16 |
-| Velvet | 201 to 230 | 0.03 (0.02 to 1.73) | 0.04 (0.03 to 0.13) | 1.75 (0.51 to 3.77) | 0 of 30 | 24 of 30 | 1.22 |
+| Studio | 1 to 30 | 0.03 (0.02 to 0.41) | 0.05 (0.03 to 0.12) | 1.40 (0.36 to 3.10) | 0 of 30 | 25 of 30 | 1.19 |
+| Studio | 101 to 130 | 0.03 (0.02 to 1.27) | 0.04 (0.03 to 0.13) | 1.73 (0.49 to 4.68) | 0 of 30 | 23 of 30 | 1.24 |
+| Studio | 201 to 230 | 0.02 (0.02 to 0.92) | 0.04 (0.03 to 0.27) | 1.43 (0.29 to 2.62) | 0 of 30 | 26 of 30 | 1.27 |
+| Velvet | 1 to 30 | 0.03 (0.02 to 0.29) | 0.05 (0.03 to 0.14) | 1.73 (0.38 to 4.20) | 0 of 30 | 23 of 30 | 1.21 |
+| Velvet | 101 to 130 | 0.03 (0.02 to 0.44) | 0.04 (0.03 to 0.09) | 1.62 (0.58 to 4.01) | 0 of 30 | 21 of 30 | 1.15 |
+| Velvet | 201 to 230 | 0.03 (0.02 to 0.63) | 0.04 (0.03 to 0.13) | 2.13 (0.57 to 3.26) | 0 of 30 | 22 of 30 | 1.23 |
 
 ## Run it again
 

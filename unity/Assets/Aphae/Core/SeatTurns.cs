@@ -32,7 +32,7 @@ namespace Aphae.Core
                     !recent.TryGetValue(decision.Object.Type, out var used) || !used.Contains(decision.Object))
                     return decision;
                 var others = new List<OfficeObject>();
-                foreach (var obj in sim.Office.Objects)
+                foreach (var obj in sim.Privacy.Open(agent, sim.Office.Objects))
                     if (!used.Contains(obj))
                         others.Add(obj);
                 var other = HeuristicBrain.FindAvailable(agent, others, decision.Object.Type);

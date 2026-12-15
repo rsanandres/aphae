@@ -179,17 +179,12 @@ namespace Aphae.Tests
             var set = Velvet();
             var booth = set.FindStation("confession_booth");
             Assert.AreEqual(-1f, booth.facingZ, "it faces the camera");
-            float size = set.primitiveCharacterScale;
-            var near = set.stations.Where(s =>
-            {
-                Vector2 at = set.SimToWorldXZ(set.CellToSim(s.approachCol, s.approachRow));
-                float ahead = booth.useWorldZ - at.y;
-                return s != booth && ahead < 2.68f * size && ahead > -size && Mathf.Abs(at.x - booth.useWorldX) < 1.46f * size;
-            }).Select(s => s.id);
+            var office = PlayableSetBuilder.CreateOffice(set);
+            var area = BoothPrivacy.AreaOf(office.Objects.Single(o => o.Type == OfficeObject.ConfessionBooth));
+            var near = office.Objects.Where(o => o.Type != OfficeObject.ConfessionBooth && area.Contains(o.UsePoint)).Select(o => o.Id);
             CollectionAssert.AreEquivalent(new[] { "bar_stool_5", "bar_stool_6", "table_3b" }, near.ToArray());
         }
 
-        /// <summary>Two people set off to talk to each other where nobody has room to stand beside anyone.</summary>
         [Test]
         public void TheSameStoolIsNotTakenAllDay()
         {
@@ -218,6 +213,7 @@ namespace Aphae.Tests
             Assert.Greater(uses, 1);
         }
 
+        /// <summary>Two people set off to talk to each other where nobody has room to stand beside anyone.</summary>
         [Test]
         public void TwoWhoWalkUpToEachOtherWithNoRoomGiveUp()
         {

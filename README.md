@@ -34,6 +34,51 @@ Out of the box the cast runs on a rich personality-driven heuristic brain. If yo
 | ![Relationship web](docs/screenshots/04_relationships.png) | ![Confessional feed](docs/screenshots/05_confessional_feed.png) |
 | The relationship web, live | The season's confessional history |
 
+## Unity version (in testing)
+
+The game is being rebuilt in 3D in Unity, and this is the version being tested now. The web demo and the downloads above are still the older Godot version. The rest of this README is about that one.
+
+![The Studio set in the Unity version: five characters around two desks, a blue couch, a coffee counter and a red confession booth with an On Air sign](unity/docs/screenshots/studio.jpg)
+
+*The Studio, the set the characters live in.*
+
+| | |
+|:--:|:--:|
+| ![Close-up of Alice in the red booth chair, with a caption of what Alice is confessing](unity/docs/screenshots/confession.jpg) | ![Clara selected, with a panel showing five need bars and a list of recent reasons under the heading Why](unity/docs/screenshots/info-panel.jpg) |
+| A confession, up close | Click someone to see their needs and reasons |
+| ![The same Studio in the Paper look, with brighter light and a cream background](unity/docs/screenshots/studio-paper.jpg) | ![The Velvet set: a frog sings on a small stage, a cat stands behind the bar, and a bluebird, a ghost and a banana sit nearby](unity/docs/screenshots/velvet.jpg) |
+| The Studio in Paper, the light look | Velvet, a bar with a stage (look only) |
+| ![The Arcade set: six arcade cabinets, an air hockey table, a dance floor and a purple couch, with no characters](unity/docs/screenshots/arcade.jpg) | ![The Pool set: a pool with two swim rings, two sun loungers, an umbrella and string lights, with no characters](unity/docs/screenshots/pool.jpg) |
+| Arcade (look only) | Pool (look only) |
+| ![The Story room set: a board of coloured cards, a round meeting table, two desks and a blue couch, with no characters](unity/docs/screenshots/story-room.jpg) | |
+| Story room (look only) | |
+
+**What works now**
+
+- Five characters live in the Studio. They have needs, walk around, use the furniture and talk to each other.
+- They remember how others treated them, and that can change who they walk up to. Click someone to read their last few reasons, including a memory when it decided the choice.
+- Everyone arrives with a secret. They may whisper it to someone they trust, and it can spread.
+- They confess in the booth. A button lets you cut to a close-up while they talk.
+
+**What is still rough**
+
+- The people in the Studio are placeholders. The animated frog, ghost, banana, cat and bluebird will replace them. In Velvet those five are there, but they do not move yet.
+- Velvet, Arcade, Pool and the Story room can only be looked at so far. Nobody lives in them.
+- The interface is plain and will be restyled.
+
+**How to try it**
+
+Open `unity/` in Unity 6000.3.29f1, open `Assets/Scenes/Office.unity` and press Play. Press any key to leave the title screen.
+
+| Key | Action |
+|-----|--------|
+| **Click a character** | Follow them and open their panel |
+| **Tab** | Switch the Studio or the gallery between Night and Paper |
+| **G** | Open the set gallery, then step through the sets and back to the game |
+| **O** | Change the playable set: the Studio or the older test office |
+
+The other controls and how it is built are in [unity/README.md](unity/README.md).
+
 ---
 
 ## The cast
@@ -156,9 +201,9 @@ Think tick (tiered by attention)
 
 ## Unity port
 
-`unity/` holds a 3D slice of the same office, built in Unity 6000.3 LTS to try out art styles. It is a diorama you orbit with an observer camera, with four looks (toon, flat low-poly, pixelated, clay) you can switch between while it runs. The slice covers the office, three agents with needs, the heuristic brain and conversations. Everything else in the game exists only in the Godot version, which stays the main one.
+`unity/` holds the 3D version described in [Unity version (in testing)](#unity-version-in-testing). It also has the older test office, with three agents and four looks (toon, flat low-poly, pixelated, clay) you can switch between while it runs. Goals, life events, saves, the LLM brain and most of the producer tools exist only in the Godot version for now.
 
-To run it, open `unity/` in Unity 6000.3 and press Play in `Assets/Scenes/Office.unity`. Controls, the project layout and how to add a look are in [unity/README.md](unity/README.md).
+Controls, the project layout and how to add a look are in [unity/README.md](unity/README.md).
 
 ## License
 

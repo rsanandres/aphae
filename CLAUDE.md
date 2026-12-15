@@ -16,12 +16,12 @@ Run these from the repo root, for the version you changed.
 | Version | Tests | Command |
 |---|---|---|
 | Unity | Core, no Unity needed (.NET 10) | `dotnet test unity/CoreTests/Aphae.Tests` |
-| Unity | Edit Mode | `unity test unity --mode EditMode -o editmode-results.xml` |
-| Unity | Play Mode | `unity test unity --mode PlayMode -o playmode-results.xml` |
+| Unity | Edit Mode | `"$UNITY" -batchmode -projectPath "$PWD/unity" -runTests -testPlatform EditMode -testResults "$PWD/editmode-results.xml"` |
+| Unity | Play Mode | The same, with `PlayMode` and `playmode-results.xml` |
 | Godot | Headless suite | `GODOT=/path/to/godot bash tools/run_tests.sh` |
 | Godot | Soak (seeded replay check and metrics report) | `GODOT=/path/to/godot bash tools/run_soak.sh` |
 
-- The `unity test` commands need this project's Editor closed. With it open, use the Test Runner window, or `unity command test run --mode editor` for Edit Mode.
+- `$UNITY` is the 6000.3.29f1 Editor binary. On a Mac that is `/Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/MacOS/Unity`. These runs need this project's Editor closed. With it open, use the Test Runner window, or `unity command test run --mode editor` for Edit Mode.
 - CI runs the Core tests (`unity-core.yml`) and the Godot suite and soak (`ci.yml`). It does not run Edit Mode or Play Mode, and Core does not cover the Game or Editor code, so run those two yourself.
 
 ## Unity version (`unity/`)

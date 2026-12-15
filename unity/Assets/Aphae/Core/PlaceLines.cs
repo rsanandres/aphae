@@ -35,6 +35,8 @@ namespace Aphae.Core
             public string id;
             public string[] lines;
             public SecretPool.Entry[] secrets;
+            /// <summary>What they say to the producer here, for the lines that stay in the office.</summary>
+            public ProducerData.Voice producer;
         }
 #pragma warning restore 0649
 
@@ -98,6 +100,15 @@ namespace Aphae.Core
             var fits = new List<SecretPool.Entry>(Array.FindAll(secrets ?? new SecretPool.Entry[0], s => Array.IndexOf(_file.office_only_secrets, s.id) < 0));
             fits.AddRange(Find(characterId)?.secrets ?? new SecretPool.Entry[0]);
             return fits.ToArray();
+        }
+
+        /// <summary>Their answer to the producer, or the one this place has for it when it stays in the office.</summary>
+        internal string FitAnswer(string characterId, string key, string line)
+        {
+            if (Array.IndexOf(_file.office_only, line) < 0)
+                return line;
+            string own = Find(characterId)?.producer?.Line(key);
+            return string.IsNullOrEmpty(own) ? "..." : own;
         }
 
         Character Find(string id) => Array.Find(_place.characters, c => c.id == id);

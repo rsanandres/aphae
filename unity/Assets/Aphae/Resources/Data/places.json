@@ -38,7 +38,14 @@
     "Sometimes I think we should completely rethink how this office works.",
     "I can't relax until everything on my desk is sorted.",
     "I made a spreadsheet for our project. Want a copy?",
-    "You're having a tough day? Here, take my spot by the coffee machine."
+    "You're having a tough day? Here, take my spot by the coffee machine.",
+    "That isn't in any email I've had. I won't pass it on.",
+    "I'll tell one person, under any other business.",
+    "Nobody's answering my messages. I'll eat at my desk.",
+    "Can someone else have it? I've got a bug open.",
+    "They got a star. I got a printer to fix. Cool.",
+    "Well actually, they were in a meeting then. Try again.",
+    "Really? They did? But they showed me the printer!"
   ],
   "office_only_secrets": [
     "boo_practice",
@@ -90,6 +97,11 @@
       "characters": [
         {
           "id": "alice",
+          "producer": {
+            "rumourRefuses": "That isn't in anything I've written down. I won't pass it on.",
+            "rumourPass": "I'll tell one person, between songs.",
+            "starLeftOut": "Nobody's saving me a stool. I'll count the coasters."
+          },
           "lines": [
             "Let's focus up. The second set starts in ten.",
             "I made a set list. It's alphabetical. You're welcome.",
@@ -111,6 +123,10 @@
         },
         {
           "id": "bob",
+          "producer": {
+            "starRefuses": "Can someone else have it? I've got a drink on the go.",
+            "starBackfire": "They got a star. I got the table that wobbles. Cool."
+          },
           "lines": [
             "Yeah no totally. I only know the one song.",
             "I like this stool. It doesn't ask follow-up questions.",
@@ -153,6 +169,9 @@
         },
         {
           "id": "dave",
+          "producer": {
+            "rumourRefuses": "Well actually, they were in the middle of a song then. Try again."
+          },
           "lines": [
             "Well actually, happy hour was forty minutes. I timed it.",
             "Two in three requests are for the same song. I counted.",
@@ -174,6 +193,9 @@
         },
         {
           "id": "emma",
+          "producer": {
+            "rumourWorks": "Really? They did? But they saved me a stool!"
+          },
           "lines": [
             "Is there a rule about which stool is mine? I don't want to take the wrong stool!",
             "I totally volunteered to sing! Why did I volunteer to sing?",

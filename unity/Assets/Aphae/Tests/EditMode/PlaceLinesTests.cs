@@ -12,7 +12,7 @@ namespace Aphae.Tests
     {
         // What gives an office away. Goals and quirks count too: they come from the characters' working lives.
         static readonly Regex OfficeTalk = new Regex(
-            @"\b(office|desks?|microwave|whiteboard|meetings?|spreadsheet|break room|coffee machine|screen|couch|deadlines?|promotion|budget|projects?|contracts|fridge|code files)\b|\{goal\}|\{quirk\}|\{l_quirk\}",
+            @"\b(office|desks?|microwave|whiteboard|meetings?|spreadsheet|break room|coffee machine|screen|couch|deadlines?|promotion|budget|projects?|contracts|fridge|code files|printers?|e-?mails?|bugs?|any other business)\b|\{goal\}|\{quirk\}|\{l_quirk\}",
             RegexOptions.IgnoreCase);
 
         static readonly string[] Own = PersonalityProfile.CastIds;
@@ -36,13 +36,34 @@ namespace Aphae.Tests
             }
         }
 
-        /// <summary>The producer's words are the same in every set, so none of them may need an office.</summary>
-        [Test]
-        public void TheProducerSaysNothingThatNeedsAnOffice()
+        static readonly string[] Answers =
         {
+            "seatWorks", "seatRefuses", "seatBackfire", "rumourWorks", "rumourRefuses", "rumourBackfire", "rumourPass",
+            "starWorks", "starRefuses", "starBackfire", "starLeftOut",
+        };
+
+        [Test]
+        public void TheProducerIsToldNothingThatNeedsAnOffice()
+        {
+            // The producer's own words and reasons are the same in every set.
             string text = UnityEngine.Resources.Load<UnityEngine.TextAsset>("Data/producer").text;
-            foreach (Match quoted in Regex.Matches(text, "\"[^\"]+\""))
+            foreach (Match quoted in Regex.Matches(text.Substring(0, text.IndexOf("\"voices\"")), "\"[^\"]+\""))
                 Assert.IsFalse(OfficeTalk.IsMatch(quoted.Value), quoted.Value);
+
+            var velvet = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("velvet"), 1).Producer;
+            var studio = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("studio"), 1).Producer;
+            foreach (string id in Own)
+            {
+                foreach (string key in Answers)
+                {
+                    string here = velvet.Answer(id, key), usual = ProducerData.Load().Line(id, key);
+                    Assert.IsFalse(OfficeTalk.IsMatch(here), $"{id} {key}: {here}");
+                    Assert.AreNotEqual("...", here, $"{id} has no {key} for the bar");
+                    Assert.AreEqual(usual, studio.Answer(id, key), "the Studio says what it always said");
+                    if (!OfficeTalk.IsMatch(usual))
+                        Assert.AreEqual(usual, here, $"{id} {key} fits anywhere");
+                }
+            }
         }
 
         [Test]
@@ -68,8 +89,9 @@ namespace Aphae.Tests
         {
             var bar = PlaceLines.Load("bar");
             var lines = new HashSet<string>(DialogueLines.Load().Pools().SelectMany(p => p.Value));
+            lines.UnionWith(Own.SelectMany(id => Answers.Select(key => ProducerData.Load().Line(id, key))));
             foreach (string marked in bar.OfficeOnly)
-                Assert.IsTrue(lines.Contains(marked), "not in dialogue.json any more: " + marked);
+                Assert.IsTrue(lines.Contains(marked), "not in dialogue.json or producer.json any more: " + marked);
             var secrets = new HashSet<string>(SecretPool.Load().Characters.SelectMany(c => c.secrets).Select(s => s.id));
             foreach (string marked in bar.OfficeOnlySecrets)
                 Assert.IsTrue(secrets.Contains(marked), "not in secrets.json any more: " + marked);

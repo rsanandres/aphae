@@ -37,12 +37,5 @@
     "warnTalks": 2
   },
   "trustWeight": 0.2,
-  "feelChange": 4,
-  "standInTrust": [
-    { "id": "alice", "trust": 58 },
-    { "id": "bob", "trust": 52 },
-    { "id": "clara", "trust": 62 },
-    { "id": "dave", "trust": 45 },
-    { "id": "emma", "trust": 64 }
-  ]
+  "feelChange": 4
 }

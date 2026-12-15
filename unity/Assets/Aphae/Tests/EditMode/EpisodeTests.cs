@@ -17,15 +17,14 @@ namespace Aphae.Tests
 
         // --- Setting the scene ---
 
-        /// <summary>A desk that shows what was set on it and when, and can have moves on it.</summary>
+        /// <summary>A desk that shows what was set on it and when, and has no moves on it.</summary>
         sealed class Desk : IProducerDesk
         {
             readonly Dictionary<string, float> _trust = new Dictionary<string, float>();
-            public readonly List<ProducerDeed> Made = new List<ProducerDeed>();
             public float TrustOf(AgentSim agent) => _trust.TryGetValue(agent.Id, out float trust) ? trust : 50f;
             public void SetTrust(AgentSim agent, float value) => _trust[agent.Id] = Mathf.Clamp(value, 0f, 100f);
             public int MovesLeft => 2;
-            public IReadOnlyList<ProducerDeed> Deeds => Made;
+            public IReadOnlyList<ProducerNote> Deeds { get; } = new ProducerNote[0];
         }
 
         /// <summary>Five people who decide nothing by themselves, so that all that happens is the episode's doing.</summary>
@@ -537,13 +536,17 @@ namespace Aphae.Tests
                         case RecordKind.Standing:
                             Assert.AreEqual(episode.Desk.TrustOf(record.Who), record.Amount);
                             break;
+                        case RecordKind.Move:
+                            CollectionAssert.Contains(sim.Producer.Notes, record.Deed);
+                            Assert.AreEqual((record.Deed.A, record.Deed.B, record.Deed.Minutes), (record.Who, record.Other, record.Minutes));
+                            break;
                         case RecordKind.End:
                             Assert.AreEqual(episode.Tape?.Secret.Tellings.Count ?? 0, (int)record.Amount);
                             break;
                     }
                 }
                 string words = line.Text.Split('\n')[0]; // after it, a line of their own
-                var people = line.From.SelectMany(r => new[] { r.Who, r.Other }).Where(a => a != null).Append(episode.Owner).ToList();
+                var people = line.From.SelectMany(r => new[] { r.Who, r.Other, r.Deed?.PassedTo }).Where(a => a != null).Append(episode.Owner).ToList();
                 foreach (var agent in sim.Agents)
                     if (Regex.IsMatch(words, $@"\b{agent.Name}\b"))
                         CollectionAssert.Contains(people, agent, $"{agent.Name} is in no record of: {words}");
@@ -608,14 +611,133 @@ namespace Aphae.Tests
             Assert.IsTrue(Says("came_nothing", line.Text), line.Text);
         }
 
+        // --- The producer's moves ---
+
+        static void StepTo(Episode episode, string time) =>
+            EpisodeStage.Until(episode, () => episode.Sim.Clock.GameMinutes >= EpisodeData.Minutes(time), time);
+
         [Test]
-        public void ProducerMovesAreInTheWrapInTheirOwnWords()
+        public void TheWrapSaysWhatEachMoveWasAndWhatCameOfIt()
         {
-            var desk = new Desk();
-            var episode = AtChoice(Still(1, Asks(false), desk));
-            desk.Made.Add(new ProducerDeed("You told Bob to take a break at 13:05.", 785f, episode.Sim.Agents[0]));
+            var seen = new HashSet<string>();
+            for (int seed = 1; seed <= 60; seed++)
+            {
+                var episode = EpisodeStage.New(seed, Asks(false));
+                StepTo(episode, "11:00");
+                var sim = episode.Sim;
+                var memories = new HashSet<(AgentSim who, Memory m)>(); // every minute: some fade before the end
+                sim.Clock.TimeTick += _ => memories.UnionWith(sim.Agents.SelectMany(agent => agent.Memories.All.Select(m => (agent, m))));
+                var first = (ProducerMove)(seed % 3);
+                sim.Producer.Issue(first, sim.Agents[seed % 5], sim.Agents[(seed + 2) % 5]);
+                sim.Producer.Issue((ProducerMove)((seed + 1) % 3), sim.Agents[(seed + 1) % 5], sim.Agents[(seed + 4) % 5]);
+                AtChoice(episode);
+                ToWrapWith(episode, EpisodeChoice.Bury);
+                AssertTraced(episode, episode.Card);
+                var moves = episode.Card.Lines.Where(l => l.From.All(r => r.Kind == RecordKind.Move)).ToList();
+                Assert.AreEqual(2, moves.Count, $"seed {seed}");
+                foreach (var line in moves)
+                {
+                    var deed = line.From.Single().Deed;
+                    string kind = deed.Move == ProducerMove.SeatRivals ? "seat" : deed.Move == ProducerMove.PlantRumour ? "rumour" : "star";
+                    string came = deed.PassedTo != null ? "passed" : deed.Outcome == ProducerOutcome.Waiting ? "nothing" : deed.Outcome.ToString().ToLowerInvariant();
+                    Assert.IsTrue(Says($"move_{kind}_{came}", line.Text), $"{kind} {came}: {line.Text}");
+                    var kinds = memories.Where(x => Mathf.Abs(x.m.Minutes - deed.Minutes) < 0.001f).ToList();
+                    if (kind == "rumour" && deed.Outcome == ProducerOutcome.Worked)
+                        Assert.IsTrue(kinds.Any(x => x.who == deed.A && x.m.Kind == MemoryKind.ProducerRumour && x.m.Who == deed.B.Id), "the rumour was not heard");
+                    if (deed.PassedTo != null)
+                        Assert.IsTrue(kinds.Any(x => x.who == deed.PassedTo && x.m.Kind == MemoryKind.ProducerPassed && x.m.Who == deed.B.Id), "the rumour was not passed on");
+                    if (deed.Outcome == ProducerOutcome.Refused)
+                        Assert.IsTrue(kinds.Any(x => x.who == deed.Who && x.m.Kind == MemoryKind.ProducerRefused), "nobody refused");
+                    seen.Add(kind + " " + came);
+                }
+            }
+            foreach (string each in new[] { "seat worked", "seat refused", "seat backfired", "rumour worked", "rumour passed", "rumour refused", "rumour backfired", "star worked", "star refused", "star backfired" })
+                CollectionAssert.Contains(seen, each, "never came up in sixty episodes");
+        }
+
+        [Test]
+        public void AMoveStillWaitingHoldsUpNeitherTheChoiceNorTheEndAndIsCalledNothing()
+        {
+            foreach (var move in new[] { ProducerMove.SeatRivals, ProducerMove.PlantRumour, ProducerMove.PickStar })
+                foreach (var choice in Choices)
+                {
+                    var episode = Still(1);
+                    StepTo(episode, "14:50");
+                    var sim = episode.Sim;
+                    sim.Agents[0].Needs.Set(NeedType.Hunger, 5f); // and does nothing about it, so this never gets done
+                    Assert.AreEqual(ProducerOutcome.Waiting, sim.Producer.Issue(move, sim.Agents[0], sim.Agents[1]).Outcome);
+                    AtChoice(episode);
+                    Assert.AreEqual("15:00", EpisodeData.Time(sim.Clock.GameMinutes));
+                    ToWrapWith(episode, choice);
+                    Assert.AreEqual("22:00", EpisodeData.Time(sim.Clock.GameMinutes));
+                    Assert.AreEqual(1, sim.Producer.WaitingCount, "the move was meant to be waiting still");
+                    string kind = move == ProducerMove.SeatRivals ? "seat" : move == ProducerMove.PlantRumour ? "rumour" : "star";
+                    Assert.AreEqual(1, episode.Card.Lines.Count(l => Says($"move_{kind}_nothing", l.Text)));
+                    AssertTraced(episode, episode.Card);
+                }
+        }
+
+        [Test]
+        public void AMoveTakenBackIsNotInTheWrap()
+        {
+            var episode = Still(1);
+            StepTo(episode, "14:50");
+            var sim = episode.Sim;
+            sim.Agents[0].Needs.Set(NeedType.Hunger, 5f);
+            sim.Producer.Issue(ProducerMove.PickStar, sim.Agents[0], null);
+            Assert.IsTrue(sim.Producer.Cancel());
+            AtChoice(episode);
             ToWrapWith(episode, EpisodeChoice.Bury);
-            Assert.IsTrue(episode.Card.Lines.Any(l => l.Text == desk.Made[0].Text && l.From.Single().Kind == RecordKind.Move));
+            Assert.IsFalse(episode.Records.Any(r => r.Kind == RecordKind.Move));
+        }
+
+        [Test]
+        public void AMoveUnderWayAtTheChoiceOrTheEndHoldsUpNeither()
+        {
+            int underWay = 0;
+            foreach (string at in new[] { "14:59", "21:59" })
+                for (int seed = 1; seed <= 30; seed++)
+                {
+                    var episode = EpisodeStage.New(seed);
+                    if (at == "21:59")
+                    {
+                        AtChoice(episode);
+                        episode.Answer(seed % 3);
+                    }
+                    StepTo(episode, at);
+                    var sim = episode.Sim;
+                    sim.Producer.Issue(ProducerMove.SeatRivals, sim.Agents[seed % 5], sim.Agents[(seed + 1) % 5]);
+                    underWay += sim.Producer.WaitingCount;
+                    if (at == "14:59")
+                    {
+                        AtChoice(episode);
+                        Assert.AreEqual("15:00", EpisodeData.Time(sim.Clock.GameMinutes), $"seed {seed}");
+                        ToWrapWith(episode, Choices[seed % 3]);
+                    }
+                    else
+                    {
+                        ToWrap(episode);
+                    }
+                    Assert.AreEqual("22:00", EpisodeData.Time(sim.Clock.GameMinutes), $"seed {seed}");
+                    AssertTraced(episode, episode.Card);
+                }
+            Assert.Greater(underWay, 10, "hardly any of them were under way");
+        }
+
+        [Test]
+        public void MovesInTheMorningKeepNobodyFromTheBooth()
+        {
+            foreach (string at in new[] { "08:01", "10:29", "10:35" })
+                for (int seed = 1; seed <= 40; seed++)
+                {
+                    var episode = EpisodeStage.New(seed);
+                    StepTo(episode, at);
+                    var sim = episode.Sim;
+                    for (int i = 0; i < 2; i++)
+                        sim.Producer.Issue(i == 0 ? ProducerMove.SeatRivals : (ProducerMove)(seed % 3), sim.Agents[(seed + i * 2) % 5], sim.Agents[(seed + i * 2 + 1) % 5]);
+                    EpisodeStage.Until(episode, () => episode.Tape != null || sim.Clock.GameMinutes >= EpisodeData.Minutes("12:00"), "a tape or noon");
+                    Assert.IsNotNull(episode.Tape, $"seed {seed}, moves at {at}: no tape by noon");
+                }
         }
 
         // --- Nothing that cannot happen ---
@@ -851,7 +973,7 @@ namespace Aphae.Tests
         {
             var text = new StringBuilder();
             foreach (var r in episode.Records)
-                text.Append($"{r.Minutes:R} {r.Kind} {r.Who?.Id} {r.Other?.Id} {r.Amount:R} {r.Memory?.Kind} {r.Text}\n");
+                text.Append($"{r.Minutes:R} {r.Kind} {r.Who?.Id} {r.Other?.Id} {r.Amount:R} {r.Memory?.Kind} {r.Deed?.Text}\n");
             foreach (var agent in episode.Sim.Agents)
                 text.Append($"{agent.Id} {agent.Position.x:R} {agent.Position.y:R} {agent.State} {episode.Desk.TrustOf(agent):R} " + string.Join(" ", agent.Memories.All.Select(m => $"{m.Kind}/{m.Who}/{m.Minutes:R}")) + "\n");
             return text.Append($"{episode.Ending} {episode.Steps} {episode.Sim.Clock.GameMinutes:R} next {episode.Sim.Value():R}").ToString();

@@ -79,12 +79,6 @@ namespace Aphae.Core
             public int warnTalks = 2;
         }
 
-        [Serializable]
-        public sealed class StartingTrustRow
-        {
-            public string id;
-            public float trust;
-        }
 
         public string set = "studio";
         public string choice = "15:00", end = "22:00";
@@ -97,8 +91,6 @@ namespace Aphae.Core
         public float trustWeight = 0.2f;
         /// <summary>Trust in the producer has to move this much since the morning to be called a change.</summary>
         public float feelChange = 4f;
-        /// <summary>Only for <see cref="StandInProducerDesk"/>.</summary>
-        public StartingTrustRow[] standInTrust = new StartingTrustRow[0];
 
         public static EpisodeData Load()
         {

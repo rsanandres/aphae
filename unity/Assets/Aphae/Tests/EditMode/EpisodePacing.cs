@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Aphae.Core;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Aphae.Tests
 {
@@ -39,14 +40,38 @@ namespace Aphae.Tests
             }
         }
 
-        static void Table(int first)
+        [Test, Explicit("a measurement; run it by name")]
+        public void MeasureWithMoves()
+        {
+            foreach (int first in new[] { 1, 101, 1001 })
+                Table(first, moves: true);
+        }
+
+        // Both moves, of any kind and on anyone, at any two times between the tape and the choice. The same for all three choices.
+        static Episode WithMoves(int seed)
+        {
+            var episode = EpisodeStage.New(seed);
+            var rng = new System.Random(seed * 31 + 17);
+            EpisodeStage.Until(episode, () => episode.Tape != null, "a tape");
+            var sim = episode.Sim;
+            float now = sim.Clock.GameMinutes, left = EpisodeData.Minutes(episode.Data.choice) - now - 1f;
+            foreach (float at in new[] { now + (float)rng.NextDouble() * left, now + (float)rng.NextDouble() * left }.OrderBy(t => t))
+            {
+                EpisodeStage.Until(episode, () => sim.Clock.GameMinutes >= Mathf.Floor(at), "the next move");
+                int a = rng.Next(sim.Agents.Count), b = (a + 1 + rng.Next(sim.Agents.Count - 1)) % sim.Agents.Count;
+                sim.Producer.Issue((ProducerMove)rng.Next(3), sim.Agents[a], sim.Agents[b]);
+            }
+            return episode;
+        }
+
+        static void Table(int first, bool moves = false)
         {
             var endings = new[] { EpisodeEnding.OutAndStoodBy, EpisodeEnding.OutAndAlone, EpisodeEnding.InAndFine, EpisodeEnding.InAndFellOut, EpisodeEnding.NoTape };
             var choices = new[] { EpisodeChoice.Air, EpisodeChoice.Bury, EpisodeChoice.Warn };
             var runs = new List<Episode>();
             foreach (var choice in choices)
                 for (int seed = first; seed < first + Seeds; seed++)
-                    runs.Add(EpisodeStage.Play(EpisodeStage.New(seed), choice));
+                    runs.Add(EpisodeStage.Play(moves ? WithMoves(seed) : EpisodeStage.New(seed), choice));
             string Share(IEnumerable<Episode> of, System.Func<Episode, bool> that) => $"{100f * of.Count(that) / of.Count():0}%";
             string Times(IEnumerable<float> of)
             {
@@ -54,7 +79,7 @@ namespace Aphae.Tests
                 return sorted.Count == 0 ? "none" : $"{EpisodeData.Time(sorted[sorted.Count / 2])} ({EpisodeData.Time(sorted[0])} to {EpisodeData.Time(sorted[sorted.Count - 1])})";
             }
 
-            TestContext.WriteLine($"\nSeeds {first} to {first + Seeds - 1}, {runs.Count} episodes, all of them got to the end");
+            TestContext.WriteLine($"\nSeeds {first} to {first + Seeds - 1}, {runs.Count} episodes, all of them got to the end{(moves ? ", both moves used before the choice" : "")}");
             TestContext.WriteLine("| Ending | All | Air | Bury | Warn |\n|---|---|---|---|---|");
             foreach (var ending in endings)
                 TestContext.WriteLine($"| {ending} | {Share(runs, r => r.Ending == ending)} | " +
@@ -69,6 +94,9 @@ namespace Aphae.Tests
             TestContext.WriteLine($"knew at the choice: " + string.Join(", ", Enumerable.Range(0, 5).Select(n => $"{n}: {once.Count(r => KnewAtChoice(r) == n)}")));
             TestContext.WriteLine($"length: {runs.Min(r => r.Steps) * Episode.StepMinutes / 60f:0.00} to {runs.Max(r => r.Steps) * Episode.StepMinutes / 60f:0.00} real minutes at 1x, without the cards");
             TestContext.WriteLine("cards: " + string.Join(", ", runs.SelectMany(r => r.Records).GroupBy(r => r.Memory?.Kind.ToString() ?? r.Kind.ToString()).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count() / (float)runs.Count:0.00}")));
+            if (moves)
+                TestContext.WriteLine("moves: " + string.Join(", ", once.SelectMany(r => r.Records).Where(r => r.Kind == RecordKind.Move).GroupBy(r => $"{r.Deed.Move} {r.Deed.Outcome}").OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}")));
+            TestContext.WriteLine("tapes: " + string.Join(", ", once.GroupBy(r => r.Owner?.Id).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}")));
             foreach (var answer in choices)
                 TestContext.WriteLine($"{answer}, owners: " + string.Join(", ", runs.Where(r => r.Choice == answer).GroupBy(r => r.Owner.Id).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}")));
             var warned = runs.Where(r => r.Choice == EpisodeChoice.Warn).ToList();

@@ -41,7 +41,8 @@ namespace Aphae.Core
         public Memory Memory { get; internal set; }
         public Confession Confession { get; internal set; }
         public EpisodeChoice Choice { get; internal set; }
-        public string Text { get; internal set; }
+        /// <summary>For a move: what was asked and what came of it.</summary>
+        public ProducerNote Deed { get; internal set; }
     }
 
     /// <summary>A line on a closing card, and the records it states.</summary>

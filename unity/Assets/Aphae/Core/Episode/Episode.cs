@@ -91,7 +91,7 @@ namespace Aphae.Core
         {
             Sim = sim;
             Data = data ?? EpisodeData.Load();
-            Desk = desk ?? new StandInProducerDesk(Data);
+            Desk = desk ?? new ProducerDesk(sim.Producer);
             Words = EpisodeWords.Load(sim.Seed);
             // Not the stream of Secrets, the producer or the words.
             Rng = new System.Random(unchecked(sim.Seed * 69069 + 362437));
@@ -368,7 +368,7 @@ namespace Aphae.Core
         {
             Kind = EpisodeCardKind.Title,
             Heading = Words.Say("title"),
-            Lines = new[] { new EpisodeLine(Words.Say("opening"), new EpisodeRecord[0]), new EpisodeLine(Words.Say("opening_how"), new EpisodeRecord[0]) },
+            Lines = new[] { new EpisodeLine(Words.Say("opening"), new EpisodeRecord[0]), new EpisodeLine(Words.Say("opening_how"), new EpisodeRecord[0]), new EpisodeLine(Words.Say("opening_moves"), new EpisodeRecord[0]) },
             Options = new[] { new EpisodeOption(Words.Say("button_next")) },
         };
 
@@ -433,7 +433,7 @@ namespace Aphae.Core
             switch (Phase)
             {
                 case EpisodePhase.Morning: return Words.Say(_call.IsUnderWay ? "status_sent" : "status_waiting");
-                case EpisodePhase.Midday: return Words.With("owner", Owner).Say("status_tape");
+                case EpisodePhase.Midday: return Words.With("owner", Owner).With("moves", Desk.MovesLeft).Say(Desk.MovesLeft > 0 ? "status_tape_moves" : "status_tape");
                 case EpisodePhase.Evening: return Words.Say(Tape == null ? "status_nothing" : "status_evening");
                 default: return "";
             }
@@ -452,7 +452,7 @@ namespace Aphae.Core
             foreach (var agent in Sim.Agents)
                 Record(new EpisodeRecord { Kind = RecordKind.Standing, Who = agent, Amount = Desk.TrustOf(agent) });
             foreach (var deed in Desk.Deeds)
-                _records.Add(new EpisodeRecord { Kind = RecordKind.Move, Minutes = deed.Minutes, Who = deed.Who, Text = deed.Text });
+                _records.Add(new EpisodeRecord { Kind = RecordKind.Move, Minutes = deed.Minutes, Who = deed.A, Other = deed.B, Deed = deed });
             var closing = new EpisodeClosing(this);
             Ending = closing.Ending;
             foreach (var card in closing.Cards())

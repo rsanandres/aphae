@@ -186,7 +186,7 @@ namespace Aphae.Core
             }
             foreach (var record in _episode.Records)
                 if (record.Kind == RecordKind.Move)
-                    lines.Add(new EpisodeLine(record.Text, new[] { record }, record.Who));
+                    lines.Add(TheMove(record));
             return new EpisodeCard
             {
                 Kind = EpisodeCardKind.Wrap,
@@ -195,6 +195,23 @@ namespace Aphae.Core
                 People = HowTheyFeel(),
                 Options = new[] { new EpisodeOption(Words.Say("button_again")), new EpisodeOption(Words.Say("button_watch")) },
             };
+        }
+
+        // What was asked and what came of it. One that was still waiting came to nothing, and says so.
+        EpisodeLine TheMove(EpisodeRecord record)
+        {
+            var deed = record.Deed;
+            string move = deed.Move == ProducerMove.SeatRivals ? "seat" : deed.Move == ProducerMove.PlantRumour ? "rumour" : "star";
+            string came;
+            switch (deed.Outcome)
+            {
+                case ProducerOutcome.Worked: came = deed.PassedTo != null ? "passed" : "worked"; break;
+                case ProducerOutcome.Refused: came = "refused"; break;
+                case ProducerOutcome.Backfired: came = "backfired"; break;
+                default: came = "nothing"; break;
+            }
+            return Line(Words.With("who", deed.A).With("other", deed.B).With("focus", deed.Who).With("third", deed.PassedTo)
+                .With("when", Time(record)).Say($"move_{move}_{came}"), record);
         }
 
         EpisodeLine TheTape()

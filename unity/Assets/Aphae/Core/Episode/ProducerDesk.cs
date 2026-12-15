@@ -1,23 +1,7 @@
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace Aphae.Core
 {
-    /// <summary>Something the producer did to the cast, in words the player has already been shown.</summary>
-    public readonly struct ProducerDeed
-    {
-        public readonly string Text;
-        public readonly float Minutes;
-        public readonly AgentSim Who;
-
-        public ProducerDeed(string text, float minutes, AgentSim who)
-        {
-            Text = text;
-            Minutes = minutes;
-            Who = who;
-        }
-    }
-
     /// <summary>All an episode needs to know about the producer: how far each person trusts them, and the moves they made.</summary>
     public interface IProducerDesk
     {
@@ -25,26 +9,43 @@ namespace Aphae.Core
         float TrustOf(AgentSim agent);
         void SetTrust(AgentSim agent, float value);
         int MovesLeft { get; }
-        /// <summary>Moves that came to something, oldest first.</summary>
-        IReadOnlyList<ProducerDeed> Deeds { get; }
+        /// <summary>
+        /// The moves that were made, oldest first, each with the last thing
+        /// that is known of it. One that is still Waiting has come to nothing
+        /// yet. A move that was taken back is not one.
+        /// </summary>
+        IReadOnlyList<ProducerNote> Deeds { get; }
     }
 
-    /// <summary>Until the producer's moves are in the game: trust kept here, and no moves.</summary>
-    public sealed class StandInProducerDesk : IProducerDesk
+    /// <summary>The producer of a simulation (Core/Producer.cs), as an episode sees them.</summary>
+    public sealed class ProducerDesk : IProducerDesk
     {
-        const float Unlisted = 55f;
+        readonly Producer _producer;
 
-        readonly Dictionary<string, float> _trust = new Dictionary<string, float>();
+        public ProducerDesk(Producer producer) => _producer = producer;
 
-        public StandInProducerDesk(EpisodeData data)
+        public float TrustOf(AgentSim agent) => _producer.TrustOf(agent);
+        public void SetTrust(AgentSim agent, float value) => _producer.SetTrust(agent, value);
+        public int MovesLeft => _producer.MovesLeft;
+
+        public IReadOnlyList<ProducerNote> Deeds
         {
-            foreach (var row in data.standInTrust)
-                _trust[row.id] = row.trust;
+            get
+            {
+                var deeds = new List<ProducerNote>();
+                foreach (var note in _producer.Notes)
+                {
+                    if (note.A == null)
+                        continue; // not about a move: nobody picked, or none left
+                    // Whatever was waiting for this is now this.
+                    int waiting = deeds.FindLastIndex(d => d.Outcome == ProducerOutcome.Waiting && d.Move == note.Move && d.A == note.A && d.B == note.B);
+                    if (waiting >= 0)
+                        deeds.RemoveAt(waiting);
+                    if (note.Outcome != ProducerOutcome.Returned)
+                        deeds.Add(note);
+                }
+                return deeds;
+            }
         }
-
-        public float TrustOf(AgentSim agent) => _trust.TryGetValue(agent.Id, out float trust) ? trust : Unlisted;
-        public void SetTrust(AgentSim agent, float value) => _trust[agent.Id] = Mathf.Clamp(value, 0f, 100f);
-        public int MovesLeft => 0;
-        public IReadOnlyList<ProducerDeed> Deeds { get; } = new List<ProducerDeed>();
     }
 }

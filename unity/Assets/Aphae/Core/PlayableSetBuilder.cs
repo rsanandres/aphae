@@ -40,6 +40,11 @@ namespace Aphae.Core
                 if (obj != null)
                     office.PlaceExisting(obj);
             }
+            if (set.seatPairs != null)
+            {
+                foreach (var pair in set.seatPairs)
+                    office.AddSeatNeighbour(pair.a, pair.b);
+            }
             return office;
         }
 

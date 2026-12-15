@@ -101,7 +101,7 @@ namespace Aphae.Game
 
             _overlay = ConfessionOverlay.Create(root.Hud.transform);
             _overlay.PromptClicked += OnPromptClicked;
-            foreach (var layer in new Component[] { root.Labels, root.Bubbles, root.Floating, root.Inspector })
+            foreach (var layer in new Component[] { root.Labels, root.Bubbles, root.Floating, root.Inspector, root.Producer })
                 _roomUi.Add(layer.gameObject.AddComponent<CanvasGroup>());
 
             root.CameraRig.Model.Moving += Leave;

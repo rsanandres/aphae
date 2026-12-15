@@ -1,0 +1,644 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Aphae.Core
+{
+    public enum ProducerMove
+    {
+        SeatRivals,
+        PlantRumour,
+        PickStar,
+    }
+
+    public enum ProducerOutcome
+    {
+        Worked,
+        Refused,
+        Backfired,
+        Waiting,
+        Limited,
+        Unavailable,
+        Returned,
+    }
+
+    /// <summary>What the player is told about one attempt, and the memory that decided it, if a single one did.</summary>
+    public sealed class ProducerNote
+    {
+        public ProducerOutcome Outcome { get; }
+        public string Text { get; }
+        public float Minutes { get; }
+        /// <summary>The memory without which this attempt would have landed differently, or null.</summary>
+        public Memory Memory { get; }
+        public AgentSim Who { get; }
+
+        public ProducerNote(ProducerOutcome outcome, string text, float minutes, Memory memory, AgentSim who)
+        {
+            Outcome = outcome;
+            Text = text;
+            Minutes = minutes;
+            Memory = memory;
+            Who = who;
+        }
+    }
+
+    /// <summary>
+    /// The player's three moves. Anyone can refuse, and any move can backfire.
+    /// Trust in the producer is separate from trust between people. Rolls come
+    /// from this object's own random numbers, so a seed with no moves plays out
+    /// as it does without a producer at all.
+    /// A rumour is invented. It never copies a secret and never changes who knows one.
+    /// </summary>
+    public sealed class Producer
+    {
+        sealed class Standing
+        {
+            public float Trust;
+            public float Baseline;
+        }
+
+        sealed class Queued
+        {
+            public ProducerMove Move;
+            public string A;
+            public string B;
+            public int Day;
+        }
+
+        struct Picture
+        {
+            public AgentSim Who;
+            public float Refuse;
+            public float Backfire;
+            public string BandId;
+            public string BandWords;
+        }
+
+        // A different stream from Secrets, which uses sim.Seed * 486187739 + 5.
+        const int RngFactor = 1664525;
+        const int RngOffset = 1013904223;
+
+        readonly Simulation _sim;
+        readonly ProducerData _data;
+        readonly System.Random _rng;
+        readonly Dictionary<string, Standing> _trust = new Dictionary<string, Standing>();
+        readonly List<Queued> _queued = new List<Queued>();
+        readonly List<ProducerNote> _notes = new List<ProducerNote>();
+        int _used;
+
+        public Producer(Simulation sim)
+        {
+            _sim = sim;
+            _data = ProducerData.Load();
+            // System.Random's first sample is almost the seed itself, so nearby seeds
+            // would all roll the same way. One unused draw leaves a stream that
+            // actually varies, and it stays this object's stream alone.
+            _rng = new System.Random(unchecked(sim.Seed * RngFactor + RngOffset));
+            _rng.Next();
+            sim.Clock.TimeTick += _ => Recover();
+            sim.Clock.DayChanged += OnDay;
+        }
+
+        public int MovesPerDay => _data.movesPerDay;
+        public int MovesLeft => Mathf.Max(0, _data.movesPerDay - _used);
+        public IReadOnlyList<ProducerNote> Notes => _notes;
+        public string NoMovesLeft => _data.noMovesLeft;
+        public string NoNeighbouringSeats => _data.noNeighbouringSeats;
+        public string PickOne => _data.pickOne;
+        public string PickTwo => _data.pickTwo;
+
+        float Now => _sim.Clock.GameMinutes;
+
+        public void Join(AgentSim agent)
+        {
+            if (agent == null || _trust.ContainsKey(agent.Id))
+                return;
+            float trust = _data.TrustFor(agent.Id);
+            _trust[agent.Id] = new Standing { Trust = trust, Baseline = trust };
+        }
+
+        public float TrustOf(AgentSim agent)
+        {
+            if (agent == null)
+                return _data.defaultTrust;
+            Join(agent);
+            return _trust[agent.Id].Trust;
+        }
+
+        /// <summary>Set standing with the producer. Recovery still climbs back toward the value they started with.</summary>
+        public void SetTrust(AgentSim agent, float value)
+        {
+            Join(agent);
+            _trust[agent.Id].Trust = Mathf.Clamp(value, 0f, 100f);
+        }
+
+        public bool SeatRivalsAvailable
+        {
+            get
+            {
+                foreach (var pair in _sim.Office.SeatNeighbours)
+                {
+                    if (ById(pair.A) != null && ById(pair.B) != null)
+                        return true;
+                }
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// How likely a refusal is, in words, from the same trust and memories the roll will use.
+        /// A memory is named only when leaving it out would change that sentence's person or band.
+        /// </summary>
+        public string Forecast(ProducerMove move, AgentSim a, AgentSim b)
+        {
+            if (move == ProducerMove.SeatRivals && !SeatRivalsAvailable)
+                return _data.noNeighbouringSeats;
+            if (a == null || (NeedsTwo(move) && b == null))
+                return NeedsTwo(move) ? _data.pickTwo : _data.pickOne;
+            if (NeedsTwo(move) && a == b)
+                return _data.pickDifferent;
+            var picture = PictureOf(move, a, b, null);
+            var memory = MemoryThatChangesBand(move, a, b, picture);
+            return picture.Who.Name + " " + picture.BandWords + ". " + Clause(picture.Who, memory, picture.BandId);
+        }
+
+        public ProducerNote Issue(ProducerMove move, AgentSim a, AgentSim b)
+        {
+            if (a == null || (NeedsTwo(move) && b == null))
+                return Note(ProducerOutcome.Unavailable, NeedsTwo(move) ? _data.pickTwo : _data.pickOne, null, null);
+            if (NeedsTwo(move) && a == b)
+                return Note(ProducerOutcome.Unavailable, _data.pickDifferent, null, null);
+            if (move == ProducerMove.SeatRivals && !SeatRivalsAvailable)
+                return Note(ProducerOutcome.Unavailable, _data.noNeighbouringSeats, null, null);
+            if (_used >= _data.movesPerDay)
+                return Note(ProducerOutcome.Limited, _data.noMovesLeft, null, null);
+
+            _used++;
+            if (HeldBack(move, a, b))
+            {
+                _queued.Add(new Queued { Move = move, A = a.Id, B = b != null ? b.Id : null, Day = _sim.Clock.Day });
+                return Note(ProducerOutcome.Waiting, _data.waiting, null, a);
+            }
+            return Resolve(move, a, b);
+        }
+
+        /// <summary>Try anything that was waiting. Hunger, tiredness and a confession still come first.</summary>
+        public void Tick(float simDelta)
+        {
+            if (simDelta < 0f)
+                return;
+            for (int i = 0; i < _queued.Count;)
+            {
+                var queued = _queued[i];
+                var a = Find(queued.A);
+                var b = Find(queued.B);
+                if (a == null || (NeedsTwo(queued.Move) && b == null))
+                {
+                    _queued.RemoveAt(i);
+                    RefundOne();
+                    Note(ProducerOutcome.Returned, _data.returned, null, null);
+                    continue;
+                }
+                if (HeldBack(queued.Move, a, b))
+                {
+                    i++;
+                    continue;
+                }
+                _queued.RemoveAt(i);
+                Resolve(queued.Move, a, b);
+            }
+        }
+
+        // --- Chances ---
+        // The reluctant person is the one the sentence names, and the roll uses their chances.
+        // Low trust raises both refusal and backfire. A producer memory raises them only
+        // while it is still felt, and only if it is one of theirs.
+
+        Picture PictureOf(ProducerMove move, AgentSim a, AgentSim b, Predicate<Memory> without)
+        {
+            AgentSim who = null;
+            float worst = 0f;
+            foreach (var agent in Candidates(move, a, b))
+            {
+                float refuse = Refuse(agent, without);
+                bool worse = who == null || refuse > worst + 0.0001f || (Mathf.Abs(refuse - worst) <= 0.0001f && TrustOf(agent) < TrustOf(who));
+                if (!worse)
+                    continue;
+                who = agent;
+                worst = refuse;
+            }
+            float backfire = Backfire(who, without);
+            float refuseClamped = Mathf.Clamp(worst, 0f, 1f);
+            float backfireClamped = Mathf.Clamp(backfire, 0f, 1f - refuseClamped);
+            var band = _data.BandFor(refuseClamped);
+            return new Picture
+            {
+                Who = who,
+                Refuse = refuseClamped,
+                Backfire = backfireClamped,
+                BandId = band.id,
+                BandWords = band.words,
+            };
+        }
+
+        float Refuse(AgentSim agent, Predicate<Memory> without) =>
+            Chance(agent, without, _data.refuseAtEven, _data.refusePerTrustPoint, true);
+
+        float Backfire(AgentSim agent, Predicate<Memory> without) =>
+            Chance(agent, without, _data.backfireAtEven, _data.backfirePerTrustPoint, false);
+
+        float Chance(AgentSim agent, Predicate<Memory> without, float atEven, float perPoint, bool refusal)
+        {
+            float value = atEven + (_data.evenTrust - TrustOf(agent)) * perPoint;
+            float now = Now;
+            foreach (var memory in agent.Memories.All)
+            {
+                if (refusal ? !Sours(memory.Kind) : !BlowsUp(memory.Kind))
+                    continue;
+                if (without != null && without(memory))
+                    continue;
+                value += Mathf.Abs(memory.StrengthAt(now)) * (refusal ? _data.memoryRefusePerPoint : _data.memoryBackfirePerPoint);
+            }
+            return value;
+        }
+
+        static bool Sours(MemoryKind kind)
+        {
+            switch (kind)
+            {
+                case MemoryKind.ProducerRumour:
+                case MemoryKind.ProducerPassed:
+                case MemoryKind.ProducerRefused:
+                case MemoryKind.ProducerMadeUp:
+                case MemoryKind.ProducerLeftOut:
+                case MemoryKind.ProducerTension:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        static bool BlowsUp(MemoryKind kind)
+        {
+            switch (kind)
+            {
+                case MemoryKind.ProducerRumour:
+                case MemoryKind.ProducerMadeUp:
+                case MemoryKind.ProducerLeftOut:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        static ProducerOutcome Classify(Picture picture, double roll)
+        {
+            if (roll < picture.Refuse)
+                return ProducerOutcome.Refused;
+            if (roll < picture.Refuse + picture.Backfire)
+                return ProducerOutcome.Backfired;
+            return ProducerOutcome.Worked;
+        }
+
+        Memory MemoryThatChangesBand(ProducerMove move, AgentSim a, AgentSim b, Picture picture)
+        {
+            return Strongest(picture.Who, memory =>
+            {
+                var other = PictureOf(move, a, b, item => item == memory);
+                return other.Who != picture.Who || other.BandId != picture.BandId;
+            });
+        }
+
+        Memory MemoryThatChangesRoll(ProducerMove move, AgentSim a, AgentSim b, double roll, ProducerOutcome outcome, AgentSim who)
+        {
+            return Strongest(who, memory => Classify(PictureOf(move, a, b, item => item == memory), roll) != outcome);
+        }
+
+        Memory Strongest(AgentSim who, Predicate<Memory> changes)
+        {
+            if (who == null)
+                return null;
+            Memory best = null;
+            float most = -1f;
+            float now = Now;
+            foreach (var memory in who.Memories.All)
+            {
+                if (!Sours(memory.Kind) && !BlowsUp(memory.Kind))
+                    continue;
+                float strength = Mathf.Abs(memory.StrengthAt(now));
+                if (strength < most || !changes(memory))
+                    continue;
+                most = strength;
+                best = memory;
+            }
+            return best;
+        }
+
+        // --- Resolving ---
+
+        ProducerNote Resolve(ProducerMove move, AgentSim a, AgentSim b)
+        {
+            double roll = _rng.NextDouble();
+            var picture = PictureOf(move, a, b, null);
+            var outcome = Classify(picture, roll);
+            var decisive = MemoryThatChangesRoll(move, a, b, roll, outcome, picture.Who);
+            switch (move)
+            {
+                case ProducerMove.SeatRivals: return FinishSeat(a, b, picture.Who, outcome, decisive);
+                case ProducerMove.PlantRumour: return FinishRumour(a, b, picture.Who, outcome, decisive);
+                default: return FinishStar(a, picture.Who, outcome, decisive);
+            }
+        }
+
+        ProducerNote FinishSeat(AgentSim a, AgentSim b, AgentSim focus, ProducerOutcome outcome, Memory decisive)
+        {
+            if (outcome == ProducerOutcome.Worked)
+            {
+                OfficeObject left, right;
+                TryFreePair(out left, out right);
+                SendToSeat(a, left, "seatWorks", a == focus ? decisive : null);
+                SendToSeat(b, right, "seatWorks", b == focus ? decisive : null);
+                Remember(a, b.Id, MemoryKind.ProducerTension, _data.tension);
+                Remember(b, a.Id, MemoryKind.ProducerTension, _data.tension);
+                return Note(outcome, Quote("Sat together, and it got cold.", focus, "seatWorks", decisive), decisive, focus);
+            }
+            if (outcome == ProducerOutcome.Refused)
+            {
+                Say(focus, Spoken(focus, "seatRefuses", decisive), decisive);
+                Remember(focus, "", MemoryKind.ProducerRefused, _data.refused);
+                return Note(outcome, Quote("Refused to sit.", focus, "seatRefuses", decisive), decisive, focus);
+            }
+            Remember(a, b.Id, MemoryKind.ProducerMadeUp, _data.madeUp);
+            Remember(b, a.Id, MemoryKind.ProducerMadeUp, _data.madeUp);
+            LikeLess(a, _data.seatBackfireTrust);
+            LikeLess(b, _data.seatBackfireTrust);
+            Say(a, Spoken(a, "seatBackfire", a == focus ? decisive : null), a == focus ? decisive : null);
+            Say(b, Spoken(b, "seatBackfire", b == focus ? decisive : null), b == focus ? decisive : null);
+            return Note(outcome, Quote("They made up, and both like you less.", focus, "seatBackfire", decisive), decisive, focus);
+        }
+
+        ProducerNote FinishRumour(AgentSim listener, AgentSim subject, AgentSim focus, ProducerOutcome outcome, Memory decisive)
+        {
+            if (outcome == ProducerOutcome.Worked)
+            {
+                Remember(listener, subject.Id, MemoryKind.ProducerRumour, _data.rumour);
+                // Drawn either way, so a cast with nobody else does not move the later rolls.
+                bool pass = _rng.NextDouble() < _data.passOnChance;
+                var third = pass ? SomeoneElse(listener, subject) : null;
+                Say(listener, Spoken(listener, "rumourWorks", listener == focus ? decisive : null), listener == focus ? decisive : null);
+                if (third != null)
+                {
+                    Remember(third, subject.Id, MemoryKind.ProducerPassed, _data.passed);
+                    Say(third, Fill(_data.heardRumour, Cap(SocialMemory.PronounOf(third.Personality)), subject.Name), null);
+                }
+                string text = Quote(third != null ? "Believed, and passed on once." : "Believed it.", listener, "rumourWorks", decisive);
+                return Note(outcome, text, decisive, listener);
+            }
+            if (outcome == ProducerOutcome.Refused)
+            {
+                Say(listener, Spoken(listener, "rumourRefuses", decisive), decisive);
+                Remember(listener, "", MemoryKind.ProducerRefused, _data.refused);
+                return Note(outcome, Quote("Didn't buy it.", listener, "rumourRefuses", decisive), decisive, listener);
+            }
+            Remember(listener, subject.Id, MemoryKind.ProducerMadeUp, _data.madeUp);
+            Remember(subject, listener.Id, MemoryKind.ProducerMadeUp, _data.madeUp);
+            LikeLess(listener, _data.rumourBackfireTrust);
+            LikeLess(subject, _data.rumourBackfireTrust);
+            Say(listener, Spoken(listener, "rumourBackfire", listener == focus ? decisive : null), listener == focus ? decisive : null);
+            Say(subject, Spoken(subject, "rumourBackfire", subject == focus ? decisive : null), subject == focus ? decisive : null);
+            return Note(outcome, Quote("They traced it back to you, and both trust you less.", focus, "rumourBackfire", decisive), decisive, focus);
+        }
+
+        ProducerNote FinishStar(AgentSim star, AgentSim focus, ProducerOutcome outcome, Memory decisive)
+        {
+            if (outcome == ProducerOutcome.Worked)
+            {
+                Say(star, Spoken(star, "starWorks", decisive), decisive);
+                foreach (var other in _sim.Agents)
+                {
+                    if (other == star)
+                        continue;
+                    Remember(other, star.Id, MemoryKind.ProducerStar, _data.starPull);
+                }
+                return Note(outcome, Quote("Has the star. The others will look for them.", star, "starWorks", decisive), decisive, star);
+            }
+            if (outcome == ProducerOutcome.Refused)
+            {
+                Say(star, Spoken(star, "starRefuses", decisive), decisive);
+                Remember(star, "", MemoryKind.ProducerRefused, _data.refused);
+                return Note(outcome, Quote("Handed the star back.", star, "starRefuses", decisive), decisive, star);
+            }
+            var others = new List<AgentSim>();
+            foreach (var other in _sim.Agents)
+            {
+                if (other != star)
+                    others.Add(other);
+            }
+            for (int i = 0; i < others.Count; i++)
+            {
+                Remember(others[i], star.Id, MemoryKind.ProducerLeftOut, _data.leftOut);
+                LikeLess(others[i], _data.starBackfireTrust);
+                Say(others[i], Spoken(others[i], "starBackfire", null), null);
+                for (int j = i + 1; j < others.Count; j++)
+                {
+                    Remember(others[i], others[j].Id, MemoryKind.ProducerBonded, _data.bonded);
+                    Remember(others[j], others[i].Id, MemoryKind.ProducerBonded, _data.bonded);
+                }
+            }
+            LikeLess(star, _data.starBackfireOnStar);
+            Say(star, Spoken(star, "starLeftOut", decisive), decisive);
+            return Note(outcome, Quote("The others closed ranks, and the star is left out.", star, "starLeftOut", decisive), decisive, star);
+        }
+
+        void SendToSeat(AgentSim agent, OfficeObject seat, string key, Memory decisive)
+        {
+            if (seat == null)
+            {
+                Say(agent, Spoken(agent, key, decisive), decisive);
+                return;
+            }
+            agent.Execute(Decision.GoTo(seat).Because(Spoken(agent, key, decisive), decisive));
+        }
+
+        string Spoken(AgentSim agent, string key, Memory decisive) =>
+            decisive != null ? Clause(agent, decisive, null) : _data.Line(agent.Id, key);
+
+        string Quote(string what, AgentSim who, string key, Memory decisive)
+        {
+            string line = decisive != null ? Clause(who, decisive, null) : _data.Line(who.Id, key);
+            return what + " " + who.Name + ": " + line;
+        }
+
+        string Clause(AgentSim who, Memory memory, string bandId)
+        {
+            string pronoun = Cap(SocialMemory.PronounOf(who.Personality));
+            if (memory == null)
+                return Fill(_data.TrustReason(bandId), pronoun, who.Name);
+            return Fill(_data.MemoryReason(memory.Kind), pronoun, who.Name);
+        }
+
+        // --- Waiting ---
+
+        bool HeldBack(ProducerMove move, AgentSim a, AgentSim b)
+        {
+            if (Held(a) || (b != null && NeedsTwo(move) && Held(b)))
+                return true;
+            return move == ProducerMove.SeatRivals && !TryFreePair(out _, out _);
+        }
+
+        bool Held(AgentSim agent)
+        {
+            if (agent == null)
+                return false;
+            if (agent.Needs.Get(NeedType.Hunger) <= _data.needFirst)
+                return true;
+            if (agent.Needs.Get(NeedType.Energy) <= _data.needFirst)
+                return true;
+            return Confessing(agent);
+        }
+
+        bool Confessing(AgentSim agent)
+        {
+            foreach (var confession in _sim.Secrets.InBooth)
+            {
+                if (confession.Agent == agent)
+                    return true;
+            }
+            var obj = agent.UsingObject;
+            if (obj == null && agent.State == AgentState.Walking)
+                obj = agent.TargetObject;
+            return obj != null && obj.Type == OfficeObject.ConfessionBooth;
+        }
+
+        void OnDay(int day)
+        {
+            for (int i = _queued.Count - 1; i >= 0; i--)
+            {
+                if (_queued[i].Day >= day)
+                    continue;
+                _queued.RemoveAt(i);
+                RefundOne();
+                Note(ProducerOutcome.Returned, _data.returned, null, null);
+            }
+            _used = 0;
+        }
+
+        void RefundOne()
+        {
+            if (_used > 0)
+                _used--;
+        }
+
+        void Recover()
+        {
+            float step = _data.recoverPerMinute;
+            if (step <= 0f)
+                return;
+            foreach (var standing in _trust.Values)
+            {
+                if (standing.Trust < standing.Baseline)
+                    standing.Trust = Mathf.Min(standing.Baseline, standing.Trust + step);
+            }
+        }
+
+        // --- Small helpers ---
+
+        static bool NeedsTwo(ProducerMove move) => move != ProducerMove.PickStar;
+
+        IEnumerable<AgentSim> Candidates(ProducerMove move, AgentSim a, AgentSim b)
+        {
+            if (a != null)
+                yield return a;
+            if (move == ProducerMove.SeatRivals && b != null && b != a)
+                yield return b;
+        }
+
+        void Remember(AgentSim agent, string aboutId, MemoryKind kind, float strength)
+        {
+            if (agent == null || strength == 0f)
+                return;
+            agent.Memories.Add(new Memory(kind, aboutId ?? "", strength, Now));
+        }
+
+        void LikeLess(AgentSim agent, float amount)
+        {
+            if (agent == null || amount == 0f)
+                return;
+            Join(agent);
+            var standing = _trust[agent.Id];
+            standing.Trust = Mathf.Clamp(standing.Trust - amount, 0f, 100f);
+        }
+
+        void Say(AgentSim agent, string text, Memory memory) =>
+            agent.Reasons.Add(new Reason(text, Now, memory));
+
+        bool TryFreePair(out OfficeObject left, out OfficeObject right)
+        {
+            foreach (var pair in _sim.Office.SeatNeighbours)
+            {
+                left = ById(pair.A);
+                right = ById(pair.B);
+                if (left != null && right != null && left != right && left.IsAvailable && right.IsAvailable)
+                    return true;
+            }
+            left = null;
+            right = null;
+            return false;
+        }
+
+        OfficeObject ById(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+                return null;
+            foreach (var obj in _sim.Office.Objects)
+            {
+                if (obj.Id == id)
+                    return obj;
+            }
+            return null;
+        }
+
+        AgentSim Find(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+                return null;
+            foreach (var agent in _sim.Agents)
+            {
+                if (agent.Id == id)
+                    return agent;
+            }
+            return null;
+        }
+
+        AgentSim SomeoneElse(AgentSim listener, AgentSim subject)
+        {
+            foreach (var agent in _sim.Agents)
+            {
+                if (agent != listener && agent != subject)
+                    return agent;
+            }
+            return null;
+        }
+
+        ProducerNote Note(ProducerOutcome outcome, string text, Memory memory, AgentSim who)
+        {
+            var note = new ProducerNote(outcome, text, Now, memory, who);
+            _notes.Add(note);
+            return note;
+        }
+
+        static string Cap(string word)
+        {
+            if (string.IsNullOrEmpty(word))
+                return word;
+            return char.ToUpperInvariant(word[0]) + (word.Length > 1 ? word.Substring(1) : "");
+        }
+
+        static string Fill(string text, string pronoun, string name)
+        {
+            if (string.IsNullOrEmpty(text))
+                return "";
+            return text.Replace("{Pronoun}", pronoun).Replace("{name}", name ?? "");
+        }
+    }
+}

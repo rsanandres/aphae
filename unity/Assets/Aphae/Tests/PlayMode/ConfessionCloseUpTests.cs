@@ -823,21 +823,26 @@ namespace Aphae.Tests
         {
             yield return InCloseUp();
             var view = CloseUp.Subject;
-            var rig = view.GetComponentInChildren<PrimitiveCharacter>();
-            Assert.AreEqual("Alice", CloseUp.Overlay.NameText);
+            var rig = view.GetComponentInChildren<VelvetCharacter>();
+            Assert.IsNotNull(rig);
+            Transform arm = System.Array.Find(rig.GetComponentsInChildren<Transform>(), t => t.name == "ArmRight");
+            // HipAnchor is never rotated, so a check on it cannot fail. Body is what a walk turns.
+            Transform body = System.Array.Find(rig.GetComponentsInChildren<Transform>(), t => t.name == "Body");
+            Assert.IsNotNull(body);
+            Assert.AreEqual("Boo", CloseUp.Overlay.NameText);
             var bubble = _root.Bubbles.FrameFor(view);
             Assert.IsNotNull(bubble);
             Assert.IsFalse(bubble.gameObject.activeInHierarchy, "the line is on screen twice");
             Assert.AreEqual(_root.Bubbles.TextFor("Alice"), CloseUp.Overlay.LineText);
 
             yield return Frames(60);
-            Quaternion leg = rig.Rig.LegLeft.localRotation;
+            Quaternion planted = body.localRotation;
             Vector3 hips = view.transform.position;
-            float swing = 0f, first = Angle(rig.Rig.ArmRight);
+            float swing = 0f, first = Angle(arm);
             for (int i = 0; i < 90; i++)
             {
-                swing = Mathf.Max(swing, Mathf.Abs(Angle(rig.Rig.ArmRight) - first));
-                Assert.Less(Quaternion.Angle(leg, rig.Rig.LegLeft.localRotation), 1f);
+                swing = Mathf.Max(swing, Mathf.Abs(Angle(arm) - first));
+                Assert.Less(Quaternion.Angle(planted, body.localRotation), 1f, "the body turned while the caption played");
                 Assert.Less(Vector3.Distance(hips, view.transform.position), 0.01f);
                 yield return null;
             }
@@ -847,7 +852,7 @@ namespace Aphae.Tests
             Assert.IsTrue(_root.Bubbles.FrameFor(view).gameObject.activeInHierarchy, "the bubble comes back");
             yield return Until(() => _sim.Secrets.Admissions.Count == 1, 20f, "never said it");
             yield return Frames(2);
-            Assert.IsFalse(rig.Motion.Speaking, "the line is over");
+            Assert.IsFalse(rig.Speaking, "the line is over");
         }
 
         static float Angle(Transform limb) => Mathf.DeltaAngle(0f, limb.localEulerAngles.x);
@@ -904,7 +909,7 @@ namespace Aphae.Tests
                     read[text] = (read.TryGetValue(text, out float so) ? so : 0f) + Time.deltaTime;
                 }
                 if (CloseUp.Active)
-                    Assert.AreEqual(CloseUp.Subject.Agent.Name, CloseUp.Overlay.NameText);
+                    Assert.AreEqual(CastNames.Of(CloseUp.Subject.Agent), CloseUp.Overlay.NameText);
             }
             var said = new List<string>();
             foreach (string id in new[] { "alice", "bob" })
@@ -1000,7 +1005,7 @@ namespace Aphae.Tests
             for (; CloseUp.Overlay.CaptionVisible && frames < 60 * 60; frames++)
             {
                 Assert.AreEqual(caption, CloseUp.Overlay.LineText);
-                Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "someone else's name is on it");
+                Assert.AreEqual("Boo", CloseUp.Overlay.NameText, "someone else's name is on it");
                 yield return null;
             }
             Assert.Greater(frames, 10, "it was hardly up");
@@ -1014,11 +1019,11 @@ namespace Aphae.Tests
             yield return OutWithTheCaptionUp("alice");
             yield return Confess("bob");
             _sim.Clock.SetSpeed(1); // or Bob can be out again before Alice's has been read
-            Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "nobody is waiting");
+            Assert.AreEqual("Boo", CloseUp.Overlay.NameText, "nobody is waiting");
             yield return Talk("alice", "emma");
-            Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "cut off");
+            Assert.AreEqual("Boo", CloseUp.Overlay.NameText, "cut off");
             Assert.IsTrue(HasBubble("alice"));
-            yield return Until(() => CloseUp.Overlay.NameText == "Bob", 15f, "Bob's never came up");
+            yield return Until(() => CloseUp.Overlay.NameText == "Dot", 15f, "Dot's never came up");
             yield return null;
             Assert.IsTrue(_sim.Secrets.InBooth.Any(c => c.Agent == Agent("bob")), "Bob is out already");
             Assert.IsFalse(HasBubble("bob"), "the line is on screen twice");
@@ -1040,8 +1045,18 @@ namespace Aphae.Tests
                 Assert.AreSame(Agent(id), CloseUp.Subject.Agent);
                 AssertFaceOn(id);
                 AssertFaceVisible(id);
-                Assert.IsTrue(Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Any(r => r.forceRenderingOff && !r.GetComponentInParent<AgentView>()),
-                    "the camera prop stands in the way here");
+                // The studio camera is in front of the booth. A tall close-up can look over it,
+                // so it is hidden only when this shot actually takes it in.
+                var studioCamera = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+                    .First(r => r.name == "Body" && r.transform.parent != null && r.transform.parent.name == "Studio camera");
+                var shot = CloseUpShot.Of(CloseUp.Subject, 16f / 9f);
+                var corridor = new Plane[6];
+                var box = shot.Corridor(16f / 9f, corridor);
+                bool blocks = shot.Blocks(studioCamera.bounds, corridor, box);
+                if (blocks)
+                    Assert.IsTrue(studioCamera.forceRenderingOff, "the camera prop stands in the way here");
+                else
+                    Assert.IsFalse(studioCamera.forceRenderingOff, "the camera prop was hidden though it is out of the shot");
                 foreach (var dust in Object.FindObjectsByType<ParticleSystemRenderer>(FindObjectsSortMode.None))
                     Assert.IsTrue(dust.forceRenderingOff, "footsteps raise dust in front of the lens");
                 Agent(id).Execute(Decision.Wander);
@@ -1103,7 +1118,16 @@ namespace Aphae.Tests
             var camera = _root.CameraRig.Camera;
             var subject = CloseUp.Subject;
             var paint = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = Color.magenta };
-            var face = subject.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Face" || r.name == "Eye").ToArray();
+            string[] faceNames = subject.Agent.Id switch
+            {
+                "clara" => new[] { "Cheeks", "Eye", "Eye.001" },
+                "dave" => new[] { "Skull", "Eye.002", "Eye.003" },
+                "bob" => new[] { "Head.001", "Shades", "Shades.001" },
+                "emma" => new[] { "Gasp", "Eye.004", "Eye.005" },
+                "alice" => new[] { "Sheet", "Eye.006", "Eye.007" },
+                _ => new[] { "Face", "Eye" }
+            };
+            var face = subject.GetComponentsInChildren<MeshRenderer>().Where(r => faceNames.Contains(r.name)).ToArray();
             Assert.AreEqual(3, face.Length, who);
             var painted = face.ToDictionary(r => r, r => r.sharedMaterials);
             var blocks = face.ToDictionary(r => r, r => { var b = new MaterialPropertyBlock(); r.GetPropertyBlock(b); return b; });
@@ -1212,6 +1236,181 @@ namespace Aphae.Tests
         }
 
         // --- Pictures to look at, only when a folder is given ---
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator CastFaces()
+        {
+            string folder = Environment.GetEnvironmentVariable("APHAE_SHOTS");
+            if (string.IsNullOrEmpty(folder))
+                Assert.Ignore("set APHAE_SHOTS to a folder to save frames");
+            Directory.CreateDirectory(folder);
+            _root.Loop.StartRun();
+            _root.Sets.Activate("studio");
+            var camera = new GameObject("cast face camera").AddComponent<Camera>();
+            camera.CopyFrom(_root.CameraRig.Camera);
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(.09f, .07f, .13f);
+            camera.orthographic = true;
+            camera.enabled = false;
+            var close = new RenderTexture(960, 720, 24);
+            var tile = new RenderTexture(480, 640, 24);
+            camera.targetTexture = close;
+            try
+            {
+                foreach (var view in _root.AgentViews.ToArray())
+                {
+                    var actor = (VelvetCharacter)view.Visual;
+                    view.enabled = false;
+                    Vector2 was = view.Agent.Position;
+                    view.Agent.Position = _root.ActiveSim.Space.ClearSpot(view.Agent, new Vector2(160, 180));
+                    view.Snap();
+                    Quaternion facing = view.transform.rotation;
+                    view.transform.rotation = Quaternion.Euler(0, 180, 0);
+                    actor.SetPose(CharacterPose.Idle);
+                    actor.SetLocomotion(0);
+                    actor.SetSpeaking(false);
+                    void Shoot(string name, RenderTexture target, float size, float height, float pitch)
+                    {
+                        for (int i = 0; i < 50; i++) actor.Tick(0, 1f / 60f);
+                        Vector3 focus = view.transform.position + Vector3.up * height * view.transform.lossyScale.y;
+                        camera.orthographicSize = size * view.transform.lossyScale.y;
+                        camera.transform.rotation = Quaternion.Euler(pitch, 0, 0);
+                        camera.transform.position = focus - camera.transform.forward * 8;
+                        camera.targetTexture = target;
+                        var picture = Grab(camera, target);
+                        File.WriteAllBytes(Path.Combine(folder, name + ".png"), picture.EncodeToPNG());
+                        Object.Destroy(picture);
+                    }
+                    actor.LookAt(view.transform.position + view.transform.right * 1.2f + Vector3.up);
+                    if (view.Agent.Id == "alice")
+                    {
+                        foreach (VelvetMood mood in Enum.GetValues(typeof(VelvetMood)))
+                        {
+                            actor.SetMood(mood);
+                            Shoot("boo-" + mood.ToString().ToLowerInvariant(), close, .68f, .72f, 8f);
+                        }
+                    }
+                    actor.LookAt(null);
+                    actor.SetMood(VelvetMood.Smug);
+                    Shoot(VelvetCharacter.ModelFor(view.Agent.Id).ToLowerInvariant() + "-closeup", close, .68f, .72f, 8f);
+                    if (view.Agent.Id == "alice" || view.Agent.Id == "dave")
+                    {
+                        var objects = actor.GetComponentsInChildren<Transform>(true);
+                        var layers = objects.Select(t => t.gameObject.layer).ToArray();
+                        foreach (var part in objects) part.gameObject.layer = 31;
+                        int mask = camera.cullingMask;
+                        camera.cullingMask = 1 << 31;
+                        camera.clearFlags = CameraClearFlags.SolidColor;
+                        camera.backgroundColor = new Color(.09f, .07f, .13f);
+                        var sheet = new Texture2D(480 * 5, 640, TextureFormat.RGB24, false);
+                        try
+                        {
+                            int column = 0;
+                            foreach (VelvetMood mood in Enum.GetValues(typeof(VelvetMood)))
+                            {
+                                actor.SetMood(mood);
+                                actor.SetPose(CharacterPose.Idle);
+                                actor.LookAt(null);
+                                for (int i = 0; i < 60; i++) actor.Tick(0, 1f / 60f);
+                                Vector3 focus = view.transform.position + Vector3.up * .57f * view.transform.lossyScale.y;
+                                camera.orthographicSize = 1.05f * view.transform.lossyScale.y;
+                                camera.transform.rotation = Quaternion.Euler(14, 0, 0);
+                                camera.transform.position = focus - camera.transform.forward * 15;
+                                camera.targetTexture = tile;
+                                var picture = Grab(camera, tile);
+                                sheet.SetPixels(column * 480, 0, 480, 640, picture.GetPixels());
+                                Object.Destroy(picture);
+                                column++;
+                            }
+                            sheet.Apply();
+                            File.WriteAllBytes(Path.Combine(folder, VelvetCharacter.ModelFor(view.Agent.Id) + "-moods.png"), sheet.EncodeToPNG());
+                        }
+                        finally
+                        {
+                            Object.Destroy(sheet);
+                            camera.cullingMask = mask;
+                            for (int i = 0; i < objects.Length; i++) objects[i].gameObject.layer = layers[i];
+                        }
+                    }
+                    view.Agent.Position = was;
+                    view.Snap();
+                    view.transform.rotation = facing;
+                    view.enabled = true;
+                }
+                yield return BooOn("velvet", "bar_stool_1", Path.Combine(folder, "boo-velvet-stool.png"), 70f);
+                yield return BooOn("studio", "lounge_center", Path.Combine(folder, "boo-studio-couch.png"), 0f);
+                yield return BooInTheBooth(Path.Combine(folder, "boo-booth.png"));
+            }
+            finally
+            {
+                close.Release();
+                tile.Release();
+                Object.Destroy(camera.gameObject);
+            }
+            yield return null;
+        }
+
+
+        IEnumerator BooOn(string set, string seat, string file, float yaw)
+        {
+            _root.Sets.Activate(set);
+            _sim = _root.ActiveSim;
+            Quiet();
+            CloseUp.Mode = ConfessionCamera.Never;
+            yield return null;
+            var place = _sim.Office.Objects.First(o => o.Id == seat);
+            var agent = Agent("alice");
+            foreach (var other in _sim.Agents.Where(a => a != agent).ToArray())
+            {
+                other.Position = _sim.Space.ClearSpot(other, new Vector2(4f, 4f));
+                other.Execute(Decision.Idle);
+            }
+            agent.Position = place.UsePoint;
+            agent.Execute(Decision.GoTo(place));
+            yield return Until(() => agent.UsingObject == place, 8f, seat);
+            yield return Frames(30);
+            yield return ShootRoom(agent, file, yaw);
+            agent.Execute(Decision.Idle);
+        }
+
+        IEnumerator BooInTheBooth(string file)
+        {
+            _root.Sets.Activate("studio");
+            _sim = _root.ActiveSim;
+            Quiet();
+            CloseUp.Mode = ConfessionCamera.Always;
+            yield return null;
+            var agent = Agent("alice");
+            agent.Position = Booth(_sim).UsePoint;
+            agent.Execute(Decision.GoTo(Booth(_sim)));
+            yield return Until(() => CloseUp.Active, 8f, "the booth close-up");
+            yield return Frames(15);
+            yield return ShootRoom(agent, file, 0f);
+            CloseUp.Mode = ConfessionCamera.Never;
+        }
+
+        IEnumerator ShootRoom(AgentSim agent, string file, float yaw)
+        {
+            bool hud = _root.Hud.Canvas.enabled;
+            _root.Hud.Canvas.enabled = false;
+            _root.Selection.Deselect();
+            if (!CloseUp.Active)
+            {
+                Model.SetView(yaw, 16f, 4.5f, _root.ViewOf(agent).FocusPoint + Vector3.up * 0.4f);
+                Model.Snap();
+            }
+            yield return Frames(3);
+            var camera = _root.CameraRig.Camera;
+            var target = new RenderTexture(1280, 720, 24);
+            var previous = camera.targetTexture;
+            camera.targetTexture = target;
+            var picture = Grab(camera, target);
+            File.WriteAllBytes(file, picture.EncodeToPNG());
+            Object.Destroy(picture);
+            camera.targetTexture = previous;
+            target.Release();
+            _root.Hud.Canvas.enabled = hud;
+        }
 
         [UnityTest, Timeout(600000)]
         public IEnumerator TakeFrames()

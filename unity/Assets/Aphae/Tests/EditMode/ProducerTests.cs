@@ -591,7 +591,7 @@ namespace Aphae.Tests
 
             dave.Memories.Add(new Memory(MemoryKind.ProducerRumour, "alice", -4f, sim.Clock.GameMinutes));
             string strong = sim.Producer.Forecast(ProducerMove.PlantRumour, dave, alice);
-            Assert.AreEqual("Dave will probably refuse. He still remembers the rumour.", strong);
+            Assert.AreEqual("Mona will probably refuse. She still remembers the rumour.", strong);
 
             int changed = 0, same = 0;
             for (int seed = 1; seed <= 80; seed++)
@@ -917,12 +917,12 @@ namespace Aphae.Tests
                 sim.Producer.SetTrust(alice, 100f);
                 sim.Producer.SetTrust(bob, 0f);
                 string forecast = sim.Producer.Forecast(ProducerMove.SeatRivals, alice, bob);
-                Assert.IsTrue(forecast.StartsWith(bob.Name), forecast);
+                Assert.IsTrue(forecast.StartsWith(CastNames.Of(bob)), forecast);
                 var note = sim.Producer.Issue(ProducerMove.SeatRivals, alice, bob);
                 if (note.Text == "On their way to the seats." || note.Outcome == ProducerOutcome.Refused || note.Outcome == ProducerOutcome.Backfired)
                 {
                     decided++;
-                    if (note.Who == bob || (note.Text != null && note.Text.Contains(bob.Name + ":")))
+                    if (note.Who == bob || (note.Text != null && note.Text.Contains(CastNames.Of(bob) + ":")))
                         namedBob++;
                 }
             }

@@ -91,11 +91,11 @@ namespace Aphae.Core
             else if (decisive != null)
                 text = Avoiding(ById(candidates, decisive.Who), decisive, now);
             else if (Changes(memory => memory.Who == pick.Id && memory.Strength < 0f))
-                text = $"Avoiding {pick.Personality.Name}: {SeveralBad}";
+                text = $"Avoiding {CastNames.Of(pick)}: {SeveralBad}";
             else if (Changes(memory => memory.Who == target.Id && memory.Strength > 0f))
-                text = $"Looking for {target.Personality.Name}: {SeveralGood}";
+                text = $"Looking for {CastNames.Of(target)}: {SeveralGood}";
             else
-                text = $"Going to {target.Personality.Name}, not {pick.Personality.Name}: I feel better about {target.Personality.Name} right now";
+                text = $"Going to {CastNames.Of(target)}, not {CastNames.Of(pick)}: I feel better about {CastNames.Of(target)} right now";
             why = new Reason(text, now, decisive);
             return target;
         }
@@ -149,7 +149,7 @@ namespace Aphae.Core
             if (IsLonely(agent) || !Stays(null))
                 return null;
             var decisive = agent.Memories.Strongest(now, memory => memory.Who == other.Id && memory.Strength < 0f && !Stays(m => m == memory));
-            return new Reason(decisive != null ? Avoiding(other, decisive, now) : $"Avoiding {other.Personality.Name}: {SeveralBad}", now, decisive);
+            return new Reason(decisive != null ? Avoiding(other, decisive, now) : $"Avoiding {CastNames.Of(other)}: {SeveralBad}", now, decisive);
         }
 
         // --- Choosing a line ---
@@ -181,15 +181,15 @@ namespace Aphae.Core
             var decisive = speaker.Memories.Strongest(now, memory => memory.Who == listener.Id && memory.Strength > 0f == good &&
                 Tone(Warmth(speaker, listener, now, other => other == memory)) != kind);
             string manner = good ? "Friendlier with " : kind == "negative" ? "Short with " : "Cooler with ";
-            return new Reason($"{manner}{listener.Personality.Name}: {(decisive != null ? Describe(decisive, listener, now) : good ? SeveralGood : SeveralBad)}", now, decisive);
+            return new Reason($"{manner}{CastNames.Of(listener)}: {(decisive != null ? Describe(decisive, listener, now) : good ? SeveralGood : SeveralBad)}", now, decisive);
         }
 
         // --- Putting it into words ---
 
-        // Names and pronouns come from the character data each time, so a recast changes them here too.
+        // Pronouns come from the character data. The name a player reads is the cast name.
 
-        public static string Avoiding(AgentSim who, Memory memory, float now) => $"Avoiding {who.Personality.Name}: {Describe(memory, who, now)}";
-        public static string Seeking(AgentSim who, Memory memory, float now) => $"Looking for {who.Personality.Name}: {Describe(memory, who, now)}";
+        public static string Avoiding(AgentSim who, Memory memory, float now) => $"Avoiding {CastNames.Of(who)}: {Describe(memory, who, now)}";
+        public static string Seeking(AgentSim who, Memory memory, float now) => $"Looking for {CastNames.Of(who)}: {Describe(memory, who, now)}";
 
         // When it took several memories and no single one can be given as the reason.
         const string SeveralBad = "more than one sore point between us";

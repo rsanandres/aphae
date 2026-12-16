@@ -388,7 +388,7 @@ namespace Aphae.Core
         EpisodeCard Intro(AgentSim agent) => new EpisodeCard
         {
             Kind = EpisodeCardKind.Intro,
-            Heading = agent.Personality.Name,
+            Heading = CastNames.Of(agent),
             Lines = new[] { new EpisodeLine(Words.Say(agent, "intro"), new EpisodeRecord[0], agent) },
             Options = new[] { new EpisodeOption(Words.Say("button_next")) },
             Who = agent,

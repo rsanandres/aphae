@@ -39,7 +39,7 @@ namespace Aphae.Tests
 
         // What nobody but the booth said before: the lines made out of memories.
         static bool IsNews(Simulation sim, string line) => SecretPool.Load().FromMemories.Any(m => sim.Agents.Any(a =>
-            line.StartsWith(m.text.Replace("{who}", a.Personality.Name).Split('{')[0]) && line.EndsWith(m.text.Replace("{who}", a.Personality.Name).Split('}').Last())));
+            line.StartsWith(m.text.Replace("{who}", CastNames.Of(a)).Split('{')[0]) && line.EndsWith(m.text.Replace("{who}", CastNames.Of(a)).Split('}').Last())));
 
         [Test]
         public void FreePlayIsLeftAsItWas([Values("studio", "velvet")] string set, [Values(1, 2, 3)] int seed)
@@ -174,9 +174,9 @@ namespace Aphae.Tests
             Remembers(b, MemoryKind.SeatTaken, d, -4f);
             Remembers(b, MemoryKind.ProducerMadeUp, d, 3f);
             Remembers(b, MemoryKind.StoodByThem, a, 2f, secret);
-            StringAssert.Contains($"stuck up for {a.Personality.Name}", Say(pace, b, c));
-            StringAssert.Contains($"made up with {d.Personality.Name}", Say(pace, b, c));
-            StringAssert.Contains($"forgiven {d.Personality.Name}. That pouf", Say(pace, b, c));
+            StringAssert.Contains($"stuck up for {CastNames.Of(a)}", Say(pace, b, c));
+            StringAssert.Contains($"made up with {CastNames.Of(d)}", Say(pace, b, c));
+            StringAssert.Contains($"forgiven {CastNames.Of(d)}. That pouf", Say(pace, b, c));
             Assert.AreEqual("Nice weather.", Say(pace, b, c), "everything has been told");
         }
 

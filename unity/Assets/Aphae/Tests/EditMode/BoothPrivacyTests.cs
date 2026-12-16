@@ -330,7 +330,7 @@ namespace Aphae.Tests
                 bob.Execute(asked);
                 Assert.AreEqual(AgentState.Idle, bob.State);
                 foreach (var agent in sim.Agents)
-                    StringAssert.DoesNotContain(agent.Personality.Name, bob.Reasons.Latest.Text);
+                    StringAssert.DoesNotContain(CastNames.Of(agent), bob.Reasons.Latest.Text);
             }
             Assert.IsEmpty(bob.Memories.All);
         }

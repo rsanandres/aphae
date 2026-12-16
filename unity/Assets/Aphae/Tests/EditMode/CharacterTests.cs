@@ -185,7 +185,7 @@ namespace Aphae.Tests
             alice.Execute(Decision.GoTo(_sim.Office.Objects[2]));
             Assert.AreEqual("Heading to the coffee machine", AgentInspector.Describe(alice));
             alice.Execute(Decision.TalkTo(_sim.Agents[1]));
-            Assert.AreEqual("Going to talk to Bob", AgentInspector.Describe(alice));
+            Assert.AreEqual("Going to talk to Dot", AgentInspector.Describe(alice));
 
             var needs = new Needs();
             Assert.AreEqual("", WorldLabels.MoodGlyph(needs));

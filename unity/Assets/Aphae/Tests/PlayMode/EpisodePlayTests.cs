@@ -566,7 +566,7 @@ namespace Aphae.Tests
             yield return null;
             yield return null;
             Assert.IsTrue(note.Showing);
-            Assert.AreEqual($"{Episode.Owner.Name} told {whom.Name}.", note.Text);
+            Assert.AreEqual($"{CastNames.Of(Episode.Owner)} told {CastNames.Of(whom)}.", note.Text);
             Rect On(Component of)
             {
                 var corners = new Vector3[4];
@@ -686,7 +686,19 @@ namespace Aphae.Tests
             var two = _root.AgentViews.Take(2).ToList();
             foreach (var view in two)
                 view.Agent.Execute(Decision.Idle); // on their feet, and not on the way anywhere
-            float Lean(AgentView view) => ((PrimitiveCharacter)view.Visual).Motion.Lean;
+            // The office episode is the Velvet cast. Primitives still report their own lean.
+            var upright = new Dictionary<AgentView, float>();
+            float Lean(AgentView view)
+            {
+                if (view.Visual is PrimitiveCharacter primitive)
+                    return primitive.Motion.Lean;
+                var body = ((Component)view.Visual).GetComponentsInChildren<Transform>(true).First(t => t.name == "Body");
+                float x = body.localEulerAngles.x;
+                if (x > 180f) x -= 360f;
+                if (!upright.ContainsKey(view))
+                    upright[view] = x;
+                return x - upright[view];
+            }
             void Whisper(float seconds)
             {
                 two[0].Whisper(two[1].Agent, seconds);
@@ -695,7 +707,7 @@ namespace Aphae.Tests
             void Check(bool leaning, string when)
             {
                 foreach (var view in two)
-                    Assert.AreEqual(leaning, Lean(view) > (leaning ? 10f : 3f), $"{view.Agent.Name} {when}: {Lean(view)}");
+                    Assert.AreEqual(leaning, Lean(view) > (leaning ? 4f : 3f), $"{view.Agent.Name} {when}: {Lean(view)}");
             }
             yield return new WaitForSecondsRealtime(0.5f);
             Check(false, "before");

@@ -16,7 +16,17 @@ namespace Aphae.Game
         AgentSelection _selection;
         RectTransform _rect;
         bool _outlinePending = true;
-        readonly List<(AgentView view, TMP_Text label)> _labels = new List<(AgentView, TMP_Text)>();
+        sealed class LabelRow
+        {
+            public readonly AgentView View;
+            public readonly TMP_Text Label;
+            public readonly string Name;
+            public string Glyph = "";
+            public LabelRow(AgentView view, TMP_Text label) { View = view; Label = label; Name = label.text; }
+            public void Deconstruct(out AgentView view, out TMP_Text label) { view = View; label = Label; }
+        }
+        static readonly string NeedColor = ColorUtility.ToHtmlStringRGB(Palette.Red);
+        readonly List<LabelRow> _labels = new List<LabelRow>();
 
         public static WorldLabels Create(Transform canvas, Camera camera, IReadOnlyList<AgentView> views, AgentSelection selection)
         {
@@ -30,9 +40,9 @@ namespace Aphae.Game
             UiKit.Stretch(labels._rect);
             foreach (var view in views)
             {
-                var label = UiKit.MakeText("Label " + view.Agent.Name, go.transform, view.Agent.Name, 8f, Palette.UiText, TextAlignmentOptions.Center);
+                var label = UiKit.MakeText("Label " + view.Agent.Name, go.transform, VelvetCharacter.DisplayName(view.Agent), 8f, Palette.UiText, TextAlignmentOptions.Center);
                 label.rectTransform.sizeDelta = new Vector2(90f, 12f);
-                labels._labels.Add((view, label));
+                labels._labels.Add(new LabelRow(view, label));
             }
             labels.TryApplyOutlines();
             return labels;
@@ -47,9 +57,9 @@ namespace Aphae.Game
             _labels.Clear();
             foreach (var view in views)
             {
-                var label = UiKit.MakeText("Label " + view.Agent.Name, transform, view.Agent.Name, 8f, Palette.UiText, TextAlignmentOptions.Center);
+                var label = UiKit.MakeText("Label " + view.Agent.Name, transform, VelvetCharacter.DisplayName(view.Agent), 8f, Palette.UiText, TextAlignmentOptions.Center);
                 label.rectTransform.sizeDelta = new Vector2(90f, 12f);
-                _labels.Add((view, label));
+                _labels.Add(new LabelRow(view, label));
             }
             _outlinePending = true;
             TryApplyOutlines();
@@ -99,8 +109,9 @@ namespace Aphae.Game
         {
             if (_outlinePending)
                 TryApplyOutlines();
-            foreach (var (view, label) in _labels)
+            foreach (var row in _labels)
             {
+                var (view, label) = row;
                 Vector3 screen = _camera.WorldToScreenPoint(view.Visual.BubbleAnchor.position);
                 bool visible = screen.z > 0f;
                 if (label.gameObject.activeSelf != visible)
@@ -112,7 +123,11 @@ namespace Aphae.Game
                 label.rectTransform.anchoredPosition = local + new Vector2(0f, 2f);
                 bool emphasised = view.Selected || (_selection != null && _selection.Hovered == view);
                 string glyph = MoodGlyph(view.Agent.Needs);
-                label.text = glyph.Length > 0 ? $"{view.Agent.Name} <color=#{ColorUtility.ToHtmlStringRGB(Palette.Red)}>{glyph}</color>" : view.Agent.Name;
+                if (glyph != row.Glyph)
+                {
+                    row.Glyph = glyph;
+                    label.text = glyph.Length > 0 ? $"{row.Name} <color=#{NeedColor}>{glyph}</color>" : row.Name;
+                }
                 label.alpha = emphasised ? 1f : 0.65f;
             }
         }

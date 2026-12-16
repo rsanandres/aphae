@@ -42,7 +42,8 @@ namespace Aphae.Game
         {
             Vector3 anchor = view.Visual.BubbleAnchor.position;
             float hip = view.transform.position.y + view.Visual.HipHeight * Mathf.Abs(view.transform.lossyScale.y);
-            return new CloseUpShot(anchor, view.transform.forward, anchor.y - hip, aspect);
+            float span = view.Visual is ICharacterPortrait portrait ? portrait.PortraitHeight : anchor.y - hip;
+            return new CloseUpShot(anchor, view.transform.forward, span, aspect);
         }
 
         /// <summary>The part of the picture in front of the person, as planes to test against and the box around it.</summary>

@@ -1,7 +1,7 @@
 {
   "name": "Emma",
-  "description": "The newest hire — an eager intern who's excited about everything and desperately wants to fit in. She overcompensates with enthusiasm.",
-  "backstory": "Emma just graduated and this is her first real job. Everything is new and exciting. She idolizes Alice's leadership, is intimidated by Dave's bluntness, and thinks Bob is secretly a genius.",
+  "description": "Peel is the startled banana newcomer. She is eager to belong, quick to volunteer and nervous about getting everything wrong.",
+  "backstory": "Peel has just arrived from Velvet and is still learning the unwritten office rules. Every invitation is both exciting and intimidating.",
   "color": [
     0.4,
     0.85,
@@ -24,7 +24,7 @@
     "Takes notes on everything in a colorful notebook",
     "Laughs nervously when she doesn't understand something"
   ],
-  "speech_style": "Upbeat and eager. Uses 'totally' and 'absolutely' a lot. Asks many questions. Sometimes talks too fast when nervous. Apologizes excessively.",
+  "speech_style": "Eager questions, nervous corrections and sudden bursts of enthusiasm.",
   "voice_lines": [
     "Totally! Wait — should I be writing this down? I'm writing it down.",
     "Absolutely yes! What are we saying yes to?"

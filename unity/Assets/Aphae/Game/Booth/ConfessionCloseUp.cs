@@ -306,7 +306,7 @@ namespace Aphae.Game
 
         void Say(Visit visit)
         {
-            _captions.Say(visit, visit.Confession.Agent.Name, visit.Line, visit.Admission, visit.LineLeft);
+            _captions.Say(visit, CastNames.Of(visit.Confession.Agent), visit.Line, visit.Admission, visit.LineLeft);
             ShowCaption();
         }
 

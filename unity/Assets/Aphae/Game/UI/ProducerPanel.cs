@@ -293,7 +293,7 @@ namespace Aphae.Game
                 int col = i % 4, row = i / 4;
                 var face = Face("Person " + agent.Id, _peopleRoot, PersonOff, true);
                 Place(face, 8f + col * 54f, -row * 18f, 50f, 16f);
-                var label = UiKit.MakeText("Label", face, agent.Name, 7f, Palette.UiText, TextAlignmentOptions.Center);
+                var label = UiKit.MakeText("Label", face, CastNames.Of(agent), 7f, Palette.UiText, TextAlignmentOptions.Center);
                 UiKit.Stretch(label.rectTransform, 1f, 0f, 1f, 0f);
                 var chip = new PersonChip { Agent = agent, Face = face.GetComponent<Image>(), Label = label };
                 _people.Add(chip);

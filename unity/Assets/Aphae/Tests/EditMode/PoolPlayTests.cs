@@ -303,7 +303,7 @@ namespace Aphae.Tests
         // --- Splashes ---
 
         // Two in the rings until one splashes the other, with only these two having anything to do.
-        static (AgentSim from, AgentSim to, bool funny, List<string> said) SplashBetween(float affinity, out Simulation sim, Action<AgentSim, AgentSim> first = null)
+        static (AgentSim from, AgentSim to, bool funny, List<string> said) SplashBetween(float affinity, out Simulation sim, Action<Simulation, AgentSim, AgentSim> first = null)
         {
             for (int seed = 1; seed <= 40; seed++)
             {
@@ -316,7 +316,7 @@ namespace Aphae.Tests
                 sim.Activities.Remarked += (who, line, _) => { if (splash != null || said.Count == 0) said.Add(who.Id + ": " + line); };
                 Use(sim, boo, "ring_back");
                 Use(sim, pip, "ring_front");
-                first?.Invoke(boo, pip);
+                first?.Invoke(sim, boo, pip);
                 for (int i = 0; i < 12 * Minute && splash == null; i++)
                     sim.Tick(Frame);
                 if (splash == null)
@@ -352,6 +352,30 @@ namespace Aphae.Tests
             var lines = PlaceLines.Load("pool").Activity(to.Id, friends ? "splashedFriend" : "splashedRival").Select(l => $"{to.Id}: " + l.Replace("{other}", CastNames.Of(from)));
             Assert.IsTrue(said.Any(lines.Contains), string.Join(" / ", said));
             Assert.IsTrue(InTheWater(from) && InTheWater(to), "nobody leaves over it");
+        }
+
+        /// <summary>One bad talk is enough. The cross one does the splashing, and it is no joke to either, though they like each other well enough.</summary>
+        [Test]
+        public void SomebodyWhoIsCrossSplashesAndItIsNotFunny()
+        {
+            var (from, to, funny, said) = SplashBetween(20f, out var sim, (pool, boo, pip) =>
+                boo.Memories.Add(new Memory(MemoryKind.ColdTalk, pip.Id, -6f, pool.Clock.GameMinutes)));
+            Assert.AreEqual("alice", from.Id);
+            Assert.IsFalse(funny);
+            Assert.AreEqual(0, from.Memories.All.Count(m => m.Kind == MemoryKind.Splashed));
+            Assert.Less(to.Memories.All.Single(m => m.Kind == MemoryKind.Splashed).Strength, 0f);
+            Assert.Greater(to.Relationships.With(from.Name).Affinity, 18f, "and it costs them little");
+            var lines = PlaceLines.Load("pool").Activity(to.Id, "splashedRival").Select(l => $"{to.Id}: " + l.Replace("{other}", CastNames.Of(from)));
+            Assert.IsTrue(said.Any(lines.Contains), string.Join(" / ", said));
+        }
+
+        /// <summary>Often enough to hear those lines, and not so often that the Pool is a place for quarrels.</summary>
+        [Test]
+        public void AnAnnoyingSplashComesAboutOnceAWeek()
+        {
+            var (all, annoying, _) = WeekTable.SplashesOf(40);
+            Assert.That(annoying, Is.InRange(1 / 10.0, 1 / 3.5), $"{annoying:0.000} a day");
+            Assert.That(all, Is.InRange(2.0, 5.0));
         }
 
         [Test]

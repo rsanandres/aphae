@@ -24,6 +24,10 @@ namespace Aphae.Core
         const float RivalSplashFelt = -4.5f;  // enough to bring up in the cabin
         const float RivalsTogether = 1.5f;
         const float SplashChance = 0.3f;
+        const float CrossSplashChance = 0.85f;
+        const float StillCross = -3.8f;         // what is left of a bad memory, in how it feels now
+        const float CrossSplash = -0.75f;
+        const float CrossSplashFelt = -3f;
         /// <summary>After a float, a sit or a drink someone does something else for this long before they fancy the same again.</summary>
         public const float PoolRestMinutes = 120f;
         /// <summary>How often someone who only fancied a chat finds something to do by the water instead. People are never far apart here, so without it they talk all day.</summary>
@@ -257,7 +261,10 @@ namespace Aphae.Core
                 _nextWord[circle] = now + NextWordAfter;
                 if (Chance(0.5f))
                     (a, b) = (b, a);
-                if (circle == _rings && Chance(SplashChance))
+                // Whoever is cross splashes more, and it is the other one who gets wet.
+                if (circle == _rings && !IsCross(a, b, now) && IsCross(b, a, now))
+                    (a, b) = (b, a);
+                if (circle == _rings && Chance(IsCross(a, b, now) ? CrossSplashChance : SplashChance))
                     Splash(a, b, now);
                 else
                 {
@@ -277,13 +284,19 @@ namespace Aphae.Core
                     feeling.Affinity = Mathf.Clamp(feeling.Affinity - RivalsTogether, -100f, 100f);
         }
 
-        // Funny from a friend, and one more thing from a rival.
+        // Rivals, and anybody who still holds something against the other. An old splash does not count, or one would lead to the next all week.
+        static bool IsCross(AgentSim who, AgentSim other, float now) =>
+            who.Relationships.With(other.Name).Affinity < RivalAffinity ||
+            who.Memories.FeelingAbout(other.Id, now, memory => memory.Kind == MemoryKind.Splashed) <= StillCross;
+
+        // Funny from a friend, and annoying as soon as one of them is cross with the other.
         void Splash(AgentSim from, AgentSim to, float now)
         {
             Splashes++;
             var rel = to.Relationships.With(from.Name);
             bool isRival = SocialMemory.Warmth(to, from, now) < -10f || rel.Affinity < RivalAffinity;
-            bool isFriend = !isRival && rel.Affinity > 15f;
+            bool isAnnoying = isRival || IsCross(to, from, now) || IsCross(from, to, now);
+            bool isFriend = !isAnnoying && rel.Affinity > 15f;
             var back = from.Relationships.With(to.Name);
             foreach (var one in new[] { rel, back })
             {
@@ -291,21 +304,21 @@ namespace Aphae.Core
                 one.LastInteractionMinutes = now;
                 one.Familiarity = Mathf.Clamp(one.Familiarity + 1f, 0f, 100f);
             }
-            rel.Affinity = Mathf.Clamp(rel.Affinity + (isRival ? RivalSplash : SplashWarmth), -100f, 100f);
+            rel.Affinity = Mathf.Clamp(rel.Affinity + (isRival ? RivalSplash : isAnnoying ? CrossSplash : SplashWarmth), -100f, 100f);
             if (isRival)
                 rel.Trust = Mathf.Clamp(rel.Trust + RivalSplashTrust, 0f, 100f);
-            else if (back.Affinity >= RivalAffinity)
+            else if (!isAnnoying && back.Affinity >= RivalAffinity)
                 back.Affinity = Mathf.Clamp(back.Affinity + SplashWarmth, -100f, 100f);
 
-            var memory = new Memory(MemoryKind.Splashed, from.Id, isRival ? RivalSplashFelt : isFriend ? FunnySplash : MildSplash, now);
+            var memory = new Memory(MemoryKind.Splashed, from.Id, isRival ? RivalSplashFelt : isAnnoying ? CrossSplashFelt : isFriend ? FunnySplash : MildSplash, now);
             to.Memories.Replace(m => m.Who == from.Id && m.Kind == MemoryKind.Splashed, memory);
             _sim.RaiseRemembered(to, memory);
             from.Reasons.Add(new Reason($"Splashed {CastNames.Of(to)}", now));
             to.Reasons.Add(new Reason($"{CastNames.Of(from)} splashed me", now, memory));
 
             Say(from, "splash", CastNames.Of(to), "");
-            _replies.Add(new Reply { Who = to, To = from, Key = isRival ? "splashedRival" : "splashedFriend", Tone = isRival ? "hostile" : "", At = now + 1f });
-            Splashed?.Invoke(from, to, !isRival);
+            _replies.Add(new Reply { Who = to, To = from, Key = isAnnoying ? "splashedRival" : "splashedFriend", Tone = isAnnoying ? "hostile" : "", At = now + 1f });
+            Splashed?.Invoke(from, to, !isAnnoying);
         }
     }
 }

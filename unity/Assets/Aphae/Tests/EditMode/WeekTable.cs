@@ -84,6 +84,41 @@ namespace Aphae.Tests
             Row("Lowest any need got", w => w.LowestNeed.ToString("0.0"));
         }
 
+        /// <summary>Splashes a game day at the Pool, all five together, as it comes.</summary>
+        public static (double All, double Annoying, SortedDictionary<string, int> Lines) SplashesOf(int seeds, int days = 7)
+        {
+            int all = 0, annoying = 0;
+            var pairs = new SortedDictionary<string, int>();
+            Parallel.For(1, seeds + 1, seed =>
+            {
+                var sim = Open("pool", seed);
+                sim.Activities.Splashed += (from, to, funny) =>
+                {
+                    lock (pairs)
+                    {
+                        all++;
+                        if (funny)
+                            return;
+                        annoying++;
+                        string key = $"{CastNames.Of(from)} splashes {CastNames.Of(to)}";
+                        pairs[key] = pairs.TryGetValue(key, out int n) ? n + 1 : 1;
+                    }
+                };
+                for (int step = 0; step < Day * days; step++)
+                    sim.Tick(Frame);
+            });
+            return (all / (double)(seeds * days), annoying / (double)(seeds * days), pairs);
+        }
+
+        [Test, Explicit("Prints how often somebody is splashed at the Pool, and how often that is annoying.")]
+        public void PrintSplashes()
+        {
+            var (all, annoying, pairs) = SplashesOf(120);
+            Console.WriteLine($"splashes a day {all:0.00}, annoying {annoying:0.000}, one in {1 / annoying:0.0} days");
+            foreach (var pair in pairs)
+                Console.WriteLine($"  {pair.Key}: {pair.Value}");
+        }
+
         [Test, Explicit("Prints how much each place at the Pool is used, and by whom.")]
         public void PrintPoolUse()
         {

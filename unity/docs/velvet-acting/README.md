@@ -144,6 +144,9 @@ stations, then records Sing, Play and Perch poses together.
 
 A small tilt, one hand by the mouth, and a step apart in the picture only.
 Where they stand in the simulation does not change. Dot with Mona, Boo with Pip, then Boo with Dot.
+VelvetTests takes these in Edit Mode when APHAE_SHOTS is set, in the sets' own look and the Studio's night light.
+The first two are from the side. Boo with Dot is from higher up and further round behind Dot, because from the side
+Boo's hand and Dot's beak overlap in the picture.
 
 ![Dot and Mona whispering](whisper-dot-mona.png)
 

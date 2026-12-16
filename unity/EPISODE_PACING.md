@@ -108,21 +108,28 @@ or less everywhere.
 ## How the secret goes round
 
 The numbers under `spread` in `episode.json` were set on seeds 4001 to 4300.
-These marks were fixed before that. With the code and data frozen at 0230465,
-`Spreading` was run once on seeds 5001 to 5300, and every mark was met. "Moves"
-is both of the producer's moves, used before 15:00.
+The marks below were fixed before that. `Spreading` has had two final sets,
+each run once with the code and data frozen:
 
-| What | Mark | No moves | Moves |
-|---|---|---|---|
-| Passed on before 15:00 | 8 to 18% | 15.7% | 15.3% |
-| Out by 15:00 | at most 3% | 0.3% | 1.0% |
-| Out by 22:00, Bury | 35 to 55% | 44.0% | 47.0% |
-| Out by 22:00, Warn | 20 to 40% | 28.0% | 30.0% |
-| Bury over Warn | at least 10 points | 16.0 | 17.0 |
-| When someone passed it on after Bury, the owner knows who by 22:00 | at least half | 75.7% | 67.9% |
-| The same after Warn | at least half | 66.2% | 72.5% |
-| Longest silence in the middle seed, worst part of the day | under 45 seconds | 36 | 34 |
-| Anyone's lowest need of the day in the middle seed, most under main | at most 2 points | 0.3 | 0.4 |
+- First, seeds 5001 to 5300, at 0230465.
+- Second, seeds 9001 to 9300, at db506b7.
+
+There is a second one because the reviews of the pull request led to code
+changes after the first. The numbers under `spread` are the same in both.
+Every mark was met both times. "Moves" is both of the producer's moves, used
+before 15:00.
+
+| What | Mark | First, no moves | First, moves | Second, no moves | Second, moves |
+|---|---|---|---|---|---|
+| Passed on before 15:00 | 8 to 18% | 15.7% | 15.3% | 14.0% | 15.3% |
+| Out by 15:00 | at most 3% | 0.3% | 1.0% | 1.7% | 1.7% |
+| Out by 22:00, Bury | 35 to 55% | 44.0% | 47.0% | 51.0% | 48.7% |
+| Out by 22:00, Warn | 20 to 40% | 28.0% | 30.0% | 31.3% | 29.7% |
+| Bury over Warn | at least 10 points | 16.0 | 17.0 | 19.7 | 19.0 |
+| When someone passed it on after Bury, the owner knows who by 22:00 | at least half | 75.7% | 67.9% | 78.2% | 71.3% |
+| The same after Warn | at least half | 66.2% | 72.5% | 67.6% | 69.2% |
+| Longest silence in the middle seed, worst part of the day | under 45 seconds | 36 | 34 | 37 | 37 |
+| Anyone's lowest need of the day in the middle seed, most under main | at most 2 points | 0.3 | 0.4 | 0.6 | 0.4 |
 
 Nobody got stuck, and free play is as on main.
 
@@ -131,23 +138,37 @@ together:
 
 | | Stood by | On their own | Nobody fell out | Fell out |
 |---|---|---|---|---|
-| Air | 47.7% | 52.3% | 0% | 0% |
-| Bury | 28.3% | 15.7% | 19.3% | 36.7% |
-| Warn | 23.3% | 4.7% | 47.3% | 24.7% |
-| All, no moves | 33.1% | 24.2% | 22.2% | 20.4% |
-| All, moves | 37.9% | 21.1% | 22.1% | 18.9% |
+| First, Air | 47.7% | 52.3% | 0% | 0% |
+| First, Bury | 28.3% | 15.7% | 19.3% | 36.7% |
+| First, Warn | 23.3% | 4.7% | 47.3% | 24.7% |
+| First, all, no moves | 33.1% | 24.2% | 22.2% | 20.4% |
+| First, all, moves | 37.9% | 21.1% | 22.1% | 18.9% |
+| Second, Air | 48.7% | 51.3% | 0% | 0% |
+| Second, Bury | 37.0% | 14.0% | 19.7% | 29.3% |
+| Second, Warn | 29.0% | 2.3% | 48.3% | 20.3% |
+| Second, all, no moves | 38.2% | 22.6% | 22.7% | 16.6% |
+| Second, all, moves | 39.7% | 19.8% | 22.2% | 18.3% |
 
-Whose tape it was, where each had to be 12 to 30%:
+Whose tape it was, where each had to be 12 to 30%. Main is at 27a06ab, on the
+same seeds:
 
 | | Alice | Bob | Clara | Dave | Emma |
 |---|---|---|---|---|---|
-| No moves | 13.7% | 28.7% | 18.3% | 14.7% | 24.7% |
-| Moves | 13.7% | 28.3% | 19.0% | 14.7% | 24.3% |
-| main at 27a06ab | 13.7% | 28.7% | 18.3% | 14.7% | 24.7% |
+| First, no moves | 13.7% | 28.7% | 18.3% | 14.7% | 24.7% |
+| First, moves | 13.7% | 28.3% | 19.0% | 14.7% | 24.3% |
+| First, main, with and without moves | 13.7% | 28.7% | 18.3% | 14.7% | 24.7% |
+| Second, no moves | 22.0% | 25.7% | 18.7% | 13.3% | 20.3% |
+| Second, moves | 21.7% | 25.3% | 18.0% | 13.7% | 21.3% |
+| Second, main, no moves | 22.3% | 25.0% | 18.3% | 13.3% | 21.0% |
+| Second, main, moves | 21.7% | 25.0% | 18.0% | 13.7% | 21.7% |
+
+A move can change whose tape it is when it gets the first tape out before
+15:00, because then another one is used. On main that was 3 of the 300 second
+seeds.
 
 A rumour about the owner, told to someone who knows, gets the secret passed on
-more often. `DoesARumourMakeThemTalk` was run once on seeds 6001 to 7000, all
-buried. Someone knew early enough in 477 of them. There it was passed on in
+more often. `DoesARumourMakeThemTalk` was run once, at 0230465, on seeds 6001
+to 7000, all buried. Someone knew early enough in 477 of them. There it was passed on in
 57.4% with the rumour and 53.2% without, 4.2 points more (95% from 0.4 to 8.0).
 So the effect is small.
 

@@ -39,7 +39,7 @@ namespace Aphae.Core
         public Card At(int place) => _cards.Find(card => card.Place == place);
         public bool IsFree(int place) => At(place) == null;
 
-        int FreePlace(System.Random rng)
+        int FreePlace(RunRandom rng)
         {
             var free = new List<int>();
             for (int i = 0; i < Places; i++)
@@ -49,7 +49,7 @@ namespace Aphae.Core
         }
 
         /// <summary>A new card in a free place, or null when there is none.</summary>
-        public Card Pin(string owner, System.Random rng)
+        public Card Pin(string owner, RunRandom rng)
         {
             int place = FreePlace(rng);
             if (place < 0)
@@ -69,7 +69,7 @@ namespace Aphae.Core
         public void TakeDown(Card card) => _cards.Remove(card);
 
         /// <summary>To a free place, by somebody else than its owner. False when there is none.</summary>
-        public bool Move(Card card, string by, System.Random rng)
+        public bool Move(Card card, string by, RunRandom rng)
         {
             int place = FreePlace(rng);
             if (place < 0 || by == card.Owner)
@@ -88,7 +88,7 @@ namespace Aphae.Core
         }
 
         /// <summary>One of the cards that suit, or null. Draws a number only when there is a choice to make.</summary>
-        public Card Pick(System.Random rng, Predicate<Card> suits)
+        public Card Pick(RunRandom rng, Predicate<Card> suits)
         {
             var those = _cards.FindAll(suits);
             return those.Count > 0 ? those[rng.Next(those.Count)] : null;

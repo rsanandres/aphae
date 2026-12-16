@@ -458,7 +458,7 @@ namespace Aphae.Tests
             var card = CardOf(sim, "alice");
             foreach (var other in sim.Activities.Cards.All.Where(c => c.Owner != "alice").ToList())
                 sim.Activities.Cards.TakeDown(other);
-            Assert.IsTrue(sim.Activities.Cards.Move(card, "dave", new System.Random(1)));
+            Assert.IsTrue(sim.Activities.Cards.Move(card, "dave", new RunRandom(1)));
             for (int tries = 0; tries < 20 && seen == null; tries++)
             {
                 Use(sim, boo, "wall_right");
@@ -511,12 +511,12 @@ namespace Aphae.Tests
             Feel(Who(sim, "alice"), Who(sim, "dave"), -30f);
             var cards = sim.Activities.Cards;
             var card = CardOf(sim, "alice");
-            Assert.IsTrue(cards.Move(card, "dave", new System.Random(1)));
+            Assert.IsTrue(cards.Move(card, "dave", new RunRandom(1)));
             Assert.AreSame(card, cards.Missing("alice"));
             cards.PutBack(card);
             Assert.IsNull(cards.Missing("alice"));
             Assert.AreEqual(card.Home, card.Place);
-            Assert.IsFalse(cards.Move(card, "alice", new System.Random(1)), "their own card is pinned, not moved");
+            Assert.IsFalse(cards.Move(card, "alice", new RunRandom(1)), "their own card is pinned, not moved");
         }
 
         // --- The desks ---

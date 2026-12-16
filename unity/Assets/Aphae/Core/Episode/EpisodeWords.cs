@@ -29,7 +29,7 @@ namespace Aphae.Core
         }
 
         [Serializable]
-        sealed class Data
+        internal sealed class Data
         {
             public Entry[] shared;
             public Voice[] people;
@@ -42,13 +42,13 @@ namespace Aphae.Core
         static readonly Regex Slot = new Regex(@"\{(\w+)(?:\.(\w+))?\}", RegexOptions.CultureInvariant);
 
         readonly Data _data;
-        readonly System.Random _rng;
+        readonly RunRandom _rng;
         readonly Dictionary<string, object> _fills = new Dictionary<string, object>();
 
         EpisodeWords(Data data, int seed)
         {
             _data = data;
-            _rng = new System.Random(unchecked(seed * 22695477 + 919));
+            _rng = new RunRandom(unchecked(seed * 22695477 + 919));
             _rng.Next(); // the first sample follows the seed too closely
         }
 

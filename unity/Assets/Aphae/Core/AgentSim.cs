@@ -579,6 +579,24 @@ namespace Aphae.Core
             _sim.RaiseInteractionCancelled(this, obj);
         }
 
+        /// <summary>
+        /// The room is not the one they were saved in: whoever was on their way or busy
+        /// with something stops, and nobody is left standing in the furniture.
+        /// </summary>
+        internal void StandUp()
+        {
+            if (State != AgentState.Talking)
+            {
+                Halt();
+                if (OffTheFloor)
+                    _position = _wayObject.Way.Floor;
+                LetGoOfWay();
+                SetState(AgentState.Idle);
+            }
+            if (!_sim.Nav.IsWalkable(_position))
+                _position = _sim.Space.ClearSpot(this, _sim.Nav.CentreOf(_sim.Nav.NearestFree(_position)));
+        }
+
         internal void FaceToward(Vector2 point) => Face(point);
 
         void Face(Vector2 point)

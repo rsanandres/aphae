@@ -60,13 +60,13 @@ namespace Aphae.Core
     /// </summary>
     public sealed class Producer
     {
-        sealed class Standing
+        internal sealed class Standing
         {
             public float Trust;
             public float Baseline;
         }
 
-        sealed class Queued
+        internal sealed class Queued
         {
             public ProducerMove Move;
             public string A;
@@ -87,7 +87,7 @@ namespace Aphae.Core
             public bool BoothBlocked;
         }
 
-        struct Picture
+        internal struct Picture
         {
             public AgentSim Who;
             public float Refuse;
@@ -102,7 +102,7 @@ namespace Aphae.Core
 
         readonly Simulation _sim;
         readonly ProducerData _data;
-        readonly System.Random _rng;
+        readonly RunRandom _rng;
         readonly Dictionary<string, Standing> _trust = new Dictionary<string, Standing>();
         readonly List<Queued> _queued = new List<Queued>();
         readonly List<ProducerNote> _notes = new List<ProducerNote>();
@@ -130,7 +130,7 @@ namespace Aphae.Core
             // System.Random's first sample is almost the seed itself, so nearby seeds
             // would all roll the same way. One unused draw leaves a stream that
             // actually varies, and it stays this object's stream alone.
-            _rng = new System.Random(unchecked(sim.Seed * RngFactor + RngOffset));
+            _rng = new RunRandom(unchecked(sim.Seed * RngFactor + RngOffset));
             _rng.Next();
             sim.Clock.TimeTick += _ => Recover();
             sim.Clock.DayChanged += OnDay;

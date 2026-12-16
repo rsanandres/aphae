@@ -17,7 +17,7 @@ namespace Aphae.Core
         readonly Episode _episode;
         readonly EpisodeFallout _fallout;
         readonly EpisodeData.Spread _data;
-        readonly System.Random _rng;
+        readonly RunRandom _rng;
         // Who the owner has learned passed it on, and who they have learned knows it. Both for one secret each.
         readonly HashSet<(Secret, string)> _foundOut = new HashSet<(Secret, string)>();
         readonly HashSet<(Secret, string)> _heardOf = new HashSet<(Secret, string)>();
@@ -28,7 +28,7 @@ namespace Aphae.Core
             _episode = episode;
             _fallout = fallout;
             _data = episode.Data.spread;
-            _rng = new System.Random(unchecked(episode.Sim.Seed * 40503 + 977));
+            _rng = new RunRandom(unchecked(episode.Sim.Seed * 40503 + 977));
             _rng.Next(); // the first sample follows the seed too closely
         }
 
@@ -207,17 +207,15 @@ namespace Aphae.Core
             // Whoever heard it goes and says so: soon if it is all over the place, and otherwise later, if at all.
             bool isOut = Secret.Exposed;
             if (isOut || _rng.NextDouble() < _data.ownsUp)
-                _fallout.Send(new EpisodeFallout.Errand
+                _fallout.Send(new Errand
                 {
-                    Who = () => listener,
-                    To = () => Owner,
-                    Holds = () => HeardItUnknown(listener),
+                    Kind = ErrandKind.OwnUp,
+                    Who = listener,
+                    To = Owner,
                     NotBefore = Now + (isOut ? _data.heardAfter : _data.ownsUpAfter),
                     Until = float.MaxValue,
                     Tries = _data.tries,
                     Reason = "reason_heard",
-                    Script = (who, _) => LetOn(who, "heard_open"),
-                    Done = (who, _) => Confronts(TellerTo(who), who),
                 });
         }
 
@@ -239,45 +237,50 @@ namespace Aphae.Core
             FindOut(teller, heard);
             if (known)
                 return;
-            _fallout.Send(new EpisodeFallout.Errand
+            _fallout.Send(new Errand
             {
-                Who = () => Owner,
-                To = () => teller,
+                Kind = ErrandKind.Confront,
+                Who = Owner,
+                To = teller,
+                Heard = heard,
                 NotBefore = Now + _data.confrontAfter,
                 Until = float.MaxValue,
                 Tries = _data.tries,
                 Reason = "reason_confront",
-                Script = (who, to) =>
-                {
-                    _episode.Words.With("heard", heard);
-                    if (!Secret.ToldByOwner(to.Id) && OwnerFoundOut(TellerTo(to)))
-                        return new[] // no need to ask who told them: that one has come out already
-                        {
-                            new ScriptLine(who, _episode.Words.Say(who, "confront_known"), "negative"),
-                            new ScriptLine(to, _episode.Words.Say(to, "accused_talked"), "neutral"),
-                            new ScriptLine(who, _episode.Words.Say(who, "accuse_close"), "negative"),
-                        };
-                    if (!Secret.ToldByOwner(to.Id))
-                    {
-                        var says = LetOn(to, "confront_heard_reply");
-                        return new[] { new ScriptLine(who, _episode.Words.Say(who, "confront_heard"), "neutral"), says[0], says[1] };
-                    }
-                    return new[]
-                    {
-                        new ScriptLine(who, _episode.Words.Say(who, "confront"), "negative"),
-                        new ScriptLine(to, _episode.Words.Say(to, "confronted"), "neutral"),
-                        new ScriptLine(who, _episode.Words.Say(who, "accuse_close"), "negative"),
-                    };
-                },
-                Done = (who, to) =>
-                {
-                    // Once it is out they are ashamed of it already. That memory may have faded by now, so ask the record.
-                    if (!IsAshamed(to))
-                        _fallout.Remember(to, who, MemoryKind.MyLeak, _data.ashamed);
-                    if (!Secret.ToldByOwner(to.Id))
-                        Confronts(TellerTo(to), to);
-                },
             });
+        }
+
+        internal ScriptLine[] ConfrontLines(AgentSim who, AgentSim to, AgentSim heard)
+        {
+            var words = _episode.Words;
+            words.With("heard", heard);
+            if (!Secret.ToldByOwner(to.Id) && OwnerFoundOut(TellerTo(to)))
+                return new[] // no need to ask who told them: that one has come out already
+                {
+                    new ScriptLine(who, words.Say(who, "confront_known"), "negative"),
+                    new ScriptLine(to, words.Say(to, "accused_talked"), "neutral"),
+                    new ScriptLine(who, words.Say(who, "accuse_close"), "negative"),
+                };
+            if (!Secret.ToldByOwner(to.Id))
+            {
+                var says = LetOn(to, "confront_heard_reply");
+                return new[] { new ScriptLine(who, words.Say(who, "confront_heard"), "neutral"), says[0], says[1] };
+            }
+            return new[]
+            {
+                new ScriptLine(who, words.Say(who, "confront"), "negative"),
+                new ScriptLine(to, words.Say(to, "confronted"), "neutral"),
+                new ScriptLine(who, words.Say(who, "accuse_close"), "negative"),
+            };
+        }
+
+        internal void Confronted(AgentSim who, AgentSim to)
+        {
+            // Once it is out they are ashamed of it already. That memory may have faded by now, so ask the record.
+            if (!IsAshamed(to))
+                _fallout.Remember(to, who, MemoryKind.MyLeak, _data.ashamed);
+            if (!Secret.ToldByOwner(to.Id))
+                Confronts(TellerTo(to), to);
         }
     }
 }

@@ -57,7 +57,7 @@ namespace Aphae.Core
         public EpisodeData Data { get; }
         public EpisodeWords Words { get; }
         public IProducerDesk Desk { get; }
-        internal System.Random Rng { get; }
+        internal RunRandom Rng { get; }
         internal EpisodeFallout Fallout { get; }
         internal EpisodeFootage Recorder { get; }
         /// <summary>Everything that happened so far that the player saw or heard, in order. The edit desk offers some of it.</summary>
@@ -106,7 +106,7 @@ namespace Aphae.Core
             Desk = desk ?? new ProducerDesk(sim.Producer);
             Words = EpisodeWords.Load(sim.Seed);
             // Not the stream of Secrets, the producer or the words.
-            Rng = new System.Random(unchecked(sim.Seed * 69069 + 362437));
+            Rng = new RunRandom(unchecked(sim.Seed * 69069 + 362437));
             Rng.Next(); // the first sample follows the seed too closely
             _dayStart = (sim.Clock.Day - 1) * 1440f;
             _minute = (int)sim.Clock.GameMinutes;
@@ -143,7 +143,7 @@ namespace Aphae.Core
         /// </summary>
         public static Simulation Stage(PlayableSetDefinition set, int seed)
         {
-            var rng = new System.Random(unchecked(seed * 1566083941 + 6151));
+            var rng = new RunRandom(unchecked(seed * 1566083941 + 6151));
             rng.Next(); // the first sample follows the seed too closely
             int[] Shuffled()
             {
@@ -209,14 +209,25 @@ namespace Aphae.Core
         {
             if (!IsRunning || Card != null)
                 return;
-            Steps++;
-            Sim.Step(StepMinutes);
-            int minute = (int)Sim.Clock.GameMinutes;
-            if (minute == _minute)
-                return;
-            _minute = minute;
-            EachMinute();
+            IsStepping = true;
+            try
+            {
+                Steps++;
+                Sim.Step(StepMinutes);
+                int minute = (int)Sim.Clock.GameMinutes;
+                if (minute == _minute)
+                    return;
+                _minute = minute;
+                EachMinute();
+            }
+            finally
+            {
+                IsStepping = false;
+            }
         }
+
+        /// <summary>A step is under way, so half of it has happened and half has not. No time to save.</summary>
+        internal bool IsStepping { get; private set; }
 
         void EachMinute()
         {
@@ -598,17 +609,9 @@ namespace Aphae.Core
             Recorder.Stop();
             foreach (var agent in Sim.Agents)
                 agent.QuietUntil = 0f;
-            Sim.Brain = _brain;
             Sim.Pace = null;
             Sim.Secrets.NobodyPassesOn = false;
-            Sim.Secrets.HasUnknownTeller = null;
-            Sim.Secrets.WasTold -= OnTold;
-            Sim.Secrets.Admitted -= OnAdmitted;
-            Sim.Secrets.Exposed -= OnExposed;
-            Sim.Remembered -= OnRemembered;
-            Sim.Conversations.Started -= Fallout.OnTalkStarted;
-            Sim.Conversations.Ended -= Fallout.OnTalkEnded;
-            Sim.Conversations.Ended -= Fallout.Spread.OnTalkEnded;
+            StopListening();
             if (cut)
             {
                 Phase = EpisodePhase.Night;
@@ -619,6 +622,28 @@ namespace Aphae.Core
             else
                 Sim.Clock.SetSpeed(_speedBefore);
             CardChanged?.Invoke();
+        }
+
+        void StopListening()
+        {
+            Sim.Brain = _brain;
+            Sim.Secrets.HasUnknownTeller = null;
+            Sim.Secrets.WasTold -= OnTold;
+            Sim.Secrets.Admitted -= OnAdmitted;
+            Sim.Secrets.Exposed -= OnExposed;
+            Sim.Remembered -= OnRemembered;
+            Sim.Conversations.Started -= Fallout.OnTalkStarted;
+            Sim.Conversations.Ended -= Fallout.OnTalkEnded;
+            Sim.Conversations.Ended -= Fallout.Spread.OnTalkEnded;
+        }
+
+        /// <summary>Everything in here has just been filled in from a save. The constructor has it listening, which by the night is over.</summary>
+        internal void Loaded()
+        {
+            if (Phase != EpisodePhase.Night)
+                return;
+            Recorder.Stop();
+            StopListening();
         }
     }
 }

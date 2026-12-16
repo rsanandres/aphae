@@ -373,6 +373,92 @@ A build can play one by itself and save a picture of every card:
 make both moves on the way. At the end it cuts the episode, with a booth
 moment first, and sleeps on it.
 
+## Saves
+
+A whole game can be turned into bytes and back (`Core/Save/`): the place the
+player is in, its episode if one is running, and every other place they have
+been to. Nothing in the game calls it yet. Writing the file, saving by
+itself and the title screen come next.
+
+**The rule: saving and loading changes nothing.** A game that was saved,
+closed and loaded at any minute goes on exactly like one that never was.
+Saving takes no random numbers.
+
+"Exactly" is for equal steps. An episode always takes equal steps. Free play
+follows the frame rate, and one frame that comes a millisecond later can
+already make it another day, with or without a save. So after a load free
+play goes on from exactly the same state, but nobody can play the same
+evening twice by loading it twice, unless the game runs with `--fixed-step`.
+
+How it works:
+
+- `SavedGame.Write` and `SavedGame.Read` are all there is to call, and
+  `SavedGame.Peek` says what the title needs to know. Reading throws a
+  `SaveException` and nothing else. Its `Problem` is `Damaged`, `Older` or
+  `Newer`.
+- Never in the middle of a step: `SavedGame.MayWrite` is false then.
+- `SaveMap.cs` names every field of every class in Core. Loading builds the
+  place from its data, as if it had just opened, and then fills in what was
+  saved.
+- Whatever shows the game has to listen before the first step after a load.
+  Some lines are only picked when somebody hears them (`BoothLine`,
+  `Remarked`, `Told`, `Whispered`), and picking takes a random number.
+- Each place has a part of the file to itself. One that cannot be read is
+  named in `StartFresh`, and only that place starts again. If it is the one
+  the player is in, the whole save cannot be read.
+- If a set's layout has changed since the save, everybody stands up where
+  they are, or next to it if something is in the way now.
+- A save is read as if a stranger had written it. Counts are checked before
+  anything is made, and only the classes in `SaveMap.cs` can be.
+- Nothing about the player is in it: no names, no folders. A test looks.
+
+When you change something in Core:
+
+- **A new field or class.** `EverythingInTheSimIsInTheSaveMap` fails until
+  `SaveMap.cs` names it: `Saves` for what changes, `Built` for what is the
+  same whenever the place is built, `Without` and a reason for what does not
+  matter. Once a version with saves is out, use `Added` in place of `Saves`.
+  An older save then leaves the field as the class starts it, so make sure
+  that is right for a game that is already running. The test cannot tell
+  whether the word you picked is the right one. The tests that load every
+  minute can, if their days come past it.
+- **A new name for a field.** `Saves("oldName=newName")`.
+- **A field that goes.** `Had("oldName")`, by the name the save has: the
+  field's without the `_`.
+- **A value that means something else now**, or anything else that the above
+  cannot put right: raise `SavedGame.Format` and refuse or convert the older
+  one in `SavedGame.Read`. A version that meets a higher number than its own
+  says `Newer` and touches nothing.
+- **A struct** (`ScriptLine`, `Telling`) is saved by the order of its names in
+  `SaveMap.cs`, without them. Any change to one needs a new `Format`.
+- **Somebody or something that leaves a set** makes every save with it
+  `Older`.
+- **State that a function keeps to itself** (a variable it has captured)
+  cannot be saved. Keep it in a field.
+
+Sample saves are in `Tests/EditMode/SampleSaves`, and
+`ASaveFromAnEarlierVersionStillGoesOn` loads every one and plays on.
+`before-the-first.save` is from before any version with saves was out. It
+only keeps the test working: if it stands in the way before that release,
+delete it and write another. **With every release, add one from that
+version, and never change or delete it afterwards**:
+
+```bash
+APHAE_SAMPLE_NAME=v0.5.0 dotnet test unity/CoreTests/Aphae.Tests -c Release --filter Name=WriteASample
+```
+
+Commit the file with the `.meta` Unity makes for it. If a sample no longer
+loads, players of that version lose their game: that is a decision, not a
+test to fix.
+
+The long check plays 20 seeds of everything, all saved and loaded every
+minute. Run it before a pull request that touches Core. `PrintSizesAndTimes`
+says how big saves are and how long they take.
+
+```bash
+dotnet test unity/CoreTests/Aphae.Tests -c Release --filter Name=EveryMinuteOverManySeeds
+```
+
 ## Tests and checks
 
 - EditMode tests: Window > General > Test Runner, or with the Editor
@@ -428,7 +514,7 @@ conversation script. After editing the pools there, run
 
 ## Not ported yet
 
-Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events, saves and the rest of
+Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events, save files and the title's Continue (see [Saves](#saves) for what is there) and the rest of
 the Godot roadmap systems; agent-to-agent avoidance while walking
 (nobody settles on anyone, see `Core/PersonalSpace.cs`); a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.

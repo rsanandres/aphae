@@ -226,6 +226,48 @@ namespace Aphae.Core
             return true;
         }
 
+        /// <summary>A number for how the fixed part of the floor is laid out. It is another one once a set has been rearranged.</summary>
+        internal int LayoutMark
+        {
+            get
+            {
+                unchecked
+                {
+                    uint mark = 2166136261;
+                    void Add(int value) => mark = (mark ^ (uint)value) * 16777619;
+                    void AddPoint(Vector2 point)
+                    {
+                        Add(BitConverter.SingleToInt32Bits(point.x));
+                        Add(BitConverter.SingleToInt32Bits(point.y));
+                    }
+                    foreach (var obj in _objects)
+                        if (!obj.IsMovable)
+                        {
+                            foreach (char c in obj.Id ?? "")
+                                Add(c);
+                            AddPoint(obj.Position);
+                            AddPoint(obj.UsePoint);
+                            if (obj.Way != null)
+                            {
+                                AddPoint(obj.Way.Floor);
+                                AddPoint(obj.Way.PointAt(obj.Way.Length));
+                                Add(BitConverter.SingleToInt32Bits(obj.Way.Length));
+                            }
+                        }
+                    foreach (var decor in _decor)
+                    {
+                        AddPoint(decor.Position);
+                        AddPoint(decor.Size);
+                    }
+                    AddPoint(new Vector2(Width, Height));
+                    if (StaticBlockedCells != null)
+                        foreach (bool blocked in StaticBlockedCells)
+                            Add(blocked ? 1 : 0);
+                    return (int)mark;
+                }
+            }
+        }
+
         public Vector2 ClampInside(Vector2 p)
         {
             Rect b = Bounds;

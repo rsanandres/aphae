@@ -110,6 +110,8 @@ namespace Aphae.Core
 
         public FootageClip Clip(int id) => footage.Find(clip => clip.id == id);
         public FootageClip At(int place) => Clip(picks[place]);
+        /// <summary>Whether what is picked can be picked. A save that says otherwise is damaged.</summary>
+        internal bool IsSound => Array.TrueForAll(picks, id => id == -1 || Clip(id) != null);
         public bool IsFull => Array.TrueForAll(picks, id => id >= 0);
         public int PlaceOf(int id) => Array.IndexOf(picks, id);
     }

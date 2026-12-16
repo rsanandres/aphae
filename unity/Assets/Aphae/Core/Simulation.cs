@@ -14,7 +14,7 @@ namespace Aphae.Core
     {
         readonly List<AgentSim> _agents = new List<AgentSim>();
         readonly StartingTrust _startingTrust = StartingTrust.Load();
-        System.Random _rng;
+        RunRandom _rng;
         float _thinkTimer;
         int _thinkIndex;
 
@@ -34,6 +34,8 @@ namespace Aphae.Core
         public Producer Producer { get; }
         /// <summary>Optional room activities (cabinets, two-player matches, dance floor). Null on sets without them.</summary>
         public RoomActivities Activities { get; internal set; }
+        /// <summary>Which seats were used last, on sets that have people take turns. Null on the others.</summary>
+        internal SeatTurns Seats;
         public IReadOnlyList<AgentSim> Agents => _agents;
         /// <summary>How many think ticks have been handed out so far.</summary>
         public int ThinkCount { get; private set; }
@@ -74,7 +76,7 @@ namespace Aphae.Core
         public Simulation(int seed, Office office = null, bool spawnCast = true, SecretPool secrets = null, bool withProducer = true)
         {
             Seed = seed;
-            _rng = new System.Random(seed);
+            _rng = new RunRandom(seed);
             Office = office ?? Office.CreateDefault();
 
             Nav = new NavGrid(Office.Bounds);
@@ -184,11 +186,19 @@ namespace Aphae.Core
         /// <summary>Advance the sim by real seconds (scaled by the clock speed).</summary>
         public void Tick(float realDelta)
         {
-            Clock.Advance(realDelta);
-            if (Clock.IsPaused || realDelta <= 0f)
-                return;
-            // Everything in there runs on game time, so pacing per game day holds at any speed.
-            Run(realDelta * Clock.CurrentSpeed);
+            IsStepping = true;
+            try
+            {
+                Clock.Advance(realDelta);
+                if (Clock.IsPaused || realDelta <= 0f)
+                    return;
+                // Everything in there runs on game time, so pacing per game day holds at any speed.
+                Run(realDelta * Clock.CurrentSpeed);
+            }
+            finally
+            {
+                IsStepping = false;
+            }
         }
 
         /// <summary>
@@ -198,8 +208,29 @@ namespace Aphae.Core
         /// </summary>
         internal void Step(float gameDelta)
         {
-            Clock.AdvanceGame(gameDelta);
-            Run(gameDelta);
+            IsStepping = true;
+            try
+            {
+                Clock.AdvanceGame(gameDelta);
+                Run(gameDelta);
+            }
+            finally
+            {
+                IsStepping = false;
+            }
+        }
+
+        /// <summary>A step is under way, so half of it has happened and half has not. No time to save.</summary>
+        internal bool IsStepping { get; private set; }
+        internal bool HasSoundTurns => _thinkIndex >= 0 && ThinkCount >= 0;
+
+        /// <summary>Everything in here has just been filled in from a save.</summary>
+        internal void Loaded(bool sameLayout)
+        {
+            Nav.RebuildAsLoaded(Office.Obstacles(), Office.StaticBlockedCells);
+            if (!sameLayout)
+                foreach (var agent in _agents)
+                    agent.StandUp();
         }
 
         void Run(float simDelta)

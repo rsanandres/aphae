@@ -46,7 +46,7 @@ namespace Aphae.Core
         /// <summary>A need at or below this comes before any game.</summary>
         const float NeedFirst = 35f;
 
-        sealed class MatchSlot
+        internal sealed class MatchSlot
         {
             public OfficeObject EndA, EndB;
             public AgentSim Waiter;
@@ -68,7 +68,7 @@ namespace Aphae.Core
             }
         }
 
-        sealed class WatchIntent
+        internal sealed class WatchIntent
         {
             public AgentSim Watcher;
             public AgentSim Player;
@@ -78,7 +78,7 @@ namespace Aphae.Core
         }
 
         /// <summary>Places of one kind that people are at together: the tiles of the dance floor, the rings in the pool, or the seats at the round table.</summary>
-        sealed class Circle
+        internal sealed class Circle
         {
             public string Type;
             /// <summary>What is said on leaving it, by its name in places.json. Null: nothing.</summary>
@@ -94,7 +94,7 @@ namespace Aphae.Core
             public int Alone, Shared;
         }
 
-        sealed class Session
+        internal sealed class Session
         {
             public AgentSim Who;
             public Circle Circle;
@@ -114,7 +114,7 @@ namespace Aphae.Core
 
         readonly Simulation _sim;
         readonly PlaceLines _place;
-        readonly System.Random _rng;
+        readonly RunRandom _rng;
         readonly List<MatchSlot> _matches = new List<MatchSlot>();
         readonly List<OfficeObject> _cabinets = new List<OfficeObject>();
         readonly List<Circle> _circles = new List<Circle>();
@@ -181,7 +181,7 @@ namespace Aphae.Core
         {
             _sim = sim;
             _place = place;
-            _rng = new System.Random(unchecked(sim.Seed * 73856093 + 19349663));
+            _rng = new RunRandom(unchecked(sim.Seed * 73856093 + 19349663));
 
             var byId = new Dictionary<string, OfficeObject>();
             foreach (var obj in sim.Office.Objects)

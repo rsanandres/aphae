@@ -10,27 +10,10 @@ namespace Aphae.Core
     /// talk got to counts. Every effect is written as a memory, a telling or
     /// a change of trust, and recorded.
     /// </summary>
-    sealed class EpisodeFallout
+    sealed partial class EpisodeFallout
     {
-        internal sealed class Errand
-        {
-            public Func<AgentSim> Who, To;
-            public Func<AgentSim, AgentSim, ScriptLine[]> Script;
-            public Action<AgentSim, AgentSim> Done;
-            public float NotBefore, Until;
-            public int Tries = 4, Times = 1;
-            public string Reason;
-            /// <summary>Whether there is still a point to it. Null where there always is.</summary>
-            public Func<bool> Holds;
-            /// <summary>The move without which it would not be this person, as they set off. Null where that cannot be said.</summary>
-            public Func<AgentSim, Memory> TipFor;
-            public Tip TipWas;
-            public Memory TippedBy;
-
-            public AgentSim Walker, Target;
-            public Conversation Talk;
-        }
-
+        // The keys of the lines a late scene is made of.
+        const string LateQuiet = "late_quiet", LateKept = "late_kept", LateAsks = "late_asks";
         const float PullAwayAfter = 10f; // minutes someone busy with an object is waited for
         const float TryAgainAfter = 4f;
 
@@ -39,7 +22,7 @@ namespace Aphae.Core
         readonly Simulation _sim;
         readonly List<Errand> _errands = new List<Errand>();
         readonly List<(float at, AgentSim who, string line)> _remarks = new List<(float, AgentSim, string)>();
-        Action _spoken;
+        float? _trustOnceSpoken;
         bool _eveningLookedAt;
 
         /// <summary>What a warned person decided to do, once that is settled.</summary>
@@ -190,15 +173,16 @@ namespace Aphae.Core
         /// <summary>The producer has said it. This is when it changes what the owner thinks of them.</summary>
         public void Spoken()
         {
-            _spoken?.Invoke();
-            _spoken = null;
+            if (_trustOnceSpoken is float by)
+                _episode.ChangeProducerTrust(Owner, by);
+            _trustOnceSpoken = null;
         }
 
         string Known(string key) => _episode.WasKnown ? "known_" + key : key;
 
         EpisodeCard Exchange(string key, string answer, float trust)
         {
-            _spoken = () => _episode.ChangeProducerTrust(Owner, trust);
+            _trustOnceSpoken = trust;
             var none = new EpisodeRecord[0];
             return new EpisodeCard
             {
@@ -246,20 +230,15 @@ namespace Aphae.Core
                 RecordTip(kind[i] ? Tip.For : Tip.Against, other, Owner, tips[i]);
                 _remarks.Add((Now + 3f + i * 6f, other, Words.Say(other, kind[i] ? "kind" : "unkind")));
                 // And then they say it to their face.
-                bool isKind = kind[i];
-                string manner = isKind ? "positive" : "negative";
                 _errands.Add(new Errand
                 {
-                    Who = () => other,
-                    To = () => Owner,
+                    Kind = ErrandKind.Visit,
+                    Who = other,
+                    To = Owner,
+                    IsKind = kind[i],
                     NotBefore = Now + 35f + visits++ * 75f,
                     Until = Now + 35f + visits * 75f + 60f,
-                    Reason = isKind ? "reason_visit_kind" : "reason_visit_unkind",
-                    Script = (who, to) => new[]
-                    {
-                        new ScriptLine(who, Words.Say(who, isKind ? "visit_kind" : "visit_unkind"), manner),
-                        new ScriptLine(to, Words.Say(to, isKind ? "visit_kind_reply" : "visit_unkind_reply"), isKind ? "positive" : "neutral"),
-                    },
+                    Reason = kind[i] ? "reason_visit_kind" : "reason_visit_unkind",
                 });
             }
             return Exchange("say_air", Known("answer_air"), n.producerTrust);
@@ -277,29 +256,15 @@ namespace Aphae.Core
             double roll = Roll();
             if (roll < AskChance())
             {
-                var tip = Decisive(asks, without => WouldAsk(without) != asks || roll >= AskChance(without));
                 _errands.Add(new Errand
                 {
-                    // Anyone who has been told by then has nothing to ask.
-                    Who = () => _episode.WasKnown || !Secret.KnownBy(asks.Id) ? asks : null,
-                    To = () => Owner,
+                    Kind = ErrandKind.Ask,
+                    Who = asks,
+                    To = Owner,
+                    Tip = Decisive(asks, without => WouldAsk(without) != asks || roll >= AskChance(without)),
                     NotBefore = Now + n.askAfter,
                     Until = end,
                     Reason = "reason_ask",
-                    Script = (who, to) => new[]
-                    {
-                        new ScriptLine(who, Words.Say(who, Known("ask")), "neutral"),
-                        new ScriptLine(to, Words.Say(to, Known("ask_reply")), "neutral"),
-                        new ScriptLine(who, Words.Say(who, "ask_close"), "neutral"),
-                    },
-                    Done = (who, to) =>
-                    {
-                        // With it out already there is nothing to dodge: it is the producer who left it out.
-                        if (!_episode.WasKnown)
-                            Remember(who, to, MemoryKind.DodgedMe, n.askToOwner);
-                        _episode.ChangeProducerTrust(who, n.askProducerTrust);
-                        RecordTip(Tip.Asked, who, to, tip);
-                    },
                 });
             }
             return Exchange("say_bury", Known("answer_bury"), _episode.WasKnown ? _data.known.buryTrust : n.producerTrust);
@@ -323,32 +288,14 @@ namespace Aphae.Core
                     Words.With("other", blamed);
                     _errands.Add(new Errand
                     {
-                        Who = () => Owner,
-                        To = () => blamed,
+                        Kind = ErrandKind.Blame,
+                        Who = Owner,
+                        To = blamed,
+                        Tip = tip,
                         NotBefore = Now + n.firstTalkAfter,
                         Until = Now + n.talksUntil,
                         Tries = 12,
                         Reason = "reason_blame",
-                        Script = (who, to) =>
-                        {
-                            Words.With("heard", Spread.ToldBy(to));
-                            return new[]
-                            {
-                                new ScriptLine(who, Words.Say(who, Known("accuse")), "negative"),
-                                new ScriptLine(to, Words.Say(to, HasPassedItOn(to) ? "accused_talked" : Secret.KnownBy(to.Id) || _episode.WasKnown ? "accused_knows" : "accused"), "negative"),
-                                new ScriptLine(who, Words.Say(who, "accuse_close"), "negative"),
-                            };
-                        },
-                        Done = (who, to) =>
-                        {
-                            if (HasPassedItOn(to))
-                                Spread.FindOut(to, Spread.ToldBy(to)); // they have just said so
-                            Remember(who, to, MemoryKind.BlamedThem, n.blameBothWays);
-                            Remember(to, who, MemoryKind.BlamedMe, n.blameBothWays);
-                            ChangeTrust(who, to, n.blameTrustBetween);
-                            ChangeTrust(to, who, n.blameTrustBetween);
-                            RecordTip(Tip.Blamed, who, to, tip);
-                        },
                     });
                     return Exchange("say_warn", "answer_blame", n.blameTrust);
                 default:
@@ -361,61 +308,27 @@ namespace Aphae.Core
         // The owner tells people, the most trusted first, a talk each, until it is out or enough have heard.
         Errand ConfideIn(float from, float until, int times) => new Errand
         {
-            Who = () => Owner,
-            To = () => Secret.Exposed ? null : NextToTell(),
-            // With several to tell, another order is not another outcome.
-            TipFor = to => times > 1 ? null : Decisive(Owner, without => NextToTell(without) != to),
+            Kind = ErrandKind.Confide,
+            Who = Owner,
+            IsOnlyOne = times == 1,
             NotBefore = from,
             Until = until,
             Times = times,
             Tries = _data.warn.tellTries,
             Reason = "reason_confide",
-            Script = (who, to) =>
-            {
-                var confide = new ScriptLine(who, Words.Say(who, "confide"), "positive");
-                if (!Spread.HeardItUnknown(to))
-                    return new[] { confide, new ScriptLine(to, Words.Say(to, "confide_reply"), "positive") };
-                var known = Spread.LetOn(to);
-                return new[] { confide, known[0], known[1] };
-            },
-            Done = (who, to) =>
-            {
-                if (Spread.HeardItUnknown(to))
-                {
-                    Spread.Confronts(Spread.TellerTo(to), to);
-                    return;
-                }
-                _sim.Secrets.Confide(Secret, who, to);
-                _episode.NoteTellings();
-            },
-            TipWas = Tip.Told,
         };
 
         // It is out already, so nobody is told anything. They hear it from the right person this time.
-        Errand TalkItOver(float from, float until, int times)
+        Errand TalkItOver(float from, float until, int times) => new Errand
         {
-            var seen = new HashSet<string>();
-            return new Errand
-            {
-                Who = () => Owner,
-                To = () => Best(Others().FindAll(agent => !seen.Contains(agent.Id)), agent => OwnersTrust(agent)),
-                NotBefore = from,
-                Until = until,
-                Times = times,
-                Tries = _data.warn.tellTries,
-                Reason = "reason_talk",
-                Script = (who, to) => new[]
-                {
-                    new ScriptLine(who, Words.Say(who, "talk"), "positive"),
-                    new ScriptLine(to, Words.Say(to, "talk_reply"), "positive"),
-                },
-                Done = (who, to) =>
-                {
-                    seen.Add(to.Id);
-                    Remember(to, who, MemoryKind.ToldMeStraight, _data.known.talkStrength);
-                },
-            };
-        }
+            Kind = ErrandKind.TalkItOver,
+            Who = Owner,
+            NotBefore = from,
+            Until = until,
+            Times = times,
+            Tries = _data.warn.tellTries,
+            Reason = "reason_talk",
+        };
 
         internal void Remember(AgentSim agent, AgentSim about, MemoryKind kind, float strength) =>
             SocialMemory.Remember(_sim, agent, about, kind, strength, over: Secret);
@@ -443,13 +356,13 @@ namespace Aphae.Core
                 if (record.Kind == RecordKind.Memory && record.Memory.Kind == MemoryKind.DodgedMe) asked = record;
             }
             if (Answer == WarnAnswer.Quiet && !Owner.KeepsToThemselves)
-                return Scene(Owner, Best(Others(), agent => OwnersTrust(agent)), "late_quiet", "neutral");
+                return Scene(Owner, Best(Others(), agent => OwnersTrust(agent)), LateQuiet);
             if (_episode.Choice != EpisodeChoice.Bury || _episode.WasKnown)
                 return null;
             if (told != null && MayThank(told.Other))
-                return Scene(Owner, told.Other, "late_kept", "positive", () => MayThank(told.Other));
+                return Scene(Owner, told.Other, LateKept);
             if (asked != null && !Secret.KnownBy(asked.Who.Id))
-                return Scene(asked.Who, Owner, "late_asks", "neutral", () => !Secret.KnownBy(asked.Who.Id));
+                return Scene(asked.Who, Owner, LateAsks);
             return null;
         }
 
@@ -459,20 +372,16 @@ namespace Aphae.Core
         // the owner thanks them all the same, because nobody has told the owner, and they answer with "late_kept_talked".
         bool MayThank(AgentSim agent) => !Spread.OwnerFoundOut(agent) && !(Secret.Exposed && Spread.HasUnknownTeller(Secret));
 
-        Errand Scene(AgentSim who, AgentSim to, string key, string manner, Func<bool> holds = null) => new Errand
+        Errand Scene(AgentSim who, AgentSim to, string key) => new Errand
         {
-            Holds = holds, // it may take until the end of the evening, and people talk
-            Who = () => who,
-            To = () => to,
+            Kind = ErrandKind.LateScene,
+            Who = who,
+            To = to,
+            Scene = key,
             NotBefore = Now,
             Until = _episode.At(_data.evening.until),
             Tries = 12,
             Reason = "reason_" + key,
-            Script = (a, b) => new[]
-            {
-                new ScriptLine(a, Words.Say(a, key), manner),
-                new ScriptLine(b, Words.Say(b, key + (key == "late_kept" && HasPassedItOn(b) ? "_talked" : "_reply")), manner),
-            },
         };
 
         // --- Errands ---
@@ -505,7 +414,7 @@ namespace Aphae.Core
         {
             if (errand.Talk != null)
                 return true;
-            if (errand.Holds?.Invoke() == false)
+            if (!Holds(errand))
                 return false;
             if (errand.Walker != null)
             {
@@ -519,13 +428,13 @@ namespace Aphae.Core
                 return false;
             if (Now < errand.NotBefore)
                 return true;
-            AgentSim who = errand.Who(), to = errand.To();
+            AgentSim who = WhoGoes(errand), to = WhoTo(errand);
             if (who == null || to == null)
                 return false;
             if (!MayLeave(who, Now - errand.NotBefore) || !IsApproachable(to))
                 return true;
             errand.Target = to;
-            errand.TippedBy = errand.TipFor?.Invoke(to);
+            errand.TippedBy = TipFor(errand, to);
             errand.Walker = who;
             Words.With("other", to);
             who.Execute(Decision.TalkTo(to).Because(Words.Say(errand.Reason)));
@@ -548,14 +457,14 @@ namespace Aphae.Core
                 Spread.OnTalkStarted(talk);
                 return;
             }
-            if (errand.Holds?.Invoke() == false)
+            if (!Holds(errand))
             {
                 _errands.Remove(errand); // they just talk
                 return;
             }
             errand.Talk = talk;
             Words.With("other", talk.B);
-            talk.Script = errand.Script(talk.A, talk.B);
+            talk.Script = Script(errand, talk.A, talk.B);
             talk.Scene = errand.Reason;
         }
 
@@ -572,8 +481,7 @@ namespace Aphae.Core
                 errand.NotBefore = Now + TryAgainAfter;
                 return;
             }
-            errand.Done?.Invoke(talk.A, talk.B);
-            RecordTip(errand.TipWas, talk.A, talk.B, errand.TippedBy);
+            Done(errand, talk.A, talk.B);
             errand.NotBefore = Now + _data.warn.talkGap;
             if (--errand.Times <= 0)
                 _errands.Remove(errand);

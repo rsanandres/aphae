@@ -13,7 +13,10 @@ namespace Aphae.Game
     ///   member, a confession close-up, the Set Gallery, every later playable
     ///   place, Settings, Sound, FPS, and Quit, saving real player screenshots
     ///   to [folder]. Each place after the Studio is the next one O opens, run
-    ///   at 3x for --place-seconds= (default 20). Leaves saved player settings
+    ///   at 3x for --place-seconds= (default 20). The test office is passed
+    ///   through and not checked. Other looks are checked for meshes only, and
+    ///   the player's look is put back in memory. A deadline from these times
+    ///   quits with code 1 if the check hangs. Leaves saved player settings
     ///   untouched and exits non-zero if any check fails.
     /// Does nothing unless one of those flags is passed on the command line.
     /// </summary>
@@ -21,6 +24,11 @@ namespace Aphae.Game
     {
         public const string Flag = "--smoke-test";
         public const string BuildCheckFlag = "--build-check";
+
+        // VisitPlaces stops after this many switches. The deadline allows one soak for each.
+        const int MaxPlaceHops = 32;
+        static float _checkDeadlineAt = -1f;
+        static float _checkDeadlineSeconds;
 
         /// <summary>The output folder if --smoke-test is on the command line, else null.</summary>
         public static string RequestedFolder() => FolderArgument(Flag, "smoke");
@@ -72,6 +80,22 @@ namespace Aphae.Game
             host.AddComponent<SmokeTest>().StartCoroutine(RunBuildCheck(root, folder));
         }
 
+        void Update()
+        {
+            if (_checkDeadlineAt < 0f || Time.realtimeSinceStartup < _checkDeadlineAt)
+                return;
+            _checkDeadlineAt = -1f;
+            StopAllCoroutines();
+            Debug.LogError(
+                "[check] FAIL: the check passed its deadline of " +
+                _checkDeadlineSeconds.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + "s");
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit(1);
+#endif
+        }
+
         static IEnumerator Run(GameRoot root, string folder)
         {
             Directory.CreateDirectory(folder);
@@ -96,6 +120,12 @@ namespace Aphae.Game
             float soakSeconds = FloatArgument("--soak-seconds=", 20f);
             float confessionTimeout = FloatArgument("--confession-timeout=", 90f);
             float placeSeconds = FloatArgument("--place-seconds=", 20f);
+            // Title, follow, gallery and settings, plus one soak and a margin for pictures and looks per hop.
+            _checkDeadlineSeconds = 120f + soakSeconds + confessionTimeout + (placeSeconds + 25f) * MaxPlaceHops;
+            _checkDeadlineAt = Time.realtimeSinceStartup + _checkDeadlineSeconds;
+            Debug.Log(
+                $"[check] deadline={_checkDeadlineSeconds:F0}s soak={soakSeconds:F0} " +
+                $"confession={confessionTimeout:F0} place={placeSeconds:F0}");
 
             var failures = new List<string>();
             void Fail(string message)
@@ -153,7 +183,8 @@ namespace Aphae.Game
                             continue;
                         }
                         string shaderName = mat.shader != null ? mat.shader.name : "";
-                        if (mat.shader == null || shaderName.Length == 0 || shaderName == "Hidden/InternalErrorShader")
+                        bool unsupported = mat.shader != null && !mat.shader.isSupported;
+                        if (mat.shader == null || shaderName.Length == 0 || shaderName == "Hidden/InternalErrorShader" || unsupported)
                         {
                             errorShader++;
                             if (shaderSample.Length == 0)
@@ -169,7 +200,7 @@ namespace Aphae.Game
                 if (missingMaterial > 0)
                     Fail(placeId + " has " + missingMaterial + " renderer(s) with no material (e.g. " + materialSample + ")");
                 if (errorShader > 0)
-                    Fail(placeId + " has " + errorShader + " material(s) with no shader or Unity's error shader (e.g. " + shaderSample + ")");
+                    Fail(placeId + " has " + errorShader + " material(s) with a missing or unsupported shader (e.g. " + shaderSample + ")");
             }
 
             IEnumerator VisitPlaces()
@@ -182,15 +213,18 @@ namespace Aphae.Game
                     closeUp.Leave();
                 }
                 Debug.Log($"[check] places start from={root.Sets.ActiveSetId} seconds={placeSeconds:F0} speed=3");
-                for (int hop = 0; hop < 32; hop++)
+                int visits = 0;
+                for (int hop = 0; hop < MaxPlaceHops; hop++)
                 {
                     string before = root.Sets.ActiveSetId;
-                    root.Sets.Toggle();
+                    if (!TryToggle())
+                        break;
                     yield return null;
                     if (root.Sets.IsOffice)
                     {
                         Debug.Log("[check] places reached office; switching back");
-                        root.Sets.Toggle();
+                        if (!TryToggle())
+                            break;
                         yield return null;
                         break;
                     }
@@ -199,14 +233,34 @@ namespace Aphae.Game
                         Fail("place did not open from '" + before + "'");
                         break;
                     }
-                    yield return SoakPlace(root.Sets.ActiveSetId);
+                    visits++;
+                    string opened = root.Sets.ActiveSetId;
+                    yield return SoakPlace(opened);
+                    yield return CheckOtherLooks(opened);
                 }
+                if (visits == 0)
+                    Fail("no place was visited");
                 if (closeUp != null)
                     closeUp.Mode = previousMode;
                 if (root.Sets.ActiveSetId != PlayableSetController.DefaultSetId)
                     Fail("build check ended in '" + root.Sets.ActiveSetId + "', expected '" + PlayableSetController.DefaultSetId + "'");
                 else
                     Debug.Log("[check] places done back in " + root.Sets.ActiveSetId);
+
+                bool TryToggle()
+                {
+                    string from = root.Sets.ActiveSetId;
+                    try
+                    {
+                        root.Sets.Toggle();
+                        return true;
+                    }
+                    catch (System.Exception ex)
+                    {
+                        Fail("place did not open from '" + from + "': " + ex.Message);
+                        return false;
+                    }
+                }
             }
 
             IEnumerator SoakPlace(string placeId)
@@ -215,6 +269,7 @@ namespace Aphae.Game
                 if (sim == null || sim.Clock == null || sim.Conversations == null)
                 {
                     Fail(placeId + " has no live simulation");
+                    CheckPresentation(placeId);
                     yield break;
                 }
                 sim.Clock.SetSpeed(3);
@@ -281,6 +336,57 @@ namespace Aphae.Game
                     Fail("nobody moved in " + placeId);
             }
 
+            // The soak above is the look the place opened in. Other looks are meshes and materials only.
+            IEnumerator CheckOtherLooks(string placeId)
+            {
+                string soakedLook = root.Sets.CurrentLookName;
+                var looks = root.Sets.ActiveDefinition != null ? root.Sets.ActiveDefinition.supportedLooks : null;
+                if (looks == null || looks.Length == 0)
+                    yield break;
+                string meshes = "";
+                foreach (string look in looks)
+                {
+                    if (look == soakedLook)
+                        continue;
+                    if (meshes.Length > 0)
+                        meshes += " ";
+                    meshes += look;
+                }
+                Debug.Log($"[check] looks place={placeId} checked={soakedLook} meshes={(meshes.Length > 0 ? meshes : "none")}");
+                if (meshes.Length == 0)
+                    yield break;
+                foreach (string look in looks)
+                {
+                    if (look == soakedLook)
+                        continue;
+                    try
+                    {
+                        root.Sets.PreviewLook(look);
+                    }
+                    catch (System.Exception ex)
+                    {
+                        Fail(placeId + " look '" + look + "' did not apply: " + ex.Message);
+                        break;
+                    }
+                    if (root.Sets.CurrentLookName != look)
+                    {
+                        Fail(placeId + " look '" + look + "' did not apply");
+                        continue;
+                    }
+                    yield return null;
+                    CheckPresentation(placeId + " " + look);
+                }
+                try
+                {
+                    root.Sets.PreviewLook(soakedLook);
+                }
+                catch (System.Exception ex)
+                {
+                    Fail(placeId + " could not put look '" + soakedLook + "' back: " + ex.Message);
+                }
+                yield return null;
+            }
+
             Application.logMessageReceived += OnLog;
 
             // Keep temporary check overrides in memory only so PlayerPrefs stays untouched even if killed mid-run.
@@ -327,6 +433,7 @@ namespace Aphae.Game
             root.Loop.StartRun();
             yield return new WaitForSecondsRealtime(1.5f);
             CheckPresentation(root.Sets.ActiveSetId);
+            yield return CheckOtherLooks(root.Sets.ActiveSetId);
 
             var sim = root.ActiveSim;
             var initialPositions = new Vector3[root.AgentViews.Count];
@@ -528,6 +635,7 @@ namespace Aphae.Game
             if (!root.Shell.PauseVisible)
                 Fail("Pause menu did not return after clicking Back in Settings");
 
+            _checkDeadlineAt = -1f;
             Application.logMessageReceived -= OnLog;
 
             // 8. Quit (non-zero exit if any check or runtime log failed)

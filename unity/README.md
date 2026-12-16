@@ -393,13 +393,18 @@ moment first, and sleeps on it.
   Quit), saves screenshots to `[folder]`, leaves saved player settings
   untouched, and exits non-zero if any check fails. Those places are the
   same ones the O key switches to, in that order, not a fixed list of
-  names. `--place-seconds=N` is how long each of them runs at 3x (default
-  20). Each one saves a picture as it opens, halfway through, and at the
-  end, and the log records how many lines were said and how far each
-  person moved. The check fails if a place does not open, if nobody there
+  names. The test office is passed through and not checked.
+  `--place-seconds=N` is how long each of them runs at 3x (default 20).
+  Each one saves a picture as it opens, halfway through, and at the end,
+  and the log records how many lines were said and how far each person
+  moved. That run uses the look the place opened in. Every other look is
+  checked for meshes and materials, without that wait, and the player's
+  look is put back in memory only. The check fails if a place does not
+  open, if opening it throws, if no place was visited, if nobody there
   moves or speaks, if a mesh renderer has no mesh or material, if a
-  material has no shader or Unity's error shader, or if the log records
-  an error. It finishes back in the Studio.
+  material has no shader, an unsupported shader, or Unity's error shader,
+  or if the log records an error. It finishes back in the Studio. If the
+  check hangs, a deadline taken from these times quits with code 1.
 
 ## Replacing live office primitives with models
 

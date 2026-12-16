@@ -140,6 +140,26 @@ namespace Aphae.Game
             _root.Shell?.RefreshLook();
         }
 
+        /// <summary>Show a listed look without writing the saved one.</summary>
+        public void PreviewLook(string name)
+        {
+            if (_definition?.supportedLooks == null || string.IsNullOrEmpty(name))
+                return;
+            bool listed = false;
+            foreach (string look in _definition.supportedLooks)
+                if (look == name)
+                    listed = true;
+            if (!listed)
+                return;
+            if (name == "Paper")
+                _paper = true;
+            else if (name == "Night")
+                _paper = false;
+            else
+                return;
+            _stage?.SetPaper(_paper);
+        }
+
         /// <summary>Play, Home, and a return to this set all use the camera saved in its data.</summary>
         public void ApplySavedView(bool snap)
         {

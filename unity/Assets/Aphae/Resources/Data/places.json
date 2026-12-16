@@ -222,6 +222,294 @@
           ]
         }
       ]
+    },
+    {
+      "id": "arcade",
+      "lines": {
+        "tired": [
+          "My legs are done after all those glowing tiles.",
+          "One more round and I'm collapsing on a pouf."
+        ],
+        "hungry": [
+          "I'm heading straight for the snack bar, {listener}.",
+          "Do they have anything salty left in the snack bar?",
+          "I can't play on an empty stomach."
+        ],
+        "stressed": [
+          "I've been one point off the top score all afternoon.",
+          "That last cabinet had it out for me.",
+          "I need a win at air hockey before I lose my nerve."
+        ],
+        "positive": [
+          "I saved you the other end of the table, {listener}.",
+          "You should jump on the dance floor next, {listener}."
+        ],
+        "negative": [
+          "I was next on this cabinet, {listener}.",
+          "Mind the elbow, {listener}. I'm lined up."
+        ],
+        "neutral": [
+          "The neon in here never gets old, does it?",
+          "Have you tried the air hockey table yet, {listener}?",
+          "Careful, the left joystick sticks a little.",
+          "How many tokens have you gone through today, {listener}?",
+          "That beat from the speakers is actually pretty good."
+        ],
+        "neutral_late": [
+          "Last round before we call it, {listener}?",
+          "The arcade feels twice as bright once it's late."
+        ]
+      },
+      "characters": [
+        {
+          "id": "alice",
+          "producer": {
+            "rumourRefuses": "That isn't on the scoreboard. I won't pass it on.",
+            "rumourPass": "I'll tell one person, between rounds.",
+            "starRefuses": "No, thank you. I came here for tokens, not trophies.",
+            "starLeftOut": "Nobody's saving me a turn. I'll sort the tokens."
+          },
+          "lines": [
+            "Let's focus up. That top score is not going to beat itself.",
+            "I brought a pocketful of tokens. Sorted by size.",
+            "Two rounds of air hockey, one snack, then the dance floor. Sounds like a plan.",
+            "Somebody has to wipe down the joysticks. It's me. I'm somebody.",
+            "I'm not hovering behind {listener}. I'm scouting the lane.",
+            "The photo booth curtain stays shut until the flash goes off. Simple rules."
+          ],
+          "secrets": [
+            {
+              "id": "token_roll",
+              "text": "I bring a backup roll of tokens in my shoe. Nobody ever runs out on my watch."
+            },
+            {
+              "id": "practice_early",
+              "text": "I get here ten minutes early to warm up my air hockey wrist. Nobody has caught me yet."
+            }
+          ],
+          "activities": {
+            "watch": [
+              "Focus up, {other}. Watch the right edge.",
+              "Clean run, {other}. Keep that rhythm."
+            ],
+            "airHockeyWin": [
+              "Clean finish, {other}. Sounds like a plan.",
+              "Scoreboard stays tidy. Good match, {other}."
+            ],
+            "airHockeyLossSore": [
+              "Best two out of three, {other}. That was the warm-up.",
+              "That puck curved on its own. Rematch, {other}."
+            ],
+            "airHockeyLossFriend": [
+              "Nice shot, {other}. I'll get the next one.",
+              "Fair play, {other}. That last bank was sharp."
+            ],
+            "airHockeyNoShow": [
+              "Nobody? Fine, I'll log a forfeit.",
+              "Fifteen minutes and no takers. Moving on."
+            ],
+            "dance": [
+              "Good beat. Keeps the step count honest."
+            ]
+          }
+        },
+        {
+          "id": "bob",
+          "producer": {
+            "starRefuses": "Can someone else have it? I'm in the middle of a run.",
+            "starBackfire": "They got a star. I got the sticky button. Cool."
+          },
+          "lines": [
+            "Yeah no totally. I'm just here for the glowing floor tiles.",
+            "The buttons on that cabinet stick a little. Gives it character.",
+            "I'd dance, {listener}, if the whole room wasn't looking.",
+            "Low light, loud speakers, zero follow-up questions. Good hangout.",
+            "The puck moves faster than I thought. Still mostly luck.",
+            "I got a snack and a quiet corner. Living the dream."
+          ],
+          "secrets": [
+            {
+              "id": "secret_steps",
+              "text": "I practiced a whole dance routine in my kitchen. If more than one person watches, I forget how feet work."
+            },
+            {
+              "id": "one_token",
+              "text": "I have been nursing the same token for an hour. I mostly just watch the attract lights."
+            }
+          ],
+          "activities": {
+            "watch": [
+              "Yeah no totally. That pattern speeds up right about now.",
+              "Nice save, {other}. Thought you were done there."
+            ],
+            "airHockeyWin": [
+              "Huh. Yeah no totally, I meant to bounce it like that.",
+              "Good game, {other}. Wrist held up."
+            ],
+            "airHockeyLossSore": [
+              "Yeah no totally. That puck has terrible input lag.",
+              "My paddle had a dead zone. Definitely a hardware issue."
+            ],
+            "airHockeyLossFriend": [
+              "Nice one, {other}. You've got fast hands.",
+              "Yeah no totally, you earned that point, {other}."
+            ],
+            "airHockeyNoShow": [
+              "Yeah no totally. Playing solo is just sliding a puck at a wall.",
+              "Guess the table's all mine. Cool."
+            ],
+            "dance": [
+              "Okay. Nobody's looking. Just vibing on the tiles."
+            ]
+          }
+        },
+        {
+          "id": "clara",
+          "lines": [
+            "Oh my gosh, the neon lights! Every tile is a tiny rainbow!",
+            "Dance with me, {listener}! Just one song! Maybe three!",
+            "The cabinets glow like little jewels in the dark!",
+            "I love the photo booth curtain! It feels like a tiny secret theatre!",
+            "Every time the puck clacks I jump a little, {listener}!",
+            "What if I get the high score? What if I press every button at once?"
+          ],
+          "secrets": [
+            {
+              "id": "booth_faces",
+              "text": "I went into the photo booth three times just to make silly faces! I hid the strips in my pocket!"
+            },
+            {
+              "id": "tile_colors",
+              "text": "I only step on the pink and blue tiles! The purple ones feel too sleepy!"
+            }
+          ],
+          "activities": {
+            "watch": [
+              "Oh my gosh, {other}! That was SO close!",
+              "Go, {other}, go! Hit the bright one!"
+            ],
+            "airHockeyWin": [
+              "Oh my gosh, I won! Did you see that spin, {other}?!",
+              "Yay! That puck practically flew, {other}!"
+            ],
+            "airHockeyLossSore": [
+              "The air holes on my side are totally blowing backwards, {other}!",
+              "No fair! The table tilted right when I blinked!"
+            ],
+            "airHockeyLossFriend": [
+              "Ooh, great shot, {other}! You're a natural!",
+              "Oh my gosh, that was so fun, {other}! Again later!"
+            ],
+            "airHockeyNoShow": [
+              "Okay! The puck and I had a nice quiet moment anyway!",
+              "Nobody wanted a match? More snacks for me!"
+            ],
+            "dance": [
+              "Oh my gosh, this beat is EVERYTHING!"
+            ]
+          }
+        },
+        {
+          "id": "dave",
+          "producer": {
+            "rumourRefuses": "Well actually, they were at the air hockey table then. Try again."
+          },
+          "lines": [
+            "Well actually, the left cabinet pays out twelve percent fewer points. I checked.",
+            "I'm not losing. I'm calibrating the joystick.",
+            "That was almost a combo, {listener}. Don't let it go to your head.",
+            "The snack bar is the only honest machine in this room.",
+            "Statistically, nobody looks good under pink neon. Present company excepted.",
+            "I have watched four air hockey matches. Nobody guards the corner."
+          ],
+          "secrets": [
+            {
+              "id": "initials_top",
+              "text": "Those three letters at the top of the cyan cabinet? Mine. I used someone else's initials so nobody would ask for tips."
+            },
+            {
+              "id": "dance_count",
+              "text": "I tap my foot on the floor tiles when nobody is near. Strictly to test the sensors."
+            }
+          ],
+          "activities": {
+            "watch": [
+              "Well actually, you missed the bonus lane, {other}.",
+              "Not terrible, {other}. The data suggests a small improvement."
+            ],
+            "airHockeyWin": [
+              "The data suggests I win, {other}. Simple geometry.",
+              "Predictable outcome, {other}. Guard the corner next time."
+            ],
+            "airHockeyLossSore": [
+              "That table slopes three degrees to the left, {other}. I measured.",
+              "Well actually, the puck clipped the seam. That point is void."
+            ],
+            "airHockeyLossFriend": [
+              "Acceptable angle, {other}. I will allow it.",
+              "Well played, {other}. Do not expect a repeat."
+            ],
+            "airHockeyNoShow": [
+              "Zero takers. Statistically predictable.",
+              "Fifteen minutes. Everyone is clearly afraid of geometry."
+            ],
+            "dance": [
+              "Strictly checking the tile alignment. Nothing more."
+            ]
+          }
+        },
+        {
+          "id": "emma",
+          "producer": {
+            "seatRefuses": "Is it okay if I don't? Sorry! I'll just sit on a pouf!",
+            "rumourWorks": "Really? They did? But they lent me a token!",
+            "starLeftOut": "Did everyone switch cabinets? Was there a sign about switching cabinets?"
+          },
+          "lines": [
+            "Which button makes the little blip go faster? I totally pressed all three!",
+            "Sorry, was I hogging the air hockey table? You can totally go next!",
+            "I absolutely love the glowing tiles! Are we supposed to match the colors?",
+            "Is there a rule about how many snacks you can get? Asking for me!",
+            "Oh! The photo booth has a curtain! Sorry, I almost walked right in!",
+            "Everyone here is so good at the cabinets! How do you know what's happening?"
+          ],
+          "secrets": [
+            {
+              "id": "empty_coins",
+              "text": "I cheered through a whole cabinet round before I noticed I never put a token in! I was just moving the stick!"
+            },
+            {
+              "id": "snack_stash",
+              "text": "I bought four snacks from the snack bar because I couldn't pick one! Sorry! They're all in my bag!"
+            }
+          ],
+          "activities": {
+            "watch": [
+              "Ooh, go {other}! Which button is the jump one?!",
+              "You're totally crushing it, {other}! Sorry if I'm hovering!"
+            ],
+            "airHockeyWin": [
+              "Wait, I won?! Sorry, {other}! Good game!",
+              "Oh! It went in! Totally lucky shot, {other}!"
+            ],
+            "airHockeyLossSore": [
+              "Wait, did I lose?! Sorry! My paddle totally slipped, rematch!",
+              "Nooo, it bounced right off my own hand! Doesn't count, right, {other}? Sorry!"
+            ],
+            "airHockeyLossFriend": [
+              "Whoa, awesome shot, {other}! You're totally unstoppable!",
+              "Good game, {other}! I had so much fun!"
+            ],
+            "airHockeyNoShow": [
+              "Oh! Nobody came? Sorry, table! I'll be back later!",
+              "Guess everyone's busy! Totally fine, I'll grab a snack!"
+            ],
+            "dance": [
+              "Am I doing it right? I'm totally doing it right!"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

@@ -247,9 +247,12 @@ namespace Aphae.Core
                     Walk(simDelta);
                     break;
                 case AgentState.Interacting:
-                    InteractTimer += simDelta;
-                    if (InteractTimer >= InteractDuration)
-                        FinishInteraction();
+                    if (_sim.Activities == null || !_sim.Activities.IsWaiting(this))
+                    {
+                        InteractTimer += simDelta;
+                        if (InteractTimer >= InteractDuration)
+                            FinishInteraction();
+                    }
                     break;
             }
         }
@@ -455,6 +458,8 @@ namespace Aphae.Core
             obj.Release(this);
             _sim.RaiseInteractionCancelled(this, obj);
         }
+
+        internal void FaceToward(Vector2 point) => Face(point);
 
         void Face(Vector2 point)
         {

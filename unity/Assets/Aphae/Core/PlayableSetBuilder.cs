@@ -63,6 +63,8 @@ namespace Aphae.Core
             sim.Space.Scale = set.personalSpace > 0f ? set.personalSpace : 1f;
             if (set.seatsPassedOver > 0)
                 SeatTurns.Add(sim, set.seatsPassedOver);
+            if (RoomActivities.AppliesTo(set))
+                sim.Activities = RoomActivities.Attach(sim, set, place);
 
             foreach (var spawn in set.spawns)
             {

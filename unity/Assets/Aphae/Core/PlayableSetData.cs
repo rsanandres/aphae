@@ -13,6 +13,8 @@ namespace Aphae.Core
     {
         public string id = "";
         public string displayName = "";
+        /// <summary>Order in the set cycle (1, 2, 3...). 0 sorts after ordered sets by id.</summary>
+        public int order;
         public string visualAsset = "";
         public string paperVisualAsset = "";
         public float roomRotationY = 180f;
@@ -44,6 +46,8 @@ namespace Aphae.Core
         public SetWalkTarget[] walkTargets = Array.Empty<SetWalkTarget>();
         /// <summary>Stations that sit next to each other, by id. Seat rivals needs one of these pairs and is unavailable when the list is empty.</summary>
         public SetSeatPair[] seatPairs = Array.Empty<SetSeatPair>();
+        /// <summary>Two facing stations for a two-player match (such as opposite ends of an air hockey table).</summary>
+        public SetSeatPair[] matchPairs = Array.Empty<SetSeatPair>();
 
         public static PlayableSetDefinition Load(string setId)
         {
@@ -51,6 +55,15 @@ namespace Aphae.Core
                 return null;
             var asset = Resources.Load<TextAsset>("Data/sets/" + setId);
             return asset != null ? FromJson(asset.text) : null;
+        }
+
+        /// <summary>Compare two sets for the O / set-button cycle: ordered sets first (1, 2, 3...), then by id.</summary>
+        public static int CompareOrder(string idA, int orderA, string idB, int orderB)
+        {
+            int keyA = orderA > 0 ? orderA : int.MaxValue;
+            int keyB = orderB > 0 ? orderB : int.MaxValue;
+            int cmp = keyA.CompareTo(keyB);
+            return cmp != 0 ? cmp : StringComparer.Ordinal.Compare(idA, idB);
         }
 
         public static PlayableSetDefinition FromJson(string json)
@@ -88,6 +101,7 @@ namespace Aphae.Core
             stations ??= Array.Empty<SetStationData>();
             walkTargets ??= Array.Empty<SetWalkTarget>();
             seatPairs ??= Array.Empty<SetSeatPair>();
+            matchPairs ??= Array.Empty<SetSeatPair>();
         }
 
         public Rect FloorBounds => new Rect(

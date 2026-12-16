@@ -406,7 +406,8 @@ How it works:
   `Remarked`, `Told`, `Whispered`), and picking takes a random number.
 - Each place has a part of the file to itself. One that cannot be read is
   named in `StartFresh`, and only that place starts again. If it is the one
-  the player is in, the whole save cannot be read.
+  the player is in, the whole save cannot be read. Nor can one with bytes left
+  over in its front part or after its last place.
 - If a set's layout has changed since the save, everybody stands up where
   they are, or next to it if something is in the way now.
 - A save is read as if a stranger had written it. Counts are checked before

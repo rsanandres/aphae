@@ -319,6 +319,23 @@ namespace Aphae.Tests
             }
         }
 
+        // With every check right, so that only what is too much is wrong.
+        [Test]
+        public void MoreThanThereShouldBeIsDamaged([Values(1, 40)] int more)
+        {
+            byte[] good = TwoPlaces();
+            var front = Blocks(good)[0];
+            byte[] inFront = good.Take(front.at + front.count).Concat(new byte[more]).Concat(good.Skip(front.at + front.count)).ToArray();
+            BitConverter.GetBytes(front.count + more).CopyTo(inFront, front.at - 36);
+            Seal(inFront, (front.at, front.count + more));
+            byte[] atTheEnd = good.Concat(new byte[more]).ToArray();
+
+            Assert.AreEqual(2, SavedGame.Read(good).Places.Count);
+            Assert.AreEqual(SaveProblem.Damaged, ProblemWith(inFront));
+            Assert.AreEqual(SaveProblem.Damaged, Assert.Throws<SaveException>(() => SavedGame.Peek(inFront)).Problem);
+            Assert.AreEqual(SaveProblem.Damaged, ProblemWith(atTheEnd));
+        }
+
         [Test]
         public void ADamagedPlaceCostsThatPlaceOnly()
         {
@@ -612,7 +629,7 @@ namespace Aphae.Tests
                 times.Sort();
                 return times[30];
             }
-            return $"{bytes.Length / 1024} KB, write {Best(() => save()):0.0} ms, read {Best(() => SavedGame.Read(bytes)):0.0} ms";
+            return $"{bytes.Length / 1000.0:0} KB, write {Best(() => save()):0.0} ms, read {Best(() => SavedGame.Read(bytes)):0.0} ms";
         }
     }
 }

@@ -33,7 +33,7 @@ namespace Aphae.Core
         public const string TestOffice = "office";
 
         // No save of a game comes near this. It is there for a file that is not one.
-        internal const int MostBytes = 64 * 1024 * 1024;
+        internal const int MostBytes = 64 * 1000 * 1000;
         const int MostPlaces = 100;
         static readonly byte[] Magic = { (byte)'A', (byte)'p', (byte)'h', (byte)'a', (byte)'e', (byte)'S', (byte)'a', (byte)'v' };
         const int FrontBytes = 16, HashBytes = 32;
@@ -145,7 +145,7 @@ namespace Aphae.Core
 
         // --- Reading ---
 
-        /// <summary>What to say about a save, without building anything. Throws what <see cref="Read"/> throws, except for what is wrong inside a place.</summary>
+        /// <summary>What to say about a save, without building anything. Throws what <see cref="Read"/> throws, except for what is wrong in a place or after the last one.</summary>
         public static SavedInfo Peek(byte[] bytes)
         {
             var header = Guarded(() => ReadHeader(bytes));
@@ -171,12 +171,15 @@ namespace Aphae.Core
             var places = new List<PlayedPlace>();
             var fresh = new List<string>();
             Episode episode = null;
+            bool whole = false; // the last one read: then where it ends is certain
             for (int i = 0; i < header.Places.Count; i++)
             {
                 string id = header.Places[i];
+                whole = false;
                 try
                 {
                     var block = Guarded(() => ReadBlock(header.Input, id));
+                    whole = true;
                     Episode running = null;
                     places.Add(new PlayedPlace(id, Guarded(() => ReadPlace(block, id, load, i == 0 && header.HasEpisode, out running))));
                     if (i == 0)
@@ -187,6 +190,8 @@ namespace Aphae.Core
                     fresh.Add(id); // not where the player is: it costs that place, and not the game
                 }
             }
+            if (whole && header.Input.Left > 0)
+                throw SaveInput.Damaged("there is more after the last place");
             return new SavedGame { Place = header.Places[0], RunSeed = header.RunSeed, Places = places, Episode = episode, StartFresh = fresh };
         }
 
@@ -246,6 +251,8 @@ namespace Aphae.Core
             }
             if (header.Places[0] != place)
                 throw SaveInput.Damaged("its front cannot be right");
+            if (block.Left > 0)
+                throw SaveInput.Damaged("there is more in its front than there should be");
             return header;
         }
 

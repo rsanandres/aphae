@@ -475,6 +475,44 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void AMoveThatGotAnEarlierTapeTalkedAboutIsNotInTheRecapOfThisOne()
+        {
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            int tried = 0;
+            for (int seed = 1; seed <= 12 && tried == 0; seed++)
+            {
+                var episode = Still(seed, Silent(Asks(false)));
+                EpisodeStage.Until(episode, () => episode.Tape != null, "a tape");
+                var first = episode.Tape.Secret;
+                var others = Others(episode).Where(a => a.Id != first.About).ToList();
+                AgentSim teller = others[0], about = episode.Owner;
+                Confide(episode, first, teller);
+                episode.Sim.Producer.Issue(ProducerMove.PlantRumour, teller, about);
+                EpisodeStage.Until(episode, () => episode.Desk.Deeds.Last().Outcome != ProducerOutcome.Waiting, "the rumour"); // the owner is still in the booth
+                var memory = teller.Memories.All.LastOrDefault(m => m.Kind == MemoryKind.ProducerRumour);
+                if (memory == null)
+                    continue; // they did not buy it
+                PassOn(episode, teller, others[1]);
+                var fallout = typeof(Episode).GetProperty("Fallout", hidden).GetValue(episode);
+                fallout.GetType().GetMethod("RecordTip", hidden).Invoke(fallout, new object[] { Tip.Talked, teller, others[1], memory });
+                Confide(episode, first, others[2]);
+                EpisodeStage.Until(episode, () => episode.Tape != null && episode.Tape.Secret != first, "another tape");
+                var now = episode.Tape.Secret;
+                if (teller.Id == now.Owner || teller.Id == now.About)
+                    continue;
+                tried++;
+                Confide(episode, now, teller);
+                PassOn(episode, teller, episode.Sim.Agents.First(a => a != teller && a.Id != now.Owner && a.Id != now.About));
+                var cards = Watch(episode);
+                AtChoice(episode);
+                Choose(episode, EpisodeChoice.Bury);
+                Assert.IsTrue(cards.Last().Lines.Any(l => Says("move_rumour_worked", l.Text) || Says("move_rumour_passed", l.Text)), "the move is not in the recap: " + string.Join(" | ", cards.Last().Lines.Select(l => l.Text)));
+                Assert.IsFalse(cards.Last().Lines.Any(l => Says("tipped_talked", l.Text)), $"seed {seed}");
+            }
+            Assert.AreEqual(1, tried);
+        }
+
+        [Test]
         public void FreePlayAfterAnEpisodeHasItsOwnRulesBack()
         {
             var episode = Leaked(1, out _, out _);

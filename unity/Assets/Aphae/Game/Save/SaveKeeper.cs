@@ -40,7 +40,8 @@ namespace Aphae.Game
         public double LastMilliseconds { get; private set; }
 
         /// <param name="file">The one the game goes on from, or null to look for one.</param>
-        public static SaveKeeper Create(GameRoot root, SaveFile file)
+        /// <param name="look">False: start as if there were none.</param>
+        public static SaveKeeper Create(GameRoot root, SaveFile file, bool look = true)
         {
             var go = new GameObject("Saves");
             go.transform.SetParent(root.transform, false);
@@ -54,7 +55,8 @@ namespace Aphae.Game
             else if (SaveFolder.Path != null)
             {
                 keeper._file = new SaveFile(SaveFolder.Path);
-                keeper._file.Look();
+                if (look)
+                    keeper._file.Look();
                 if (keeper._file.Found != SaveFound.None)
                     Debug.Log($"[save] found: {keeper._file.Found}");
                 keeper._worthKeeping = keeper._file.Found == SaveFound.None;

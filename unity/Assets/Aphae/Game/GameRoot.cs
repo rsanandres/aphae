@@ -137,7 +137,7 @@ namespace Aphae.Game
             }
 
             Producer = ProducerPanel.Create(Hud.transform, Sim);
-            Saves = SaveKeeper.Create(this, file);
+            Saves = SaveKeeper.Create(this, file, look: s_restarted || !SaveFolder.IsCheck);
             Shell = ShellUi.Create(this);
             new GameObject("Set Gallery").AddComponent<SetGallery>().Init(this, assets, keyLight);
             CameraRig.Model.Snap();

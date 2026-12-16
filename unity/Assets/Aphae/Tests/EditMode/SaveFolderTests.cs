@@ -40,6 +40,20 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void ACheckDoesNotLookForTheSaveOfTheLastOne()
+        {
+            foreach (string flag in new[] { "--play-episode", "--build-check", "--smoke-test" })
+            {
+                Assert.IsTrue(SaveFolder.IsCheckWith(new[] { "Aphae", flag, "air", "/out" }), flag);
+                Assert.IsFalse(SaveFolder.IsCheckWith(new[] { "Aphae", flag, "air", "/out", "--save-folder", "/mine" }), flag);
+            }
+            // This one is there to find it.
+            Assert.IsFalse(SaveFolder.IsCheckWith(new[] { "Aphae", "--save-check", "/out" }));
+            Assert.IsFalse(SaveFolder.IsCheckWith(new[] { "Aphae", "--episode" }));
+            Assert.IsFalse(SaveFolder.IsCheckWith(new[] { "Aphae" }));
+        }
+
+        [Test]
         public void TheEditorHasItsOwn() => StringAssert.StartsWith(Library, For(true, "Unity"));
 
         [Test]

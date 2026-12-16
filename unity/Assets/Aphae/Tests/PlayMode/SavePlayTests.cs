@@ -47,6 +47,7 @@ namespace Aphae.Tests
         public void NobodysGameWasTouched()
         {
             SaveFolder.ForTests = "";
+            SaveFolder.CheckForTests = null;
             CollectionAssert.AreEqual(_players, Players());
         }
 
@@ -249,6 +250,39 @@ namespace Aphae.Tests
             yield return Tap(Key.Space);
             Assert.AreEqual(RunState.Playing, _root.Loop.State);
             Assert.IsFalse(_root.Episode.Running);
+        }
+
+        // --build-check and the others, a second time in the same folder.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ACheckGoesTheSameWayTheSecondTime()
+        {
+            yield return StartAgain();
+            string title = Title(_root);
+            yield return ASave();
+            byte[] old = Main;
+            Assert.IsNotNull(_root.Shell.ContinueButton);
+
+            // The first start of a program. Every scene after that is one that the game loaded again.
+            typeof(GameRoot).GetField("s_restarted", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, false);
+            SaveFolder.CheckForTests = true;
+            yield return StartAgain();
+            Assert.IsNull(_root.Shell.ContinueButton);
+            Assert.AreEqual("", _root.Shell.SaveText);
+            Assert.AreEqual(title, Title(_root));
+            CollectionAssert.AreEqual(old, Main);
+            Press(_root.Shell.FreePlayButton);
+            yield return null;
+            Assert.Less(Sim.Clock.GameMinutes, 482f, "it went on from the old one");
+            Saves.SaveNow();
+            CollectionAssert.AreEqual(old, File.ReadAllBytes(At(SaveFile.BackupName)), "the old one is the backup now");
+
+            // And back on the title it finds its own, like any game.
+            var last = _root;
+            _root.ToTitle();
+            yield return NextScene(last);
+            Assert.IsNotNull(_root.Shell.ContinueButton);
+            Assert.AreEqual(SavedGame.Read(Main).RunSeed, Saves.Game.RunSeed);
+            CollectionAssert.AreNotEqual(old, Main);
         }
 
         IEnumerator ASave()

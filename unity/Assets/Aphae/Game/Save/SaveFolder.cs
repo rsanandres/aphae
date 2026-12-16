@@ -18,6 +18,19 @@ namespace Aphae.Game
         /// <summary>For tests: the folder to use, or "" to save nothing at all. Null is the game as it is.</summary>
         public static string ForTests;
 
+        /// <summary>For tests: whether this is a check. Null is the game as it is.</summary>
+        public static bool? CheckForTests;
+
+        /// <summary>
+        /// This start is a check, which is to go the same way however often it has run in
+        /// its folder. So the game does not look for the save of the last time.
+        /// </summary>
+        public static bool IsCheck => CheckForTests ?? IsCheckWith(Environment.GetCommandLineArgs());
+
+        // A folder that somebody named is looked at. Nothing in it may be written over unseen.
+        public static bool IsCheckWith(string[] args) =>
+            After(args, Flag, 1) == null && (Has(args, EpisodeSelfPlay.Flag) || Has(args, SmokeTest.Flag) || Has(args, SmokeTest.BuildCheckFlag));
+
         /// <summary>The folder, or null when nothing is to be saved.</summary>
         public static string Path
         {

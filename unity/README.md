@@ -448,6 +448,10 @@ Only a game the player started uses that folder. The Editor saves in
 (`SaveFolder.ForTests`). `--save-folder /some/folder` puts the save where you
 want it.
 
+The first three of those checks start as if nothing was saved there, so that
+a second run in the same folder goes like the first. The old save is not
+deleted. It becomes the one before.
+
 To see a build quit and go on for real, start it twice:
 `Aphae.app/Contents/MacOS/Aphae --save-check /some/folder`. The first time
 it goes to every place, plays into an episode, measures the frames and quits.

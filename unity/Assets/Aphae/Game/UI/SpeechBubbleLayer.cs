@@ -28,7 +28,7 @@ namespace Aphae.Game
             public readonly BubbleLayout.Item Spot = new BubbleLayout.Item();
         }
 
-        static readonly string[] Panels = { "StatusBar", EpisodeBar.Name, "SetButton", "AgentInspector/Panel", "Confession/ConfessionPrompt", "Confession/ConfessionCaption", "Producer/ProducerButton", "Producer/ProducerWindow", "Producer/Result" };
+        static readonly string[] Panels = { "StatusBar", EpisodeBar.Name, EpisodeNote.Name, "SetButton", "AgentInspector/Panel", "Confession/ConfessionPrompt", "Confession/ConfessionCaption", "Producer/ProducerButton", "Producer/ProducerWindow", "Producer/Result" };
 
         Simulation _sim;
         Camera _camera;
@@ -37,7 +37,7 @@ namespace Aphae.Game
         readonly BubbleLayout _layout = new BubbleLayout();
         readonly List<BubbleLayout.Item> _spots = new List<BubbleLayout.Item>();
         readonly List<Rect> _panels = new List<Rect>();
-        readonly Vector3[] _corners = new Vector3[4];
+        readonly Vector3[] _corners = new Vector3[4], _bubbleCorners = new Vector3[4];
         int _order;
 
         public int VisibleCount => _bubbles.Count;
@@ -222,6 +222,7 @@ namespace Aphae.Game
             bubble.Frame.anchoredPosition = local;
             DropBelow("StatusBar", bubble);
             DropBelow(EpisodeBar.Name, bubble);
+            DropBelow(EpisodeNote.Name, bubble);
             DropBelow("SetButton", bubble);
             local = bubble.Frame.anchoredPosition;
             local.y = Mathf.Clamp(local.y, -half.y + BottomMargin, half.y - TopMargin - size.y);
@@ -234,16 +235,14 @@ namespace Aphae.Game
             var chrome = _rect.parent != null ? _rect.parent.Find(chromeName) as RectTransform : null;
             if (chrome == null || !chrome.gameObject.activeInHierarchy)
                 return;
-            var bubbleCorners = new Vector3[4];
-            var chromeCorners = new Vector3[4];
-            bubble.Frame.GetWorldCorners(bubbleCorners);
-            chrome.GetWorldCorners(chromeCorners);
-            float bubbleLeft = bubbleCorners[0].x;
-            float bubbleRight = bubbleCorners[2].x;
-            float bubbleTop = bubbleCorners[1].y;
-            float chromeLeft = chromeCorners[0].x;
-            float chromeRight = chromeCorners[2].x;
-            float chromeBottom = chromeCorners[0].y;
+            bubble.Frame.GetWorldCorners(_bubbleCorners);
+            chrome.GetWorldCorners(_corners);
+            float bubbleLeft = _bubbleCorners[0].x;
+            float bubbleRight = _bubbleCorners[2].x;
+            float bubbleTop = _bubbleCorners[1].y;
+            float chromeLeft = _corners[0].x;
+            float chromeRight = _corners[2].x;
+            float chromeBottom = _corners[0].y;
             if (bubbleLeft >= chromeRight || bubbleRight <= chromeLeft || bubbleTop <= chromeBottom + 2f)
                 return;
             float drop = bubbleTop - chromeBottom + 4f;

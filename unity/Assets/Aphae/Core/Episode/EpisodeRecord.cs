@@ -26,6 +26,8 @@ namespace Aphae.Core
         Move,
         /// <summary>What Who did with Other would have gone the other way without Memory, which one of the producer's moves left them with.</summary>
         Tipped,
+        /// <summary>The owner learned that Other had passed it on.</summary>
+        FoundOut,
         /// <summary>How someone's trust in the producer stood. Amount is the trust.</summary>
         Standing,
         /// <summary>The episode was over. Amount is how many knew.</summary>
@@ -70,7 +72,7 @@ namespace Aphae.Core
     public enum WarnAnswer { Tell, Blame, Quiet }
 
     /// <summary>What a memory of a producer's move can turn. The words are under "tipped_" and the name.</summary>
-    public enum Tip { For, Against, Asked, Blamed, Told }
+    public enum Tip { For, Against, Asked, Blamed, Told, Talked }
 
     public enum EpisodeEnding
     {

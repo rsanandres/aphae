@@ -42,6 +42,8 @@ namespace Aphae.Game
         public bool TitleVisible => _title.alpha > 0.5f && _title.gameObject.activeSelf;
         public bool PauseVisible => _pause.gameObject.activeSelf && _pause.alpha > 0.5f;
         public bool SettingsVisible => _settings.gameObject.activeSelf && _settings.alpha > 0.5f;
+        /// <summary>The pause menu or the settings are up, or still fading.</summary>
+        public bool MenuUp => _pause.gameObject.activeSelf || _settings.gameObject.activeSelf;
         public string TitleText { get; private set; }
         public string PromptText => _prompt.text;
 

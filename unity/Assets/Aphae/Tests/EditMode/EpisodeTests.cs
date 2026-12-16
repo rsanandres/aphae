@@ -28,7 +28,7 @@ namespace Aphae.Tests
         }
 
         /// <summary>Five people who decide nothing by themselves, so that all that happens is the episode's doing.</summary>
-        static Episode Still(int seed, EpisodeData data = null, IProducerDesk desk = null)
+        internal static Episode Still(int seed, EpisodeData data = null, IProducerDesk desk = null)
         {
             var sim = EpisodeStage.Set(seed);
             sim.EarlySocialHook = false;
@@ -36,23 +36,23 @@ namespace Aphae.Tests
             return new Episode(sim, data, desk);
         }
 
-        static Episode AtChoice(Episode episode)
+        internal static Episode AtChoice(Episode episode)
         {
             EpisodeStage.Until(episode, () => EpisodeStage.AtChoice(episode), "the choice");
             return episode;
         }
 
-        static Episode ToWrap(Episode episode)
+        internal static Episode ToWrap(Episode episode)
         {
             EpisodeStage.Until(episode, () => EpisodeStage.AtWrap(episode), "the wrap");
             return episode;
         }
 
-        static void Confide(Episode episode, Secret secret, AgentSim to) =>
+        internal static void Confide(Episode episode, Secret secret, AgentSim to) =>
             Assert.IsTrue((bool)typeof(Secrets).GetMethod("Confide", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(episode.Sim.Secrets, new object[] { secret, episode.Sim.Agents.Single(a => a.Id == secret.Owner), to }));
+                .Invoke(episode.Sim.Secrets, new object[] { secret, episode.Sim.Agents.Single(a => a.Id == secret.Owner), to, null }));
 
-        static List<AgentSim> Others(Episode episode) => episode.Sim.Agents.Where(a => a != episode.Owner).ToList();
+        internal static List<AgentSim> Others(Episode episode) => episode.Sim.Agents.Where(a => a != episode.Owner).ToList();
         static float Trust(AgentSim from, AgentSim to) => from.Relationships.With(to.Name).Trust;
 
         static EpisodeData Kind(float chance)
@@ -62,7 +62,7 @@ namespace Aphae.Tests
             return data;
         }
 
-        static EpisodeData Asks(bool someone)
+        internal static EpisodeData Asks(bool someone)
         {
             var data = EpisodeData.Load();
             data.bury.askChance = someone ? 1f : 0f;
@@ -70,7 +70,7 @@ namespace Aphae.Tests
             return data;
         }
 
-        static EpisodeData Answers(WarnAnswer answer)
+        internal static EpisodeData Answers(WarnAnswer answer)
         {
             var data = EpisodeData.Load();
             foreach (var (which, weight) in new[] { (WarnAnswer.Tell, data.warn.tell), (WarnAnswer.Blame, data.warn.blame), (WarnAnswer.Quiet, data.warn.quiet) })
@@ -99,15 +99,15 @@ namespace Aphae.Tests
 
         // --- The words on a card, matched against the data ---
 
-        static readonly EpisodeWords Lines = EpisodeWords.Load(1);
+        internal static readonly EpisodeWords Lines = EpisodeWords.Load(1);
 
-        static bool Says(string key, string text) => Lines.Shared.Single(e => e.key == key).say.Any(template =>
+        internal static bool Says(string key, string text) => Lines.Shared.Single(e => e.key == key).say.Any(template =>
             Regex.IsMatch(text, "(^|\\. |\\? )" + Regex.Replace(Regex.Escape(template), @"\\\{[^}]+}", "[\\w:, ]+?") + "($| )"));
 
         static IEnumerable<string> Everything(EpisodeCard card) =>
             new[] { card.Heading, card.Small }.Concat(card.Lines.Select(l => l.Text)).Concat(card.People.Select(l => l.Text)).Concat(card.Options.SelectMany(o => new[] { o.Label, o.Body }));
 
-        static List<EpisodeCard> Watch(Episode episode)
+        internal static List<EpisodeCard> Watch(Episode episode)
         {
             var cards = new List<EpisodeCard>();
             if (episode.Card != null)
@@ -543,7 +543,7 @@ namespace Aphae.Tests
         static readonly Regex Clock = new Regex(@"\b\d\d:\d\d\b");
 
         // Every line has records, each record is something the simulation holds, and every name and time in the line is in one of them.
-        static void AssertTraced(Episode episode, EpisodeCard card)
+        internal static void AssertTraced(Episode episode, EpisodeCard card)
         {
             var sim = episode.Sim;
             foreach (var line in card.Lines.Concat(card.People))
@@ -621,7 +621,10 @@ namespace Aphae.Tests
                     int with = 0, against = 0;
                     foreach (var other in Others(episode))
                     {
-                        float stand = memories.Where(m => m.memory.Over == secret && ((m.who == owner && m.memory.Who == other.Id) || (m.who == other && m.memory.Who == owner.Id))).Sum(m => m.memory.Strength)
+                        var between = memories.Where(m => m.memory.Over == secret && m.memory.Kind != MemoryKind.HidFromMe && ((m.who == owner && m.memory.Who == other.Id) || (m.who == other && m.memory.Who == owner.Id))).Select(m => m.memory).ToList();
+                        // Letting it out counts once, as it weighed on them most.
+                        float shame = between.Where(m => m.Kind == MemoryKind.MyLeak).Select(m => m.Strength).OrderByDescending(Mathf.Abs).FirstOrDefault();
+                        float stand = between.Where(m => m.Kind != MemoryKind.MyLeak).Sum(m => m.Strength) + shame
                             + episode.Records.Where(r => r.Kind == RecordKind.Trust && ((r.Who == owner && r.Other == other) || (r.Who == other && r.Other == owner))).Sum(r => r.Amount) * episode.Data.trustWeight;
                         if (stand > 0.01f) with++;
                         if (stand < -0.01f) against++;
@@ -900,7 +903,12 @@ namespace Aphae.Tests
                         {
                             Assert.AreSame(episode.Owner, who);
                             Assert.IsTrue(secret.Tellings.Any(t => t.From == who.Id && t.To == to.Id && t.Minutes <= at), $"{to.Name} was never told");
-                            Assert.IsFalse(secret.Tellings.Any(t => t.From == to.Id), $"{to.Name} did tell");
+                            // They may have passed it on. The owner does not know that, so the thank-you is meant to happen.
+                            Assert.IsFalse(episode.Records.Any(r => r.Kind == RecordKind.FoundOut && r.Other == to && r.Minutes < at), $"thanked, and {to.Name} was found out");
+                            string reply = secret.Tellings.Any(t => t.From == to.Id && t.Minutes < at) ? "late_kept_talked" : "late_kept_reply";
+                            var answer = said.First(x => x.who == to && x.at > at); // if nobody called them away
+                            if (answer.to == who && answer.at < at + 10f)
+                                CollectionAssert.Contains(Lines.People.Single(v => v.id == to.Id).lines.Single(l => l.key == reply).say, answer.line);
                         }
                         else if (key == "late_asks")
                         {
@@ -934,13 +942,13 @@ namespace Aphae.Tests
                 AgentSim asker = null;
                 episode.Sim.ActionStarted += (who, decision) =>
                 {
-                    if (asker != null || decision.Action != ActionType.TalkToAgent || !Says("reason_late_asks", decision.Reason))
+                    if (asker != null || decision.Action != ActionType.TalkToAgent || !Says("reason_late_asks", decision.Reason) || episode.Tape.Secret.Exposed)
                         return;
                     asker = who;
                     Confide(episode, episode.Tape.Secret, who);
                 };
                 episode.Sim.Conversations.LineSpoken += (_, who, __, line, ___, ____) =>
-                    Assert.IsFalse(Lines.People.Single(v => v.id == who.Id).lines.Single(l => l.key == "late_asks").say.Contains(line), $"seed {seed}: {who.Name} knows already");
+                    Assert.IsFalse(episode.Tape?.Secret.KnownBy(who.Id) == true && Lines.People.Single(v => v.id == who.Id).lines.Single(l => l.key == "late_asks").say.Contains(line), $"seed {seed}: {who.Name} knows already");
                 EpisodeStage.Play(episode, EpisodeChoice.Bury);
                 set += asker != null ? 1 : 0;
             }
@@ -1216,8 +1224,9 @@ namespace Aphae.Tests
         // --- Nothing that cannot happen ---
 
         [Test]
-        public void OnlyItsOwnerLetsASecretOutWhileAnEpisodeRuns()
+        public void OnlyTheSecretOnTheTapeIsPassedOnWhileAnEpisodeRuns()
         {
+            int passed = 0;
             for (int seed = 1; seed <= 8; seed++)
             {
                 var episode = EpisodeStage.New(seed, Answers(WarnAnswer.Tell));
@@ -1231,13 +1240,19 @@ namespace Aphae.Tests
                 };
                 var cards = Watch(episode);
                 EpisodeStage.Play(episode, EpisodeChoice.Warn);
+                var admitted = episode.Sim.Secrets.Admissions.Where(a => a.Secret != null).ToDictionary(a => a.Secret, a => a.Minutes);
                 foreach (var secret in episode.Sim.Secrets.All)
-                    Assert.IsTrue(secret.Tellings.All(t => t.From == secret.Owner), $"seed {seed}: someone passed it on");
+                    foreach (var telling in secret.Tellings.Where(t => t.From != secret.Owner))
+                    {
+                        Assert.IsTrue(admitted.TryGetValue(secret, out float at) && at <= telling.Minutes, $"seed {seed}: passed on, and not on a tape");
+                        passed++;
+                    }
                 var headline = cards.Last(c => c.Kind == EpisodeCardKind.Headline);
-                Assert.AreEqual(episode.Tape.Secret.Exposed, headline.Lines.Skip(1).Any(l => Says("out_by_owner", l.Text)));
+                Assert.AreEqual(episode.Tape.Secret.Exposed, headline.Lines.Skip(1).Any(l => Says("out_by_owner", l.Text) || Says("out_by_other", l.Text)));
                 if (episode.Tape.Secret.Exposed)
-                    StringAssert.StartsWith(episode.Owner.Name, headline.Lines[1].Text);
+                    StringAssert.StartsWith(episode.Sim.Agents.Single(a => a.Id == episode.Tape.Secret.Tellings[Secrets.ExposureCount - 1].From).Name, headline.Lines[1].Text);
             }
+            Assert.Greater(passed, 0);
         }
 
         // What an option says may happen is tried for, with the roll set to it, from that very state.
@@ -1292,9 +1307,12 @@ namespace Aphae.Tests
                 if (know > 0 && blamed != null)
                     Assert.IsTrue(plain.Tape.Secret.KnownBy(blamed.Id), "blamed for what they do not know: " + warn);
 
-                // And nothing anywhere says one of the others might let it out.
+                // Only someone who knows might pass it on, and only Bury says so.
+                var passes = Named(plain, bury, "bury_passes");
+                if (passes != null)
+                    Assert.IsTrue(plain.Tape.Secret.KnownBy(passes.Id), bury);
                 foreach (var option in plain.Card.Options)
-                    foreach (var other in Others(plain))
+                    foreach (var other in Others(plain).Where(a => a != passes || option != plain.Card.Options[1]))
                         Assert.IsFalse(Regex.IsMatch(option.Body, $@"{other.Name} (might|would|could|may)( probably)? (tell|pass|talk|say|let|spread|repeat)"), option.Body);
             }
         }

@@ -67,6 +67,7 @@ namespace Aphae.Game
         public void SetPose(CharacterPose pose) { if (_animator != null) _animator.SetInteger(PoseId, (int)pose); }
         public void SetLocomotion(float speed01) { if (_animator != null) _animator.SetFloat(SpeedId, speed01); }
         public void SetSpeaking(bool speaking) { if (_animator != null) _animator.SetBool(SpeakingId, speaking); }
+        public void SetWhispering(bool whispering) { }
         public void LookAt(Vector3? worldPoint) { }
         public void Tick(float gameDelta, float realDelta) { if (_animator != null) _animator.speed = realDelta > 0f ? gameDelta / realDelta : 0f; }
     }

@@ -12,7 +12,7 @@ namespace Aphae.Core
     /// </summary>
     sealed class EpisodeFallout
     {
-        sealed class Errand
+        internal sealed class Errand
         {
             public Func<AgentSim> Who, To;
             public Func<AgentSim, AgentSim, ScriptLine[]> Script;
@@ -45,11 +45,15 @@ namespace Aphae.Core
         /// <summary>What a warned person decided to do, once that is settled.</summary>
         public WarnAnswer? Answer { get; private set; }
 
+        /// <summary>How the secret goes round, and what its owner knows of that.</summary>
+        internal EpisodeSpread Spread { get; }
+
         public EpisodeFallout(Episode episode)
         {
             _episode = episode;
             _data = episode.Data;
             _sim = episode.Sim;
+            Spread = new EpisodeSpread(episode, this);
         }
 
         AgentSim Owner => _episode.Owner;
@@ -64,14 +68,14 @@ namespace Aphae.Core
         internal static bool IsFromMove(Memory memory) => Secrets.IsProducerMove(memory.Kind);
 
         // How someone feels about someone because of the moves alone, at the strength it still has.
-        float MoveFeeling(AgentSim agent, AgentSim about, Predicate<Memory> without) =>
+        internal float MoveFeeling(AgentSim agent, AgentSim about, Predicate<Memory> without) =>
             agent.Memories.FeelingAbout(about.Id, Now, memory => !IsFromMove(memory) || (without != null && without(memory)));
 
         // The strongest memory of a move without which the same roll, or the same pick, would have gone another way.
-        Memory Decisive(AgentSim agent, Func<Predicate<Memory>, bool> goesAnotherWay) =>
+        internal Memory Decisive(AgentSim agent, Func<Predicate<Memory>, bool> goesAnotherWay) =>
             agent.Memories.Strongest(Now, memory => IsFromMove(memory) && goesAnotherWay(other => other == memory));
 
-        void RecordTip(Tip tip, AgentSim who, AgentSim other, Memory memory)
+        internal void RecordTip(Tip tip, AgentSim who, AgentSim other, Memory memory)
         {
             if (memory != null)
                 _episode.Record(new EpisodeRecord { Kind = RecordKind.Tipped, Tip = tip, Who = who, Other = other, Memory = memory });
@@ -121,6 +125,9 @@ namespace Aphae.Core
 
         internal List<AgentSim> Knowers() => Others().FindAll(agent => Secret.KnownBy(agent.Id));
 
+        /// <summary>Of those, the ones the owner knows about. Who they tell and who they blame comes from this.</summary>
+        internal List<AgentSim> KnownToOwner() => Others().FindAll(Spread.OwnerKnowsOf);
+
         // --- The people it comes down to ---
 
         static AgentSim Best(List<AgentSim> people, Func<AgentSim, float> by)
@@ -136,14 +143,14 @@ namespace Aphae.Core
             Owner.Relationships.With(agent.Name).Trust + MoveFeeling(Owner, agent, without) * _data.moves.perTrust;
         float OwnersLiking(AgentSim agent, Predicate<Memory> without) => Owner.Relationships.With(agent.Name).Affinity + Owner.Memories.FeelingAbout(agent.Id, Now, without) * 6f;
 
-        /// <summary>The person the owner trusts most who could still be told.</summary>
+        /// <summary>The person the owner trusts most who, as far as the owner knows, has not heard it.</summary>
         internal AgentSim NextToTell(Predicate<Memory> without = null) =>
-            Best(Others().FindAll(agent => Secrets.CanHear(Secret, agent)), agent => OwnersTrust(agent, without));
+            Best(Others().FindAll(agent => Secrets.CanHear(Secret, agent) || Spread.HeardItUnknown(agent)), agent => OwnersTrust(agent, without));
 
-        /// <summary>Whoever the owner would blame: of those who know, the one they trust least. With nobody to blame, the one they like least.</summary>
+        /// <summary>Whoever the owner would blame: of those they know to know, the one they trust least. With nobody to blame, the one they like least.</summary>
         internal AgentSim WouldBlame(Predicate<Memory> without = null)
         {
-            var knowers = Knowers();
+            var knowers = KnownToOwner();
             return knowers.Count > 0 ? Best(knowers, agent => -OwnersTrust(agent, without)) : Best(Others(), agent => -OwnersLiking(agent, without));
         }
 
@@ -322,14 +329,20 @@ namespace Aphae.Core
                         Until = Now + n.talksUntil,
                         Tries = 12,
                         Reason = "reason_blame",
-                        Script = (who, to) => new[]
+                        Script = (who, to) =>
                         {
-                            new ScriptLine(who, Words.Say(who, Known("accuse")), "negative"),
-                            new ScriptLine(to, Words.Say(to, Secret.KnownBy(to.Id) || _episode.WasKnown ? "accused_knows" : "accused"), "negative"),
-                            new ScriptLine(who, Words.Say(who, "accuse_close"), "negative"),
+                            Words.With("heard", Spread.ToldBy(to));
+                            return new[]
+                            {
+                                new ScriptLine(who, Words.Say(who, Known("accuse")), "negative"),
+                                new ScriptLine(to, Words.Say(to, HasPassedItOn(to) ? "accused_talked" : Secret.KnownBy(to.Id) || _episode.WasKnown ? "accused_knows" : "accused"), "negative"),
+                                new ScriptLine(who, Words.Say(who, "accuse_close"), "negative"),
+                            };
                         },
                         Done = (who, to) =>
                         {
+                            if (HasPassedItOn(to))
+                                Spread.FindOut(to, Spread.ToldBy(to)); // they have just said so
                             Remember(who, to, MemoryKind.BlamedThem, n.blameBothWays);
                             Remember(to, who, MemoryKind.BlamedMe, n.blameBothWays);
                             ChangeTrust(who, to, n.blameTrustBetween);
@@ -357,13 +370,21 @@ namespace Aphae.Core
             Times = times,
             Tries = _data.warn.tellTries,
             Reason = "reason_confide",
-            Script = (who, to) => new[]
+            Script = (who, to) =>
             {
-                new ScriptLine(who, Words.Say(who, "confide"), "positive"),
-                new ScriptLine(to, Words.Say(to, "confide_reply"), "positive"),
+                var confide = new ScriptLine(who, Words.Say(who, "confide"), "positive");
+                if (!Spread.HeardItUnknown(to))
+                    return new[] { confide, new ScriptLine(to, Words.Say(to, "confide_reply"), "positive") };
+                var known = Spread.LetOn(to);
+                return new[] { confide, known[0], known[1] };
             },
             Done = (who, to) =>
             {
+                if (Spread.HeardItUnknown(to))
+                {
+                    Spread.Confronts(Spread.TellerTo(to), to);
+                    return;
+                }
                 _sim.Secrets.Confide(Secret, who, to);
                 _episode.NoteTellings();
             },
@@ -396,10 +417,10 @@ namespace Aphae.Core
             };
         }
 
-        void Remember(AgentSim agent, AgentSim about, MemoryKind kind, float strength) =>
+        internal void Remember(AgentSim agent, AgentSim about, MemoryKind kind, float strength) =>
             SocialMemory.Remember(_sim, agent, about, kind, strength, over: Secret);
 
-        void ChangeTrust(AgentSim agent, AgentSim other, float by)
+        internal void ChangeTrust(AgentSim agent, AgentSim other, float by)
         {
             var relationship = agent.Relationships.With(other.Name);
             float before = relationship.Trust;
@@ -425,20 +446,18 @@ namespace Aphae.Core
                 return Scene(Owner, Best(Others(), agent => OwnersTrust(agent)), "late_quiet", "neutral");
             if (_episode.Choice != EpisodeChoice.Bury || _episode.WasKnown)
                 return null;
-            if (told != null && !HasPassedItOn(told.Other))
-                return Scene(Owner, told.Other, "late_kept", "positive", () => !HasPassedItOn(told.Other));
+            if (told != null && MayThank(told.Other))
+                return Scene(Owner, told.Other, "late_kept", "positive", () => MayThank(told.Other));
             if (asked != null && !Secret.KnownBy(asked.Who.Id))
                 return Scene(asked.Who, Owner, "late_asks", "neutral", () => !Secret.KnownBy(asked.Who.Id));
             return null;
         }
 
-        bool HasPassedItOn(AgentSim agent)
-        {
-            foreach (var telling in Secret.Tellings)
-                if (telling.From == agent.Id)
-                    return true;
-            return false;
-        }
+        bool HasPassedItOn(AgentSim agent) => Secret.PassedOnBy(agent.Id);
+
+        // As far as the owner knows they kept it, and nobody else has let it out. They may well have passed it on:
+        // the owner thanks them all the same, because nobody has told the owner, and they answer with "late_kept_talked".
+        bool MayThank(AgentSim agent) => !Spread.OwnerFoundOut(agent) && !(Secret.Exposed && Spread.HasUnknownTeller(Secret));
 
         Errand Scene(AgentSim who, AgentSim to, string key, string manner, Func<bool> holds = null) => new Errand
         {
@@ -452,11 +471,13 @@ namespace Aphae.Core
             Script = (a, b) => new[]
             {
                 new ScriptLine(a, Words.Say(a, key), manner),
-                new ScriptLine(b, Words.Say(b, key + "_reply"), manner),
+                new ScriptLine(b, Words.Say(b, key + (key == "late_kept" && HasPassedItOn(b) ? "_talked" : "_reply")), manner),
             },
         };
 
         // --- Errands ---
+
+        internal void Send(Errand errand) => _errands.Add(errand);
 
         public void EachMinute()
         {
@@ -523,7 +544,10 @@ namespace Aphae.Core
         {
             var errand = _errands.Find(e => e.Walker == talk.A && e.Target == talk.B);
             if (errand == null)
+            {
+                Spread.OnTalkStarted(talk);
                 return;
+            }
             if (errand.Holds?.Invoke() == false)
             {
                 _errands.Remove(errand); // they just talk

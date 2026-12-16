@@ -10,9 +10,11 @@ namespace Aphae.Game
     /// Opt-in command-line checks run against a standalone player build:
     /// - --smoke-test [folder]: steps through the four office looks and quits.
     /// - --build-check [folder]: verifies Title, live Studio, following a cast
-    ///   member, a confession close-up, the Set Gallery, Settings, Sound, FPS,
-    ///   and Quit, saving real player screenshots to [folder]. Leaves saved
-    ///   player settings untouched and exits non-zero if any check fails.
+    ///   member, a confession close-up, the Set Gallery, every later playable
+    ///   place, Settings, Sound, FPS, and Quit, saving real player screenshots
+    ///   to [folder]. Each place after the Studio is the next one O opens, run
+    ///   at 3x for --place-seconds= (default 20). Leaves saved player settings
+    ///   untouched and exits non-zero if any check fails.
     /// Does nothing unless one of those flags is passed on the command line.
     /// </summary>
     public sealed class SmokeTest : MonoBehaviour
@@ -93,6 +95,7 @@ namespace Aphae.Game
             string tag = ValueArgument("--tag=", $"{Screen.width}x{Screen.height}");
             float soakSeconds = FloatArgument("--soak-seconds=", 20f);
             float confessionTimeout = FloatArgument("--confession-timeout=", 90f);
+            float placeSeconds = FloatArgument("--place-seconds=", 20f);
 
             var failures = new List<string>();
             void Fail(string message)
@@ -108,6 +111,174 @@ namespace Aphae.Game
                 if (condition != null && condition.StartsWith("[check] FAIL:"))
                     return;
                 failures.Add($"{type}: {condition}");
+            }
+
+            void CheckPresentation(string placeId)
+            {
+                int renderers = 0, missingMesh = 0, missingMaterial = 0, errorShader = 0;
+                string meshSample = "", materialSample = "", shaderSample = "";
+                foreach (var renderer in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                {
+                    if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
+                        continue;
+                    bool skinned = renderer is SkinnedMeshRenderer;
+                    if (!skinned && !(renderer is MeshRenderer))
+                        continue;
+                    renderers++;
+                    Mesh mesh = skinned
+                        ? ((SkinnedMeshRenderer)renderer).sharedMesh
+                        : (renderer.GetComponent<MeshFilter>() != null ? renderer.GetComponent<MeshFilter>().sharedMesh : null);
+                    if (mesh == null)
+                    {
+                        missingMesh++;
+                        if (meshSample.Length == 0)
+                            meshSample = renderer.name;
+                    }
+                    var materials = renderer.sharedMaterials;
+                    if (materials == null || materials.Length == 0)
+                    {
+                        missingMaterial++;
+                        if (materialSample.Length == 0)
+                            materialSample = renderer.name;
+                        continue;
+                    }
+                    for (int m = 0; m < materials.Length; m++)
+                    {
+                        var mat = materials[m];
+                        if (mat == null)
+                        {
+                            missingMaterial++;
+                            if (materialSample.Length == 0)
+                                materialSample = renderer.name;
+                            continue;
+                        }
+                        string shaderName = mat.shader != null ? mat.shader.name : "";
+                        if (mat.shader == null || shaderName.Length == 0 || shaderName == "Hidden/InternalErrorShader")
+                        {
+                            errorShader++;
+                            if (shaderSample.Length == 0)
+                                shaderSample = renderer.name + "/" + mat.name;
+                        }
+                    }
+                }
+                Debug.Log(
+                    $"[check] presentation place={placeId} renderers={renderers} missingMesh={missingMesh} " +
+                    $"missingMaterial={missingMaterial} errorShader={errorShader}");
+                if (missingMesh > 0)
+                    Fail(placeId + " has " + missingMesh + " renderer(s) with no mesh (e.g. " + meshSample + ")");
+                if (missingMaterial > 0)
+                    Fail(placeId + " has " + missingMaterial + " renderer(s) with no material (e.g. " + materialSample + ")");
+                if (errorShader > 0)
+                    Fail(placeId + " has " + errorShader + " material(s) with no shader or Unity's error shader (e.g. " + shaderSample + ")");
+            }
+
+            IEnumerator VisitPlaces()
+            {
+                var closeUp = root.CloseUp;
+                var previousMode = closeUp != null ? closeUp.Mode : ConfessionCamera.Never;
+                if (closeUp != null)
+                {
+                    closeUp.Mode = ConfessionCamera.Never;
+                    closeUp.Leave();
+                }
+                Debug.Log($"[check] places start from={root.Sets.ActiveSetId} seconds={placeSeconds:F0} speed=3");
+                for (int hop = 0; hop < 32; hop++)
+                {
+                    string before = root.Sets.ActiveSetId;
+                    root.Sets.Toggle();
+                    yield return null;
+                    if (root.Sets.IsOffice)
+                    {
+                        Debug.Log("[check] places reached office; switching back");
+                        root.Sets.Toggle();
+                        yield return null;
+                        break;
+                    }
+                    if (root.Sets.ActiveSetId == before)
+                    {
+                        Fail("place did not open from '" + before + "'");
+                        break;
+                    }
+                    yield return SoakPlace(root.Sets.ActiveSetId);
+                }
+                if (closeUp != null)
+                    closeUp.Mode = previousMode;
+                if (root.Sets.ActiveSetId != PlayableSetController.DefaultSetId)
+                    Fail("build check ended in '" + root.Sets.ActiveSetId + "', expected '" + PlayableSetController.DefaultSetId + "'");
+                else
+                    Debug.Log("[check] places done back in " + root.Sets.ActiveSetId);
+            }
+
+            IEnumerator SoakPlace(string placeId)
+            {
+                var sim = root.ActiveSim;
+                if (sim == null || sim.Clock == null || sim.Conversations == null)
+                {
+                    Fail(placeId + " has no live simulation");
+                    yield break;
+                }
+                sim.Clock.SetSpeed(3);
+                var views = new List<AgentView>(root.AgentViews);
+                var origin = new Vector3[views.Count];
+                var farthest = new float[views.Count];
+                for (int i = 0; i < views.Count; i++)
+                    origin[i] = views[i].transform.position;
+                int lines = 0;
+                void OnLine(Conversation conversation, AgentSim speaker, AgentSim other, string line, string tone, string mood)
+                {
+                    lines++;
+                }
+                void NoteMovement()
+                {
+                    for (int i = 0; i < views.Count; i++)
+                    {
+                        if (views[i] == null)
+                            continue;
+                        float d = Vector3.Distance(origin[i], views[i].transform.position);
+                        if (d > farthest[i])
+                            farthest[i] = d;
+                    }
+                }
+                sim.Conversations.LineSpoken += OnLine;
+                yield return new WaitForSecondsRealtime(0.3f);
+                string fileId = placeId.Replace('/', '_').Replace(' ', '_');
+                yield return Capture(folder, "07-" + fileId + "-open-" + tag + ".png");
+                CheckPresentation(placeId);
+                float started = Time.realtimeSinceStartup;
+                bool halfway = false;
+                while (Time.realtimeSinceStartup - started < placeSeconds)
+                {
+                    NoteMovement();
+                    if (!halfway && Time.realtimeSinceStartup - started >= placeSeconds * 0.5f)
+                    {
+                        halfway = true;
+                        yield return Capture(folder, "07-" + fileId + "-mid-" + tag + ".png");
+                        continue;
+                    }
+                    yield return new WaitForSecondsRealtime(0.5f);
+                }
+                NoteMovement();
+                yield return Capture(folder, "07-" + fileId + "-end-" + tag + ".png");
+                NoteMovement();
+                sim.Conversations.LineSpoken -= OnLine;
+                float maxMoved = 0f;
+                var moved = new System.Text.StringBuilder();
+                for (int i = 0; i < views.Count; i++)
+                {
+                    if (farthest[i] > maxMoved)
+                        maxMoved = farthest[i];
+                    if (moved.Length > 0)
+                        moved.Append(' ');
+                    string name = views[i] != null && views[i].Agent != null ? views[i].Agent.Name : "?";
+                    moved.Append(name).Append('=').Append(farthest[i].ToString("F2", System.Globalization.CultureInfo.InvariantCulture)).Append('m');
+                }
+                Debug.Log($"[check] place id={placeId} lines={lines} people={views.Count} maxMoved={maxMoved:F2}m {moved}");
+                if (views.Count == 0)
+                    Fail(placeId + " has nobody in it");
+                if (lines == 0)
+                    Fail("nobody spoke in " + placeId);
+                if (maxMoved < 0.1f)
+                    Fail("nobody moved in " + placeId);
             }
 
             Application.logMessageReceived += OnLog;
@@ -155,6 +326,7 @@ namespace Aphae.Game
             // 2. Live Studio soak + FPS measurement at 1x, then speed up to verify dialogue, movement & confessions
             root.Loop.StartRun();
             yield return new WaitForSecondsRealtime(1.5f);
+            CheckPresentation(root.Sets.ActiveSetId);
 
             var sim = root.ActiveSim;
             var initialPositions = new Vector3[root.AgentViews.Count];
@@ -324,7 +496,10 @@ namespace Aphae.Game
                 Fail("SetGallery not found");
             }
 
-            // 6. Pause + Settings + Audio controls (in-memory only; PersistSettings is false)
+            // 6. Every later playable place, in the same order O switches through.
+            yield return VisitPlaces();
+
+            // 7. Pause + Settings + Audio controls (in-memory only; PersistSettings is false)
             root.Loop.Pause();
             yield return new WaitForSecondsRealtime(0.5f);
             int playedBefore = audio.PlayedCount;
@@ -355,7 +530,7 @@ namespace Aphae.Game
 
             Application.logMessageReceived -= OnLog;
 
-            // 7. Quit (non-zero exit if any check or runtime log failed)
+            // 8. Quit (non-zero exit if any check or runtime log failed)
             if (failures.Count > 0)
             {
                 Debug.LogError($"[check] FAILED ({failures.Count}): {string.Join("; ", failures)}");

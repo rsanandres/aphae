@@ -133,6 +133,7 @@ namespace Aphae.Game
                 _note.Clear();
             }
             HoldInput(card != null);
+            _note.Tick(0f, NoteIsReadable()); // gone with this frame, not the next
             Introduce(card);
             if (card != null && card.Kind == EpisodeCardKind.Headline && _root.Audio != null)
                 _root.Audio.PlaySting();

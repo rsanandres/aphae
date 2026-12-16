@@ -262,6 +262,38 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void TheOwnerDoesNotAskWhoToldThemIfThatHasComeOut()
+        {
+            var data = Asks(false);
+            data.warn.tellTries = 0; // the owner goes to nobody by themselves
+            var episode = Leaked(1, out var first, out var second, data);
+            var said = new List<(string who, string line)>();
+            episode.Sim.Conversations.LineSpoken += (_, who, __, line, ___, ____) => said.Add((who.Id, line));
+            List<string> Says(AgentSim who, string key) => Lines.People.Single(p => p.id == who.Id).lines.Single(l => l.key == key).say.ToList();
+            var sim = episode.Sim;
+            var brain = sim.Brain;
+            AgentSim goes = second; // until they have told the owner
+            sim.Brain = agent =>
+            {
+                bool done = Knows(episode, goes == second ? first : second);
+                return agent != goes || done || episode.Phase != EpisodePhase.Evening ? brain(agent) : Decision.TalkTo(episode.Owner);
+            };
+            episode.Answer((int)EpisodeChoice.Bury - 1);
+            episode.Answer(0);
+            EpisodeStage.Until(episode, () => said.Any(x => x.who == first.Id && Says(first, "confronted").Contains(x.line)), "the owner asks the first");
+            var last = Others(episode).First(a => a != first && a != second);
+            PassOn(episode, second, last);
+            goes = last;
+            ToWrap(episode);
+            Assert.IsTrue(Knows(episode, second), string.Join(" | ", said));
+            int told = said.IndexOf((second.Id, Says(second, "accused_talked").Single().Replace("{heard}", last.Name)));
+            Assert.Greater(told, 0, string.Join(" | ", said));
+            Assert.AreEqual(episode.Owner.Id, said[told - 1].who);
+            CollectionAssert.Contains(Says(episode.Owner, "accuse"), said[told - 1].line);
+            CollectionAssert.DoesNotContain(said, (episode.Owner.Id, Says(episode.Owner, "confront_heard").Single().Replace("{heard}", last.Name)));
+        }
+
+        [Test]
         public void ItGettingOutDoesNotTellTheOwnerWho()
         {
             var data = Asks(false);

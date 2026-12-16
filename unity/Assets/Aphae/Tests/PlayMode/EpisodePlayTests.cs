@@ -581,6 +581,7 @@ namespace Aphae.Tests
             for (; Time.realtimeSinceStartup < behind; shown += Time.unscaledDeltaTime)
                 yield return null;
             typeof(Episode).GetMethod("Show", hidden).Invoke(Episode, new object[] { LongestChoice() });
+            Assert.IsFalse(note.Showing, "it is up with the card for a frame");
             float until = Time.realtimeSinceStartup + 1.5f;
             while (Time.realtimeSinceStartup < until)
             {

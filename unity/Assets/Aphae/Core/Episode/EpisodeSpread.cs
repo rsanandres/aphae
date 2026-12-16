@@ -241,6 +241,13 @@ namespace Aphae.Core
                 Script = (who, to) =>
                 {
                     _episode.Words.With("heard", heard);
+                    if (!Secret.ToldByOwner(to.Id) && OwnerFoundOut(TellerTo(to)))
+                        return new[] // no need to ask who told them: that one has come out already
+                        {
+                            new ScriptLine(who, _episode.Words.Say(who, "accuse"), "negative"),
+                            new ScriptLine(to, _episode.Words.Say(to, "accused_talked"), "neutral"),
+                            new ScriptLine(who, _episode.Words.Say(who, "accuse_close"), "negative"),
+                        };
                     if (!Secret.ToldByOwner(to.Id))
                     {
                         var says = LetOn(to);

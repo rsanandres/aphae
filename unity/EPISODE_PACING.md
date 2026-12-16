@@ -11,6 +11,10 @@ dotnet test unity/CoreTests/Aphae.Tests --filter "FullyQualifiedName~EpisodePaci
 How the four endings are told apart is in the README and is not for tuning.
 The chances are in `Assets/Aphae/Resources/Data/episode.json`.
 
+The tables on seeds 1 to 1100 are from before the secret could go round by
+itself, and were not measured again. How it ends with that in is under
+[How the secret goes round](#how-the-secret-goes-round).
+
 ## Endings
 
 Seeds 1 to 100:
@@ -29,7 +33,8 @@ All three choices together, other seeds:
 | 101 to 200 | 32% | 15% | 35% | 18% |
 | 1001 to 1100 | 29% | 17% | 33% | 22% |
 
-Being left alone only comes from airing it.
+Being left alone only came from airing it then. Now it can follow Bury and
+Warn too, once the secret gets out.
 
 With both of the producer's moves used: any move, on anyone, at any two times
 between the tape and the choice.
@@ -103,26 +108,52 @@ or less everywhere.
 ## How the secret goes round
 
 The numbers under `spread` in `episode.json` were set on seeds 4001 to 4300.
-These marks were fixed before that, and are checked once on seeds 5001 to
-5300, with `Spreading`. They hold with and without the producer's moves.
+These marks were fixed before that. With the code and data frozen at 0230465,
+`Spreading` was run once on seeds 5001 to 5300, and every mark was met. "Moves"
+is both of the producer's moves, used before 15:00.
 
-| What | Mark |
-|---|---|
-| Passed on before 15:00 | 8 to 18% |
-| Out by 15:00 | at most 3% |
-| Out by 22:00, Bury | 35 to 55% |
-| Out by 22:00, Warn | 20 to 40% |
-| Bury over Warn | at least 10 points |
-| When someone passed it on after Bury or Warn, the owner knows who by 22:00 | at least half |
-| Every ending, all three choices together | at least 10% |
-| Whose tape it is | 12 to 30% each |
-| Longest silence in the middle seed, every part of the day | under 45 seconds |
-| Anyone's lowest need of the day in the middle seed | at most 2 points under main |
-| Nobody stuck, and free play as on main | |
+| What | Mark | No moves | Moves |
+|---|---|---|---|
+| Passed on before 15:00 | 8 to 18% | 15.7% | 15.3% |
+| Out by 15:00 | at most 3% | 0.3% | 1.0% |
+| Out by 22:00, Bury | 35 to 55% | 44.0% | 47.0% |
+| Out by 22:00, Warn | 20 to 40% | 28.0% | 30.0% |
+| Bury over Warn | at least 10 points | 16.0 | 17.0 |
+| When someone passed it on after Bury, the owner knows who by 22:00 | at least half | 75.7% | 67.9% |
+| The same after Warn | at least half | 66.2% | 72.5% |
+| Longest silence in the middle seed, worst part of the day | under 45 seconds | 36 | 34 |
+| Anyone's lowest need of the day in the middle seed, most under main | at most 2 points | 0.3 | 0.4 |
+
+Nobody got stuck, and free play is as on main.
+
+How it ended, where every ending had to be at least 10% of all three choices
+together:
+
+| | Stood by | On their own | Nobody fell out | Fell out |
+|---|---|---|---|---|
+| Air | 47.7% | 52.3% | 0% | 0% |
+| Bury | 28.3% | 15.7% | 19.3% | 36.7% |
+| Warn | 23.3% | 4.7% | 47.3% | 24.7% |
+| All, no moves | 33.1% | 24.2% | 22.2% | 20.4% |
+| All, moves | 37.9% | 21.1% | 22.1% | 18.9% |
+
+Whose tape it was, where each had to be 12 to 30%:
+
+| | Alice | Bob | Clara | Dave | Emma |
+|---|---|---|---|---|---|
+| No moves | 13.7% | 28.7% | 18.3% | 14.7% | 24.7% |
+| Moves | 13.7% | 28.3% | 19.0% | 14.7% | 24.3% |
+| main at 27a06ab | 13.7% | 28.7% | 18.3% | 14.7% | 24.7% |
+
+A rumour about the owner, told to someone who knows, gets the secret passed on
+more often. `DoesARumourMakeThemTalk` was run once on seeds 6001 to 7000, all
+buried. Someone knew early enough in 477 of them. There it was passed on in
+57.4% with the rumour and 53.2% without, 4.2 points more (95% from 0.4 to 8.0).
+So the effect is small.
 
 ## What the moves do
 
-`DoTheMovesMatter`, 300 episodes a row: the same seed and choice with
+`DoTheMovesMatter`, from before the secret could go round, 300 episodes a row: the same seed and choice with
 something done between the tape and the choice, against nothing done.
 
 | Done | Another ending | Someone stands elsewhere | The wrap says a move decided something | The choice card speaks of one |
@@ -140,41 +171,31 @@ lowest for Warn, 2 to 8 of 100, so the Warn card never speaks of a move.
 
 ### Which way they push
 
-`DoRumoursMakeItHarsher`, on seeds 3001 to 3500, Air and Bury, 1000 episodes a
-row. A harsh ending is "on their own" or "still in, but someone did". The pass
-mark was set before the first run: at least 5 points more than nothing, with
-the 95% interval above 0 against both nothing and the extra draw. It was run
-once on each of two versions, with the same seeds.
+`DoRumoursMakeItHarsher`, Air and Bury, 1000 episodes a row. A harsh ending is
+"on their own" or "still in, but someone did". The pass mark was set before the
+first run: at least 5 points more than nothing, with the 95% interval above 0
+against both nothing and the extra draw.
 
-Before `strollMinutes`, the Warn wording, the fix to the late question and the
-result line of #31:
+With the secret going round, at 0230465, run once on seeds 7001 to 7500:
 
 | Done | Harsh endings | Air | Bury |
 |---|---|---|---|
-| Nothing | 46.5% | 51.2% | 41.8% |
-| One extra random draw | 48.2% | 54.4% | 42.0% |
-| Two rumours about the owner | 53.3% | 63.8% | 42.8% |
-| A star for the owner | 35.4% | 35.4% | 35.4% |
-
-With all of those, at 81afa57:
-
-| Done | Harsh endings | Air | Bury |
-|---|---|---|---|
-| Nothing | 47.5% | 55.0% | 40.0% |
-| One extra random draw | 46.1% | 55.0% | 37.2% |
-| Two rumours about the owner | 52.6% | 65.0% | 40.2% |
-| A star for the owner | 34.8% | 36.8% | 32.8% |
+| Nothing | 49.1% | 52.4% | 45.8% |
+| One extra random draw | 48.6% | 54.2% | 43.0% |
+| Two rumours about the owner | 55.0% | 63.0% | 47.0% |
+| A star for the owner | 37.4% | 38.2% | 36.6% |
 
 How much more the rumours give, with the 95% interval. It is drawn over seeds,
-with Air and Bury of one seed kept together:
+with Air and Bury of one seed kept together. The two versions before this one
+were both run on seeds 3001 to 3500:
 
-| Against | Before | At 81afa57 |
-|---|---|---|
-| Nothing | 6.8 points (3.8 to 9.7) | 5.1 points (2.0 to 8.3) |
-| One extra random draw | 5.1 points (1.7 to 8.5) | 6.5 points (2.8 to 10.1) |
+| Against | Before `strollMinutes` | At 81afa57 | At 0230465 |
+|---|---|---|---|
+| Nothing | 6.8 points (3.8 to 9.7) | 5.1 points (2.0 to 8.3) | 5.9 points (2.7 to 9.2) |
+| One extra random draw | 5.1 points (1.7 to 8.5) | 6.5 points (2.8 to 10.1) | 6.4 points (2.7 to 10.1) |
 
-- It passes both times, the second time only just. So rumours about the owner
-  make the evening harsher on average, and no more than that.
-- The effect is in Air. In Bury there is next to none.
+- It passes. Rumours about the owner make the evening harsher on average, and
+  no more than that.
+- Most of it is in Air: 10.6 points against nothing there, and 1.2 in Bury.
 - The star was only counted for information. It was not part of the pass
   mark.

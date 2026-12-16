@@ -529,19 +529,19 @@
         "hungry": [
           "I'm heading for the bar, {listener}. Want anything?",
           "Is it too early for bar snacks?",
-          "Swimming makes me hungry, and I haven't even been in."
+          "Is it the water that makes everybody hungry, or just me?"
         ],
         "stressed": [
-          "Both rings were taken every time I looked.",
+          "Every good spot was taken when I looked.",
           "I came here to relax, and I'm behind on it.",
-          "Every time I hear a splash I think I'm next."
+          "Every time I hear a splash I lose my train of thought."
         ],
         "positive": [
           "I saved you a lounger, {listener}.",
           "Come and sit by the water with me, {listener}."
         ],
         "negative": [
-          "I was about to use that ring, {listener}.",
+          "I was about to sit there, {listener}.",
           "That was my lounger, {listener}. I'd only just got up."
         ],
         "neutral": [
@@ -580,8 +580,8 @@
               "text": "I put a towel on the best lounger before anyone else is up. Then I tell people we don't save loungers."
             },
             {
-              "id": "nobodys_manager",
-              "text": "I say I get in to keep an eye on things. I get in because I like drifting about and being nobody's manager."
+              "id": "drifting_about",
+              "text": "I say I get in to keep an eye on things. I get in because I like drifting about with nobody asking me anything."
             }
           ],
           "activities": {

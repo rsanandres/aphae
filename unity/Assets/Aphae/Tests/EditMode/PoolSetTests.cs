@@ -274,6 +274,28 @@ namespace Aphae.Tests
             }
         }
 
+        // Mona may say any shared line, and so may somebody who has just floated. So nobody in them is in a ring, wants one, or says whether they have been in.
+        static readonly Regex TheSpeakerSwims = new Regex(
+            @"\b(I|I'm|I'd|I've|I'll|me|my|we|we're|us)\b[^.!?]*\b(rings?|swim\w*|swam|float\w*|ladder|been in|get in|got in|getting in|splash(ed|es)? me|next)\b|\b(rings?|swimming|floating)\b[^.!?]*\b(I|I'm|I'd|I've|I'll|me|my)\b",
+            RegexOptions.IgnoreCase);
+
+        [Test]
+        public void NoSharedLineHasTheSpeakerInTheWater()
+        {
+            foreach (string line in new[]
+            {
+                "Swimming makes me hungry, and I haven't even been in.", "I was about to use that ring, {listener}.",
+                "Every time I hear a splash I think I'm next.", "I could float here all day.",
+            })
+                Assert.IsTrue(TheSpeakerSwims.IsMatch(line), "the check itself: " + line);
+
+            var shared = new HashSet<string>(DialogueLines.Load().Pools().SelectMany(p => p.Value));
+            var added = DialogueLines.Load().At(PlaceLines.Load("pool")).Pools().SelectMany(p => p.Value).Where(line => !shared.Contains(line)).ToList();
+            Assert.Greater(added.Count, 15);
+            foreach (string line in added)
+                Assert.IsFalse(TheSpeakerSwims.IsMatch(line), line);
+        }
+
         // Things people mention that the Pool does not have. It does have plants, stools, a table, drinks and lights.
         static readonly Regex NotInHere = new Regex(
             @"\b(lunch|breakfast|dinner|ficus|rota|printers?|stairs|clocks?|windows?|kitchen|fridge|microwave|stage|microphone|piano|curtain call|olives?|coasters?|desks?|e-?mails?|meetings?|office|any other business|columns?|bugs?|messages?|rounds|snack bar|cabinets?|high scores?|tokens?|tickets?|joysticks?|sofas?)\b",

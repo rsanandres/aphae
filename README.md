@@ -12,7 +12,7 @@ Aphae is a small reality show set in an office. The characters decide what to do
 ## Play it
 
 - [Play in your browser](https://rsanandres.github.io/aphae/). This is the newest build.
-- [Download for Windows or Linux](https://github.com/rsanandres/aphae/releases/latest). Unzip and run. On a Mac, use the browser.
+- [Download for Windows or Linux](https://github.com/rsanandres/aphae/releases/tag/v0.2.0). Unzip and run. On a Mac, use the browser.
 
 Both are the 2D version, made in Godot. I'm also [rebuilding it in 3D in Unity](#the-unity-version).
 
@@ -50,7 +50,7 @@ Characters also have goals, date, hold grudges, get old and die.
 
 ## The Unity version
 
-This one is early and has no download yet.
+This one is early. [Download it for Mac](https://github.com/rsanandres/aphae/releases/tag/v0.3.0) and play one episode, about 17 minutes. The app isn't signed, so macOS will block it the first time. Open System Settings > Privacy & Security and click Open Anyway. Windows is upcoming.
 
 ![The Studio: five characters, two desks, a blue couch, a coffee counter and a red confession booth](unity/docs/screenshots/studio.jpg)
 
@@ -72,7 +72,7 @@ G takes you around the sets as they were first drawn, with a Story room too. Nob
 |:--:|:--:|:--:|
 | ![A bar with a frog singing on stage, a cat, a bird, a ghost and a banana](unity/docs/screenshots/velvet.jpg) | ![Arcade cabinets, an air hockey table and a dance floor, with no characters](unity/docs/screenshots/arcade.jpg) | ![A pool with swim rings, sun loungers and an umbrella, with no characters](unity/docs/screenshots/pool.jpg) |
 
-To try it, open `unity/` in Unity 6000.3.29f1, load `Assets/Scenes/Office.unity` and press Play. Controls are in [unity/README.md](unity/README.md).
+To run it from the source, open `unity/` in Unity 6000.3.29f1, load `Assets/Scenes/Office.unity` and press Play. Controls are in [unity/README.md](unity/README.md).
 
 ## Run the Godot version from source
 

@@ -276,6 +276,18 @@ namespace Aphae.Tests
             Saves.SaveNow();
             CollectionAssert.AreEqual(old, File.ReadAllBytes(At(SaveFile.BackupName)), "the old one is the backup now");
 
+            // Through every place and back to the Studio, always in the same folder.
+            do
+            {
+                _root.Sets.Toggle();
+                yield return null;
+                Saves.SaveNow();
+                Assert.AreEqual(_folder, Saves.File.Folder);
+                Assert.AreEqual(_root.Sets.ActiveSetId, SavedGame.Read(Main).Place);
+            }
+            while (_root.Sets.ActiveSetId != "studio");
+            Assert.AreEqual(Places.Length, SavedGame.Read(Main).Places.Count);
+
             // And back on the title it finds its own, like any game.
             var last = _root;
             _root.ToTitle();

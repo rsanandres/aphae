@@ -2,7 +2,7 @@
 
 This is the 3D version of Aphae, and new work goes here. The Godot project
 at the repo root is the older version that features are ported from. The web
-demo and the downloads are still that one.
+demo and the Windows and Linux downloads are still that one.
 
 Play starts in the Studio with five characters. The older test office has
 three agents and four looks, and O switches to it. Both have needs, the

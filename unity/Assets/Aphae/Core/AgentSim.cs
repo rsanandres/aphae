@@ -47,6 +47,8 @@ namespace Aphae.Core
         Vector2 _destination;
         int _navVersion;
         float _retargetTimer;
+        float _walkedUpFor; // game minutes since they set off to the person they want to talk to
+        AgentSim _letsCatchUp; // they gave up walking in a ring, and stand still until this person has got to them
         Vector2 _partnerAt; // where the person to talk to was when the way there was planned
 
         public string Id { get; }
@@ -106,6 +108,10 @@ namespace Aphae.Core
         {
             if (!CanThink)
                 return;
+            // Setting off again at once would only close the ring again.
+            if (_letsCatchUp != null && _letsCatchUp.IsWalkingUpToSomeone && _letsCatchUp.TargetAgent == this)
+                return;
+            _letsCatchUp = null;
             IdleFor = 0f;
             SetState(AgentState.Deciding);
             var decision = _sim.Brain != null ? _sim.Brain(this) : Decision.Idle;
@@ -127,6 +133,8 @@ namespace Aphae.Core
             Action = decision.Action;
             TargetObject = decision.Object;
             TargetAgent = decision.Agent;
+            _walkedUpFor = 0f;
+            _letsCatchUp = null;
             Reasons.Add(new Reason(decision.Reason ?? "No particular reason", _sim.Clock.GameMinutes, decision.Memory));
 
             switch (decision.Action)
@@ -163,6 +171,22 @@ namespace Aphae.Core
                 return;
             }
             SetState(AgentState.Walking);
+        }
+
+        bool IsWalkingUpToSomeone => State == AgentState.Walking && Action == ActionType.TalkToAgent && TargetAgent != null;
+
+        // Whoever they are walking up to is walking up to someone else, and so on, back to them: nobody in
+        // there would ever arrive. Who is after them in that ring, or null if they are in none.
+        AgentSim AfterThemInARing()
+        {
+            var last = this;
+            for (int i = 0; i < _sim.Agents.Count && last.IsWalkingUpToSomeone; i++)
+            {
+                if (last.TargetAgent == this)
+                    return last;
+                last = last.TargetAgent;
+            }
+            return null;
         }
 
         // Head for a free place beside them. With no room around them there is no point in going.
@@ -241,6 +265,16 @@ namespace Aphae.Core
                 {
                     Arrive();
                     return;
+                }
+                _walkedUpFor += simDelta;
+                if (_walkedUpFor >= Config.RingGiveUpAfter)
+                {
+                    _letsCatchUp = AfterThemInARing();
+                    if (_letsCatchUp != null)
+                    {
+                        Halt();
+                        return;
+                    }
                 }
                 _retargetTimer += simDelta;
                 bool partnerMoved = _retargetTimer >= RetargetInterval && Vector2.Distance(_partnerAt, TargetAgent.Position) > 8f;

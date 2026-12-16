@@ -11,6 +11,7 @@ using NUnit.Framework;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -62,25 +63,37 @@ namespace Aphae.Tests
         {
             yield return Scene();
             Assert.AreEqual(_folder, Saves.File.Folder);
+            yield return Drawn();
         }
 
         IEnumerator Continue()
         {
             var title = _root;
+            yield return Drawn();
             Assert.IsNotNull(_root.Shell.ContinueButton, "no Continue on the title");
             Press(_root.Shell.ContinueButton);
             yield return NextScene(title);
             Assert.AreEqual(RunState.Playing, _root.Loop.State);
         }
 
+        // A button takes no click before it has been drawn.
+        static IEnumerator Drawn()
+        {
+            yield return null;
+            yield return null;
+        }
+
+        // The game loads its scene again by itself, in the frame after it was told to.
         IEnumerator NextScene(GameRoot last)
         {
+            DropKeyboard();
             for (int i = 0; i < 600 && (_root == null || _root == last); i++)
             {
                 yield return null;
                 _root = Object.FindObjectsByType<GameRoot>(FindObjectsSortMode.None).FirstOrDefault(r => r != last);
             }
             Assert.IsNotNull(_root, "no new scene");
+            PutKeyboard();
         }
 
         // The title's game, going as free play, as if no save had been there.
@@ -139,7 +152,8 @@ namespace Aphae.Tests
             var twin = SavedGame.Read(left).Sim;
             twin.Secrets.BoothLine += (_, __, ___) => { };
             twin.Secrets.Whispered += (_, __, ___) => { };
-            twin.Activities.Remarked += (_, __, ___) => { };
+            if (twin.Activities != null) // only the Story room has them
+                twin.Activities.Remarked += (_, __, ___) => { };
             float step = 1f / 60f;
             Time.captureDeltaTime = step;
             yield return null;
@@ -268,7 +282,8 @@ namespace Aphae.Tests
             yield return StartAgain();
             var last = _root;
             int seed = Saves.Game.RunSeed;
-            yield return Tap(Key.Enter);
+            _keys.State = new KeyboardState(Key.Enter);
+            yield return null;
             yield return NextScene(last);
             Assert.AreEqual(RunState.Playing, _root.Loop.State);
             Assert.AreEqual(seed, _root.RunSeed);
@@ -351,15 +366,22 @@ namespace Aphae.Tests
                 rect.GetWorldCorners(corners);
                 return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
             }
+            // The boxes of the name and the line under it always overlapped. What is written in them must not.
+            Rect Letters(TMP_Text text)
+            {
+                Vector2 low = text.transform.TransformPoint(text.textBounds.min), high = text.transform.TransformPoint(text.textBounds.max);
+                return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
+            }
+            foreach (var label in labels)
+                label.ForceMeshUpdate();
             var screen = In((RectTransform)_root.Shell.transform);
             foreach (var label in labels)
             {
-                label.ForceMeshUpdate();
                 Assert.IsFalse(label.isTextOverflowing, $"{where}: cuts off {label.text}");
                 var rect = In(label.rectTransform);
                 Assert.IsTrue(rect.xMin >= screen.xMin && rect.xMax <= screen.xMax && rect.yMin >= screen.yMin && rect.yMax <= screen.yMax, $"{where}: off the screen: {label.text}");
                 foreach (var other in labels)
-                    Assert.IsTrue(other == label || !In(other.rectTransform).Overlaps(rect), $"{where}: \"{label.text}\" is over \"{other.text}\"");
+                    Assert.IsTrue(other == label || !Letters(other).Overlaps(Letters(label)), $"{where}: \"{label.text}\" is over \"{other.text}\"");
             }
         }
 
@@ -566,7 +588,7 @@ namespace Aphae.Tests
             Assert.IsFalse(Saves.Broken);
             Assert.Less(Sim.Clock.GameMinutes, at + 5f);
             Assert.IsFalse(Sim.Secrets.All.Any(s => s.Exposed), "this is the broken game");
-            yield return new WaitForSecondsRealtime(0.5f);
+            yield return new WaitForSecondsRealtime(1.5f);
             Saves.SaveNow();
             Assert.Greater(SavedGame.Read(Main).Sim.Clock.GameMinutes, at);
             Assert.AreEqual("", _root.Shell.NoticeText);
@@ -579,6 +601,8 @@ namespace Aphae.Tests
             yield return Break(1);
             yield return null;
             Assert.AreEqual(SaveLines.Stopped, _root.Shell.NoticeText);
+            var notice = (RectTransform)_root.Shell.transform.Find("Notice");
+            Assert.Less(notice.rect.width / 2f, Shapes[1].x / 2f - 84f, "it is over the Producer button");
             yield return new WaitForSecondsRealtime(SaveLines.Stopped.Length * 0.1f + 1f);
             Assert.AreEqual("", _root.Shell.NoticeText);
             yield return Break(2);

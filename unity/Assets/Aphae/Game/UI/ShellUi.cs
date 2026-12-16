@@ -145,6 +145,7 @@ namespace Aphae.Game
         const float NewGamesAt = 0.33f, PromptAt = 0.25f;
         const float ContinueAt = 0.38f, SavedNewGamesAt = 0.26f, SavedPromptAt = 0.195f;
         const float SaveTextAt = 0.14f, SaveTextWidth = 500f;
+        const float NoticeWidth = 350f; // at 1024x768 it ends before the Producer button
 
         // As on the cards. With no save the line below the buttons has the keys.
         static string WithKey(SavedGame left, string key, string label) =>
@@ -179,8 +180,8 @@ namespace Aphae.Game
         {
             _noticePanel.gameObject.SetActive(true); // text that has never been on cannot be measured
             _notice.text = line;
-            var size = _notice.GetPreferredValues(line, SaveTextWidth, 0f);
-            _noticePanel.sizeDelta = new Vector2(Mathf.Min(size.x, SaveTextWidth) + 17f, size.y + 6f);
+            var size = _notice.GetPreferredValues(line, NoticeWidth, 0f);
+            _noticePanel.sizeDelta = new Vector2(Mathf.Min(size.x, NoticeWidth) + 17f, size.y + 6f);
             _noticeLeft = Mathf.Max(NoticeSeconds, line.Length * ReadingSeconds);
         }
 

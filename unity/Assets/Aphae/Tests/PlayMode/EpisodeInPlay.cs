@@ -44,12 +44,17 @@ namespace Aphae.Tests
         {
             DropKeyboard();
             yield return SceneManager.LoadSceneAsync("Office");
+            PutKeyboard();
+            _root = Object.FindFirstObjectByType<GameRoot>();
+            Assert.AreEqual(RunState.Title, _root.Loop.State);
+        }
+
+        protected void PutKeyboard()
+        {
             _fixture = new InputTestFixture();
             _fixture.Setup();
             _keys = new GameObject("Test Keyboard").AddComponent<GalleryKeyboard>();
             _keys.Device = InputSystem.AddDevice<Keyboard>();
-            _root = Object.FindFirstObjectByType<GameRoot>();
-            Assert.AreEqual(RunState.Title, _root.Loop.State);
         }
 
         protected void DropKeyboard()

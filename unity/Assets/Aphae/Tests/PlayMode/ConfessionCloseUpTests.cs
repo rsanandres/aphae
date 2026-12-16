@@ -1038,7 +1038,7 @@ namespace Aphae.Tests
                 "clara" => new[] { "Cheeks", "Eye", "Eye.001" },
                 "dave" => new[] { "Head", "Eye.002", "Eye.003" },
                 "bob" => new[] { "Head.001", "Shades", "Shades.001" },
-                "emma" => new[] { "Banana", "Eye.004", "Eye.005" },
+                "emma" => new[] { "Gasp", "Eye.004", "Eye.005" },
                 "alice" => new[] { "Dot.011", "Eye.006", "Eye.007" },
                 _ => new[] { "Face", "Eye" }
             };

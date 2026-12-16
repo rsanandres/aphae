@@ -19,7 +19,7 @@ namespace Aphae.Tests
                 yield return SceneManager.LoadSceneAsync("Office");
                 var root = Object.FindFirstObjectByType<GameRoot>();
                 root.Loop.StartRun();
-                foreach (string set in new[]{"office","studio","office"})
+                foreach (string set in new[]{"office","studio","velvet","office"})
                 {
                     root.Sets.Activate(set);
                     yield return null;

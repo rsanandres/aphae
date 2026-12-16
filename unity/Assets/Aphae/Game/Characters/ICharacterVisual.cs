@@ -27,6 +27,12 @@ namespace Aphae.Game
     /// The primitive chibi implements it today; an imported, rigged model
     /// can implement it tomorrow without the sim or the views changing.
     /// </summary>
+    /// <summary>Optional framing span for non-humanoid actors whose hips do not describe their face.</summary>
+    public interface ICharacterPortrait
+    {
+        float PortraitHeight { get; }
+    }
+
     public interface ICharacterVisual
     {
         Transform Root { get; }

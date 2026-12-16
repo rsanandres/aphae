@@ -1,1 +1,1 @@
-Real Studio simulation path to couch; Dot agent ID bob. Walk captures at nonuniform wall-clock intervals. Sit waits for UsingObject == couch. Talk uses the runtime bubble and SetSpeaking path with a held proof line. Final frame=719
+Real Studio simulation path to couch; Dot agent ID bob. Walk captures at nonuniform wall-clock intervals. Sit waits for UsingObject == couch. Talk uses the runtime bubble and SetSpeaking path with a held proof line. Final frame=794

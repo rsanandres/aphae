@@ -55,13 +55,21 @@ for name, agent in CAST.items():
   points=bounds(selected)
   x=sum(p.x for p in points)/len(points)
   z=max(p.z for p in points) if group.startswith(('Arm','Leg')) else min(p.z for p in points)
+  if group.startswith('Arm'):
+   shoulder_x, shoulder_z = {'Pip':(.44,1.92),'Mona':(.45,1.87),'Dot':(.5,2.35),'Peel':(.33,1.8),'Boo':(.5,2.0)}[name]
+   x = shoulder_x * scale * (-1 if group.endswith('Left') else 1)
+   z = (shoulder_z-low) * scale
   pivot=empty(group,body,(x,0,z))
   for o in selected:
    o.parent=pivot; o.matrix_parent_inverse=Matrix.Translation((-x,0,-z))
  for o in parts:
   if o.parent is None: o.parent=body
  empty('BubbleAnchor',body,(0,0,1.25))
- empty('HipAnchor',root,(0,0,.32 if name!='Boo' else .18))
+ torso_name = {'Pip':'Tux','Mona':'Apron','Dot':'Coat','Peel':'Banana','Boo':'Sheet'}[name]
+ bpy.context.view_layer.update()
+ torso = bpy.data.objects[torso_name]
+ hip = min((torso.matrix_world @ v.co).z for v in torso.data.vertices) + .02
+ empty('HipAnchor',root,(0,0,hip))
  root['agent_id']=agent
  root['source']='Tools/design-tests/styles/Night.blend'
  bpy.context.view_layer.update()

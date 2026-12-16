@@ -69,6 +69,27 @@ namespace Aphae.Tests
             actor.SetSpeaking(true); Assert.IsTrue(actor.Speaking);
             actor.SetSpeaking(false); Assert.IsFalse(actor.Speaking);
         }
+        [TestCase("alice")][TestCase("bob")][TestCase("clara")][TestCase("dave")][TestCase("emma")]
+        public void SeatAndPerformanceTransitionsKeepSpeechAnchored(string id)
+        {
+            var actor = Actor(id);
+            actor.transform.localScale = Vector3.one * 2;
+            Vector3 anchor = actor.BubbleAnchor.position;
+            var arm = actor.GetComponentsInChildren<Transform>().Single(t => t.name == "ArmRight");
+            var poses = new[]{CharacterPose.Walk, CharacterPose.Sit, CharacterPose.Type, CharacterPose.Perch, CharacterPose.Play, CharacterPose.Sing, CharacterPose.Idle};
+            Quaternion piano = Quaternion.identity, singing = Quaternion.identity;
+            foreach (var pose in poses)
+            {
+                actor.SetPose(pose); actor.SetLocomotion(pose == CharacterPose.Walk ? 1 : 0);
+                actor.SetSpeaking(true);
+                for (int i=0;i<90;i++) actor.Tick(1f/60,1f/60);
+                Assert.Less(Vector3.Distance(anchor,actor.BubbleAnchor.position),.001f,pose.ToString());
+                Assert.AreEqual(Vector3.zero,actor.Root.localPosition,"pose must not move the simulation root");
+                if(pose == CharacterPose.Play) piano = arm.localRotation;
+                if(pose == CharacterPose.Sing) singing = arm.localRotation;
+            }
+            Assert.Greater(Quaternion.Angle(piano,singing),10,"piano and singing need different gestures");
+        }
         [Test] public void VoicesAreShortDistinctFiniteAndFadeToSilence()
         {
             var signatures = new System.Collections.Generic.HashSet<float>();

@@ -48,11 +48,25 @@ namespace Aphae.Tests
         }
 
         /// <summary>From the skin of the closest hand to a named part of the room.</summary>
+        static System.Collections.Generic.IEnumerable<MeshRenderer> Hands(AgentView view)
+        {
+            string[] names = view.Agent.Id switch
+            {
+                "clara" => new[]{"Dot","Dot.001"}, "dave" => new[]{"Paw","Paw.001"},
+                "bob" => new[]{"Wing","Wing.001"}, "emma" => new[]{"Dot.009","Dot.010"},
+                _ => new[]{"Hand","Hand.001"}
+            };
+            return view.GetComponentsInChildren<MeshRenderer>().Where(r=>names.Contains(r.name));
+        }
+        static System.Collections.Generic.IEnumerable<Vector3> HandPoints(AgentView view)
+        {
+            if(view.Visual is VelvetCharacter actor) return new[]{actor.LeftHandPoint,actor.RightHandPoint};
+            return Hands(view).Select(r=>r.bounds.center);
+        }
         static float Nearest(AgentView view, string part)
         {
             var target = Stage.GetComponentsInChildren<Transform>().First(t => t.name == part).GetComponentInChildren<Renderer>().bounds;
-            return view.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Hand")
-                .Min(hand => Mathf.Sqrt(target.SqrDistance(hand.bounds.center)) - hand.bounds.extents.y);
+            return HandPoints(view).Min(hand => Mathf.Sqrt(target.SqrDistance(hand)));
         }
 
         /// <summary>The sole is level with the top of a prop that is under the middle of the shoe.</summary>
@@ -64,7 +78,7 @@ namespace Aphae.Tests
         static bool HandIsOver(AgentView view, string part)
         {
             var target = Stage.GetComponentsInChildren<Transform>().First(t => t.name == part).GetComponentInChildren<Renderer>().bounds;
-            return view.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Hand").Select(hand => hand.bounds.center)
+            return HandPoints(view)
                 .Any(at => at.y > target.center.y && at.y < target.max.y + 0.3f && target.Contains(new Vector3(at.x, target.center.y, at.z)));
         }
 

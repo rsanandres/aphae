@@ -2,7 +2,7 @@
 
 The original Velvet characters now inhabit the live simulation through
 `Assets/Settings/VisualLibrary.asset`. The static gallery and its original
-Blender files are unchanged. The test office and Studio both have all five.
+Blender files are unchanged. The test office, Studio, and playable Velvet all have all five.
 
 | Stable ID / simulation name | Performer | Acting and voice |
 | --- | --- | --- |
@@ -27,12 +27,17 @@ Individual mesh origins are centered so facial scaling cannot detach the eyes.
 No skeleton, Animator, downloaded audio, or recordings are used.
 
 `VelvetCharacter` implements the same `ICharacterVisual` contract as the primitive
-cast. Walk, idle, sit, type, sip and talk combine with happy, annoyed, sad, nervous
+cast. Walk, idle, sit, type, perch, piano, singing, sip and talk combine with happy, annoyed, sad, nervous
 and smug expressions. Needs and current relationship affinity choose expressions
 without writing simulation state. Pose transitions ease; gait follows game time,
-while breathing follows real time. Studio's existing view scale and hip-placement
-contract handle furniture; the bubble anchor stays above the full motion envelope so speaking does not
+while breathing follows real time. The sets' view scale and hip-placement
+contract handle furniture. Each exported hip anchor is measured from its torso
+base. Sit, Type, Perch and Play use the shared IsSeated helper; Sing stays
+standing. Piano and microphone reaches use the actual instrument surfaces; the bubble anchor stays above the full motion envelope so speaking does not
 make labels jitter.
+
+The optional ICharacterPortrait contract keeps non-humanoid confession framing
+independent of their torso-base hip height.
 
 Each actor owns a short `VelvetVoice` PCM clip. Speaking triggers blips at distinct
 cadences through the existing Effects volume control; pause, end of speech and
@@ -57,6 +62,7 @@ To regenerate, enter Play Mode with Office.unity and run via Unity Pipeline:
 ```
 script run --file Tools/acting-proof/Capture.cs --entry CaptureVelvet.Sheets
 script run --file Tools/acting-proof/Sequence.cs --entry VelvetSequence.Run
+script run --file Tools/acting-proof/Sequence.cs --entry VelvetSequence.Velvet
 ```
 
 Always pin CLI calls to this project path. Images initially go to `VelvetProof`
@@ -67,6 +73,8 @@ next to the Unity project; reviewed copies are kept in this documentation folder
 Expressions use rigid parts, not deforming skin. Mona's apron and Boo's sheet
 retain their authored silhouettes; they have no invented humanoid leg skeleton.
 Voices are stylized blips, not spoken words. Volume shares the Effects slider.
+Short-legged performers may dangle their feet on tall stools. Instrument reaches
+use bounded cartoon limb stretch while keeping paw size.
 The core's original names remain visible in story logs for compatibility.
 
 ## Reviewed frames
@@ -108,3 +116,10 @@ Happy · annoyed · sad · nervous · smug
 ![Dot seated and speaking](talk-1.png)
 
 ![Five-character office](office.png)
+
+### Playable Velvet
+
+![Pip singing, Dot playing piano, and the cast on stools](velvet-performance.png)
+
+The proof script sends all five through the live navigation grid to their actual
+stations, then records Sing, Play and Perch poses together.

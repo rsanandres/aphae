@@ -64,11 +64,13 @@ namespace Aphae.Tests
         [Test, Explicit("Prints the table for every set. Takes a minute or two.")]
         public void Print()
         {
-            string[] sets = { "pool", "arcade", "studio", "velvet" };
+            string only = Environment.GetEnvironmentVariable("APHAE_WEEK_SETS");
+            string[] sets = string.IsNullOrEmpty(only) ? new[] { "story_room", "pool", "arcade", "studio", "velvet" } : only.Split(',');
+            int seeds = int.TryParse(Environment.GetEnvironmentVariable("APHAE_WEEK_SEEDS"), out int n) ? n : 30;
             var weeks = new Dictionary<string, Week>();
             Parallel.ForEach(sets, set =>
             {
-                var week = Of(set, 30);
+                var week = Of(set, seeds);
                 lock (weeks) weeks[set] = week;
             });
             void Row(string name, Func<Week, string> cell) => Console.WriteLine($"| {name} | {string.Join(" | ", sets.Select(s => cell(weeks[s])))} |");
@@ -144,6 +146,46 @@ namespace Aphae.Tests
             Console.WriteLine($"a day: swims {swims / all:0.0} (shared {shared / all:0.0}), edge {dips / all:0.0}, table {drinks / all:0.0}, chats {chats / all:0.0}, splashes {splashes / all:0.00} (annoying {sour / all:0.00}), too shy {declines / all:0.0}");
             foreach (var use in uses)
                 Console.WriteLine($"  {use.Key}: {use.Value / all:0.00}");
+        }
+
+        /// <summary>What happens at the round table and the card wall in a game day, all five together, as it comes.</summary>
+        public static SortedDictionary<string, double> PitchesOf(int seeds, int days = 7)
+        {
+            var count = new SortedDictionary<string, double>();
+            Parallel.For(1, seeds + 1, seed =>
+            {
+                var mine = new SortedDictionary<string, double>();
+                void One(string key, double n = 1) => mine[key] = mine.TryGetValue(key, out double had) ? had + n : n;
+                var sim = Open("story_room", seed);
+                sim.Activities.Pitched += _ => One("pitches");
+                sim.Activities.PitchAnswered += (pitcher, from, how) =>
+                {
+                    One("answer " + how);
+                    if (how == PitchAnswer.ShootsDown)
+                        One($"  {CastNames.Of(from)} shoots down {CastNames.Of(pitcher)}");
+                };
+                sim.Activities.CardMissed += (owner, by, minds) => One(minds ? "card grudges" : "card shrugs");
+                sim.InteractionFinished += (_, obj) => One("use " + obj.Id);
+                for (int step = 0; step < Day * days; step++)
+                    sim.Tick(Frame);
+                One("nobody came", sim.Activities.PitchesNobodyCameFor);
+                One("stuck", sim.Activities.TimesStuck);
+                lock (count)
+                    foreach (var pair in mine)
+                        count[pair.Key] = (count.TryGetValue(pair.Key, out double had) ? had : 0) + pair.Value / (seeds * days);
+            });
+            return count;
+        }
+
+        [Test, Explicit("Prints how often an idea is pitched and shot down in the Story room, and how often a moved card is held against somebody.")]
+        public void PrintPitches()
+        {
+            var count = PitchesOf(120);
+            foreach (string key in new[] { "answer ShootsDown", "card grudges" })
+                if (count.TryGetValue(key, out double a))
+                    Console.WriteLine($"{key}: one in {1 / a:0.0} days");
+            foreach (var pair in count)
+                Console.WriteLine($"{pair.Key}: {pair.Value:0.000} a day");
         }
     }
 }

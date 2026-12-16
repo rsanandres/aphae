@@ -10,7 +10,8 @@ namespace Aphae.Core
     /// dance floor or the rings in a pool, with some too shy to join a crowd.
     /// Attached only when a set defines those stations or match pairs, and uses
     /// its own seeded RNG so sets without it stay untouched. What people choose
-    /// to do in the Arcade is here, and at the Pool in RoomActivities.Pool.cs.
+    /// to do in the Arcade is here, at the Pool in RoomActivities.Pool.cs and in
+    /// the Story room in RoomActivities.StoryRoom.cs.
     /// </summary>
     public sealed partial class RoomActivities
     {
@@ -76,11 +77,11 @@ namespace Aphae.Core
             public bool StartedWalk;
         }
 
-        /// <summary>Places of one kind that people are at together: the tiles of the dance floor, or the rings in the pool.</summary>
+        /// <summary>Places of one kind that people are at together: the tiles of the dance floor, the rings in the pool, or the seats at the round table.</summary>
         sealed class Circle
         {
             public string Type;
-            /// <summary>What is said on leaving it, by its name in places.json.</summary>
+            /// <summary>What is said on leaving it, by its name in places.json. Null: nothing.</summary>
             public string Line;
             public readonly List<OfficeObject> Spots = new List<OfficeObject>();
             public Vector2 Centre;
@@ -88,6 +89,8 @@ namespace Aphae.Core
             public float WatchRadius;
             /// <summary>What doing it together does: company, and a little warmth between those who are not rivals.</summary>
             public float SocialBonus, Warmth;
+            /// <summary>Two who are there together chat.</summary>
+            public bool HasChats;
             public int Alone, Shared;
         }
 
@@ -159,7 +162,9 @@ namespace Aphae.Core
                     station.kind == OfficeObject.DanceFloor ||
                     station.kind == OfficeObject.SwimRing ||
                     station.kind == OfficeObject.PoolEdge ||
-                    station.kind == OfficeObject.DrinkTable)
+                    station.kind == OfficeObject.DrinkTable ||
+                    station.kind == OfficeObject.PitchTable ||
+                    station.kind == OfficeObject.CardWall)
                     return true;
             }
             return false;
@@ -191,6 +196,10 @@ namespace Aphae.Core
             _rings = AddCircle(OfficeObject.SwimRing, "swim", SwimWatchRadius, SharedSwimSocialBonus, SwimWarmth);
             _edge = AddCircle(OfficeObject.PoolEdge, "dip", SwimWatchRadius, SharedSwimSocialBonus, SwimWarmth);
             _table = AddCircle(OfficeObject.DrinkTable, "table", SwimWatchRadius, SharedSwimSocialBonus, SwimWarmth);
+            foreach (var circle in _circles)
+                circle.HasChats = circle != _dance;
+            _pitches = AddCircle(OfficeObject.PitchTable, null, SwimWatchRadius, SharedPitchSocialBonus, PitchWarmth);
+            _wall = AddCircle(OfficeObject.CardWall, null, SwimWatchRadius, SharedWallSocialBonus, PitchWarmth);
 
             if (set.matchPairs != null)
             {
@@ -236,19 +245,21 @@ namespace Aphae.Core
             _sim.InteractionCancelled += OnInteractionCancelled;
 
             Func<AgentSim, Decision> inner = _sim.Brain;
-            if (_rings != null || _edge != null || _table != null)
+            if (IsStoryRoom)
+                _sim.Brain = agent => DecideInTheStoryRoom(agent, inner);
+            else if (_rings != null || _edge != null || _table != null)
                 _sim.Brain = agent => DecideAtThePool(agent, inner);
             else
                 _sim.Brain = agent => Decide(agent, inner);
         }
 
-        /// <summary>True while this agent is waiting alone at a two-player table for an opponent.</summary>
+        /// <summary>True while this agent is waiting alone at a table for somebody to come, or is in the middle of a pitch there.</summary>
         public bool IsWaiting(AgentSim agent)
         {
             for (int i = 0; i < _matches.Count; i++)
                 if (_matches[i].Waiter == agent)
                     return true;
-            return false;
+            return IsKeptAtTheTable(agent);
         }
 
         /// <summary>How many non-confessing others are currently within viewing range of the dance floor.</summary>
@@ -513,6 +524,11 @@ namespace Aphae.Core
         {
             if (obj == null)
                 return;
+            if (IsStoryRoom && obj.Type == "desk")
+            {
+                SitDownToWrite(agent);
+                return;
+            }
 
             if (obj.Type == OfficeObject.Cabinet)
             {
@@ -559,6 +575,11 @@ namespace Aphae.Core
         {
             if (obj == null)
                 return;
+            if (IsStoryRoom && obj.Type == "desk")
+            {
+                GetUpFromWriting(agent, finished: true);
+                return;
+            }
 
             if (obj.Type == OfficeObject.Cabinet)
             {
@@ -589,6 +610,11 @@ namespace Aphae.Core
         {
             if (obj == null)
                 return;
+            if (IsStoryRoom && obj.Type == "desk")
+            {
+                GetUpFromWriting(agent, finished: false);
+                return;
+            }
 
             if (obj.Type == OfficeObject.Cabinet)
             {
@@ -626,6 +652,7 @@ namespace Aphae.Core
             TickMatchWaits(simDelta);
             TickCabinetWatches();
             TickPoolTalk();
+            TickTheStoryRoom(simDelta);
         }
 
         void TickMatchWaits(float simDelta)
@@ -739,6 +766,8 @@ namespace Aphae.Core
             if (session == null)
                 return null;
             _sessions.Remove(session);
+            if (IsStoryRoom)
+                ForgetVisit(session);
             foreach (var other in _sessions)
             {
                 session.Part(other.Who, now);
@@ -757,7 +786,7 @@ namespace Aphae.Core
             if (session.Partners.Count == 0)
             {
                 circle.Alone++;
-                if (Chance(0.25f))
+                if (circle.Line != null && Chance(0.25f))
                     Say(agent, circle.Line, "", "");
                 return;
             }
@@ -837,7 +866,7 @@ namespace Aphae.Core
             MatchFinished?.Invoke(winner, loser, station);
         }
 
-        // The score, or the splash, if it is remembered, or null when there is no room for it. Everything else about it happens either way.
+        // The score, the splash or the answer, if it is remembered, or null when there is no room for it. Everything else about it happens either way.
         Memory KeepScore(AgentSim agent, Memory score)
         {
             if (!agent.Memories.KeepScore(score))
@@ -875,6 +904,19 @@ namespace Aphae.Core
                 case "splashedFriend": return "Ha! You got me.";
                 case "splashedRival": return "Do you mind?";
                 case "stayOut": return "I'm fine out here.";
+                case "pitch": return "I've got an idea for an episode.";
+                case "build": return "Yes. And then it gets bigger.";
+                case "shootDown": return "I don't think so, {other}.";
+                case "react": return "Could work.";
+                case "pitchNoShow": return "Nobody came. Another time, then.";
+                case "pin": return "That's up.";
+                case "moveCard": return "{other}'s card goes better here.";
+                case "putBack": return "Back where it was.";
+                case "stare": return "Something's missing.";
+                case "cardMovedFriend": return "Somebody moved my card. It's fine there.";
+                case "cardMovedRival": return "That's not where I left my card, {other}.";
+                case "wrote": return "That's a page done.";
+                case "stuck": return "I'm stuck.";
                 default: return "...";
             }
         }

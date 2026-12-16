@@ -235,6 +235,11 @@ namespace Aphae.Core
                 case MemoryKind.WonMatch: return "I beat " + Them(pronoun) + " at air hockey";
                 case MemoryKind.LostMatch: return pronoun + " beat me at air hockey";
                 case MemoryKind.Splashed: return memory.Strength > 0f ? pronoun + " splashed me and it was funny" : pronoun + " splashed me in the pool";
+                case MemoryKind.BuiltOnMine: return pronoun + " built on my idea";
+                case MemoryKind.BuiltOnTheirs: return "I built on " + Their(pronoun) + " idea";
+                case MemoryKind.ShotMineDown: return pronoun + " shot my idea down";
+                case MemoryKind.ShotTheirsDown: return "I shot " + Their(pronoun) + " idea down";
+                case MemoryKind.MovedMyCard: return pronoun + " moved my card on the wall";
                 default: return $"{pronoun} took the {memory.Object} I wanted";
             }
         }

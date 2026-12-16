@@ -558,7 +558,6 @@ namespace Aphae.Tests
             _root.Producer.Pick(sim.Agents[1]);
             _root.Producer.Ask();
             var whom = sim.Agents.First(a => a.Id != secret.Owner && a.Id != secret.About && !secret.KnownBy(a.Id));
-            var views = new[] { _root.ViewOf(Episode.Owner), _root.ViewOf(whom) };
             typeof(Secrets).GetMethod("Confide", hidden).Invoke(sim.Secrets, new object[] { secret, Episode.Owner, whom, null });
             var note = _root.Episode.Note;
             yield return null;
@@ -600,6 +599,78 @@ namespace Aphae.Tests
                 yield return null;
             }
             Assert.That(shown, Is.InRange(EpisodeNote.Seconds - 0.3f, EpisodeNote.Seconds + 0.5f));
+        }
+
+        /// <summary>Looks at every frame as it is drawn: is the line up, and may it be. After everything else, or it would see the frame half done.</summary>
+        [DefaultExecutionOrder(32000)]
+        sealed class NoteWatch : MonoBehaviour
+        {
+            public GameRoot Root;
+            public float Shown;
+            public string Wrong = "";
+
+            void LateUpdate()
+            {
+                if (!Root.Episode.Note.Showing)
+                    return;
+                Shown += Time.unscaledDeltaTime;
+                if (!Root.Loop.IsPlaying || Root.Shell.PauseVisible || Root.Shell.SettingsVisible)
+                    Wrong += "behind a menu. ";
+                if (Root.CloseUp.Active)
+                    Wrong += "over the close-up. ";
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WhoToldWhomWaitsBehindPauseSettingsAndTheCloseUp()
+        {
+            var was = _root.CloseUp.Mode;
+            try
+            {
+                _root.Episode.Begin();
+                Episode.SkipOpening();
+                _root.CloseUp.Mode = ConfessionCamera.Ask;
+                RunTo(() => Episode.Sim.Secrets.InBooth.Count > 0);
+                Episode.Sim.Clock.SetSpeed(0);
+                var note = _root.Episode.Note;
+                var watch = new GameObject("Note Watch").AddComponent<NoteWatch>();
+                watch.Root = _root;
+                note.Show("Dave told Clara.");
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.IsTrue(note.Showing);
+
+                _root.Loop.Pause();
+                yield return new WaitForSecondsRealtime(0.8f);
+                _root.Shell.OpenSettings(true);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Assert.IsTrue(_root.Shell.SettingsVisible);
+                _root.Shell.OpenSettings(false);
+                yield return new WaitForSecondsRealtime(0.8f);
+                _root.Loop.Resume();
+                yield return new WaitForSecondsRealtime(0.8f);
+                Assert.IsTrue(note.Showing, "the menu took its time away");
+
+                _root.CloseUp.Mode = ConfessionCamera.Always;
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.IsTrue(_root.CloseUp.Active, "it never cut to the booth");
+                yield return new WaitForSecondsRealtime(1f);
+                _root.CloseUp.Leave();
+                yield return null;
+                yield return null;
+                Assert.IsTrue(note.Showing, "the close-up took its time away");
+                float until = Time.realtimeSinceStartup + 10f;
+                while (note.Showing)
+                {
+                    Assert.Less(Time.realtimeSinceStartup, until, "it never goes");
+                    yield return null;
+                }
+                Assert.AreEqual("", watch.Wrong);
+                Assert.That(watch.Shown, Is.InRange(EpisodeNote.Seconds - 0.3f, EpisodeNote.Seconds + 0.5f));
+            }
+            finally
+            {
+                _root.CloseUp.Mode = was;
+            }
         }
 
         [UnityTest]

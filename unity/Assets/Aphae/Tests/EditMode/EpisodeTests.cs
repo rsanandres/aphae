@@ -900,6 +900,7 @@ namespace Aphae.Tests
                         {
                             Assert.AreSame(episode.Owner, who);
                             Assert.IsTrue(secret.Tellings.Any(t => t.From == who.Id && t.To == to.Id && t.Minutes <= at), $"{to.Name} was never told");
+                            // They may have passed it on. The owner does not know that, so the thank-you is meant to happen.
                             Assert.IsFalse(episode.Records.Any(r => r.Kind == RecordKind.FoundOut && r.Other == to && r.Minutes < at), $"thanked, and {to.Name} was found out");
                             string reply = secret.Tellings.Any(t => t.From == to.Id && t.Minutes < at) ? "late_kept_talked" : "late_kept_reply";
                             var answer = said.First(x => x.who == to && x.at > at); // if nobody called them away

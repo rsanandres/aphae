@@ -45,10 +45,11 @@ namespace Aphae.Core
         {
             if (_episode.WasKnown)
             {
-                var tellings = _episode.Tape.Secret.Tellings;
-                var last = tellings[tellings.Count - 1];
-                return last.From == _episode.Owner.Id ? Words.Say("known_by_owner")
-                    : Words.With("who", _episode.Agent(last.From)).With("other", _episode.Agent(last.To)).Say("known_by_other");
+                // The owner is always the third to tell it before the choice, so look for anyone else who did.
+                foreach (var telling in _episode.Tape.Secret.Tellings)
+                    if (telling.From != _episode.Owner.Id)
+                        return Words.With("who", _episode.Agent(telling.From)).With("other", _episode.Agent(telling.To)).Say("known_by_other");
+                return Words.Say("known_by_owner");
             }
             var knowers = Fallout.Knowers();
             var second = knowers.FindAll(agent => Fallout.Spread.TellerTo(agent) != null);

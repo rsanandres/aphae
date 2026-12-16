@@ -50,6 +50,7 @@ namespace Aphae.Core
         float Stand(AgentSim other)
         {
             float sum = 0f;
+            var shame = Shame(other);
             foreach (var record in _since)
             {
                 bool between = (record.Who == Owner && record.Other == other) || (record.Who == other && record.Other == Owner);
@@ -59,10 +60,23 @@ namespace Aphae.Core
                     continue;
                 if (record.Memory?.Kind == MemoryKind.HidFromMe)
                     continue; // it stung to hear it from someone else, and that is not a falling out
+                if (record.Memory?.Kind == MemoryKind.MyLeak && record != shame)
+                    continue; // faced about it, and then it got out as well: it is one thing to be ashamed of
                 sum += record.Kind == RecordKind.Memory ? record.Amount : record.Amount * _episode.Data.trustWeight;
                 _stands.Add(record);
             }
             return sum;
+        }
+
+        // Letting it out, as it weighed on them most.
+        EpisodeRecord Shame(AgentSim other)
+        {
+            EpisodeRecord most = null;
+            foreach (var record in _since)
+                if (record.Kind == RecordKind.Memory && record.Who == other && record.Memory.Kind == MemoryKind.MyLeak && record.Memory.Over == _episode.Tape.Secret &&
+                    (most == null || Mathf.Abs(record.Amount) > Mathf.Abs(most.Amount)))
+                    most = record;
+            return most;
         }
 
         // --- Finding records ---
@@ -247,7 +261,7 @@ namespace Aphae.Core
             {
                 // Passing it on can come before the choice, and then it may have been about a tape that is no longer the one.
                 var tips = tip == Tip.Talked
-                    ? new List<EpisodeRecord>(_episode.Records).FindAll(r => r.Kind == RecordKind.Tipped && r.Tip == tip && _episode.Tape?.Secret.PassedOnBy(r.Who.Id) == true && IsOf(deed, r.Memory))
+                    ? new List<EpisodeRecord>(_episode.Records).FindAll(r => r.Kind == RecordKind.Tipped && r.Tip == tip && WasAboutTheTape(r) && IsOf(deed, r.Memory))
                     : _since.FindAll(r => r.Kind == RecordKind.Tipped && r.Tip == tip && IsOf(deed, r.Memory));
                 if (tips.Count == 0)
                     continue;
@@ -255,6 +269,16 @@ namespace Aphae.Core
                 from.AddRange(tips);
             }
             return new EpisodeLine(text, from);
+        }
+
+        // That they passed it on then, to that person, and not another secret before it.
+        bool WasAboutTheTape(EpisodeRecord talked)
+        {
+            if (_episode.Tape != null)
+                foreach (var telling in _episode.Tape.Secret.Tellings)
+                    if (telling.From == talked.Who.Id && telling.To == talked.Other.Id && Mathf.Abs(telling.Minutes - talked.Minutes) < 0.01f)
+                        return true;
+            return false;
         }
 
         // A move writes its memories in the same moment as its note.
@@ -302,9 +326,8 @@ namespace Aphae.Core
             var from = new List<EpisodeRecord>(told) { choice };
             Words.With("when", Time(choice));
             if (out_ != null)
-                return Line(Words.With("who", out_.Who).With("other", out_.Other).With("when", Time(out_)).Say("wrap_known_owner"), out_);
-            var first = told.FindAll(r => r.Who == Owner);
-            string text = told.Count == 0 ? Words.Say("wrap_before_nobody") : Words.With("names", Names(first, others: true)).Say("wrap_before");
+                return Line(Words.With("who", out_.Who).With("other", out_.Other).With("when", Time(out_)).Say("wrap_known_owner") + PassedOn(told), from.ToArray());
+            string text = told.Count == 0 ? Words.Say("wrap_before_nobody") : Words.With("names", Names(told, others: true)).Say("wrap_before");
             return new EpisodeLine(text + PassedOn(told), from);
         }
 

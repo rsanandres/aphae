@@ -177,13 +177,12 @@ namespace Aphae.Game
             _note.Show(line);
         }
 
-        // Behind a card, the pause menu or a close-up nobody can read it, and that time does not count.
-        bool NoteIsReadable() => !CardUp && _root.Hud.Canvas.enabled && (_root.Shell == null || !_root.Shell.PauseVisible) &&
+        // Behind a card, a menu or a close-up nobody can read it, and that time does not count.
+        bool NoteIsReadable() => !CardUp && _root.Hud.Canvas.enabled && _root.Loop.IsPlaying && (_root.Shell == null || !_root.Shell.MenuUp) &&
             (_root.CloseUp == null || !_root.CloseUp.Active);
 
         void Update()
         {
-            _note.Tick(Time.unscaledDeltaTime, NoteIsReadable());
             if (Running && Episode.Desk.MovesLeft != _movesLeft)
             {
                 // A move can be made while the clock stands still.
@@ -197,6 +196,9 @@ namespace Aphae.Game
             if (keyboard != null && _root.Loop.IsPlaying && _cards.Ready && !UiKit.HasModifier(keyboard))
                 TakeKeys(keyboard);
         }
+
+        // After everything that can open a menu or cut to the booth this frame.
+        void LateUpdate() => _note.Tick(Time.unscaledDeltaTime, NoteIsReadable());
 
         // The keys written on the buttons. Enter and Space go on from a card with one way on, and never choose.
         void TakeKeys(Keyboard keyboard)

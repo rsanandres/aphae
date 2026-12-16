@@ -455,7 +455,8 @@ namespace Aphae.Core
 
         bool HasPassedItOn(AgentSim agent) => Secret.PassedOnBy(agent.Id);
 
-        // As far as the owner knows they kept it, and nobody else has let it out.
+        // As far as the owner knows they kept it, and nobody else has let it out. They may well have passed it on:
+        // the owner thanks them all the same, because nobody has told the owner, and they answer with "late_kept_talked".
         bool MayThank(AgentSim agent) => !Spread.OwnerFoundOut(agent) && !(Secret.Exposed && Spread.HasUnknownTeller(Secret));
 
         Errand Scene(AgentSim who, AgentSim to, string key, string manner, Func<bool> holds = null) => new Errand

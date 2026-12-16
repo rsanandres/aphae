@@ -154,19 +154,19 @@ namespace Aphae.Core
             var other = talk.A == Owner ? talk.B : talk.A;
             if (!HeardItUnknown(other) || _rng.NextDouble() >= _data.letsOn)
                 return;
-            talk.Script = LetOn(other);
+            talk.Script = LetOn(other, "heard_open");
             _lettingOn = talk;
         }
 
         bool IsEvening => _episode.Phase == EpisodePhase.Evening && !_episode.WasKnown && (_episode.Choice == EpisodeChoice.Bury || _episode.Choice == EpisodeChoice.Warn);
 
-        /// <summary>They say they know already, and from whom.</summary>
-        public ScriptLine[] LetOn(AgentSim heard)
+        /// <summary>They say who told them: to an owner about to tell them, by themselves ("heard_open"), or because they were asked ("confront_heard_reply").</summary>
+        public ScriptLine[] LetOn(AgentSim heard, string key = "heard")
         {
             _episode.Words.With("teller", TellerTo(heard));
             return new[]
             {
-                new ScriptLine(heard, _episode.Words.Say(heard, "heard"), "neutral"),
+                new ScriptLine(heard, _episode.Words.Say(heard, key), "neutral"),
                 new ScriptLine(Owner, _episode.Words.Say(Owner, "heard_reply"), "neutral"),
             };
         }
@@ -215,9 +215,17 @@ namespace Aphae.Core
                     Until = float.MaxValue,
                     Tries = _data.tries,
                     Reason = "reason_heard",
-                    Script = (who, _) => LetOn(who),
+                    Script = (who, _) => LetOn(who, "heard_open"),
                     Done = (who, _) => Confronts(TellerTo(who), who),
                 });
+        }
+
+        bool IsAshamed(AgentSim agent)
+        {
+            foreach (var record in _episode.Records)
+                if (record.Kind == RecordKind.Memory && record.Who == agent && record.Memory.Kind == MemoryKind.MyLeak && record.Memory.Over == Secret)
+                    return true;
+            return false;
         }
 
         /// <summary>
@@ -244,13 +252,13 @@ namespace Aphae.Core
                     if (!Secret.ToldByOwner(to.Id) && OwnerFoundOut(TellerTo(to)))
                         return new[] // no need to ask who told them: that one has come out already
                         {
-                            new ScriptLine(who, _episode.Words.Say(who, "accuse"), "negative"),
+                            new ScriptLine(who, _episode.Words.Say(who, "confront_known"), "negative"),
                             new ScriptLine(to, _episode.Words.Say(to, "accused_talked"), "neutral"),
                             new ScriptLine(who, _episode.Words.Say(who, "accuse_close"), "negative"),
                         };
                     if (!Secret.ToldByOwner(to.Id))
                     {
-                        var says = LetOn(to);
+                        var says = LetOn(to, "confront_heard_reply");
                         return new[] { new ScriptLine(who, _episode.Words.Say(who, "confront_heard"), "neutral"), says[0], says[1] };
                     }
                     return new[]
@@ -262,8 +270,8 @@ namespace Aphae.Core
                 },
                 Done = (who, to) =>
                 {
-                    // Once it is out they are ashamed of it already.
-                    if (to.Memories.Strongest(Now, m => m.Kind == MemoryKind.MyLeak && m.Over == Secret) == null)
+                    // Once it is out they are ashamed of it already. That memory may have faded by now, so ask the record.
+                    if (!IsAshamed(to))
                         _fallout.Remember(to, who, MemoryKind.MyLeak, _data.ashamed);
                     if (!Secret.ToldByOwner(to.Id))
                         Confronts(TellerTo(to), to);

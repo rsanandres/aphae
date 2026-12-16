@@ -467,8 +467,8 @@ namespace Aphae.Tests
         {
             foreach (bool moves in new[] { false, true })
             {
-                Spreading(5001, 300, moves, EpisodeData.Load);
-                DayOf(5001, 300, moves);
+                Spreading(9001, 300, moves, EpisodeData.Load);
+                DayOf(9001, 300, moves);
             }
         }
 

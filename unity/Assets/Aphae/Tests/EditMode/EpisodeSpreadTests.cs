@@ -104,6 +104,49 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void SomeoneWhoWasNeverToldCannotPassItOn()
+        {
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            var episode = Still(1, Talkative());
+            EpisodeStage.Until(episode, () => episode.Tape != null, "a tape");
+            var others = Others(episode).Where(a => a.Id != episode.Tape.Secret.About).ToList();
+            AgentSim knows = others[0], not = others[1], listener = others[2];
+            Confide(episode, episode.Tape.Secret, knows);
+            var fallout = typeof(Episode).GetProperty("Fallout", hidden).GetValue(episode);
+            var spread = fallout.GetType().GetProperty("Spread", hidden).GetValue(fallout);
+            bool May(AgentSim who) => (bool)spread.GetType().GetMethod("MayPassItOn", hidden).Invoke(spread, new object[] { who, listener });
+            Assert.IsTrue(May(knows));
+            Assert.IsFalse(May(not), "they may, and were never told");
+            Assert.IsFalse((bool)typeof(Secrets).GetMethod("Confide", hidden).Invoke(episode.Sim.Secrets, new object[] { episode.Tape.Secret, not, listener, null }), "they did, and were never told");
+            Assert.AreEqual(1, episode.Tape.Secret.Tellings.Count);
+        }
+
+        [Test]
+        public void NoOtherSecretGoesRound()
+        {
+            int others = 0;
+            for (int seed = 1; seed <= 10; seed++)
+            {
+                var episode = EpisodeStage.New(seed, Silent());
+                var sim = episode.Sim;
+                EpisodeStage.Until(episode, () => episode.Tape != null, "a tape");
+                foreach (var a in sim.Agents) // they trust each other enough to tell anything
+                    foreach (var b in sim.Agents.Where(x => x != a))
+                        a.Relationships.With(b.Name).Trust = 100f;
+                var told = sim.Secrets.All.Where(s => s != episode.Tape.Secret && !s.Exposed && s.Tellings.Count == 0).ToList();
+                foreach (var secret in told)
+                    Confide(episode, secret, sim.Agents.First(a => a.Id != secret.Owner && a.Id != secret.About));
+                EpisodeStage.Play(episode, EpisodeChoice.Bury);
+                foreach (var secret in told.Where(s => s != episode.Tape.Secret))
+                {
+                    others++;
+                    Assert.IsTrue(secret.Tellings.All(t => t.From == secret.Owner), $"seed {seed}: {NameOf(episode, secret.Owner)}'s other secret was passed on");
+                }
+            }
+            Assert.Greater(others, 10);
+        }
+
+        [Test]
         public void UntilSomeonePassesItOnTheDayIsTheSameAsWithoutAnyOfThis()
         {
             int parted = 0;
@@ -253,7 +296,7 @@ namespace Aphae.Tests
             string Line(AgentSim who, string key, AgentSim teller, AgentSim heard) => Lines.People.Single(p => p.id == who.Id).lines.Single(l => l.key == key).say.Single().Replace("{teller}", teller.Name).Replace("{heard}", heard.Name);
             var order = new[]
             {
-                (last, Line(last, "heard", second, last)), (episode.Owner, Line(episode.Owner, "confront_heard", second, last)), (second, Line(second, "heard", first, second)),
+                (last, Line(last, "heard_open", second, last)), (episode.Owner, Line(episode.Owner, "confront_heard", second, last)), (second, Line(second, "confront_heard_reply", first, second)),
                 (episode.Owner, Line(episode.Owner, "confront", first, second)), (first, Line(first, "confronted", first, second)),
             }.Select(x => said.IndexOf((x.Item1.Id, x.Item2))).ToList();
             CollectionAssert.DoesNotContain(order, -1, string.Join(" | ", said));
@@ -289,8 +332,68 @@ namespace Aphae.Tests
             int told = said.IndexOf((second.Id, Says(second, "accused_talked").Single().Replace("{heard}", last.Name)));
             Assert.Greater(told, 0, string.Join(" | ", said));
             Assert.AreEqual(episode.Owner.Id, said[told - 1].who);
-            CollectionAssert.Contains(Says(episode.Owner, "accuse"), said[told - 1].line);
+            Assert.AreEqual(Says(episode.Owner, "confront_known").Single().Replace("{heard}", last.Name), said[told - 1].line);
             CollectionAssert.DoesNotContain(said, (episode.Owner.Id, Says(episode.Owner, "confront_heard").Single().Replace("{heard}", last.Name)));
+        }
+
+        [Test]
+        public void LettingItOutIsOneThingToBeAshamedOf([Values(true, false)] bool facedFirst)
+        {
+            var episode = Leaked(1, out var teller, out var heard, Asks(false));
+            var cards = Watch(episode);
+            AgentSim talked = teller, goes = heard; // and tells the owner, whoever else has heard by then
+            var brain = episode.Sim.Brain;
+            episode.Sim.Brain = agent => agent != goes || Knows(episode, talked) || episode.Phase != EpisodePhase.Evening ? brain(agent) : Decision.TalkTo(episode.Owner);
+            episode.Answer((int)EpisodeChoice.Bury - 1);
+            episode.Answer(0);
+            List<EpisodeRecord> Ashamed() => episode.Records.Where(r => r.Kind == RecordKind.Memory && r.Who == talked && r.Memory.Kind == MemoryKind.MyLeak).ToList();
+            if (facedFirst)
+                EpisodeStage.Until(episode, () => Ashamed().Count == 1, "faced about it");
+            PassOn(episode, heard, Others(episode).First(a => a != teller && a != heard));
+            Assert.IsTrue(episode.Tape.Secret.Exposed);
+            if (!facedFirst)
+                talked.Memories.Fade(float.MaxValue); // as hours later, with a lot going on
+            bool faced = facedFirst;
+            string line = Lines.People.Single(p => p.id == teller.Id).lines.Single(l => l.key == "confronted").say.Single();
+            episode.Sim.Conversations.LineSpoken += (_, who, __, text, ___, ____) => faced |= who == teller && text == line;
+            ToWrap(episode);
+            Assert.IsTrue(faced);
+            var counted = cards.Last(c => c.Kind == EpisodeCardKind.Headline).Lines[0].From.Where(Ashamed().Contains).ToList();
+            Assert.AreEqual(1, counted.Count, "the ending counts it twice");
+            Assert.AreEqual(Ashamed().Min(r => r.Amount), counted[0].Amount, "and by what it weighed most");
+            if (!facedFirst)
+                Assert.AreEqual(1, Ashamed().Count);
+        }
+
+        [Test]
+        public void WhoPassedItOnIsNamedWhenItWasOutBeforeTheChoice()
+        {
+            var data = Silent(Asks(false));
+            data.call.second = data.choice; // nobody is sent again, so it is this one or nothing
+            var episode = Still(1, data);
+            var cards = Watch(episode);
+            EpisodeStage.Until(episode, () => episode.Tape != null, "a tape");
+            var others = Others(episode).Where(a => a.Id != episode.Tape.Secret.About).ToList();
+            Confide(episode, episode.Tape.Secret, others[0]);
+            PassOn(episode, others[0], others[1]);
+            Confide(episode, episode.Tape.Secret, others[2]);
+            AtChoice(episode);
+            Assert.IsTrue(episode.WasKnown);
+            Assert.AreEqual($"It's out already. {others[0].Name} told {others[1].Name}.", episode.Card.Lines[1].Text);
+            Choose(episode, EpisodeChoice.Bury);
+            string line = cards.Last().Lines[1].Text;
+            StringAssert.StartsWith("It was out by ", line);
+            StringAssert.Contains($"when {others[2].Name} heard it from {episode.Owner.Name}. {others[0].Name} told {others[1].Name} at ", line);
+            AssertTraced(episode, cards.Last());
+        }
+
+        [Test]
+        public void TheRecapNamesEveryoneWhoKnewAtTheChoice()
+        {
+            var episode = Leaked(1, out var teller, out var heard);
+            var cards = Watch(episode);
+            Choose(episode, EpisodeChoice.Bury);
+            StringAssert.IsMatch($"^By 15:00, {teller.Name} and {heard.Name} knew\\. {teller.Name} told {heard.Name} at \\d\\d:\\d\\d\\.$", cards.Last().Lines[1].Text);
         }
 
         [Test]

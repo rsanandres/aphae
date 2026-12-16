@@ -254,7 +254,7 @@ play in the same simulation.
   The wrap says what each one was and what came of it. One that is still
   waiting at 15:00 or 22:00 holds nothing up.
 - What people remember of a move weighs on what they do about the tape: who
-  is kind, who asks, who gets told or blamed. It counts as much as it still
+  is kind, who asks, who gets told or blamed, who passes it on. It counts as much as it still
   hurts or pleases by then. Air on the choice card says so if it shifts the
   chance by enough. Warn never does, because it seldom matters there. The
   wrap names a move only if the same roll without that memory would have gone
@@ -270,7 +270,7 @@ play in the same simulation.
   that person's face, and never about a secret that is still in. The lines
   are the ones the booth has for memories. Free play has none of this.
 - At 20:15 there can be one more scene about the tape: someone who was told
-  it and kept it is thanked, someone who was refused asks again, or an owner
+  it is thanked for keeping it, as far as the owner knows, someone who was refused asks again, or an owner
   who had gone quiet comes back. With nothing on record to go on there is none.
 - A confession under way at 20:00 is waited for. One that comes later still
   makes no tape, and the wrap says it came too late.
@@ -305,9 +305,10 @@ play in the same simulation.
     on goes as it would without this.
 - If every tape has got out by itself, one more person is sent at 13:40. If
   that fails too, the choice is about a secret everyone knows, with its own
-  words. Neither has come up in 300 seeds.
+  words. Both are rare.
 - `Game/Episode/EpisodeDirector.cs` runs it on screen. How the cards look is
-  all in `EpisodeCards.cs`, and the line next to the clock in `EpisodeBar.cs`.
+  all in `EpisodeCards.cs`, the line next to the clock in `EpisodeBar.cs`, and
+  the one under it, about who told whom, in `EpisodeNote.cs`.
 - It runs on any set with a booth. `episode.json` says which one it opens in.
 
 [EPISODE_PACING.md](EPISODE_PACING.md) has how a hundred seeds end.

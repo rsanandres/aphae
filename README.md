@@ -1,7 +1,7 @@
 # Aphae
 
 [![tests](https://github.com/rsanandres/aphae/actions/workflows/ci.yml/badge.svg)](https://github.com/rsanandres/aphae/actions/workflows/ci.yml)
-[![release](https://img.shields.io/github/v/release/rsanandres/aphae?include_prereleases&label=download)](https://github.com/rsanandres/aphae/releases/latest)
+[![release](https://img.shields.io/github/v/release/rsanandres/aphae?include_prereleases&label=download)](https://github.com/rsanandres/aphae/releases)
 [![godot](https://img.shields.io/badge/godot-4.6-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
 [![play](https://img.shields.io/badge/%E2%96%B6%20PLAY%20IN%20BROWSER-no%20install-2ea043?style=for-the-badge)](https://rsanandres.github.io/aphae/)
 
@@ -11,7 +11,7 @@ Aphae is a small reality show set in an office. The characters decide what to do
 
 ## Play it
 
-- [Play in your browser](https://rsanandres.github.io/aphae/). This is the newest build.
+- [Play in your browser](https://rsanandres.github.io/aphae/). This is the newest 2D build.
 - [Download for Windows or Linux](https://github.com/rsanandres/aphae/releases/tag/v0.2.0). Unzip and run. On a Mac, use the browser.
 
 Both are the 2D version, made in Godot. I'm also [rebuilding it in 3D in Unity](#the-unity-version).
@@ -56,7 +56,7 @@ This one is early. [Download it for Mac](https://github.com/rsanandres/aphae/rel
 
 ![Close-up of Alice confessing in the red booth chair, with a caption](unity/docs/screenshots/confession.jpg)
 
-Five characters live in the Studio. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and switch the set between Night and Paper. Press O for Velvet, a piano bar where the same five sing, play the piano and drink at the bar, and O again for an older test office where you can move the furniture.
+Five characters live in the Studio. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and switch the set between Night and Paper. After the episode, press O for Velvet, a piano bar where the same five sing, play the piano and drink at the bar, and O again for an older test office where you can move the furniture.
 
 | The panel you get by clicking Dave | The Studio in Paper |
 |:--:|:--:|

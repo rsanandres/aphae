@@ -457,6 +457,22 @@ To see a build quit and go on for real, start it twice:
 it goes to every place, plays into an episode, measures the frames and quits.
 The second time it presses Continue and compares what it loaded with the file.
 
+What it costs, on Unity's runtime on an M3 Pro, the middle of 60 tries in
+the Editor (`PrintSizesAndTimes`, run by name; a KB is 1000 bytes):
+
+| | Size | Write | Read |
+|---|---|---|---|
+| One place, day 1 | 6 to 14 KB | up to 0.7 ms | up to 1.8 ms |
+| One place, day 7 | 8 to 22 KB | up to 1.1 ms | up to 2.5 ms |
+| One place, day 30 | 11 to 43 KB | up to 2.7 ms | up to 10.6 ms |
+| An episode, at night | 19 to 26 KB | up to 1.2 ms | up to 3.3 ms |
+
+A build saves only now and then, and then it takes longer. With all six places
+visited and an episode running (43 KB), `--save-check` took 7 ms to put a save
+together, and 10 ms at most. The longest frame was 33.5 ms with a save in it
+and 31.3 ms without, and in a second run 31.9 and 27.7 ms. Another copy of
+Aphae was open during all of these.
+
 When you change something in Core:
 
 - **A new field or class.** `EverythingInTheSimIsInTheSaveMap` fails until

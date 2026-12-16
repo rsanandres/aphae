@@ -139,7 +139,8 @@ namespace Aphae.Core
                 : Decision.GoTo(spot).Because($"Joining {CastNames.Of(other)} {Where(circle)}");
         }
 
-        string Where(Circle circle) => circle == _rings ? "in the water" : circle == _edge ? "at the edge of the pool" : "at the table";
+        string Where(Circle circle) => circle == _rings ? "in the water" : circle == _edge ? "at the edge of the pool" :
+            circle == _wall ? "at the card wall" : circle == _pitches ? "at the round table" : IsStoryRoom ? "at the low table" : "at the table";
 
         Decision? PickAtThePool(AgentSim agent, Decision current, float now)
         {
@@ -229,7 +230,7 @@ namespace Aphae.Core
             for (int i = 0; i < _circles.Count; i++)
             {
                 var circle = _circles[i];
-                if (circle == _dance || !_nextWord.TryGetValue(circle, out float at) || now < at)
+                if (!circle.HasChats || !_nextWord.TryGetValue(circle, out float at) || now < at)
                     continue;
                 // Two places in each, so two people at most.
                 AgentSim a = null, b = null;
@@ -268,10 +269,13 @@ namespace Aphae.Core
                     feeling.Affinity = Mathf.Clamp(feeling.Affinity - RivalsTogether, -100f, 100f);
         }
 
-        // Rivals, and anybody who still holds something against the other. An old splash does not count, or one would lead to the next all week.
-        static bool IsCross(AgentSim who, AgentSim other, float now) =>
+        // Rivals, and anybody who still holds something against the other. An old splash or a pitch shot down does not count, or one would lead to the next all week.
+        static bool IsCross(AgentSim who, AgentSim other, float now, float from = StillCross) =>
             who.Relationships.With(other.Name).Affinity < RivalAffinity ||
-            who.Memories.FeelingAbout(other.Id, now, memory => memory.Kind == MemoryKind.Splashed) <= StillCross;
+            who.Memories.FeelingAbout(other.Id, now, IsOnlyPlay) <= from;
+
+        static bool IsOnlyPlay(Memory memory) =>
+            memory.Kind == MemoryKind.Splashed || (memory.Kind >= MemoryKind.BuiltOnMine && memory.Kind <= MemoryKind.MovedMyCard);
 
         // Funny from a friend, and annoying as soon as one of them is cross with the other.
         void Splash(AgentSim from, AgentSim to, float now)

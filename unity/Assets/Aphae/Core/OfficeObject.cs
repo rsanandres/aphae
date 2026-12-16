@@ -92,9 +92,12 @@ namespace Aphae.Core
         public const string PoolEdge = "pool_edge";
         public const string DrinkTable = "drink_table";
 
+        public const string PitchTable = "pitch_table";
+        public const string CardWall = "card_wall";
+
         public static readonly string[] KnownTypes =
         {
-            "desk", "couch", "coffee_machine", ConfessionBooth, Cabinet, AirHockey, DanceFloor, SwimRing, PoolEdge, DrinkTable,
+            "desk", "couch", "coffee_machine", ConfessionBooth, Cabinet, AirHockey, DanceFloor, SwimRing, PoolEdge, DrinkTable, PitchTable, CardWall,
         };
 
         /// <summary>Build an object of a known type, or null for an unknown one.</summary>
@@ -142,6 +145,14 @@ namespace Aphae.Core
                 case DrinkTable: // a drink sitting down
                     obj = new OfficeObject(DrinkTable, "Drinks Table", new Vector2Int(16, 16), 12f, 1,
                         new Dictionary<NeedType, float> { { NeedType.Hunger, 15f }, { NeedType.Energy, 10f }, { NeedType.Social, 8f } });
+                    break;
+                case PitchTable: // a seat at the round table, for a pitch or two
+                    obj = new OfficeObject(PitchTable, "Round Table", new Vector2Int(16, 16), 20f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Social, 12f }, { NeedType.Productivity, 22f }, { NeedType.Energy, -3f } });
+                    break;
+                case CardWall: // ten minutes with the cards
+                    obj = new OfficeObject(CardWall, "Card Wall", new Vector2Int(16, 16), 10f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 18f }, { NeedType.Energy, -2f } });
                     break;
                 default:
                     return null;

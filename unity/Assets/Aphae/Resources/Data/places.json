@@ -809,6 +809,388 @@
           }
         }
       ]
+    },
+    {
+      "id": "story_room",
+      "work": true,
+      "office_too": [
+        "I think the couch is calling my name. Do you hear it too?",
+        "I'm so behind on everything. The deadlines are piling up.",
+        "There's this project I keep putting off and it's eating at me.",
+        "My productivity today has been absolutely abysmal.",
+        "I keep staring at my tasks and none of them are getting done.",
+        "I think I need to step back and reprioritize. Everything feels urgent.",
+        "I keep switching between tasks and finishing none of them.",
+        "Remember when we worked on that project together? Good times, {listener}.",
+        "{greeting}, {listener}. Getting much done today?",
+        "The plant by the window is looking rough. Someone should water it.",
+        "You're having a tough day? Here, take my spot by the coffee machine."
+      ],
+      "left_out": [
+        "That clock can't be right. There's no way it's {time}.",
+        "It's that kind of day where the coffee isn't strong enough and the clock isn't fast enough."
+      ],
+      "lines": {
+        "tired": [
+          "I'm one blank page away from a nap.",
+          "That couch is very close, {listener}. I keep noticing it."
+        ],
+        "hungry": [
+          "I'm heading for the coffee counter, {listener}. Want anything?",
+          "What do you think is in those jars, {listener}?"
+        ],
+        "stressed": [
+          "I've had the same idea three times today.",
+          "There's a hole in the middle of my story, {listener}.",
+          "Everybody's ideas sound better than mine today."
+        ],
+        "positive": [
+          "Come and sit at the table with me, {listener}.",
+          "Tell me your idea, {listener}. I want to hear it."
+        ],
+        "negative": [
+          "I was about to use that desk, {listener}.",
+          "I was in the middle of a thought, {listener}."
+        ],
+        "neutral": [
+          "Have you read the card wall today, {listener}?",
+          "Do you write the ending first or last, {listener}?",
+          "Good view from those windows, isn't it?",
+          "I can't tell if that camera is on.",
+          "Which desk do you like, {listener}, the left or the right?"
+        ],
+        "neutral_late": [
+          "Nobody has a good idea this late, {listener}. Except maybe us.",
+          "One more idea and then I'm done, {listener}."
+        ]
+      },
+      "characters": [
+        {
+          "id": "alice",
+          "producer": {
+            "rumourRefuses": "That isn't on any card I've seen. I won't pass it on.",
+            "rumourPass": "I'll tell one person, between pitches.",
+            "starRefuses": "No, thank you. I came here to work.",
+            "starLeftOut": "Nobody's coming to the table. I'll keep it warm.",
+            "starWorks": "Fine. I'll take it. I had a gap before my next page.",
+            "starBackfire": "They got the star. I kept us on schedule."
+          },
+          "lines": [
+            "Let's focus up. The wall still has room for a good idea.",
+            "First we pitch, then we argue, then we have coffee. It's a good system.",
+            "Everybody gets a turn at the table, {listener}. I keep track.",
+            "I'm not hovering. I'm checking on the second act.",
+            "Somebody has to keep the story moving. It's me. I'm somebody."
+          ],
+          "secrets": [
+            {
+              "id": "straight_cards",
+              "text": "When nobody's about I straighten every card on the wall. Then I thank them for coming."
+            },
+            {
+              "id": "camera_goodnight",
+              "text": "I say goodnight to the film camera. I ask it how it thinks the day went. It has never once interrupted."
+            }
+          ],
+          "activities": {
+            "pitch": [
+              "A show about five people in one room. Nobody leaves until it's tidy.",
+              "Picture a lighthouse with a very firm timetable.",
+              "An episode where everybody gets ten minutes each. I'd run the ten minutes.",
+              "A mystery in a town where every watch runs slow. I'd fix that in act one.",
+              "A ship with a very good captain and no sea. They make it work.",
+              "An episode where we plan a party and everything goes to plan."
+            ],
+            "build": [
+              "Yes, {other}. And I'd give it a second act.",
+              "I like that, {other}. Let's put it on the wall.",
+              "Good, {other}. Now give it an ending and I'm in.",
+              "We could open with that, {other}. I'd move things around for it."
+            ],
+            "shootDown": [
+              "No, {other}. We'd never finish it on time.",
+              "I'll put that in the pile, {other}. There's a pile."
+            ],
+            "react": [
+              "I can see it, {other}. Roughly.",
+              "Thank you, {other}. We'll come back to that.",
+              "Noted, {other}. I'll find it a place.",
+              "That's one way in, {other}. Let me think about it."
+            ],
+            "pitchNoShow": ["Nobody came. I'll move it to another day."],
+            "pin": ["That one's up. It has a beginning and an end."],
+            "moveCard": ["{other}'s card works better here. I'm almost certain."],
+            "putBack": ["Back where {other} had it. That's better."],
+            "stare": ["There's an order to this. I'll find it."],
+            "cardMovedFriend": ["{other} moved my card. It does look better there."],
+            "cardMovedRival": ["{other} moved my card. We have a system."],
+            "wrote": ["A whole page. On time."],
+            "stuck": ["This page isn't cooperating. I've spoken to it."],
+            "table": ["A short break. It went to plan."],
+            "chat": [
+              "What are you working on, {other}? The short version.",
+              "Good to sit down, {other}. I had it planned."
+            ]
+          }
+        },
+        {
+          "id": "bob",
+          "producer": {
+            "starRefuses": "Can someone else have it? I'm halfway down a page.",
+            "starBackfire": "They got a star. I got the stool that squeaks. Cool.",
+            "starLeftOut": "So nobody's getting coffee with me now. Okay. Great star."
+          },
+          "lines": [
+            "Yeah no totally. It's about loneliness. Or trains.",
+            "I pitch sitting down. I'd pitch lying down if there was room.",
+            "The camera's always looking at the table. I try not to take it personally.",
+            "Good windows, these. Things happen out there and I don't have to write them.",
+            "I like a story where somebody sits quietly, {listener}. I'm hoping for a series."
+          ],
+          "secrets": [
+            {
+              "id": "own_review",
+              "text": "I wrote a review of my own page. Four out of five. I'd like to know who I think I am."
+            },
+            {
+              "id": "couch_thinking",
+              "text": "I say I think best on the couch with the dark glasses on. I'm asleep. I've been asleep in front of all of you."
+            }
+          ],
+          "activities": {
+            "pitch": [
+              "Okay. A detective who never gets up. The clues come to him.",
+              "A show about a very quiet train. That's it. It's quiet.",
+              "An episode where nobody says anything. Big finish. Somebody coughs.",
+              "A cowboy with nowhere to be. He gets there eventually.",
+              "A cooking show, but it's only toast. Calm toast.",
+              "An episode where it snows indoors and nobody mentions it."
+            ],
+            "build": [
+              "Yeah no totally, {other}. And then the power goes out.",
+              "That's good, {other}. Do that, but slower.",
+              "I'd add a long pause, {other}. Then maybe another one.",
+              "Nice, {other}. Somebody should hum over the end."
+            ],
+            "shootDown": [
+              "Huh. I'd skip that one, {other}.",
+              "You had me until you started, {other}."
+            ],
+            "react": [
+              "Could work, {other}.",
+              "Huh. I'd watch a bit of that, {other}.",
+              "Okay, {other}. I'm picturing it. It's blurry.",
+              "Sure, {other}. Why not."
+            ],
+            "pitchNoShow": ["Just me, then. Good table."],
+            "pin": ["One card. It says 'maybe'. We'll see."],
+            "moveCard": ["Sorry, {other}'s card. You live here now."],
+            "putBack": ["Putting {other}'s card back. I saw nothing."],
+            "stare": ["I've read the whole wall. The middle's good."],
+            "cardMovedFriend": ["My card moved. That'll be {other}. Fine by me."],
+            "cardMovedRival": ["{other} moved my card. Cool. Great."],
+            "wrote": ["Got a page done. It's mostly pauses."],
+            "stuck": ["Nothing's coming. It's very peaceful."],
+            "table": ["Good pouf, that."],
+            "chat": [
+              "Nice and low down here, {other}. I like it.",
+              "We don't have to talk about the show, {other}. We can. We don't have to."
+            ]
+          }
+        },
+        {
+          "id": "clara",
+          "producer": {
+            "rumourRefuses": "They'd never! They saved me a seat at the table!"
+          },
+          "lines": [
+            "Every card on that wall is somebody's little heart! I can't breathe!",
+            "I want to write the goodbye scene, {listener}! I've been saving up for it!",
+            "Can we have a song in act two? Can we have a song in every act?",
+            "The city looks so small from here! I want to write it a happy day!",
+            "I read all the cards out loud! I did the voices!"
+          ],
+          "secrets": [
+            {
+              "id": "happy_ending",
+              "text": "I wrote a happy ending and then I cried because it was over! So I hid it behind the big plant! It's still going, back there!"
+            },
+            {
+              "id": "camera_kiss",
+              "text": "I blow the film camera a kiss every morning! I don't know if it's even on! I like to think it blushes!"
+            }
+          ],
+          "activities": {
+            "pitch": [
+              "A musical about the moon! It's lonely, and then it meets a lamp!",
+              "An episode where everybody sings what they had for breakfast!",
+              "Two clouds fall in love! It rains in every scene!",
+              "A garden where the flowers put on a play! The daisy misses her turn!",
+              "Two snowmen go to the beach! They bring their own snow!",
+              "An episode where we all write a poem and read it out loud!"
+            ],
+            "build": [
+              "Oh my gosh, {other}! And then everybody sings!",
+              "Yes, {other}! And at the end they hug! I'm crying already!",
+              "And then they find out they were friends all along, {other}!",
+              "I can hear the music already, {other}! It goes up at the end!"
+            ],
+            "shootDown": [
+              "I'm sorry, {other}, but where's the heart? There's no heart!",
+              "That would make me sad, {other}! Not the good sad!"
+            ],
+            "react": [
+              "Ooh, {other}! I need to sit with that one!",
+              "I felt something, {other}! I don't know what yet!",
+              "Wow, {other}! My heart went sideways for a second!",
+              "Say it again, {other}! Slower! I want to feel it twice!"
+            ],
+            "pitchNoShow": ["Nobody came! I had a whole song for the ending!"],
+            "pin": ["It's up! Look at it! It's so brave up there!"],
+            "moveCard": ["{other}'s card looked lonely there! Now it doesn't!"],
+            "putBack": ["Back home you go! {other} will be so happy!"],
+            "stare": ["If I squint, it's one big painting!"],
+            "cardMovedFriend": ["{other} moved my card! I think it likes it there!"],
+            "cardMovedRival": ["{other} moved my card! It was happy where it was!"],
+            "wrote": ["I wrote a page and I love everybody in it!"],
+            "stuck": ["My page is empty and it's looking at me!"],
+            "table": ["That was the cosiest sit of my whole life!"],
+            "chat": [
+              "What's your favourite ending, {other}? Mine's all of them!",
+              "I love this bit, {other}! Just us and the little table!"
+            ]
+          }
+        },
+        {
+          "id": "dave",
+          "producer": {
+            "rumourRefuses": "Well actually, they were at the round table then. So was I. Try again."
+          },
+          "lines": [
+            "Well actually, every story is somebody not asking a question.",
+            "Three out of four endings are too happy. I counted.",
+            "I don't hate the wall, {listener}. I've read it. That's more than most.",
+            "That camera has been staring at us all day. I respect it.",
+            "Somebody here writes a good villain. I'm not saying who."
+          ],
+          "secrets": [
+            {
+              "id": "predictable",
+              "text": "I called somebody's idea predictable. I've thought about how it ends every night since."
+            },
+            {
+              "id": "warm_couch",
+              "text": "I wait until somebody gets up from the couch and then I take their spot. It isn't the view. It's still warm."
+            }
+          ],
+          "activities": {
+            "pitch": [
+              "A quiz where nobody gets a point without proof.",
+              "A village scarecrow contest. The scarecrows are the judges. I'd watch that.",
+              "An episode where we go back and check who was right. I have a guess.",
+              "A town with one rule. Nobody remembers it. They enforce it anyway.",
+              "A courtroom drama about a sandwich. Both sides are wrong.",
+              "An episode where everybody explains themselves. One at a time. Slowly."
+            ],
+            "build": [
+              "It needs a villain, {other}. Otherwise, fine. Good, even.",
+              "I'd keep that, {other}. I don't say that often.",
+              "Fine, {other}. Add one person who doesn't trust any of it.",
+              "It works, {other}. I looked for the hole. There isn't one."
+            ],
+            "shootDown": [
+              "Who is that for, {other}? Name one person.",
+              "Well actually, {other}, nothing happens in it."
+            ],
+            "react": [
+              "I've heard worse, {other}. Not often.",
+              "That's an idea, {other}. Technically.",
+              "I have questions, {other}. I'll start with the first one.",
+              "Hm. I'd stay for the first half, {other}."
+            ],
+            "pitchNoShow": ["Nobody came. I won every argument."],
+            "pin": ["It's up. It doesn't need explaining."],
+            "moveCard": ["{other}'s card was in the wrong place. Now it's in a place."],
+            "putBack": ["{other} had it right the first time. Don't tell anyone."],
+            "stare": ["Something here doesn't add up. I'll wait."],
+            "cardMovedFriend": ["{other} moved my card. I'll allow it."],
+            "cardMovedRival": ["{other} moved my card. I know exactly where it was."],
+            "wrote": ["Finished. It's good. I checked."],
+            "stuck": ["I'm not stuck. The page is stuck."],
+            "table": ["Acceptable pouf. I'd sit there again."],
+            "chat": [
+              "Sit, {other}. I was running out of things to disagree with.",
+              "You can stay, {other}. You're quieter than the camera."
+            ]
+          }
+        },
+        {
+          "id": "emma",
+          "producer": {
+            "seatRefuses": "Is it okay if I don't? Sorry! I'll stand by the wall!",
+            "rumourWorks": "Really? They did? But they liked my card!",
+            "starLeftOut": "Did everyone go to the table? Was there a sign about the table?",
+            "starBackfire": "I did cheer! Is it okay if the rest of us get a coffee?"
+          },
+          "lines": [
+            "What's a second act? Is it like the first one but later?",
+            "Do I put my name on my card? What if it's a bad card?",
+            "I totally volunteered to write the ending! Does it need to end?",
+            "Is the camera on? Do I look at it, {listener}, or not look at it?",
+            "Who sits at the front of a round table? I've been round it twice!"
+          ],
+          "secrets": [
+            {
+              "id": "early_clap",
+              "text": "I clapped at the end of a pitch, and it wasn't the end! So I clapped again later, like it was a plan!"
+            },
+            {
+              "id": "blank_card",
+              "text": "I pinned up a card and it was blank! Somebody said it was bold! I said thank you!"
+            }
+          ],
+          "activities": {
+            "pitch": [
+              "What if somebody's new, and everybody's really nice about it? Is that a show?",
+              "A heist! But they give it back! Is it still a heist?",
+              "An episode where we all swap names for a day! Sorry, is that too much?",
+              "A pirate who gets seasick! Do the others help? I'd help!",
+              "What if there's a door and nobody opens it? For the whole show? Is that allowed?",
+              "An episode where we all move one seat to the left! What happens? I don't know yet!"
+            ],
+            "build": [
+              "Yes, {other}! And then there's a twist! Can I think of the twist?",
+              "I love it, {other}! What happens next? Can it be a dog?",
+              "Ooh, {other}! Can there be a part two? Can there be a part three?",
+              "What if it all happens at night, {other}? Is that better?"
+            ],
+            "shootDown": [
+              "Sorry, {other}! I don't get it! Is it me? I don't think it's me!",
+              "Um, {other}? Could we do a different one? Any other one?"
+            ],
+            "react": [
+              "Oh! Okay, {other}! Is that the whole thing?",
+              "I think I like it, {other}! Do I like it?",
+              "Wait, {other}! What was the middle part? Was there a middle?",
+              "I'm nodding, {other}! Is this when we nod?"
+            ],
+            "pitchNoShow": ["Did I get the time wrong? Is it me?"],
+            "pin": ["I pinned it! Is it level? Is it meant to be level?"],
+            "moveCard": ["I moved {other}'s card! Was I allowed? I've moved it now!"],
+            "putBack": ["I'm putting {other}'s card back! Did anybody see?"],
+            "stare": ["Do I read it across or down? Is it both?"],
+            "cardMovedFriend": ["Did {other} move my card? It's nicer there! Is it?"],
+            "cardMovedRival": ["Did {other} move my card? Was it in the way? Was it really?"],
+            "wrote": ["I finished a page! Is a page a lot?"],
+            "stuck": ["How do you start? Does everyone just start?"],
+            "table": ["I didn't spill anything! Did I?"],
+            "chat": [
+              "Is this a break, {other}? Are we on a break? I love breaks!",
+              "Can I ask you something, {other}? How do you know when it's finished?"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

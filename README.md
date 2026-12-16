@@ -50,7 +50,7 @@ Characters also have goals, date, hold grudges, get old and die.
 
 ## The Unity version
 
-This one is early. [Download it for Mac](https://github.com/rsanandres/aphae/releases/tag/v0.3.0) and play one episode, about 17 minutes. The Arcade, the Pool and the new cast aren't in the v0.3.0 download yet and come with the next one. The app isn't signed, so macOS will block it the first time. Open System Settings > Privacy & Security and click Open Anyway. Windows is upcoming.
+This one is early. [Download it for Mac](https://github.com/rsanandres/aphae/releases/tag/v0.3.0) and play one episode, about 17 minutes. The Arcade, the Pool, the Story room and the new cast aren't in the v0.3.0 download yet and come with the next one. The app isn't signed, so macOS will block it the first time. Open System Settings > Privacy & Security and click Open Anyway. Windows is upcoming.
 
 ![The Studio: five characters, two desks, a blue couch, a coffee counter and a red confession booth](unity/docs/screenshots/studio.jpg)
 
@@ -66,13 +66,15 @@ Five characters live in the Studio. They talk, remember how they were treated, p
 
 You're the producer for one day, which takes about 17 minutes. Someone tells the booth a secret, and at 15:00 you choose: air the tape, bury it or warn them. You also get two smaller moves to use at any point in the day, like asking two people to sit together or starting a rumour. There are four endings. Suggestions, interviews, goals, life events, saves and Ollama support are still missing. The people are stand-ins for an animal cast that can't move yet, which is why Alice confesses to ghost problems.
 
-Press O to go round the places you can play in: the Studio, Velvet, the Arcade, the Pool and the test office. In the Arcade the five play the cabinets, meet at the air hockey table, dance, sit on the sofa and confess in the photo booth. At the Pool they float in the swim rings, splash each other, dip their feet, lie on the loungers and confess in the changing cabin. The day with a choice at 15:00 is only in the Studio.
+Press O to go round the places you can play in: the Studio, Velvet, the Arcade, the Pool, the Story room and the test office. In the Arcade the five play the cabinets, meet at the air hockey table, dance, sit on the sofa and confess in the photo booth. At the Pool they float in the swim rings, splash each other, dip their feet, lie on the loungers and confess in the changing cabin. In the Story room they pitch ideas at the round table, move each other's cards on the wall, write or get stuck at the two desks and confess in a small booth. The day with a choice at 15:00 is only in the Studio.
 
-G takes you around the sets as they were first drawn, with a Story room too. There the animals in Velvet are only posed, and nobody lives in the Story room yet.
+G takes you around the sets as they were first drawn. There the animals in Velvet are only posed, and nobody lives in the others.
 
 | Velvet | Arcade | Pool |
 |:--:|:--:|:--:|
 | ![A bar with a frog singing on stage, a cat, a bird, a ghost and a banana](unity/docs/screenshots/velvet.jpg) | ![The Arcade: a ghost and a frog at the air hockey table, a cat on the dance floor, and a banana and a bird on the sofa](unity/docs/screenshots/arcade.jpg) | ![The Pool: a ghost and a frog in the swim rings, a banana with its feet in the water, a cat on a lounger and a bird at the little table](unity/docs/screenshots/pool.jpg) |
+
+![The Story room: five characters round a table under a wall of cards, with two desks, a coffee counter and a blue couch](unity/docs/screenshots/story-room.jpg)
 
 To run it from the source, open `unity/` in Unity 6000.3.29f1, load `Assets/Scenes/Office.unity` and press Play. Controls are in [unity/README.md](unity/README.md).
 

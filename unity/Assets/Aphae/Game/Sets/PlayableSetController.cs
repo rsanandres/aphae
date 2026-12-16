@@ -186,6 +186,7 @@ namespace Aphae.Game
                 _sims[setId] = sim;
             }
             EnsureStage(def);
+            _stage.ShowCards(sim.Activities?.Cards);
             ShowDataPresentation();
             float scale = def.primitiveCharacterScale > 0f ? def.primitiveCharacterScale : 1f;
             RebuildViews(sim, _stage, scale);

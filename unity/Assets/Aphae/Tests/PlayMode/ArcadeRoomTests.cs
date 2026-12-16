@@ -40,7 +40,7 @@ namespace Aphae.Tests
             }
             var button = _root.Hud.transform.Find("SetButton").GetComponent<Button>();
             var visited = new List<string> { _root.Sets.ActiveSetId };
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 6; i++)
             {
                 if (way == "button")
                     button.onClick.Invoke();
@@ -53,7 +53,7 @@ namespace Aphae.Tests
                 visited.Add(_root.Sets.ActiveSetId);
                 Assert.AreEqual(_root.Sets.IsOffice ? 3 : 5, _root.AgentViews.Count, visited.Last());
             }
-            CollectionAssert.AreEqual(new[] { "studio", "velvet", "arcade", "pool", "office", "studio" }, visited);
+            CollectionAssert.AreEqual(new[] { "studio", "velvet", "arcade", "pool", "story_room", "office", "studio" }, visited);
         }
 
         [UnityTest]

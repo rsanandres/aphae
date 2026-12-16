@@ -16,7 +16,7 @@ namespace Aphae.Tests
             {
                 string Set(string id) => ParityTrace.OfDays(PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load(id), seed), 4);
                 var choice = (EpisodeChoice)((seed - 1) % 3 + 1);
-                Console.WriteLine($"PARITY {seed} studio={Set("studio")} velvet={Set("velvet")} arcade={Set("arcade")} office={ParityTrace.OfDays(new Simulation(seed), 4)} {choice}={ParityTrace.OfEpisode(seed, choice)}");
+                Console.WriteLine($"PARITY {seed} studio={Set("studio")} velvet={Set("velvet")} arcade={Set("arcade")} pool={Set("pool")} office={ParityTrace.OfDays(new Simulation(seed), 4)} {choice}={ParityTrace.OfEpisode(seed, choice)}");
             }
         }
     }

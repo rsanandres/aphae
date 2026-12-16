@@ -26,6 +26,10 @@ namespace Aphae.Core
             public string id;
             /// <summary>Shared lines nobody says here, besides those that stay in the office.</summary>
             public string[] left_out;
+            /// <summary>People come here to work, so their reasons may say so.</summary>
+            public bool work;
+            /// <summary>Lines that stay in the office everywhere else, and fit here too.</summary>
+            public string[] office_too;
             /// <summary>More lines for the shared pools, by pool name as in dialogue.json.</summary>
             public DialogueLines.Data lines;
             public Character[] characters;
@@ -48,6 +52,9 @@ namespace Aphae.Core
             public string[] splashedFriend;
             public string[] splashedRival;
             public string[] stayOut;
+            public string[] pitch, build, shootDown, react, pitchNoShow;
+            public string[] pin, moveCard, putBack, stare, cardMovedFriend, cardMovedRival;
+            public string[] wrote, stuck;
 
             public string[] For(string key)
             {
@@ -67,6 +74,19 @@ namespace Aphae.Core
                     case "splashedFriend": return splashedFriend;
                     case "splashedRival": return splashedRival;
                     case "stayOut": return stayOut;
+                    case "pitch": return pitch;
+                    case "build": return build;
+                    case "shootDown": return shootDown;
+                    case "react": return react;
+                    case "pitchNoShow": return pitchNoShow;
+                    case "pin": return pin;
+                    case "moveCard": return moveCard;
+                    case "putBack": return putBack;
+                    case "stare": return stare;
+                    case "cardMovedFriend": return cardMovedFriend;
+                    case "cardMovedRival": return cardMovedRival;
+                    case "wrote": return wrote;
+                    case "stuck": return stuck;
                     default: return null;
                 }
             }
@@ -80,7 +100,7 @@ namespace Aphae.Core
             public SecretPool.Entry[] secrets;
             /// <summary>What they say to the producer here, in place of the shared answer.</summary>
             public ProducerData.Voice producer;
-            /// <summary>Short activity remarks for this place (watching cabinets, matches, dancing, the pool).</summary>
+            /// <summary>Short activity remarks for this place (watching cabinets, matches, dancing, the pool, the round table and the card wall).</summary>
             public ActivityData activities;
         }
 #pragma warning restore 0649
@@ -101,6 +121,10 @@ namespace Aphae.Core
         public IReadOnlyList<string> OfficeOnly => _file.office_only;
         /// <summary>Shared lines this place alone leaves out.</summary>
         public IReadOnlyList<string> LeftOut => _place.left_out;
+        /// <summary>Lines that stay in the office everywhere else, and are said here too.</summary>
+        public IReadOnlyList<string> OfficeToo => _place.office_too;
+        /// <summary>Whether people come here to work. If not, no reason they give mentions it.</summary>
+        public bool IsForWork => _place.work;
         /// <summary>Secrets that stay in the office, by id.</summary>
         public IReadOnlyList<string> OfficeOnlySecrets => _file.office_only_secrets;
 
@@ -120,6 +144,7 @@ namespace Aphae.Core
             file.office_only ??= None;
             file.office_only_secrets ??= None;
             place.left_out ??= None;
+            place.office_too ??= None;
             place.lines ??= new DialogueLines.Data();
             place.characters ??= new Character[0];
             return new PlaceLines(file, place);
@@ -128,7 +153,7 @@ namespace Aphae.Core
         /// <summary>A pool without its office lines, and with the ones this place adds.</summary>
         internal string[] Fit(string[] pool, string[] own)
         {
-            var fits = new List<string>(Array.FindAll(pool ?? None, line => Array.IndexOf(_file.office_only, line) < 0 && Array.IndexOf(_place.left_out, line) < 0));
+            var fits = new List<string>(Array.FindAll(pool ?? None, line => (Array.IndexOf(_file.office_only, line) < 0 || Array.IndexOf(_place.office_too, line) >= 0) && Array.IndexOf(_place.left_out, line) < 0));
             fits.AddRange(own ?? None);
             return fits.ToArray();
         }

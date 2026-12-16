@@ -19,7 +19,7 @@ namespace Aphae.Tests
     /// <summary>A set to play in the running game: opening it, sending people about, looking at where they end up, and taking pictures of it.</summary>
     public abstract class SetRoomTests
     {
-        static readonly string[] LookKeys = { "aphae.look.studio", "aphae.look.velvet", "aphae.look.arcade", "aphae.look.pool" };
+        static readonly string[] LookKeys = { "aphae.look.studio", "aphae.look.velvet", "aphae.look.arcade", "aphae.look.pool", "aphae.look.story_room" };
 
         /// <summary>The set these tests are about.</summary>
         protected abstract string SetId { get; }
@@ -124,13 +124,17 @@ namespace Aphae.Tests
 
         static readonly string[] Reaching = { "Hand", "Hand.001", "Dot", "Dot.001", "Paw", "Paw.001", "Wing", "Wing.001", "Dot.009", "Dot.010" };
 
+        // Arms and hands, which may be over a table.
+        protected static bool IsReaching(MeshFilter part) =>
+            Reaching.Contains(part.name) || part.transform.GetComponentsInParent<Transform>().Any(t => t.name.StartsWith("Arm"));
+
         // How deep the body is in a box, going by the points of its meshes. Arms and hands are left out.
         protected static float Inside(AgentView view, Bounds box)
         {
             float deepest = 0f;
             foreach (var filter in view.GetComponentsInChildren<MeshFilter>())
             {
-                if (Reaching.Contains(filter.name) || filter.transform.GetComponentsInParent<Transform>().Any(t => t.name.StartsWith("Arm")))
+                if (IsReaching(filter))
                     continue;
                 Assert.IsTrue(filter.sharedMesh.isReadable, filter.name);
                 foreach (var vertex in filter.sharedMesh.vertices)

@@ -47,13 +47,13 @@ namespace Aphae.Core
         public Vector2 ClearSpot(AgentSim who, Vector2 point)
         {
             bool Suits(Vector2 p) => HasRoom(who, p, SettleDistance, null, countWalkers: true);
-            if (_sim.Nav.IsWalkable(point) && Suits(point) && !IsOnAWalkway(point))
+            if (_sim.Nav.IsWalkable(point) && !IsOnAWalkway(point) && Suits(point))
                 return point;
             if (_walkways.Count == 0)
                 return Nearest(point, Suits) ?? point;
             // A floor this narrow can be full. Then better in front of a seat than in somebody.
             bool OffPeople(Vector2 p) => HasRoom(who, p, SettleDistance, null, countWalkers: true, clearOfSeats: false);
-            return Nearest(point, p => Suits(p) && !IsOnAWalkway(p)) ?? Nearest(point, Suits) ??
+            return Nearest(point, p => !IsOnAWalkway(p) && Suits(p)) ?? Nearest(point, Suits) ??
                 (_sim.Nav.IsWalkable(point) && OffPeople(point) ? point : Nearest(point, OffPeople) ?? point);
         }
 

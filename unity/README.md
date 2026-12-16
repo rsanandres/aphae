@@ -413,11 +413,11 @@ These groups are independent of VisualLibrary and agent IDs. Press Play
 and all five personalities start in the Studio. The test office still starts
 Alice, Bob and Clara. The Studio walk mask, seats, use points and camera
 are `Resources/Data/sets/studio.json`. Velvet, the piano bar, is
-`velvet.json` next to it, the Arcade is `arcade.json` and the Pool is
-`pool.json`. The Story room stays gallery-only until it gets a data file of the
-same shape; that does not need new code. The confession booth is a station in that file: someone sits
-in the red chair, facing the room, and confesses. O, or the set button, goes
-Studio, Velvet, Arcade, Pool, Office and round again: every playable set that has
+`velvet.json` next to it, the Arcade is `arcade.json`, the Pool is
+`pool.json` and the Story room is `story_room.json`. The confession booth is a
+station in that file: someone sits in the red chair, facing the room, and
+confesses. O, or the set button, goes Studio, Velvet, Arcade, Pool, Story room,
+Office and round again: every playable set that has
 data, by its `order`, then the test office. Each set keeps the look last picked
 for it, Night or Paper.
 
@@ -442,8 +442,20 @@ water is the ladder, one person at a time. Mona never goes in, whatever the
 producer asks. Nobody can stay in the water with nothing to do there, and no
 head goes under.
 
-A set that names a `place` in its data, like Velvet, the Arcade and the Pool, is not an
-office, so no reason there mentions work. `OffDutyReasons` in `Core/Reasons.cs`
+In the Story room the five make up the show. `Core/RoomActivities.StoryRoom.cs`
+runs that. At the round table one pitches and the others answer one at a time:
+a friend builds on it, a rival or somebody who is cross shoots it down, and both
+remember it. Somebody nobody comes to waits 15 game minutes, says so and leaves.
+Each of the five goes through all their pitches, in an order from the seed,
+before one comes back. On the wall they pin cards, put them back and move each
+other's, which the owner may notice and a rival may mind until the card is back.
+`Core/CardWall.cs` has the cards, at most two each in twelve places, and
+`Game/Sets/CardWallView.cs` only draws them. At a desk they write alone, or get
+stuck and go once to the wall or the table for help. The booth is plain shapes.
+
+A set that names a `place` in its data is not an office, so no reason there
+mentions work, unless the place is marked `work` in `places.json`, as the Story
+room is. `OffDutyReasons` in `Core/Reasons.cs`
 puts those reasons another way and changes nothing else.
 
 A set's data can also use these:

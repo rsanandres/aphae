@@ -435,6 +435,9 @@ A set's data can also use these:
 
 - `hiddenPreviewGroups`: parts of the model to leave out, by name. Velvet
   hides the five posed figures, so the people who live there can use the room.
+- `movedGroups`: parts of the model to shift, by name, in the same units
+  as the props. The Arcade moves its air hockey table half a unit, so the
+  widest character fits between the table and the low wall.
 - `props`: simple shapes (`Box`, `Cylinder`, `Sphere`) added to the room.
   Each wears the material of a named part of the model, so it follows Night
   and Paper. Velvet's booth, stage step and footrests are props.

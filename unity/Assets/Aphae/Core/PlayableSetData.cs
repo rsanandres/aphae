@@ -28,6 +28,8 @@ namespace Aphae.Core
         public int seatsPassedOver;
         /// <summary>Parts of the room model left out when the set is played, by name.</summary>
         public string[] hiddenPreviewGroups = Array.Empty<string>();
+        /// <summary>Parts of the room model put a little to the side when the set is played, so there is room to stand.</summary>
+        public SetMovedGroup[] movedGroups = Array.Empty<SetMovedGroup>();
         /// <summary>Simple shapes added to the room model, such as a booth it was made without.</summary>
         public SetPropData[] props = Array.Empty<SetPropData>();
         /// <summary>What kind of place this is, as Resources/Data/places.json names it. Empty: every line may be said here.</summary>
@@ -95,6 +97,7 @@ namespace Aphae.Core
             paperLook ??= new SetLookConfig();
             supportedLooks ??= new[] { "Night", "Paper" };
             hiddenPreviewGroups ??= Array.Empty<string>();
+            movedGroups ??= Array.Empty<SetMovedGroup>();
             props ??= Array.Empty<SetPropData>();
             floorZones ??= Array.Empty<SetFloorZone>();
             blockedRects ??= Array.Empty<SetBlockedRect>();
@@ -205,6 +208,14 @@ namespace Aphae.Core
                     return station;
             return null;
         }
+    }
+
+    /// <summary>A named part of the room model and how far it is moved, in the same axes as the stations.</summary>
+    [Serializable]
+    public sealed class SetMovedGroup
+    {
+        public string name;
+        public float x, y, z;
     }
 
     [Serializable]

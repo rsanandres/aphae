@@ -163,8 +163,9 @@ namespace Aphae.Tests
             var overlapping = office.Objects.Where(o => o.Type != OfficeObject.ConfessionBooth && area.Contains(o.UsePoint)).Select(o => o.Id).ToArray();
             CollectionAssert.IsEmpty(overlapping, "photo booth private area must not overlap any other station");
 
-            // Boo is the widest of the cast: 0.564 from the middle to the outside of a hand, and 0.456 to the edge of the sheet in every direction (Boo.glb).
-            float hands = 0.564f * set.primitiveCharacterScale, sheet = 0.456f * set.primitiveCharacterScale;
+            // Boo is the widest of the cast: 0.614 from the middle to the outside of a hand when annoyed or nervous, and 0.456 to the edge of the sheet
+            // in every direction (Boo.glb, and ArcadeRoomTests.EveryMoodFitsInTheBooth in Play Mode).
+            float hands = 0.614f * set.primitiveCharacterScale, sheet = 0.456f * set.primitiveCharacterScale;
             var sides = set.props.Where(p => p.name.StartsWith("Photo booth drape") || p.name.EndsWith("left wall") || p.name.EndsWith("right wall")).ToList();
             Assert.AreEqual(6, sides.Count);
             foreach (var side in sides)

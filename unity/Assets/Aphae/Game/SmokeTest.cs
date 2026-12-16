@@ -15,8 +15,9 @@ namespace Aphae.Game
     ///   to [folder]. Each place after the Studio is the next one O opens, run
     ///   at 3x for --place-seconds= (default 20). The test office is passed
     ///   through and not checked. Other looks are checked for meshes only, and
-    ///   the player's look is put back in memory. A deadline from these times
-    ///   quits with code 1 if the check hangs. Leaves saved player settings
+    ///   the player's look is put back in memory. The deadline moves forward at
+    ///   each step and place, so a stuck check quits with code 1 within a few
+    ///   minutes. Leaves saved player settings
     ///   untouched and exits non-zero if any check fails.
     /// Does nothing unless one of those flags is passed on the command line.
     /// </summary>
@@ -25,10 +26,13 @@ namespace Aphae.Game
         public const string Flag = "--smoke-test";
         public const string BuildCheckFlag = "--build-check";
 
-        // VisitPlaces stops after this many switches. The deadline allows one soak for each.
+        // VisitPlaces stops after this many switches.
         const int MaxPlaceHops = 32;
+        // A live step moves this forward. A stuck check quits after three minutes.
+        const float DeadlineSlack = 180f;
         static float _checkDeadlineAt = -1f;
         static float _checkDeadlineSeconds;
+        static string _checkDeadlineStep;
 
         /// <summary>The output folder if --smoke-test is on the command line, else null.</summary>
         public static string RequestedFolder() => FolderArgument(Flag, "smoke");
@@ -84,11 +88,39 @@ namespace Aphae.Game
         {
             if (_checkDeadlineAt < 0f || Time.realtimeSinceStartup < _checkDeadlineAt)
                 return;
-            _checkDeadlineAt = -1f;
             StopAllCoroutines();
-            Debug.LogError(
-                "[check] FAIL: the check passed its deadline of " +
+            QuitFailed(
+                "the check passed its deadline of " +
                 _checkDeadlineSeconds.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + "s");
+        }
+
+        static void MoveDeadline(string step)
+        {
+            MoveDeadline();
+            if (step == _checkDeadlineStep)
+                return;
+            _checkDeadlineStep = step;
+            Debug.Log(
+                "[check] deadline step=" + step + " +" +
+                DeadlineSlack.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + "s");
+        }
+
+        static void MoveDeadline()
+        {
+            _checkDeadlineSeconds = DeadlineSlack;
+            _checkDeadlineAt = Time.realtimeSinceStartup + DeadlineSlack;
+        }
+
+        static void ClearDeadline()
+        {
+            _checkDeadlineAt = -1f;
+            _checkDeadlineStep = null;
+        }
+
+        static void QuitFailed(string message)
+        {
+            ClearDeadline();
+            Debug.LogError("[check] FAIL: " + message);
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -115,17 +147,20 @@ namespace Aphae.Game
 
         static IEnumerator RunBuildCheck(GameRoot root, string folder)
         {
-            Directory.CreateDirectory(folder);
+            MoveDeadline("start");
+            try
+            {
+                Directory.CreateDirectory(folder);
+            }
+            catch (System.Exception ex)
+            {
+                QuitFailed("output folder was not made: " + ex.Message);
+                yield break;
+            }
             string tag = ValueArgument("--tag=", $"{Screen.width}x{Screen.height}");
             float soakSeconds = FloatArgument("--soak-seconds=", 20f);
             float confessionTimeout = FloatArgument("--confession-timeout=", 90f);
             float placeSeconds = FloatArgument("--place-seconds=", 20f);
-            // Title, follow, gallery and settings, plus one soak and a margin for pictures and looks per hop.
-            _checkDeadlineSeconds = 120f + soakSeconds + confessionTimeout + (placeSeconds + 25f) * MaxPlaceHops;
-            _checkDeadlineAt = Time.realtimeSinceStartup + _checkDeadlineSeconds;
-            Debug.Log(
-                $"[check] deadline={_checkDeadlineSeconds:F0}s soak={soakSeconds:F0} " +
-                $"confession={confessionTimeout:F0} place={placeSeconds:F0}");
 
             var failures = new List<string>();
             void Fail(string message)
@@ -212,6 +247,7 @@ namespace Aphae.Game
                     closeUp.Mode = ConfessionCamera.Never;
                     closeUp.Leave();
                 }
+                MoveDeadline("places");
                 Debug.Log($"[check] places start from={root.Sets.ActiveSetId} seconds={placeSeconds:F0} speed=3");
                 int visits = 0;
                 for (int hop = 0; hop < MaxPlaceHops; hop++)
@@ -265,6 +301,7 @@ namespace Aphae.Game
 
             IEnumerator SoakPlace(string placeId)
             {
+                MoveDeadline("place " + placeId);
                 var sim = root.ActiveSim;
                 if (sim == null || sim.Clock == null || sim.Conversations == null)
                 {
@@ -303,6 +340,7 @@ namespace Aphae.Game
                 bool halfway = false;
                 while (Time.realtimeSinceStartup - started < placeSeconds)
                 {
+                    MoveDeadline();
                     NoteMovement();
                     if (!halfway && Time.realtimeSinceStartup - started >= placeSeconds * 0.5f)
                     {
@@ -339,6 +377,7 @@ namespace Aphae.Game
             // The soak above is the look the place opened in. Other looks are meshes and materials only.
             IEnumerator CheckOtherLooks(string placeId)
             {
+                MoveDeadline();
                 string soakedLook = root.Sets.CurrentLookName;
                 var looks = root.Sets.ActiveDefinition != null ? root.Sets.ActiveDefinition.supportedLooks : null;
                 if (looks == null || looks.Length == 0)
@@ -421,6 +460,7 @@ namespace Aphae.Game
                 Fail("AudioDirector bed or murmur source is not initialized and playing");
 
             // 1. Title screen
+            MoveDeadline("title");
             yield return new WaitForSecondsRealtime(1.0f);
             yield return Capture(folder, $"01-title-{tag}.png");
             Debug.Log($"[check] title visible={root.Shell.TitleVisible} set={root.Sets.ActiveSetId} text={root.Shell.TitleText}");
@@ -430,6 +470,7 @@ namespace Aphae.Game
                 Fail($"Expected default set '{PlayableSetController.DefaultSetId}', got '{root.Sets.ActiveSetId}'");
 
             // 2. Live Studio soak + FPS measurement at 1x, then speed up to verify dialogue, movement & confessions
+            MoveDeadline("studio");
             root.Loop.StartRun();
             yield return new WaitForSecondsRealtime(1.5f);
             CheckPresentation(root.Sets.ActiveSetId);
@@ -460,6 +501,7 @@ namespace Aphae.Game
             float maxDt = 0f;
             while (Time.realtimeSinceStartup - t0 < fpsWindow)
             {
+                MoveDeadline();
                 yield return null;
                 float dt = Time.unscaledDeltaTime;
                 if (dt > 0f)
@@ -485,6 +527,7 @@ namespace Aphae.Game
             float maxCastMoved = 0f;
             while (Time.realtimeSinceStartup - soakStart < remainingSoak)
             {
+                MoveDeadline();
                 for (int i = 0; i < root.AgentViews.Count && i < initialPositions.Length; i++)
                 {
                     float d = Vector3.Distance(initialPositions[i], root.AgentViews[i].transform.position);
@@ -511,6 +554,7 @@ namespace Aphae.Game
                 Fail("No cast member moved during Studio soak");
 
             // 3. Follow a cast member (prefer one currently walking so movement is visible) and check Inspector
+            MoveDeadline("follow");
             sim.Clock.SetSpeed(1);
             if (root.AgentViews.Count == 0)
             {
@@ -546,6 +590,7 @@ namespace Aphae.Game
             }
 
             // 4. Confession close-up (wait for a real cast member to enter the booth and speak)
+            MoveDeadline("confession");
             var prevConfessionMode = root.CloseUp.Mode;
             root.CloseUp.Mode = ConfessionCamera.Always;
             sim.Clock.SetSpeed(3);
@@ -553,6 +598,7 @@ namespace Aphae.Game
             bool gotCloseUp = false;
             while (Time.realtimeSinceStartup - waitStart < confessionTimeout)
             {
+                MoveDeadline();
                 if (root.CloseUp.Active && root.CloseUp.Overlay.CaptionVisible)
                 {
                     sim.Clock.SetSpeed(1);
@@ -578,6 +624,7 @@ namespace Aphae.Game
             yield return new WaitForSecondsRealtime(0.5f);
 
             // 5. Set Gallery (Studio -> Velvet -> Velvet Paper -> return to Studio)
+            MoveDeadline("gallery");
             var gallery = FindFirstObjectByType<SetGallery>();
             if (gallery != null)
             {
@@ -607,6 +654,7 @@ namespace Aphae.Game
             yield return VisitPlaces();
 
             // 7. Pause + Settings + Audio controls (in-memory only; PersistSettings is false)
+            MoveDeadline("settings");
             root.Loop.Pause();
             yield return new WaitForSecondsRealtime(0.5f);
             int playedBefore = audio.PlayedCount;
@@ -635,7 +683,7 @@ namespace Aphae.Game
             if (!root.Shell.PauseVisible)
                 Fail("Pause menu did not return after clicking Back in Settings");
 
-            _checkDeadlineAt = -1f;
+            ClearDeadline();
             Application.logMessageReceived -= OnLog;
 
             // 8. Quit (non-zero exit if any check or runtime log failed)

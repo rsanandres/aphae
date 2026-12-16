@@ -404,7 +404,9 @@ moment first, and sleeps on it.
   moves or speaks, if a mesh renderer has no mesh or material, if a
   material has no shader, an unsupported shader, or Unity's error shader,
   or if the log records an error. It finishes back in the Studio. If the
-  check hangs, a deadline taken from these times quits with code 1.
+  check hangs, a deadline moves forward at each step and place and quits
+  with code 1 within a few minutes, including when a place runs for 120
+  seconds. If the output folder cannot be made, it quits with code 1.
 
 ## Replacing live office primitives with models
 

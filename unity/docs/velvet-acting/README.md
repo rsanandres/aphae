@@ -83,10 +83,12 @@ The core's original names remain visible in story logs for compatibility.
 
 ## Validation status
 
-Unity 6000.3.29f1 on Mac, on this branch after the whisper hand:
-Edit Mode 496 passed, 0 failed, 12 skipped (508). Play Mode 95 passed, 0 failed,
-2 skipped (97). Those two skips are the picture captures, which run only when
-APHAE_SHOTS is set. Name and pronoun checks that need only Core live in
+Unity 6000.3.29f1 on Mac, on this branch after the whisper hand and the Arcade:
+Edit Mode 549 passed, 0 failed, 13 skipped (562). Play Mode 108 passed, 0 failed,
+3 skipped (111). The Edit Mode skips are explicit benchmarks. The Play Mode
+skips are picture captures, which run only when APHAE_SHOTS is set. The closest
+whispering hand is Boo's to Dot, 0.033 character units, and every pair clears
+0.02. Name and pronoun checks that need only Core live in
 CastNameCoreTests, so the GitHub core-tests job compiles them. This Mac has no
 `dotnet`, so that job is the run that proves it. No standalone player build
 has been validated for this feature.
@@ -141,8 +143,10 @@ stations, then records Sing, Play and Perch poses together.
 ### A whisper
 
 A small tilt, one hand by the mouth, and a step apart in the picture only.
-Where they stand in the simulation does not change. Dot with Mona, then Boo with Pip.
+Where they stand in the simulation does not change. Dot with Mona, Boo with Pip, then Boo with Dot.
 
 ![Dot and Mona whispering](whisper-dot-mona.png)
 
 ![Boo and Pip whispering](whisper-boo-pip.png)
+
+![Boo and Dot whispering](whisper-boo-dot.png)

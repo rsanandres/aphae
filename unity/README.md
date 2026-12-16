@@ -475,9 +475,24 @@ dotnet test unity/CoreTests/Aphae.Tests -c Release --filter Name=EveryMinuteOver
   saves a frame of it and quits; `--skip-title` starts in the run.
   `--build-check [folder]` runs a standalone build check (Title, live
   Studio soak and FPS, following an agent, confession close-up, Set
-  Gallery, Settings, audio, and Quit), saves screenshots to `[folder]`,
-  leaves saved player settings untouched, and exits non-zero if any
-  check fails.
+  Gallery, every playable place after the Studio, Settings, audio, and
+  Quit), saves screenshots to `[folder]`, leaves saved player settings
+  untouched, and exits non-zero if any check fails. Those places are the
+  same ones the O key switches to, in that order, not a fixed list of
+  names. The test office is passed through and not checked.
+  `--place-seconds=N` is how long each of them runs at 3x (default 20).
+  Each one saves a picture as it opens, halfway through, and at the end,
+  and the log records how many lines were said and how far each person
+  moved. That run uses the look the place opened in. Every other look is
+  checked for meshes and materials, without that wait, and the player's
+  look is put back in memory only. The check fails if a place does not
+  open, if opening it throws, if no place was visited, if nobody there
+  moves or speaks, if a mesh renderer has no mesh or material, if a
+  material has no shader, an unsupported shader, or Unity's error shader,
+  or if the log records an error. It finishes back in the Studio. If the
+  check hangs, a deadline moves forward at each step and place and quits
+  with code 1 within a few minutes, including when a place runs for 120
+  seconds. If the output folder cannot be made, it quits with code 1.
 
 ## Replacing live office primitives with models
 

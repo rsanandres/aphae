@@ -53,7 +53,7 @@ namespace Aphae.Tests
                 visited.Add(_root.Sets.ActiveSetId);
                 Assert.AreEqual(_root.Sets.IsOffice ? 3 : 5, _root.AgentViews.Count, visited.Last());
             }
-            CollectionAssert.AreEqual(new[] { "studio", "velvet", "arcade", "pool", "office", "studio" }, visited);
+            CollectionAssert.AreEqual(new[] { "studio", "velvet", "arcade", "pool", "story_room", "office", "studio" }, visited);
         }
 
         [UnityTest]

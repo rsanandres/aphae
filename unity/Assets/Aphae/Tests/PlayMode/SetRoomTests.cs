@@ -19,7 +19,7 @@ namespace Aphae.Tests
     /// <summary>A set to play in the running game: opening it, sending people about, looking at where they end up, and taking pictures of it.</summary>
     public abstract class SetRoomTests
     {
-        static readonly string[] LookKeys = { "aphae.look.studio", "aphae.look.velvet", "aphae.look.arcade", "aphae.look.pool" };
+        static readonly string[] LookKeys = { "aphae.look.studio", "aphae.look.velvet", "aphae.look.arcade", "aphae.look.pool", "aphae.look.story_room" };
 
         /// <summary>The set these tests are about.</summary>
         protected abstract string SetId { get; }

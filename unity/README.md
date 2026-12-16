@@ -320,6 +320,8 @@ watching**, which goes on as free play in the same simulation.
 
 ### Cutting the episode
 
+![The edit desk with a full cut](docs/screenshots/cut-desk-full.jpg)
+
 Three moments out of the day, in order: an opening, a middle and an ending.
 Two audiences watch the same cut and each gives it a letter. The rules are in
 `Core/Episode/Cut`, the numbers in `Resources/Data/cut.json`, and the words in

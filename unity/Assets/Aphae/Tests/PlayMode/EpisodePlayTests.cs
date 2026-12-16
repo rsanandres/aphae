@@ -18,6 +18,7 @@ using Object = UnityEngine.Object;
 namespace Aphae.Tests
 {
     /// <summary>The episode in the real game: the title, the cards and their buttons, the room behind them, and what comes after.</summary>
+    [KeepsSavedSettings]
     public class EpisodePlayTests
     {
         InputTestFixture _fixture;

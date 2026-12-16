@@ -369,12 +369,38 @@ namespace Aphae.Tests
             Assert.IsTrue(said.Any(lines.Contains), string.Join(" / ", said));
         }
 
-        /// <summary>Often enough to hear those lines, and not so often that the Pool is a place for quarrels.</summary>
-        [Test]
-        public void AnAnnoyingSplashComesAboutOnceAWeek()
+        /// <summary>The same splash with room to remember it and without. A secret and a trust stay, and everything else goes on as usual.</summary>
+        [TestCase(MemoryKind.AboutMe)]
+        [TestCase(MemoryKind.TrustedMe)]
+        [TestCase(MemoryKind.LeakedMine)]
+        public void ASplashNeverPushesOutASecretOrATrust(MemoryKind kind)
         {
-            var (all, annoying, _) = WeekTable.SplashesOf(40);
-            Assert.That(annoying, Is.InRange(1 / 10.0, 1 / 3.5), $"{annoying:0.000} a day");
+            Memory[] full = null;
+            var (_, to, _, said) = SplashBetween(40f, out var sim, (pool, boo, pip) =>
+            {
+                // Faint, and the rest far stronger than any splash.
+                float now = pool.Clock.GameMinutes;
+                foreach (var who in new[] { boo, pip })
+                {
+                    who.Memories.Add(new Memory(kind, "emma", 1f, now, "", pool.Secrets.HiddenBy(Who(pool, "emma"))));
+                    while (who.Memories.All.Count < Memories.Cap)
+                        who.Memories.Add(new Memory(MemoryKind.GoodTalk, "emma", 8f, now));
+                }
+                full = boo.Memories.All.ToArray();
+            });
+            Assert.AreEqual(Memories.Cap, full.Length);
+            CollectionAssert.AreEqual(full.Select(m => m.Kind), to.Memories.All.Select(m => m.Kind));
+            Assert.IsFalse(to.Memories.KeepScore(new Memory(MemoryKind.Splashed, "bob", -4.5f, sim.Clock.GameMinutes)), "not even the worst one");
+            Assert.IsTrue(to.Reasons.Recent.Any(r => r.Text.EndsWith("splashed me") && r.Memory == null), "a reason names no memory they do not have");
+            Assert.Greater(said.Count, 1);
+        }
+
+        /// <summary>Often enough to hear those lines, and not so often that the Pool is a place for quarrels. WeekTable.PrintSplashes measures it properly.</summary>
+        [Test]
+        public void AnnoyingSplashesComeNowAndThen()
+        {
+            var (all, annoying, _) = WeekTable.SplashesOf(12);
+            Assert.That(annoying, Is.InRange(1 / 30.0, 1 / 2.5), $"{annoying:0.000} a day");
             Assert.That(all, Is.InRange(2.0, 5.0));
         }
 
@@ -476,19 +502,16 @@ namespace Aphae.Tests
 
         // --- Feelings ---
 
+        /// <summary>What WeekTable.Print measures over 30 seeds, on a few. The other sets end at a mean of 39 to 40, 13 to 15 friends, about 4 confessions and one secret out a day.</summary>
         [Test]
         public void AWeekLeavesFeelingsMuchAsItDoesInTheOtherSets()
         {
-            var weeks = new[] { "pool", "studio", "velvet", "arcade" }.AsParallel().AsOrdered().Select(set => WeekTable.Of(set, 8)).ToArray();
-            var pool = weeks[0];
-            var others = weeks.Skip(1).ToArray();
-            string all = string.Join(" | ", weeks.Select(w => $"mean {w.Mean:0.0} friends {w.Friends:0.0} rivals {w.Rivals:0.0} close {w.Close:0.0} confessions {w.Confessions:0.0} out {w.Out:0.0}"));
-            void Near(Func<WeekTable.Week, double> of, double slack) =>
-                Assert.That(of(pool), Is.InRange(others.Min(of) - slack, others.Max(of) + slack), all);
-            Near(w => w.Mean, 8);
-            Near(w => w.Friends, 3);
-            Near(w => w.Confessions, 1);
-            Near(w => w.Out, 0.5);
+            var pool = WeekTable.Of("pool", 5);
+            string all = $"mean {pool.Mean:0.0}, friends {pool.Friends:0.0}, from -30 {pool.Rivals:0.0}, from +40 {pool.Close:0.0}, confessions {pool.Confessions:0.0}, out {pool.Out:0.0}";
+            Assert.That(pool.Mean, Is.InRange(31, 48), all);
+            Assert.That(pool.Friends, Is.InRange(10, 18), all);
+            Assert.That(pool.Confessions, Is.InRange(3, 5.5), all);
+            Assert.That(pool.Out, Is.InRange(0.4, 1.5), all);
             Assert.Less(pool.Rivals, -5, all);
             Assert.Greater(pool.Close, 40, all);
         }

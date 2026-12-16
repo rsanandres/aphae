@@ -338,8 +338,7 @@ namespace Aphae.Core
                     decision = arcadePick.Value;
             }
 
-            // 5. Rewrite any office/work reasons into arcade-native phrasing (never altering memories).
-            return FitArcadeReason(agent, decision);
+            return decision;
         }
 
         Decision ResolveAirHockeyDecision(AgentSim agent, Decision decision, float now)
@@ -506,39 +505,6 @@ namespace Aphae.Core
             if (dance != null && !IsPutOff(agent, _dance, now, out _))
                 return Decision.GoTo(dance).Because(reason + ": heading to the dance floor");
             return Decision.Idle.Because(reason);
-        }
-
-        static bool IsAboutWork(string reason) =>
-            !string.IsNullOrEmpty(reason) &&
-            (reason.IndexOf("work", StringComparison.OrdinalIgnoreCase) >= 0 || reason.IndexOf("desk", StringComparison.OrdinalIgnoreCase) >= 0);
-
-        Decision FitArcadeReason(AgentSim agent, Decision decision)
-        {
-            if (!IsAboutWork(decision.Reason))
-                return decision;
-
-            bool badly = agent.Needs.Get(NeedType.Productivity) < 30f;
-            if (decision.Action == ActionType.GoToObject && decision.Object != null)
-            {
-                switch (decision.Object.Type)
-                {
-                    case OfficeObject.Cabinet:
-                        return decision.Because(badly
-                            ? "Restless for a game: going to the arcade cabinet"
-                            : "In the mood for a game: going to the arcade cabinet", decision.Memory);
-                    case OfficeObject.AirHockey:
-                        return decision.Because(badly
-                            ? "Itching for a match: heading to the air hockey table"
-                            : "Up for a match at the air hockey table", decision.Memory);
-                    case OfficeObject.DanceFloor:
-                        return decision.Because(badly
-                            ? "Need to move around: heading to the dance floor"
-                            : "In the mood to dance: heading to the dance floor", decision.Memory);
-                    default:
-                        return decision.Because($"Looking for something to do: going to the {decision.Object.DisplayName.ToLowerInvariant()}", decision.Memory);
-                }
-            }
-            return decision.Because("Restless for something to do, but everything is busy", decision.Memory);
         }
 
         // --- Lifecycle hooks ---
@@ -844,13 +810,8 @@ namespace Aphae.Core
                     ? (blunt ? -1.8f : -1.0f)
                     : (blunt ? -3.0f : -2.0f);
 
-            var winMem = new Memory(MemoryKind.WonMatch, loser.Id, winStrength, now, "air hockey");
-            winner.Memories.Replace(m => m.Who == loser.Id && (m.Kind == MemoryKind.WonMatch || m.Kind == MemoryKind.LostMatch), winMem);
-            _sim.RaiseRemembered(winner, winMem);
-
-            var loseMem = new Memory(MemoryKind.LostMatch, winner.Id, loseStrength, now, "air hockey");
-            loser.Memories.Replace(m => m.Who == winner.Id && (m.Kind == MemoryKind.WonMatch || m.Kind == MemoryKind.LostMatch), loseMem);
-            _sim.RaiseRemembered(loser, loseMem);
+            var winMem = KeepScore(winner, new Memory(MemoryKind.WonMatch, loser.Id, winStrength, now, "air hockey"));
+            var loseMem = KeepScore(loser, new Memory(MemoryKind.LostMatch, winner.Id, loseStrength, now, "air hockey"));
 
             // Relationship balance: friends stay friends over a week; losing to a rival stings.
             var winRel = winner.Relationships.With(loser.Name);
@@ -874,6 +835,15 @@ namespace Aphae.Core
             Say(loser, isSoreLoser ? "airHockeyLossSore" : "airHockeyLossFriend", CastNames.Of(winner), isRival ? "hostile" : "");
 
             MatchFinished?.Invoke(winner, loser, station);
+        }
+
+        // The score, or the splash, if it is remembered, or null when there is no room for it. Everything else about it happens either way.
+        Memory KeepScore(AgentSim agent, Memory score)
+        {
+            if (!agent.Memories.KeepScore(score))
+                return null;
+            _sim.RaiseRemembered(agent, score);
+            return score;
         }
 
         // --- Helpers ---

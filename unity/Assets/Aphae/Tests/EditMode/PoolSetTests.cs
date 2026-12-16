@@ -345,7 +345,13 @@ namespace Aphae.Tests
         // --- A week ---
 
         [Test]
-        public void AWeekAtThePool([Values(1, 2, 3, 4, 5, 6)] int seed)
+        public void AWeekAtThePool([Values(1, 2, 3)] int seed) => Week(seed);
+
+        [Test, Explicit("Forty weeks with the same checks. Takes a few minutes.")]
+        public void FortyWeeksAtThePool() =>
+            System.Threading.Tasks.Parallel.For(1, 41, Week);
+
+        static void Week(int seed)
         {
             var set = Pool();
             var sim = Open(seed);

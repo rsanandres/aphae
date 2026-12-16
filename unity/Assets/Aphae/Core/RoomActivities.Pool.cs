@@ -99,7 +99,7 @@ namespace Aphae.Core
             if ((decision.Action == ActionType.Idle || decision.Action == ActionType.Wander) && urgent > 55f && !_sim.Privacy.IsConfessing(agent) && Chance(FancySomething))
                 decision = PickAtThePool(agent, decision, now) ?? decision;
 
-            return FitPoolReason(agent, decision);
+            return decision;
         }
 
         bool HadEnough(AgentSim agent, Circle circle, float now) =>
@@ -198,22 +198,6 @@ namespace Aphae.Core
             return null;
         }
 
-        Decision FitPoolReason(AgentSim agent, Decision decision)
-        {
-            if (!IsAboutWork(decision.Reason))
-                return decision;
-            bool badly = agent.Needs.Get(NeedType.Productivity) < 30f;
-            string why = badly ? "Bored stiff" : "Looking for something to do";
-            if (decision.Action != ActionType.GoToObject || decision.Object == null)
-                return decision.Because(why + ", but everything is taken", decision.Memory);
-            var circle = CircleOf(decision.Object);
-            string where = circle == null ? "going to the " + decision.Object.DisplayName.ToLowerInvariant()
-                : circle == _rings ? "going to get a ring"
-                : circle == _edge ? "sitting by the water"
-                : "a drink at the table";
-            return decision.Because(why + ": " + where, decision.Memory);
-        }
-
         // --- Being there ---
 
         void SettleInAtThePool(AgentSim agent, Circle circle)
@@ -310,9 +294,7 @@ namespace Aphae.Core
             else if (!isAnnoying && back.Affinity >= RivalAffinity)
                 back.Affinity = Mathf.Clamp(back.Affinity + SplashWarmth, -100f, 100f);
 
-            var memory = new Memory(MemoryKind.Splashed, from.Id, isRival ? RivalSplashFelt : isAnnoying ? CrossSplashFelt : isFriend ? FunnySplash : MildSplash, now);
-            to.Memories.Replace(m => m.Who == from.Id && m.Kind == MemoryKind.Splashed, memory);
-            _sim.RaiseRemembered(to, memory);
+            var memory = KeepScore(to, new Memory(MemoryKind.Splashed, from.Id, isRival ? RivalSplashFelt : isAnnoying ? CrossSplashFelt : isFriend ? FunnySplash : MildSplash, now));
             from.Reasons.Add(new Reason($"Splashed {CastNames.Of(to)}", now));
             to.Reasons.Add(new Reason($"{CastNames.Of(from)} splashed me", now, memory));
 

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Aphae.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -447,6 +448,139 @@ namespace Aphae.Tests
             string first = Trace(42);
             Assert.IsTrue(first == Trace(42));
             Assert.IsFalse(first == Trace(43));
+        }
+
+        // --- Nobody works in a bar ---
+
+        static readonly Regex Work = new Regex(@"\b(work\w*|desks?|tasks?|behind|office|deadlines?)\b", RegexOptions.IgnoreCase);
+
+        [Test]
+        public void NoReasonForAnyNeedAtAnyLevelIsAboutWork([Values("", "piano", "microphone", "everything")] string taken)
+        {
+            var sim = Open(3);
+            sim.EarlySocialHook = false;
+            var brain = sim.Brain;
+            sim.Brain = _ => Decision.Idle;
+            foreach (var station in sim.Office.Objects)
+                if (taken == "everything" || station.Id == taken)
+                    station.Occupy("somebody");
+            var stage = new System.Collections.Generic.HashSet<string>();
+            foreach (var agent in sim.Agents)
+            {
+                foreach (var need in NeedTypes.Core)
+                {
+                    for (int level = 0; level <= 100; level++)
+                    {
+                        for (int again = 0; again < 8; again++)
+                        {
+                            foreach (var other in NeedTypes.Core)
+                                agent.Needs.Set(other, 100f);
+                            agent.Needs.Set(need, level);
+                            Decision decision = brain(agent);
+                            Assert.IsFalse(Work.IsMatch(decision.Reason ?? ""), $"{agent.Id} {need} {level}: {decision.Reason}");
+                            if (decision.Object?.Type == "desk")
+                                stage.Add(decision.Reason);
+                        }
+                    }
+                }
+            }
+            string[] piano = { "Itching to play: going to the piano", "In the mood to play: going to the piano" };
+            string[] song = { "Itching to sing: going to the microphone", "In the mood for a song: going to the microphone" };
+            if (taken == "piano")
+                CollectionAssert.AreEquivalent(song, stage);
+            else if (taken == "microphone")
+                CollectionAssert.AreEquivalent(piano, stage);
+            else if (taken == "everything")
+                CollectionAssert.IsEmpty(stage);
+            else
+                CollectionAssert.IsSubsetOf(stage, piano.Concat(song));
+        }
+
+        /// <summary>Days with every need low again and again and the producer at it, so there are reasons from moves and from memories.</summary>
+        [Test]
+        public void NoReasonInFreePlayIsAboutWork([Values(1, 2, 3)] int seed)
+        {
+            var sim = Open(seed);
+            var rng = new System.Random(seed);
+            int moves = 0, remembered = 0;
+            for (int step = 0; step < Day * 4; step++)
+            {
+                sim.Tick(Frame);
+                if (step % (Day / 8) == 100)
+                    foreach (var agent in sim.Agents)
+                        agent.Needs.Set(NeedTypes.Core[rng.Next(NeedTypes.Core.Length)], rng.Next(5, 100));
+                if (step % (Day / 2) == Day / 4)
+                {
+                    int a = rng.Next(5), b = (a + 1 + rng.Next(4)) % 5;
+                    if (sim.Producer.Issue((ProducerMove)rng.Next(3), sim.Agents[a], sim.Agents[b]) != null)
+                        moves++;
+                }
+                if (step % 30 != 0)
+                    continue;
+                foreach (var agent in sim.Agents)
+                {
+                    foreach (var reason in agent.Reasons.Recent)
+                    {
+                        Assert.IsFalse(Work.IsMatch(reason.Text), reason.Text);
+                        remembered += reason.Memory != null ? 1 : 0;
+                    }
+                }
+            }
+            Assert.Greater(moves, 0);
+            Assert.Greater(remembered, 0);
+        }
+
+        /// <summary>Somebody else got to the piano first, and that is held against them.</summary>
+        [Test]
+        public void ThePianoTakenIsNotRememberedAsWork()
+        {
+            var sim = Open(1);
+            sim.EarlySocialHook = false;
+            var brain = sim.Brain;
+            sim.Brain = _ => Decision.Idle;
+            AgentSim alice = sim.Agents[0], bob = sim.Agents[1];
+            var piano = sim.Office.Objects.Single(o => o.Id == "piano");
+            alice.Execute(Decision.GoTo(piano));
+            piano.Occupy(bob);
+            for (int i = 0; i < 20 * 60 && alice.State == AgentState.Walking; i++)
+                sim.Tick(Frame);
+            var lost = alice.Memories.All.Single();
+            Assert.AreEqual(MemoryKind.SeatTaken, lost.Kind);
+
+            foreach (var other in sim.Agents.Skip(2))
+                other.Position = sim.Office.Objects.Single(o => o.Id == "confession_booth").UsePoint;
+            bob.Position = alice.Position + new Vector2(20f, 0f);
+            var reasons = new System.Collections.Generic.List<Decision>();
+            for (int again = 0; again < 100; again++)
+            {
+                foreach (var need in NeedTypes.Core)
+                    alice.Needs.Set(need, 100f);
+                alice.Needs.Set(NeedType.Social, 60f);
+                reasons.Add(brain(alice));
+            }
+            var avoiding = reasons.Where(d => d.Memory == lost).ToList();
+            Assert.IsNotEmpty(avoiding);
+            StringAssert.Contains("took the piano I wanted", avoiding[0].Reason);
+            foreach (var decision in reasons)
+                Assert.IsFalse(Work.IsMatch(decision.Reason ?? ""), decision.Reason);
+        }
+
+        /// <summary>The Studio and the test office have desks, and people there say they work at them.</summary>
+        [Test]
+        public void WhereThereAreDesksTheReasonIsStillWork([Values(false, true)] bool studio)
+        {
+            var sim = studio ? PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("studio"), 1) : new Simulation(1);
+            var agent = sim.Agents[0];
+            string desk = studio ? "writer desk" : "desk";
+            string At(float level)
+            {
+                foreach (var need in NeedTypes.Core)
+                    agent.Needs.Set(need, 100f);
+                agent.Needs.Set(NeedType.Productivity, level);
+                return sim.Brain(agent).Reason;
+            }
+            Assert.AreEqual("Far behind on work: going to the " + desk, At(20f));
+            Assert.AreEqual("Work to catch up on: going to the " + desk, At(50f));
         }
 
         /// <summary>The whole room, from the top of the back wall to the front edge, in a 16:9 and a 16:10 window.</summary>

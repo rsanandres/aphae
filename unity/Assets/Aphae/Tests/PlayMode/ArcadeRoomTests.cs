@@ -19,18 +19,16 @@ using Object = UnityEngine.Object;
 namespace Aphae.Tests
 {
     /// <summary>The Arcade in the running game: getting to it, where people stand and sit, the photo booth close-up, and what is said over a match.</summary>
+    [KeepsSavedSettings]
     public class ArcadeRoomTests
     {
-        const string ModeKey = "aphae.confession_camera";
         static readonly string[] LookKeys = { "aphae.look.studio", "aphae.look.velvet", "aphae.look.arcade" };
 
         GameRoot _root;
         RenderTexture _target;
         InputTestFixture _fixture;
         GalleryKeyboard _keys;
-        readonly Dictionary<string, string> _looks = new Dictionary<string, string>();
-        bool _hadMode;
-        int _mode, _vsync;
+        int _vsync;
 
         Camera View => _root.CameraRig.Camera;
         Simulation Sim => _root.ActiveSim;
@@ -39,15 +37,8 @@ namespace Aphae.Tests
         [UnitySetUp]
         public IEnumerator Load()
         {
-            _hadMode = PlayerPrefs.HasKey(ModeKey);
-            _mode = PlayerPrefs.GetInt(ModeKey, 0);
-            _looks.Clear();
             foreach (string key in LookKeys)
-            {
-                if (PlayerPrefs.HasKey(key))
-                    _looks[key] = PlayerPrefs.GetString(key);
                 PlayerPrefs.DeleteKey(key);
-            }
             _vsync = QualitySettings.vSyncCount;
             QualitySettings.vSyncCount = 0;
             Time.captureDeltaTime = 1f / 60f;
@@ -72,9 +63,6 @@ namespace Aphae.Tests
             if (_target != null)
                 _target.Release();
             _target = null;
-            if (_hadMode) PlayerPrefs.SetInt(ModeKey, _mode); else PlayerPrefs.DeleteKey(ModeKey);
-            foreach (string key in LookKeys)
-                if (_looks.TryGetValue(key, out string look)) PlayerPrefs.SetString(key, look); else PlayerPrefs.DeleteKey(key);
         }
 
         // --- Setting up ---

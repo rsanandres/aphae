@@ -22,21 +22,17 @@ namespace Aphae.Tests
     /// The producer panel in the running game: the odds, a refusal, a backfire,
     /// and the same hide the confession close-up already uses for the HUD.
     /// </summary>
+    [KeepsSavedSettings]
     public class ProducerPanelTests
     {
         const int Seed = 7;
-        const string ModeKey = "aphae.confession_camera";
 
         GameRoot _root;
         Simulation _sim;
-        bool _hadMode;
-        int _savedMode;
 
         [UnitySetUp]
         public IEnumerator Load()
         {
-            _hadMode = PlayerPrefs.HasKey(ModeKey);
-            _savedMode = PlayerPrefs.GetInt(ModeKey, (int)ConfessionCamera.Ask);
             Time.captureDeltaTime = 1f / 60f;
             yield return SceneManager.LoadSceneAsync("Office");
             _root = Object.FindFirstObjectByType<GameRoot>();
@@ -49,12 +45,6 @@ namespace Aphae.Tests
         {
             Time.captureDeltaTime = 0f;
             Time.timeScale = 1f;
-            // TearDown still runs when the test fails, so Always comes back with everything else.
-            if (_hadMode)
-                PlayerPrefs.SetInt(ModeKey, _savedMode);
-            else
-                PlayerPrefs.DeleteKey(ModeKey);
-            PlayerPrefs.Save();
         }
 
         [UnityTest, Timeout(180000)]

@@ -88,6 +88,8 @@ namespace Aphae.Core
                 sim.Secrets.BoothRestMinutes = set.boothRestMinutes;
             if (RoomActivities.AppliesTo(set))
                 sim.Activities = RoomActivities.Attach(sim, set, place);
+            if (place != null) // a set that names no place is an office
+                OffDutyReasons.Add(sim);
 
             foreach (var spawn in set.spawns)
             {

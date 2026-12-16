@@ -24,6 +24,7 @@ namespace Aphae.Tests
     /// The confession close-up in the running game. Every frame is a sixtieth
     /// of a second whatever the machine, so a seed gives the same run.
     /// </summary>
+    [KeepsSavedSettings]
     public class ConfessionCloseUpTests
     {
         const string ModeKey = "aphae.confession_camera", PaperKey = "aphae.look.studio";
@@ -36,9 +37,7 @@ namespace Aphae.Tests
         Mouse _mouse;
         InputSettings.BackgroundBehavior _background;
         InputSettings.EditorInputBehaviorInPlayMode _editorInput;
-        bool _hadMode, _hadPaper;
-        int _mode, _vsync;
-        string _paper;
+        int _vsync;
 
         ConfessionCloseUp CloseUp => _root.CloseUp;
         ObserverCameraModel Model => _root.CameraRig.Model;
@@ -46,10 +45,6 @@ namespace Aphae.Tests
         [UnitySetUp]
         public IEnumerator Load()
         {
-            _hadMode = PlayerPrefs.HasKey(ModeKey);
-            _mode = PlayerPrefs.GetInt(ModeKey, 0);
-            _hadPaper = PlayerPrefs.HasKey(PaperKey);
-            _paper = PlayerPrefs.GetString(PaperKey, "");
             PlayerPrefs.DeleteKey(ModeKey);
             PlayerPrefs.DeleteKey(PaperKey);
             _vsync = QualitySettings.vSyncCount;
@@ -76,8 +71,6 @@ namespace Aphae.Tests
             _fixture = null;
             if (_keys != null)
                 Object.Destroy(_keys.gameObject);
-            if (_hadMode) PlayerPrefs.SetInt(ModeKey, _mode); else PlayerPrefs.DeleteKey(ModeKey);
-            if (_hadPaper) PlayerPrefs.SetString(PaperKey, _paper); else PlayerPrefs.DeleteKey(PaperKey);
         }
 
         // --- Setting up ---

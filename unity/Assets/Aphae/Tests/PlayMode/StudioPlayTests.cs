@@ -14,6 +14,7 @@ using UnityEngine.UI;
 
 namespace Aphae.Tests
 {
+    [KeepsSavedSettings]
     public class StudioPlayTests
     {
         [UnityTest]

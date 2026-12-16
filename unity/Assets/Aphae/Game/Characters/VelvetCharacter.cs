@@ -40,6 +40,11 @@ namespace Aphae.Game
         public bool Speaking => _speaking;
         public Vector3 LeftHandPoint => _contacts.LeftPoint;
         public Vector3 RightHandPoint => _contacts.RightPoint;
+        /// <summary>The face part a whisper hand aims at. The Head pivot is the neck.</summary>
+        public static string MouthPart(string id) => id switch
+        {
+            "emma" => "Gasp", "alice" => "Mouth", "bob" => "Beak", "clara" => "Big note", _ => "Muzzle"
+        };
         public static string ModelFor(string id) => id switch
         {
             "clara" => "Pip", "dave" => "Mona", "bob" => "Dot", "emma" => "Peel", "alice" => "Boo", _ => null
@@ -225,7 +230,7 @@ namespace Aphae.Game
             foreach (string eye in _eyes) Move(eye, Vector3.zero, default, new Vector3(1, blink * (1 + nervous * .2f - annoyed * .3f - smug * .2f), 1));
             Move("Frown", new Vector3(0,0, sad * -20 - happy * 18 + annoyed * 12));
             Move("Frown.001", new Vector3(0,0, sad * 20 + happy * 18 - annoyed * 12));
-            string mouth = AgentId == "emma" ? "Gasp" : AgentId == "alice" ? "Mouth" : AgentId == "bob" ? "Beak" : AgentId == "clara" ? "Big note" : "Muzzle";
+            string mouth = MouthPart(AgentId);
             var mouthScale = new Vector3(1 + happy * .15f, 1 + Mathf.Abs(speech) * .4f + nervous * .3f - smug * .2f + performance * (.2f + .2f * Mathf.Sin(_clock * 2)), 1);
             if (AgentId == "alice")
             {
@@ -237,10 +242,19 @@ namespace Aphae.Game
             Move(mouth, Vector3.zero, default, mouthScale);
             if (AgentId == "dave") Move("Muzzle.001", Vector3.zero, default, mouthScale);
             _contacts?.Tick(_pose, _clock, _ease);
-            if (hush && _parts.TryGetValue("Head", out var face))
+            // The Head pivot is the neck, inside the body. The hand goes just in front of the mouth, off to the speaker's right, so it shows and stays off the other face.
+            if (hush && _parts.TryGetValue(mouth, out var lips))
             {
+                Vector3 at = lips.Transform.position;
+                var rend = lips.Transform.GetComponent<Renderer>();
+                if (rend != null) at = rend.bounds.center;
+                if (AgentId == "dave" && _parts.TryGetValue("Muzzle.001", out var half))
+                {
+                    var other = half.Transform.GetComponent<Renderer>();
+                    if (other != null) at = (at + other.bounds.center) * 0.5f;
+                }
                 float s = Mathf.Abs(transform.lossyScale.x);
-                Vector3 beside = face.Transform.position + transform.forward * (0.07f * s) + transform.right * (0.045f * s);
+                Vector3 beside = at + transform.forward * (0.035f * s) + transform.right * (0.05f * s);
                 _contacts.HoldRight(beside, 1f);
             }
             if (_voice != null)

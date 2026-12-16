@@ -1,9 +1,12 @@
+using System.IO;
 using System.Linq;
 using Aphae.Core;
 using Aphae.Game;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 namespace Aphae.Tests
 {
     public class VelvetTests
@@ -88,6 +91,7 @@ namespace Aphae.Tests
             var parts = actor.GetComponentsInChildren<Transform>();
             var head = parts.Single(t => t.name == "Head");
             Assert.AreEqual("Body", head.parent.name, "the Head pivot, not a mesh that shares the name");
+            if (id == "alice") Assert.IsFalse(parts.Any(t => t.name == "Dot.011"), "Boo's inner shell stays gone");
             foreach (string face in FaceParts(id))
             {
                 var part = parts.Single(t => t.name == face);
@@ -178,16 +182,134 @@ namespace Aphae.Tests
             float upright = Pitch(body);
             float stood = body.localPosition.z;
             var head = actor.GetComponentsInChildren<Transform>().Single(t => t.name == "Head");
+            var mouth = actor.GetComponentsInChildren<Renderer>().Single(r => r.name == VelvetCharacter.MouthPart(id));
             actor.SetWhispering(true);
             for (int i = 0; i < 90; i++) actor.Tick(1f / 60f, 1f / 60f);
             Assert.That(Pitch(body) - upright, Is.InRange(6f, 14f), id);
             Assert.Less(body.localPosition.z, stood - 0.08f, id);
-            float reach = Vector3.Distance(actor.RightHandPoint, head.position) / Mathf.Max(0.01f, actor.transform.lossyScale.y);
-            Assert.Less(reach, 0.28f, id);
+            Vector3 at = mouth.bounds.center;
+            float scale = Mathf.Max(0.01f, actor.transform.lossyScale.y);
+            Vector3 hand = actor.RightHandPoint;
+            Assert.Less(Vector3.Distance(hand, at) / scale, 0.16f, id + " hand by the mouth");
+            Assert.Greater(Vector3.Dot(hand - at, actor.transform.forward) / scale, 0.015f, id + " hand in front of the mouth");
+            Assert.Greater(Vector3.Distance(hand, head.position), Vector3.Distance(hand, at), id + " not the neck pivot");
             actor.SetPose(CharacterPose.Walk);
             for (int i = 0; i < 45; i++) actor.Tick(1f / 60f, 1f / 60f);
             Assert.Less(Mathf.Abs(Pitch(body) - upright), 8f, id + " leaned in while walking");
             Assert.Greater(body.localPosition.z, stood - 0.04f, id);
+        }
+        [Test]
+        public void AWhisperLeavesAGapBetweenFacesAtTalkingDistance()
+        {
+            // Studio episodes stand Config.TalkDistance pixels apart, 16 pixels to a world unit, at scale 1.45.
+            float apart = Config.TalkDistance / 16f;
+            string[] ids = { "alice", "bob", "clara", "dave", "emma" };
+            string[] torso = { "Sheet", "Tux", "Apron", "Coat", "Banana" };
+            for (int i = 0; i < ids.Length; i++)
+            for (int j = i + 1; j < ids.Length; j++)
+            {
+                var left = Actor(ids[i]);
+                var right = Actor(ids[j]);
+                left.transform.localScale = right.transform.localScale = Vector3.one * 1.45f;
+                left.transform.position = Vector3.zero;
+                right.transform.position = new Vector3(apart, 0f, 0f);
+                left.transform.rotation = Quaternion.LookRotation(Vector3.right);
+                right.transform.rotation = Quaternion.LookRotation(Vector3.left);
+                left.LookAt(right.transform.position);
+                right.LookAt(left.transform.position);
+                left.SetMood(VelvetMood.Annoyed);
+                right.SetMood(VelvetMood.Annoyed);
+                left.SetPose(CharacterPose.Idle);
+                right.SetPose(CharacterPose.Idle);
+                left.SetWhispering(true);
+                right.SetWhispering(true);
+                for (int n = 0; n < 90; n++)
+                {
+                    left.Tick(1f / 60f, 1f / 60f);
+                    right.Tick(1f / 60f, 1f / 60f);
+                }
+                Assert.AreEqual(Vector3.zero, left.Root.position, ids[i]);
+                Assert.AreEqual(new Vector3(apart, 0f, 0f), right.Root.position, ids[j]);
+                float gap = Front(right, torso, -1f) - Front(left, torso, 1f);
+                // Boo and Dot just touch. The old lean went through by about a fifth of a metre.
+                Assert.Greater(gap, -0.06f, ids[i] + " " + ids[j]);
+                var leftMouth = MouthCenter(left);
+                var rightMouth = MouthCenter(right);
+                Assert.Less(Vector3.Distance(left.RightHandPoint, leftMouth), Vector3.Distance(left.RightHandPoint, rightMouth), ids[i]);
+                Assert.Less(Vector3.Distance(right.RightHandPoint, rightMouth), Vector3.Distance(right.RightHandPoint, leftMouth), ids[j]);
+                if (ids[i] == "bob" && ids[j] == "dave") SavePair("whisper-dot-mona.png", left, right);
+                if (ids[i] == "alice" && ids[j] == "clara") SavePair("whisper-boo-pip.png", left, right);
+                Object.DestroyImmediate(left.gameObject);
+                Object.DestroyImmediate(right.gameObject);
+            }
+        }
+        static float Front(VelvetCharacter actor, string[] torso, float side)
+        {
+            var head = actor.GetComponentsInChildren<Transform>().Single(t => t.name == "Head");
+            float mouthY = MouthCenter(actor).y;
+            float band = 0.12f * Mathf.Max(0.01f, actor.transform.lossyScale.y);
+            float best = side > 0f ? float.NegativeInfinity : float.PositiveInfinity;
+            bool any = false;
+            foreach (var renderer in actor.GetComponentsInChildren<Renderer>())
+            {
+                bool onHead = renderer.transform != head && renderer.transform.IsChildOf(head);
+                if (!onHead && System.Array.IndexOf(torso, renderer.name) < 0) continue;
+                var mesh = renderer.GetComponent<MeshFilter>();
+                if (mesh == null || mesh.sharedMesh == null) continue;
+                foreach (var vertex in mesh.sharedMesh.vertices)
+                {
+                    Vector3 world = renderer.transform.TransformPoint(vertex);
+                    if (Mathf.Abs(world.y - mouthY) > band) continue;
+                    best = side > 0f ? Mathf.Max(best, world.x) : Mathf.Min(best, world.x);
+                    any = true;
+                }
+            }
+            Assert.IsTrue(any, actor.AgentId);
+            return best;
+        }
+        static void SavePair(string file, VelvetCharacter left, VelvetCharacter right)
+        {
+            string folder = System.Environment.GetEnvironmentVariable("APHAE_SHOTS");
+            if (string.IsNullOrEmpty(folder)) return;
+            Directory.CreateDirectory(folder);
+            float scale = left.transform.lossyScale.y;
+            Vector3 mid = (left.transform.position + right.transform.position) * 0.5f + Vector3.up * 0.58f * scale;
+            Vector3 along = (right.transform.position - left.transform.position).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, along);
+            var lightGo = new GameObject("whisper light");
+            var key = lightGo.AddComponent<Light>();
+            key.type = LightType.Directional;
+            key.intensity = 1.3f;
+            key.transform.rotation = Quaternion.Euler(28f, -50f, 0f);
+            var camera = new GameObject("whisper camera").AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 1.15f * scale;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.09f, 0.07f, 0.13f);
+            camera.nearClipPlane = 0.05f;
+            camera.farClipPlane = 40f;
+            camera.transform.position = mid + side * (1.5f * scale) - along * (0.15f * scale) + Vector3.up * (0.45f * scale);
+            camera.transform.LookAt(mid + Vector3.up * 0.05f * scale);
+            var target = new RenderTexture(1280, 720, 24);
+            camera.targetTexture = target;
+            if (!target.IsCreated()) target.Create();
+            RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = target });
+            var active = RenderTexture.active;
+            RenderTexture.active = target;
+            var picture = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            picture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            picture.Apply();
+            RenderTexture.active = active;
+            File.WriteAllBytes(Path.Combine(folder, file), picture.EncodeToPNG());
+            Object.DestroyImmediate(picture);
+            target.Release();
+            Object.DestroyImmediate(camera.gameObject);
+            Object.DestroyImmediate(lightGo);
+        }
+        static Vector3 MouthCenter(VelvetCharacter actor)
+        {
+            var mouth = actor.GetComponentsInChildren<Renderer>().Single(r => r.name == VelvetCharacter.MouthPart(actor.AgentId));
+            return mouth.bounds.center;
         }
         [Test] public void VoicesAreShortDistinctFiniteAndFadeToSilence()
         {

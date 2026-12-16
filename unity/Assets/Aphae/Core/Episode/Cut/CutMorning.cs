@@ -14,11 +14,13 @@ namespace Aphae.Core
     {
         const string Booth = "booth", Worst = "worst", HeardBad = "heardBad", HeardGood = "heardGood", Leaked = "leaked";
 
-        static Secret SecretIn(Episode episode, FootageClip clip)
+        static Secret SecretIn(Episode episode, FootageClip clip) => Find(episode, clip.secret, clip.owner, clip.since);
+
+        static Secret Find(Episode episode, string id, string owner, float since)
         {
-            if (clip.secret != "")
+            if (id != "")
                 foreach (var secret in episode.Sim.Secrets.All)
-                    if (secret.Id == clip.secret && secret.Owner == clip.owner && secret.Minutes == clip.since)
+                    if (secret.Id == id && secret.Owner == owner && secret.Minutes == since)
                         return secret;
             return null;
         }
@@ -31,6 +33,14 @@ namespace Aphae.Core
                 if (cut.At(i) != null && SecretIn(episode, cut.At(i)) is Secret secret && !secret.Exposed && !secrets.Contains(secret))
                     secrets.Add(secret);
             return secrets;
+        }
+
+        /// <summary>The player leaves it at this cut: what they were warned about is settled, whatever the night brings.</summary>
+        public static void Settle(Episode episode, EpisodeCut cut)
+        {
+            cut.letsOut.Clear();
+            foreach (var secret in SecretsItLetsOut(episode, cut))
+                cut.letsOut.Add(new CutSecret { secret = secret.Id, owner = secret.Owner, since = secret.Minutes });
         }
 
         /// <summary>What each of them will take from it. Nobody holds more than one thing against the producer, or against the same person.</summary>
@@ -81,8 +91,9 @@ namespace Aphae.Core
         public static List<(AgentSim who, string line)> Watch(Episode episode, CutData data, EpisodeCut cut)
         {
             var sim = episode.Sim;
-            foreach (var secret in SecretsItLetsOut(episode, cut))
-                sim.Secrets.Air(secret);
+            // If one got out in the night, this tells whoever had not heard, and nothing else comes of it.
+            foreach (var secret in cut.letsOut)
+                sim.Secrets.Air(Find(episode, secret.secret, secret.owner, secret.since));
 
             var said = new List<(AgentSim, string)>();
             foreach (var mark in cut.marks)
@@ -99,12 +110,13 @@ namespace Aphae.Core
                 var about = episode.Agent(mark.about);
                 if (mark.why == Leaked)
                 {
-                    if (!HoldsALeakAgainst(who, about, clip.secret))
-                        SocialMemory.Remember(sim, who, about, MemoryKind.LeakedMine, data.mind.leaked, over: episode.Tape.Secret);
+                    var leaked = SecretIn(episode, clip);
+                    if (!HoldsALeakAgainst(who, about, leaked))
+                        SocialMemory.RememberIfRoom(sim, who, about, MemoryKind.LeakedMine, data.mind.leaked, over: leaked);
                 }
                 else
                 {
-                    SocialMemory.Remember(sim, who, about, MemoryKind.HeardOnScreen, mark.why == HeardBad ? data.mind.heardBad : data.mind.heardGood);
+                    SocialMemory.RememberIfRoom(sim, who, about, MemoryKind.HeardOnScreen, mark.why == HeardBad ? data.mind.heardBad : data.mind.heardGood);
                     if (mark.why == HeardBad && !said.Exists(s => s.Item1 == who))
                         said.Add((who, episode.Words.With("other", about).Say(who, "cut_heard")));
                 }
@@ -113,10 +125,10 @@ namespace Aphae.Core
             return said;
         }
 
-        static bool HoldsALeakAgainst(AgentSim who, AgentSim about, string secret)
+        static bool HoldsALeakAgainst(AgentSim who, AgentSim about, Secret secret)
         {
             foreach (var memory in who.Memories.All)
-                if (memory.Kind == MemoryKind.LeakedMine && memory.Who == about.Id && memory.Over?.Id == secret)
+                if (memory.Kind == MemoryKind.LeakedMine && memory.Who == about.Id && memory.Over == secret)
                     return true;
             return false;
         }

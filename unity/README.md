@@ -334,8 +334,10 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
 - Nothing is footage that the player could not have seen or heard. The booth
   is, as they heard it. A secret whispered to somebody is not, except the one
   on the tape, because only that one gets a line by the clock.
-- The desk offers six to nine moments, with no more than half of them from one
-  person, of one kind or with one tag.
+- The desk offers six to nine moments. Another one from the same person, of the
+  same kind or with the same tag is worth less, so they get mixed. No rule
+  stops one from being more than half of them, but over the 1,200 days that
+  were measured none ever was.
 - **The grades** (`CutScreening.cs`) come from the cut alone. The same footage
   and the same cut always get the same two letters. The Blankets like kindness
   and count the ending twice. The Keyholes like secrets and trouble and count
@@ -344,7 +346,9 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
   the grade, the biggest first. Only the wording depends on what was said
   about the cut before.
 - A secret that is still in gets out if a moment in the cut gives it away. The
-  grades name each one, and the player can go back and change the cut.
+  grades name each one, and the player can go back and change the cut. Keep
+  watching settles the list. If one of them gets out by itself in the night,
+  whoever has not heard it still does at 08:00.
 - **The night** runs after Keep watching, and only after a cut: the same
   simulation from 22:00 to 08:00, in the steps the day is made of, a few
   milliseconds a frame behind a card. Nothing of it is shown or heard
@@ -352,7 +356,9 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
 - **The morning** (`CutMorning.cs`): everyone watches it at 08:00. Somebody
   whose booth words were used trusts the producer less, and so does somebody
   shown at their worst. Who talked about whom is remembered by the one it was
-  about. A secret gets out by the rule for a tape (`Secrets.Air`). They say so
+  about. None of this pushes out a memory that came of a secret: if there is
+  no room it is not kept, and the trust goes down all the same. A secret gets
+  out by the rule for a tape (`Secrets.Air`). They say so
   in bubbles, and the booth and the inspector know about it afterwards.
 - How the screens look is all in `Game/Episode/EpisodeCutCards.cs`, in four
   pieces that can each be given a picture: `FilmFrame`, `PlaceBox`, `Stamp`

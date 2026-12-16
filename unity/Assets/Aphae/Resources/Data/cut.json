@@ -10,6 +10,7 @@
     {"id": "out", "tag": "gossip", "warm": 0, "trouble": 3, "secret": 2, "fun": 0, "interest": 10, "worst": true, "carries": true},
     {"id": "out_own", "tag": "gossip", "warm": 0, "trouble": 2, "secret": 2, "fun": 0, "interest": 9, "carries": true},
     {"id": "confide", "tag": "kind", "warm": 2, "trouble": 0, "secret": 1, "fun": 0, "interest": 6, "carries": true},
+    {"id": "talk", "tag": "kind", "warm": 2, "trouble": 0, "secret": 1, "fun": 0, "interest": 6, "carries": true},
     {"id": "owns_up", "tag": "kind", "warm": 1, "trouble": 1, "secret": 1, "fun": 0, "interest": 7, "carries": true},
     {"id": "answer_air", "tag": "show", "warm": 0, "trouble": 2, "secret": 1, "fun": 0, "interest": 7},
     {"id": "answer_bury", "tag": "kind", "warm": 2, "trouble": 0, "secret": 0, "fun": 0, "interest": 6},

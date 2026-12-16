@@ -880,10 +880,13 @@ namespace Aphae.Core
             agent.Memories.Add(new Memory(kind, aboutId ?? "", strength, Now));
         }
 
-        /// <summary>The producer showed something of them in the episode, and they have seen it.</summary>
+        /// <summary>
+        /// The producer showed something of them in the episode, and they have seen it. They trust the
+        /// producer less for it, also if their memory is too full of other things to keep it.
+        /// </summary>
         internal void Mind(AgentSim agent, float strength, float trust)
         {
-            Remember(agent, "", MemoryKind.ProducerCut, strength);
+            agent.Memories.AddIfRoom(new Memory(MemoryKind.ProducerCut, "", strength, Now));
             LikeLess(agent, trust);
         }
 

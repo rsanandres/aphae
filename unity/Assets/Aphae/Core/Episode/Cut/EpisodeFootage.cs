@@ -181,7 +181,7 @@ namespace Aphae.Core
                 case "reason_ask": Add("ask", now, talk.A, talk.B, first.Line); break;
                 case "reason_blame": Add("accuse", now, talk.A, talk.B, first.Line); break;
                 case "reason_confront": Add("confront", now, talk.A, talk.B, first.Line); break;
-                case "reason_talk":
+                case "reason_talk": Add("talk", now, talk.A, talk.B, first.Line); break; // it is out already, so nobody is trusted with it
                 case "reason_confide": Add("confide", now, talk.A, talk.B, first.Line); break;
                 case "reason_heard": Add("owns_up", now, first.Who, first.Who == talk.A ? talk.B : talk.A, first.Line); break;
                 case "reason_late_quiet": Add("comes_back", now, talk.A, talk.B, first.Line); break;

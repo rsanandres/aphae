@@ -569,11 +569,10 @@ namespace Aphae.Core
             }
             if (Now < Cut.due)
                 return true;
-            var gotOut = CutMorning.SecretsItLetsOut(this, Cut).ConvertAll(secret => Agent(secret.Owner));
             var said = CutMorning.Watch(this, _cutData, Cut);
             var notes = new List<string> { Words.Say("cut_watched") };
-            foreach (var owner in gotOut)
-                notes.Add(Words.With("who", owner).Say("cut_is_out"));
+            foreach (var secret in Cut.letsOut)
+                notes.Add(Words.With("who", Agent(secret.owner)).Say("cut_is_out"));
             Phase = EpisodePhase.Over;
             Card = null;
             Sim.Clock.SetSpeed(_speedBefore);
@@ -613,6 +612,7 @@ namespace Aphae.Core
             if (cut)
             {
                 Phase = EpisodePhase.Night;
+                CutMorning.Settle(this, Cut);
                 Cut.due = _dayStart + 1440f + EpisodeData.Minutes(_cutData.morning);
                 Card = _cutRoom.Night(); // the clock stays held: only these steps move it
             }

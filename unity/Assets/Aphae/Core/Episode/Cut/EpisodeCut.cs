@@ -72,6 +72,14 @@ namespace Aphae.Core
         public int clip = -1;
     }
 
+    /// <summary>Which secret it is: the id, whose, and since when. One person can have had two about the same other person.</summary>
+    [Serializable]
+    public sealed class CutSecret
+    {
+        public string secret = "", owner = "";
+        public float since;
+    }
+
     /// <summary>
     /// The footage of a day, the three moments picked from it in order, the
     /// grades and what the cast makes of it. Ids and values only, so that it
@@ -91,6 +99,11 @@ namespace Aphae.Core
         public List<CutMark> marks = new List<CutMark>();
         /// <summary>Which way each thing was said about the last cut that was shown, so that the next one is not told the same.</summary>
         public List<string> spoken = new List<string>();
+        /// <summary>
+        /// The secrets the player was warned about, from the moment they left it at this cut. Everyone knows
+        /// them once the cast has watched it, also if one gets out by itself before that.
+        /// </summary>
+        public List<CutSecret> letsOut = new List<CutSecret>();
         /// <summary>When the cast watches it, in game minutes. 0 until the player leaves it at that.</summary>
         public float due;
         public bool watched;

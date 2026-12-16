@@ -218,6 +218,8 @@ namespace Aphae.Tests
                 int most = 0;
                 string who = "";
                 double slowest = 0, all = 0;
+                int alone = 0, offered = 0, ended = 0, could = 0;
+                var which = new List<string>();
                 for (int seed = 1; seed <= Seeds; seed++)
                 {
                     var sim = EpisodeStage.Set(seed, set);
@@ -243,13 +245,28 @@ namespace Aphae.Tests
                             }
                         }
                     };
+                    // What is in a cut changes nothing before the cast has watched it, so this is the same night for every cut of the day.
+                    var clips = episode.Cut.footage.Where(c => c.secret != "").ToList();
+                    var stillIn = sim.Secrets.All.Where(s => !s.Exposed && clips.Any(c => c.secret == s.Id && c.owner == s.Owner && c.since == s.Minutes)).ToList();
+                    var inCut = stillIn.Where(s => clips.Any(c => episode.Cut.PlaceOf(c.id) >= 0 && c.secret == s.Id && c.owner == s.Owner && c.since == s.Minutes)).ToList();
+                    var outAlone = new List<Secret>();
+                    sim.Secrets.Exposed += s => { if (sim.Clock.GameMinutes < episode.Cut.due) outAlone.Add(s); };
+                    could += stillIn.Count > 0 ? 1 : 0;
+                    ended += inCut.Count > 0 ? 1 : 0;
                     episode.KeepWatching();
                     var watch = System.Diagnostics.Stopwatch.StartNew();
                     while (episode.RunNight(100000)) { }
                     slowest = Math.Max(slowest, watch.Elapsed.TotalMilliseconds);
                     all += watch.Elapsed.TotalMilliseconds;
+                    alone += outAlone.Intersect(inCut).Any() ? 1 : 0;
+                    if (outAlone.Intersect(stillIn).Any())
+                    {
+                        offered++;
+                        which.Add($"{seed} {Choices[seed % 3]}");
+                    }
                 }
                 Console.WriteLine($"{set}, {Seeds} nights: the longest anybody stood still without making up their mind was {most} minutes ({who}); {all / Seeds:0} ms a night, slowest {slowest:0} ms");
+                Console.WriteLine($"  a secret the player could have been warned about got out by itself before 08:00 on {offered} nights, of {could} with such a secret on the desk: {string.Join(", ", which)}; with the first three moments as the cut, {alone} of {ended}");
             }
         }
 

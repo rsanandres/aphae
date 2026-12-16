@@ -196,6 +196,7 @@
     {"key": "cut_clip_out", "say": ["{who} letting {about}'s secret out"]},
     {"key": "cut_clip_out_own", "say": ["{who} telling one person too many"]},
     {"key": "cut_clip_confide", "say": ["{who} trusting {other} with a secret"]},
+    {"key": "cut_clip_talk", "say": ["{who} talking it over with {other}"]},
     {"key": "cut_clip_owns_up", "say": ["{who} owning up to {other}"]},
     {"key": "cut_clip_answer_air", "say": ["{who} after the tape was played"]},
     {"key": "cut_clip_answer_bury", "say": ["{who} hearing the tape was buried"]},

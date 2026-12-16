@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Aphae.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -421,7 +422,7 @@ namespace Aphae.Tests
 
         // Kinds in which the secret on the tape is told, or somebody who was told it shows that they were. In the others nobody does:
         // asking what was cut and blaming somebody is for those who do not know, and the answers are the owner's, to the producer alone.
-        static readonly string[] Carriers = { "confession", "told", "out", "out_own", "confide", "owns_up", "confront", "thanks", "thanks_false", "side_kind", "side_unkind", "visit_kind", "visit_unkind" };
+        static readonly string[] Carriers = { "confession", "told", "out", "out_own", "confide", "talk", "owns_up", "confront", "thanks", "thanks_false", "side_kind", "side_unkind", "visit_kind", "visit_unkind" };
 
         [Test]
         public void EveryKindOfMomentThatCarriesASecretIsKnownAndWarnedAboutAndLetsItOut()
@@ -460,7 +461,7 @@ namespace Aphae.Tests
         {
             var seen = new Dictionary<string, int>();
             // Days differ between .NET and the Editor, so it goes on until each of them has happened.
-            for (int seed = 1; seed <= 30 || (seed <= 150 && seen.Count < Carriers.Length); seed++)
+            for (int seed = 1; seed <= 30 || (seed <= 150 && seen.Keys.Count(k => k != "talk") < Carriers.Length - 1); seed++)
                 foreach (var choice in Choices)
                 {
                     var episode = seed > 25 ? EpisodePacing.WithMoves(seed) : EpisodeStage.New(seed);
@@ -485,7 +486,8 @@ namespace Aphae.Tests
                             Assert.IsTrue(bubbles.Contains($"{clip.who}>{clip.other} {clip.line}") || bubbles.Contains($"{clip.who}>{clip.other} told at {clip.minutes:R}"), $"seed {seed} {choice}: nobody saw this {clip.kind}");
                     }
                 }
-            CollectionAssert.AreEquivalent(Carriers, seen.Keys, "one of them never happened on these days");
+            // Talking it over takes a tape that was out before 15:00. That is rare, and has a test of its own.
+            CollectionAssert.AreEquivalent(Carriers.Where(k => k != "talk"), seen.Keys.Where(k => k != "talk"), "one of them never happened on these days");
         }
 
         static (Episode episode, int[] cut) WithABoothSecretStillIn(Func<Episode, bool> also = null)
@@ -586,16 +588,127 @@ namespace Aphae.Tests
                     Assert.AreEqual(1, one.Count(), "two memories for the same thing");
                 Morning(episode);
                 float now = episode.Sim.Clock.GameMinutes;
+                // Somebody whose memory is full of things that matter more may not keep one, but never gets one that was not promised.
+                void Kept(AgentSim agent, int due, int kept)
+                {
+                    if (agent.Memories.All.Count < Memories.Cap)
+                        Assert.AreEqual(due, kept, $"seed {seed} {agent.Id}");
+                    else
+                        Assert.LessOrEqual(kept, due, $"seed {seed} {agent.Id}");
+                }
                 foreach (var agent in episode.Sim.Agents)
                 {
                     int against = promised.Count(m => m.who == agent.Id && m.about == "");
-                    Assert.AreEqual(against, agent.Memories.All.Count(m => m.Kind == MemoryKind.ProducerCut && m.Minutes == now), $"seed {seed} {agent.Id}");
+                    Kept(agent, against, agent.Memories.All.Count(m => m.Kind == MemoryKind.ProducerCut && m.Minutes == now));
                     int about = promised.Count(m => m.who == agent.Id && m.why.StartsWith("heard"));
-                    Assert.AreEqual(about, agent.Memories.All.Count(m => m.Kind == MemoryKind.HeardOnScreen && m.Minutes == now), $"seed {seed} {agent.Id}");
+                    Kept(agent, about, agent.Memories.All.Count(m => m.Kind == MemoryKind.HeardOnScreen && m.Minutes == now));
                 }
                 marks += promised.Count;
             }
             Assert.Greater(marks, 20);
+        }
+
+        static bool Confide(Simulation sim, Secret secret, AgentSim teller, AgentSim listener) =>
+            (bool)typeof(Secrets).GetMethod("Confide", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(sim.Secrets, new object[] { secret, teller, listener, null });
+
+        [Test]
+        public void ASecretThatGetsOutInTheNightIsStillKnownToEveryoneInTheMorning()
+        {
+            var (episode, cut) = WithABoothSecretStillIn(e => e.Cut.footage.Any(c => c.kind == "confession" && StillIn(e, c)) && Said(e, e.Cut.footage.Find(c => c.kind == "confession" && StillIn(e, c))).About == "");
+            var sim = episode.Sim;
+            var secret = Said(episode, episode.Cut.Clip(cut[0]));
+            var owner = sim.Agents.Single(a => a.Id == secret.Owner);
+            Assert.AreEqual(1, Show(episode, cut).Warnings.Count);
+            IReadOnlyList<string> notes = null;
+            episode.Morning += (_, all) => notes = all;
+            episode.KeepWatching();
+                        CollectionAssert.AreEqual(new[] { (secret.Id, secret.Owner, secret.Minutes) }, episode.Cut.letsOut.Select(s => (s.secret, s.owner, s.since)));
+            episode.RunNight(128 * 240);
+            // The owner tells one person after another, until it gets out the way secrets do.
+            foreach (var listener in sim.Agents)
+                Confide(sim, secret, owner, listener);
+            Assert.IsTrue(secret.Exposed);
+            Assert.AreEqual(Secrets.ExposureCount, secret.Tellings.Count);
+            bool Knows(AgentSim who) => who == owner || secret.KnownBy(who.Id);
+            Assert.IsFalse(sim.Agents.All(Knows), "somebody has to be left who does not know");
+            while (episode.RunNight(5000)) { }
+
+            Assert.IsTrue(sim.Agents.All(Knows), "the card said that everyone would know");
+            CollectionAssert.Contains(notes, episode.Words.With("who", owner).Say("cut_is_out"));
+            foreach (var agent in sim.Agents)
+            {
+                var about = agent.Memories.All.Where(m => m.Over == secret).ToList();
+                CollectionAssert.AllItemsAreUnique(about.Select(m => (m.Kind, m.Who)), agent.Id);
+                Assert.IsFalse(about.Any(m => m.Minutes == sim.Clock.GameMinutes), $"{agent.Id} got another one in the morning");
+            }
+        }
+
+        // With no room left in somebody's memory, for each of the three kinds the morning can leave.
+        [Test]
+        public void TheMorningNeverPushesOutWhatCameOfASecret([Values(MemoryKind.ProducerCut, MemoryKind.HeardOnScreen, MemoryKind.LeakedMine)] MemoryKind kind, [Values(false, true)] bool room)
+        {
+            var episode = EpisodeStage.Play(EpisodeTests.Still(2, EpisodeTests.Asks(false)), EpisodeChoice.Air);
+            episode.StartCut();
+            var sim = episode.Sim;
+            var tape = episode.Tape.Secret;
+            Assert.IsTrue(tape.Exposed);
+            var others = EpisodeTests.Others(episode);
+            AgentSim who = kind == MemoryKind.LeakedMine ? episode.Owner : others[0], other = others[1], third = others[2];
+            FootageClip Clip(int id, string sort, AgentSim speaker, AgentSim listener, AgentSim about = null) =>
+                new FootageClip { id = id, kind = sort, minutes = 1200f, who = speaker.Id, other = listener.Id, about = about?.Id ?? "", line = "x" };
+            var clip = kind == MemoryKind.ProducerCut ? Clip(900, "cold", who, other) : kind == MemoryKind.HeardOnScreen ? Clip(900, "grumble", other, third, who) : Clip(900, "told", other, third, who);
+            if (kind == MemoryKind.LeakedMine)
+                (clip.secret, clip.owner, clip.since) = (tape.Id, tape.Owner, tape.Minutes);
+            episode.Cut.footage.AddRange(new[] { clip, Clip(901, "joke", third, other), Clip(902, "joke", third, other) });
+            Show(episode, 900, 901, 902);
+            Assert.AreEqual(1, episode.Cut.marks.Count(m => m.who == who.Id));
+            episode.KeepWatching();
+            // The clock counts whole minutes, and a minute is 128 steps. This stops two steps before 08:00.
+            while (episode.Cut.due - sim.Clock.GameMinutes > 1f)
+                Assert.IsTrue(episode.RunNight(1));
+            Assert.IsTrue(episode.RunNight(126));
+
+            // Twelve things: all of them out of another secret, and faint by now, or one that did not and is not as faint.
+            float now = sim.Clock.GameMinutes;
+            who.Memories.Fade(now + 1e6f);
+            Assert.IsEmpty(who.Memories.All);
+            var old = sim.Secrets.All.First(s => s != tape);
+            for (int i = 0; i < Memories.Cap; i++)
+                who.Memories.Add(i == 5 && room ? new Memory(MemoryKind.GoodTalk, third.Id, 1.5f, now) : new Memory(i == 0 ? MemoryKind.LeakedMine : MemoryKind.TrustedMe, other.Id, i == 0 ? -4f : 4f, now - 600f, "", old));
+            var before = who.Memories.All.ToList();
+            float trust = sim.Producer.TrustOf(who);
+            Assert.IsFalse(episode.RunNight(128));
+
+            var kept = who.Memories.All.Where(m => m.Over == old).ToList();
+            CollectionAssert.AreEqual(before.Where(m => m.Over == old), kept, "something that came of a secret is gone");
+            Assert.AreEqual(room ? 1 : 0, who.Memories.All.Count(m => m.Kind == kind && m.Minutes == sim.Clock.GameMinutes));
+            Assert.AreEqual(Memories.Cap, who.Memories.All.Count);
+            if (!room)
+                CollectionAssert.AreEqual(before, who.Memories.All);
+            if (kind == MemoryKind.ProducerCut)
+                Assert.AreEqual(trust - Data.mind.worstTrust, sim.Producer.TrustOf(who), 0.01f, "they mind, remembered or not");
+        }
+
+        [Test]
+        public void TalkingItOverIsNotTrustingSomebodyWithASecret([Values(EpisodeChoice.Bury, EpisodeChoice.Warn)] EpisodeChoice choice)
+        {
+            var episode = EpisodeTests.Known(3, choice == EpisodeChoice.Bury ? EpisodeTests.Asks(false) : EpisodeTests.Answers(WarnAnswer.Tell));
+            var secret = episode.Tape.Secret;
+            Assert.IsTrue(secret.Exposed, "it was out before the choice");
+            float chosen = episode.Sim.Clock.GameMinutes;
+            var spoken = new HashSet<string>();
+            episode.Sim.Conversations.LineSpoken += (_, who, to, line, __, ___) => spoken.Add($"{who.Id}>{to.Id} {line}");
+            EpisodeStage.Play(episode, choice);
+            Assert.IsFalse(episode.Footage.Any(c => c.kind == "confide" && c.who == episode.Owner.Id && c.secret == secret.Id && c.minutes >= chosen), "nobody can be trusted with what is out");
+            var talks = episode.Footage.Where(c => c.kind == "talk").ToList();
+            Assert.IsNotEmpty(talks);
+            foreach (var clip in talks)
+            {
+                Assert.AreEqual((episode.Owner.Id, secret.Id, secret.Owner), (clip.who, clip.secret, clip.owner));
+                CollectionAssert.Contains(spoken, $"{clip.who}>{clip.other} {clip.line}");
+                var other = episode.Sim.Agents.Single(a => a.Id == clip.other);
+                Assert.AreEqual($"{CastNames.Of(episode.Owner)} talking it over with {CastNames.Of(other)}", episode.Words.With("who", episode.Owner).With("other", other).Say("cut_clip_talk"));
+            }
         }
 
         // --- The night ---
@@ -672,30 +785,38 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void WithoutACutKeepWatchingDoesWhatItAlwaysDid()
+        public void LookingAtTheDeskAndTheGradesLeavesTheRoomAsItWas()
         {
-            var states = new List<string>();
-            foreach (bool looked in new[] { false, true })
+            for (int seed = 1; seed <= 12; seed++)
             {
-                var episode = EpisodeStage.Play(EpisodeStage.New(4), EpisodeChoice.Warn);
-                float end = episode.Sim.Clock.GameMinutes;
-                if (looked)
+                var states = new List<string>();
+                foreach (bool looked in new[] { false, true })
                 {
-                    // Looked at the desk, saw the grades, changed their mind.
-                    episode.StartCut();
-                    Show(episode, episode.Cut.footage.Take(3).Select(c => c.id).ToArray());
-                    episode.StartCut();
-                    episode.LeaveCut();
+                    var episode = EpisodeStage.Play(EpisodeStage.New(seed), Choices[seed % 3]);
+                    float end = episode.Sim.Clock.GameMinutes;
+                    if (looked)
+                    {
+                        // Opened the desk, had two cuts graded, and changed their mind.
+                        episode.StartCut();
+                        var footage = episode.Cut.footage;
+                        Show(episode, footage.Take(3).Select(c => c.id).ToArray());
+                        episode.StartCut();
+                        Show(episode, footage.Skip(footage.Count - 3).Reverse().Select(c => c.id).ToArray());
+                        episode.StartCut();
+                        episode.LeaveCut();
+                        Assert.AreEqual(EpisodeCardKind.Wrap, episode.Card.Kind);
+                    }
+                    episode.KeepWatching();
+                    Assert.IsFalse(episode.IsRunning);
+                    Assert.IsNull(episode.Card);
+                    Assert.AreEqual(end, episode.Sim.Clock.GameMinutes);
+                    for (int i = 0; i < 60 * 60; i++)
+                        episode.Sim.Tick(1f / 60f);
+                    Assert.GreaterOrEqual(episode.Sim.Clock.GameMinutes, end + 59f, "that was not an hour");
+                    states.Add(State(episode.Sim));
                 }
-                episode.KeepWatching();
-                Assert.IsFalse(episode.IsRunning);
-                Assert.IsNull(episode.Card);
-                Assert.AreEqual(end, episode.Sim.Clock.GameMinutes);
-                for (int i = 0; i < 60 * 120; i++)
-                    episode.Sim.Tick(1f / 60f);
-                states.Add(State(episode.Sim));
+                Assert.AreEqual(states[0], states[1], $"seed {seed}");
             }
-            Assert.AreEqual(states[0], states[1]);
         }
 
         // --- For a save file ---

@@ -36,6 +36,14 @@ namespace Aphae.Core
             sim.RaiseRemembered(agent, memory);
         }
 
+        /// <summary>The same, if there is room for it without losing anything that came out of a secret.</summary>
+        internal static void RememberIfRoom(Simulation sim, AgentSim agent, AgentSim about, MemoryKind kind, float strength, Secret over = null)
+        {
+            var memory = new Memory(kind, about.Id, strength, sim.Clock.GameMinutes, "", over);
+            if (agent.Memories.AddIfRoom(memory))
+                sim.RaiseRemembered(agent, memory);
+        }
+
         /// <summary>A talk ran to its end. Each remembers how the other spoke to them.</summary>
         internal static void TalkEnded(Simulation sim, AgentSim a, AgentSim b, bool aWasCold, bool bWasCold)
         {

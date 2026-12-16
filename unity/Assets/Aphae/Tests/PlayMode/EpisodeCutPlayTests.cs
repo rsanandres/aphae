@@ -8,6 +8,7 @@ using Aphae.Game;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.TestTools;
@@ -53,12 +54,12 @@ namespace Aphae.Tests
         string[] PlaceNames() => new[] { Episode.Words.Say("cut_opening"), Episode.Words.Say("cut_middle"), Episode.Words.Say("cut_ending") };
 
         [UnityTest]
-        public IEnumerator TheFullestDeskAndGradesFitEveryWindow([Values(0, 3)] int picked, [Values(false, true)] bool grades)
+        public IEnumerator TheFullestDeskAndGradesFitEveryWindow([Values("desk", "full desk", "grades")] string card)
         {
             _root.Episode.Begin();
             yield return null;
-            if (grades && picked == 0)
-                yield break;
+            bool grades = card == "grades";
+            int picked = card == "desk" ? 0 : 3;
             var words = Episode.Words;
             var moments = LongestMoments(picked);
             var agents = Episode.Sim.Agents.OrderByDescending(a => CastNames.Of(a).Length).ToList();
@@ -81,6 +82,16 @@ namespace Aphae.Tests
                     ("Options", new[] { Option("cut_button_change"), Option("button_again"), Option("button_watch") }))
                 : MakeCard(("Kind", EpisodeCardKind.Cut), ("Heading", words.Say("cut_heading")), ("Small", words.Say("cut_empty")), ("Moments", moments), ("Audiences", audiences), ("Places", PlaceNames()),
                     ("Lines", new[] { Line(words.Say("cut_how")) }), ("Options", new[] { Option("cut_button_show"), Option("cut_button_back") })));
+            yield return CheckLayout();
+        }
+
+        [UnityTest]
+        public IEnumerator TheNightFitsEveryWindow()
+        {
+            _root.Episode.Begin();
+            yield return null;
+            Cards.Show(MakeCard(("Kind", EpisodeCardKind.Night), ("Heading", Episode.Words.Say("cut_night")),
+                ("Lines", new[] { Line(Episode.Words.With("when", "08:00").Say("cut_night_body")) }), ("Options", new EpisodeOption[0])));
             yield return CheckLayout();
         }
 
@@ -166,15 +177,15 @@ namespace Aphae.Tests
             int lines = 0, done = 0;
             sim.Conversations.LineSpoken += (_, __, ___, ____, _____, ______) => lines++;
             sim.InteractionFinished += (_, __) => done++;
-            yield return Tap(Key.K);
-            Assert.AreEqual(EpisodeCardKind.Night, Cards.Shown.Kind);
-            yield return CheckLayout();
+            _keys.State = new KeyboardState(Key.K);
+            while (Cards.Shown.Kind != EpisodeCardKind.Night)
+                yield return null;
             int played = _root.Audio.PlayedCount, floated = _root.Floating.CreatedCount;
             float before = Time.realtimeSinceStartup, slowest = 0f;
-            foreach (var key in new[] { Key.O, Key.G, Key.Space, Key.Period })
-                yield return Tap(key);
-            while (_root.Episode.Running)
+            var keys = new[] { Key.O, Key.G, Key.Space, Key.Period };
+            for (int frame = 0; _root.Episode.Running; frame++)
             {
+                _keys.State = frame % 2 == 0 && frame / 2 < keys.Length ? new KeyboardState(keys[frame / 2]) : new KeyboardState();
                 Assert.Less(Time.realtimeSinceStartup - before, 60f, "the night does not end");
                 Assert.AreEqual(0, _root.Bubbles.VisibleCount, "a bubble at night");
                 Assert.IsFalse(_root.Hud.Canvas.enabled);
@@ -222,14 +233,26 @@ namespace Aphae.Tests
             if (string.IsNullOrEmpty(folder))
                 Assert.Ignore($"set {ShotsVariable} to a folder to take pictures");
             Directory.CreateDirectory(folder);
-            yield return ToTheWrap(EpisodeChoice.Warn);
+            // A day with a booth secret that is still in, so that there is a warning.
+            FootageClip secret = null;
+            for (int day = 0; day < 8 && secret == null; day++)
+            {
+                if (day > 0)
+                    yield return Scene();
+                yield return ToTheWrap(EpisodeChoice.Warn);
+                var still = Episode.Sim.Secrets.Admissions.Where(a => a.Secret != null && !a.Secret.Exposed).Select(a => a.Secret.Id).ToList();
+                Episode.StartCut();
+                secret = Episode.Cut.footage.FirstOrDefault(c => c.kind == "confession" && still.Contains(c.secret));
+                Episode.LeaveCut();
+            }
+            Assert.IsNotNull(secret, "every secret was out by the evening");
+            yield return Ready();
             yield return Shoot("wrap");
             Press(Cards.Buttons[0]);
             yield return null;
             yield return Shoot("desk");
             yield return Ready();
-            // A secret that is still in comes first, so that there is a warning.
-            Episode.PickMoment(Episode.Cut.footage.First(c => c.kind == "confession").id);
+            Episode.PickMoment(secret.id);
             foreach (var clip in Episode.Cut.footage.Where(c => c.kind != "confession").Take(2).ToList())
                 Episode.PickMoment(clip.id);
             yield return null;

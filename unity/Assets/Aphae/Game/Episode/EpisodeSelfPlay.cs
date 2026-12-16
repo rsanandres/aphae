@@ -13,9 +13,10 @@ namespace Aphae.Game
     /// plays one episode from the title to the last card by pressing the
     /// buttons a player would, as slowly as one would read, and saves a
     /// picture of every card and one of the room each half hour. Then it cuts
-    /// the episode, sleeps on it, goes on as free play for a little, and quits. Run against a player build,
-    /// it proves the whole episode works in it. Add --speed 3 to hurry, and
-    /// --moves to make both of the producer's moves on the way.
+    /// the episode, sleeps on it, goes on as free play for a little, and
+    /// quits. Run against a player build, it proves the whole episode works in
+    /// it. Add --speed 3 to hurry, and --moves to make both of the producer's
+    /// moves on the way.
     /// </summary>
     public sealed class EpisodeSelfPlay : MonoBehaviour
     {

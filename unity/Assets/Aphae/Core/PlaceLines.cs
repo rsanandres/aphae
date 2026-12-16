@@ -38,6 +38,14 @@ namespace Aphae.Core
             public string[] airHockeyLossFriend;
             public string[] airHockeyNoShow;
             public string[] dance;
+            public string[] swim;
+            public string[] dip;
+            public string[] table;
+            public string[] chat;
+            public string[] splash;
+            public string[] splashedFriend;
+            public string[] splashedRival;
+            public string[] stayOut;
 
             public string[] For(string key)
             {
@@ -49,6 +57,14 @@ namespace Aphae.Core
                     case "airHockeyLossFriend": return airHockeyLossFriend;
                     case "airHockeyNoShow": return airHockeyNoShow;
                     case "dance": return dance;
+                    case "swim": return swim;
+                    case "dip": return dip;
+                    case "table": return table;
+                    case "chat": return chat;
+                    case "splash": return splash;
+                    case "splashedFriend": return splashedFriend;
+                    case "splashedRival": return splashedRival;
+                    case "stayOut": return stayOut;
                     default: return null;
                 }
             }
@@ -62,7 +78,7 @@ namespace Aphae.Core
             public SecretPool.Entry[] secrets;
             /// <summary>What they say to the producer here, in place of the shared answer.</summary>
             public ProducerData.Voice producer;
-            /// <summary>Short activity remarks for this place (watching cabinets, matches, dancing).</summary>
+            /// <summary>Short activity remarks for this place (watching cabinets, matches, dancing, the pool).</summary>
             public ActivityData activities;
         }
 #pragma warning restore 0649

@@ -67,6 +67,8 @@ namespace Aphae.Core
             float distance = Vector2.Distance(who.Position, partner.Position);
             if (distance > Talk)
                 return false;
+            if (partner.OffTheFloor && partner.State == AgentState.Walking)
+                return false; // let them get out first
             if (partner.State == AgentState.Interacting || partner.State == AgentState.Talking)
                 return true;
             return distance >= Crowded && !IsCrowded(who, who.Position, partner) && !IsCrowded(partner, partner.Position, who);

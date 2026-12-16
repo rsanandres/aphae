@@ -27,6 +27,10 @@ namespace Aphae.Core
         public bool IsMovable { get; set; } = true;
         /// <summary>For a booth in a set: the floor nobody else stands on during a confession.</summary>
         public PrivateArea? PrivateArea { get; set; }
+        /// <summary>For a place that is not on the floor: how to get there and back. Null for anything used from its use point.</summary>
+        public WayIn Way { get; set; }
+        /// <summary>Who never uses it, by id.</summary>
+        public IReadOnlyList<string> NotFor { get; set; } = System.Array.Empty<string>();
 
         readonly List<object> _occupants = new List<object>();
         Vector2? _customUsePoint;
@@ -54,6 +58,15 @@ namespace Aphae.Core
         public Vector2 UsePoint => _customUsePoint ?? UsePointAt(Position);
         public Vector2 UsePointAt(Vector2 centre) => centre + new Vector2(0f, Config.ObjectApproach);
 
+        /// <summary>Whether this is something they would use at all, free or not.</summary>
+        public bool Suits(AgentSim who)
+        {
+            for (int i = 0; i < NotFor.Count; i++)
+                if (NotFor[i] == who.Id)
+                    return false;
+            return true;
+        }
+
         public bool IsAvailable => _occupants.Count < MaxOccupants;
         public int OccupantCount => _occupants.Count;
         public bool IsOccupiedBy(object who) => _occupants.Contains(who);
@@ -75,7 +88,14 @@ namespace Aphae.Core
         public const string AirHockey = "air_hockey";
         public const string DanceFloor = "dance_floor";
 
-        public static readonly string[] KnownTypes = { "desk", "couch", "coffee_machine", ConfessionBooth, Cabinet, AirHockey, DanceFloor };
+        public const string SwimRing = "swim_ring";
+        public const string PoolEdge = "pool_edge";
+        public const string DrinkTable = "drink_table";
+
+        public static readonly string[] KnownTypes =
+        {
+            "desk", "couch", "coffee_machine", ConfessionBooth, Cabinet, AirHockey, DanceFloor, SwimRing, PoolEdge, DrinkTable,
+        };
 
         /// <summary>Build an object of a known type, or null for an unknown one.</summary>
         public static OfficeObject Create(string type, Vector2 position)
@@ -110,6 +130,18 @@ namespace Aphae.Core
                 case DanceFloor: // sixteen minutes on the lit tiles, alone or with company
                     obj = new OfficeObject(DanceFloor, "Dance Floor", new Vector2Int(16, 16), 16f, 1,
                         new Dictionary<NeedType, float> { { NeedType.Productivity, 15f }, { NeedType.Social, 15f }, { NeedType.Energy, -5f } });
+                    break;
+                case SwimRing: // twenty minutes afloat
+                    obj = new OfficeObject(SwimRing, "Swim Ring", new Vector2Int(40, 40), 20f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 30f }, { NeedType.Social, 8f }, { NeedType.Energy, -4f } });
+                    break;
+                case PoolEdge: // sat on the side for twelve minutes with the water round their ankles
+                    obj = new OfficeObject(PoolEdge, "Pool Edge", new Vector2Int(16, 16), 12f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 18f }, { NeedType.Social, 5f }, { NeedType.Energy, 5f } });
+                    break;
+                case DrinkTable: // a drink sitting down
+                    obj = new OfficeObject(DrinkTable, "Drinks Table", new Vector2Int(16, 16), 12f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Hunger, 15f }, { NeedType.Energy, 10f }, { NeedType.Social, 8f } });
                     break;
                 default:
                     return null;

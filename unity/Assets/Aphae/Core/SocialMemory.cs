@@ -234,6 +234,7 @@ namespace Aphae.Core
                 case MemoryKind.ProducerRefused: return "I turned the producer down";
                 case MemoryKind.WonMatch: return "I beat " + Them(pronoun) + " at air hockey";
                 case MemoryKind.LostMatch: return pronoun + " beat me at air hockey";
+                case MemoryKind.Splashed: return memory.Strength > 0f ? pronoun + " splashed me and it was funny" : pronoun + " splashed me in the pool";
                 default: return $"{pronoun} took the {memory.Object} I wanted";
             }
         }

@@ -80,6 +80,8 @@ namespace Aphae.Core
         WonMatch,
         /// <summary>They beat me in a two-player match.</summary>
         LostMatch,
+        /// <summary>They splashed me in the pool. Above zero it was funny.</summary>
+        Splashed,
     }
 
     /// <summary>Who did what, how it felt and when.</summary>

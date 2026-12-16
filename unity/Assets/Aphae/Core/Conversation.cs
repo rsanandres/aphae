@@ -217,6 +217,8 @@ namespace Aphae.Core
         {
             if (a == null || b == null || a == b || Sim.Privacy.IsConfessing(b)) // not a snub, so it leaves no memory
                 return false;
+            if (a.OffTheFloor || (b.OffTheFloor && b.State == AgentState.Walking)) // nobody stops for a chat on the ladder
+                return false;
             if (IsBusy(a) || IsBusy(b) || b.State == AgentState.Interacting || b.KeepsToThemselves)
             {
                 a.Needs.Restore(NeedType.Social, 5f);

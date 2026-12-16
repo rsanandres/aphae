@@ -249,7 +249,7 @@ namespace Aphae.Core
                 _queued.Add(new Queued { Move = move, A = a.Id, B = b != null ? b.Id : null, Day = _sim.Clock.Day });
                 return About(Note(ProducerOutcome.Waiting, _data.waiting, null, a), move, a, b);
             }
-            if (move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out bool booth))
+            if (move == ProducerMove.SeatRivals && !TryFreePair(a, b, out _, out _, out bool booth))
             {
                 _queued.Add(new Queued { Move = move, A = a.Id, B = b.Id, Day = _sim.Clock.Day, BoothBlocked = booth });
                 return About(Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a), move, a, b);
@@ -266,7 +266,7 @@ namespace Aphae.Core
                 return false;
             if (Held(a) || (b != null && NeedsTwo(move) && Held(b)))
                 return true;
-            return move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out _);
+            return move == ProducerMove.SeatRivals && !TryFreePair(a, b, out _, out _, out _);
         }
 
         /// <summary>They agreed to sit with somebody, and the two are not both in their seats yet. Sending them elsewhere loses the move.</summary>
@@ -320,7 +320,7 @@ namespace Aphae.Core
                     i++;
                     continue;
                 }
-                if (queued.Move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out bool booth))
+                if (queued.Move == ProducerMove.SeatRivals && !TryFreePair(a, b, out _, out _, out bool booth))
                 {
                     queued.BoothBlocked = booth;
                     i++;
@@ -477,7 +477,7 @@ namespace Aphae.Core
             if (outcome == ProducerOutcome.Worked)
             {
                 OfficeObject left, right;
-                if (!TryFreePair(out left, out right, out bool booth))
+                if (!TryFreePair(a, b, out left, out right, out bool booth))
                 {
                     _queued.Add(new Queued { Move = ProducerMove.SeatRivals, A = a.Id, B = b.Id, Day = _sim.Clock.Day, BoothBlocked = booth });
                     return Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a);
@@ -666,7 +666,7 @@ namespace Aphae.Core
                 return false;
             if (Held(a) || (b != null && Held(b)))
                 return false;
-            if (!TryFreePair(out OfficeObject left, out OfficeObject right, out bool booth))
+            if (!TryFreePair(a, b, out OfficeObject left, out OfficeObject right, out bool booth))
             {
                 queued.BoothBlocked = booth;
                 return false;
@@ -885,7 +885,8 @@ namespace Aphae.Core
         void Say(AgentSim agent, string text, Memory memory) =>
             agent.Reasons.Add(new Reason(text, Now, memory));
 
-        bool TryFreePair(out OfficeObject left, out OfficeObject right, out bool boothBlocked)
+        // Left is for the first of the two and right for the second. A pair one of them would not sit at is no pair for them.
+        bool TryFreePair(AgentSim first, AgentSim second, out OfficeObject left, out OfficeObject right, out bool boothBlocked)
         {
             left = null;
             right = null;
@@ -896,6 +897,12 @@ namespace Aphae.Core
                 var b = ById(pair.B);
                 if (a == null || b == null || a == b || !a.IsAvailable || !b.IsAvailable)
                     continue;
+                if (!a.Suits(first) || !b.Suits(second))
+                {
+                    if (!a.Suits(second) || !b.Suits(first))
+                        continue;
+                    (a, b) = (b, a);
+                }
                 if (InsideActiveBooth(a) || InsideActiveBooth(b))
                 {
                     covered = true;

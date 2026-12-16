@@ -73,6 +73,13 @@ namespace Aphae.Core
         ProducerBonded,
         /// <summary>I turned down something the producer asked.</summary>
         ProducerRefused,
+
+        // Written by two-player matches (Core/RoomActivities.cs).
+
+        /// <summary>I beat them in a two-player match.</summary>
+        WonMatch,
+        /// <summary>They beat me in a two-player match.</summary>
+        LostMatch,
     }
 
     /// <summary>Who did what, how it felt and when.</summary>
@@ -151,6 +158,16 @@ namespace Aphae.Core
                     weakest = i;
             }
             _all.RemoveAt(weakest);
+        }
+
+        /// <summary>Drop any prior entries matching <paramref name="match"/> and remember <paramref name="memory"/> instead.</summary>
+        public void Replace(Predicate<Memory> match, Memory memory)
+        {
+            if (memory == null)
+                throw new ArgumentNullException(nameof(memory));
+            if (match != null)
+                _all.RemoveAll(match);
+            Add(memory);
         }
 
         /// <summary>Let go of everything that has faded away.</summary>

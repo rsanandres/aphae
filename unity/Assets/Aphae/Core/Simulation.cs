@@ -32,6 +32,8 @@ namespace Aphae.Core
         public Secrets Secrets { get; }
         /// <summary>The player's moves. Null only in a test that asked for the sim without them. Its own random numbers; it never draws from <see cref="Value"/>.</summary>
         public Producer Producer { get; }
+        /// <summary>Optional room activities (cabinets, two-player matches, dance floor). Null on sets without them.</summary>
+        public RoomActivities Activities { get; internal set; }
         public IReadOnlyList<AgentSim> Agents => _agents;
         /// <summary>How many think ticks have been handed out so far.</summary>
         public int ThinkCount { get; private set; }
@@ -218,6 +220,7 @@ namespace Aphae.Core
             Conversations.Tick(simDelta);
             Secrets.Tick(simDelta);
             Producer?.Tick(simDelta);
+            Activities?.Tick(simDelta);
         }
 
         // One agent thinks per interval, in turn.

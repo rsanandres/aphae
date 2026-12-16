@@ -1,6 +1,7 @@
 {
   "id": "velvet",
   "displayName": "Velvet",
+  "order": 2,
   "place": "bar",
   "visualAsset": "Gallery/Velvet",
   "paperVisualAsset": "Gallery/VelvetPaper",

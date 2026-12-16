@@ -1,6 +1,7 @@
 {
   "id": "studio",
   "displayName": "Studio",
+  "order": 1,
   "visualAsset": "Gallery/Studio",
   "paperVisualAsset": "",
   "roomRotationY": 180,

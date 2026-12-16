@@ -132,8 +132,17 @@ namespace Aphae.Core
             if (decision.Action == ActionType.TalkToAgent && decision.Agent != null && IsConfessing(decision.Agent))
                 return Decision.Idle.Because("Saving the chat for later");
             if (decision.Action == ActionType.GoToObject && decision.Object != null && !MayUse(who, decision.Object))
-                return Decision.Idle.Because("Waiting until the confession booth is free");
+                return Decision.Idle.Because($"Waiting until the {BoothName()} is free");
             return decision;
+        }
+
+        // What the set calls it: the Arcade's is a photo booth.
+        string BoothName()
+        {
+            foreach (var obj in _sim.Office.Objects)
+                if (obj.Type == OfficeObject.ConfessionBooth)
+                    return obj.DisplayName.ToLowerInvariant();
+            return "confession booth";
         }
 
         // A booth somebody is in or on their way to is itself in an area that is off limits, so only one person heads in at a time.

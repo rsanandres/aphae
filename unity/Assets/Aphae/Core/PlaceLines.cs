@@ -30,13 +30,40 @@ namespace Aphae.Core
         }
 
         [Serializable]
+        sealed class ActivityData
+        {
+            public string[] watch;
+            public string[] airHockeyWin;
+            public string[] airHockeyLossSore;
+            public string[] airHockeyLossFriend;
+            public string[] airHockeyNoShow;
+            public string[] dance;
+
+            public string[] For(string key)
+            {
+                switch (key)
+                {
+                    case "watch": return watch;
+                    case "airHockeyWin": return airHockeyWin;
+                    case "airHockeyLossSore": return airHockeyLossSore;
+                    case "airHockeyLossFriend": return airHockeyLossFriend;
+                    case "airHockeyNoShow": return airHockeyNoShow;
+                    case "dance": return dance;
+                    default: return null;
+                }
+            }
+        }
+
+        [Serializable]
         sealed class Character
         {
             public string id;
             public string[] lines;
             public SecretPool.Entry[] secrets;
-            /// <summary>What they say to the producer here, for the lines that stay in the office.</summary>
+            /// <summary>What they say to the producer here, in place of the shared answer.</summary>
             public ProducerData.Voice producer;
+            /// <summary>Short activity remarks for this place (watching cabinets, matches, dancing).</summary>
+            public ActivityData activities;
         }
 #pragma warning restore 0649
 
@@ -88,6 +115,10 @@ namespace Aphae.Core
         /// <summary>What one person alone says here. Empty for someone the file does not know.</summary>
         public IReadOnlyList<string> Own(string characterId) => Find(characterId)?.lines ?? None;
 
+        /// <summary>Short activity remarks for one person and activity key, or empty.</summary>
+        public IReadOnlyList<string> Activity(string characterId, string key) =>
+            Find(characterId)?.activities?.For(key) ?? None;
+
         internal string[] WithOwn(string characterId, string[] pool)
         {
             var all = new List<string>(pool);
@@ -102,13 +133,13 @@ namespace Aphae.Core
             return fits.ToArray();
         }
 
-        /// <summary>Their answer to the producer, or the one this place has for it when it stays in the office.</summary>
+        /// <summary>Their answer to the producer: the one this place has for it, or else the shared one unless it stays in the office.</summary>
         internal string FitAnswer(string characterId, string key, string line)
         {
-            if (Array.IndexOf(_file.office_only, line) < 0)
-                return line;
             string own = Find(characterId)?.producer?.Line(key);
-            return string.IsNullOrEmpty(own) ? "..." : own;
+            if (!string.IsNullOrEmpty(own))
+                return own;
+            return Array.IndexOf(_file.office_only, line) < 0 ? line : "...";
         }
 
         Character Find(string id) => Array.Find(_place.characters, c => c.id == id);

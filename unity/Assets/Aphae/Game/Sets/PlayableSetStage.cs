@@ -171,6 +171,12 @@ namespace Aphae.Game
             foreach (var camera in _room.GetComponentsInChildren<Camera>(true))
                 camera.enabled = false;
             AddProps();
+            foreach (var moved in _def.movedGroups)
+            {
+                var group = FindNamed(_room.transform, moved.name);
+                if (group != null)
+                    group.position += transform.TransformVector(Present(new Vector3(moved.x, moved.y, moved.z)));
+            }
             if (_def.hiddenPreviewGroups == null)
                 return;
             foreach (string name in _def.hiddenPreviewGroups)

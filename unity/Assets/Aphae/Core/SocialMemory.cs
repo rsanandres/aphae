@@ -232,6 +232,8 @@ namespace Aphae.Core
                 case MemoryKind.ProducerLeftOut: return pronoun + " got the star and I was left out";
                 case MemoryKind.ProducerBonded: return "we stuck together";
                 case MemoryKind.ProducerRefused: return "I turned the producer down";
+                case MemoryKind.WonMatch: return "I beat " + Them(pronoun) + " at air hockey";
+                case MemoryKind.LostMatch: return pronoun + " beat me at air hockey";
                 default: return $"{pronoun} took the {memory.Object} I wanted";
             }
         }

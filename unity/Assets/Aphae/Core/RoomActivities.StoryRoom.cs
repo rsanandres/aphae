@@ -228,13 +228,14 @@ namespace Aphae.Core
                 TickTheTable(simDelta, now);
             if (Cards != null)
                 TickTheWall(now);
-            foreach (var pair in _writing)
+            // In cast order: the order of a dictionary is not the same again after a load.
+            foreach (var agent in _sim.Agents)
             {
-                if (pair.Value.IsStuck || now < pair.Value.StuckAt)
+                if (!_writing.TryGetValue(agent, out var writing) || writing.IsStuck || now < writing.StuckAt)
                     continue;
-                pair.Value.IsStuck = true;
+                writing.IsStuck = true;
                 TimesStuck++;
-                SayFresh(pair.Key, "stuck", "", "");
+                SayFresh(agent, "stuck", "", "");
             }
         }
 

@@ -186,11 +186,19 @@ namespace Aphae.Core
         /// <summary>Advance the sim by real seconds (scaled by the clock speed).</summary>
         public void Tick(float realDelta)
         {
-            Clock.Advance(realDelta);
-            if (Clock.IsPaused || realDelta <= 0f)
-                return;
-            // Everything in there runs on game time, so pacing per game day holds at any speed.
-            Run(realDelta * Clock.CurrentSpeed);
+            IsStepping = true;
+            try
+            {
+                Clock.Advance(realDelta);
+                if (Clock.IsPaused || realDelta <= 0f)
+                    return;
+                // Everything in there runs on game time, so pacing per game day holds at any speed.
+                Run(realDelta * Clock.CurrentSpeed);
+            }
+            finally
+            {
+                IsStepping = false;
+            }
         }
 
         /// <summary>
@@ -200,8 +208,29 @@ namespace Aphae.Core
         /// </summary>
         internal void Step(float gameDelta)
         {
-            Clock.AdvanceGame(gameDelta);
-            Run(gameDelta);
+            IsStepping = true;
+            try
+            {
+                Clock.AdvanceGame(gameDelta);
+                Run(gameDelta);
+            }
+            finally
+            {
+                IsStepping = false;
+            }
+        }
+
+        /// <summary>A step is under way, so half of it has happened and half has not. No time to save.</summary>
+        internal bool IsStepping { get; private set; }
+        internal bool HasSoundTurns => _thinkIndex >= 0 && ThinkCount >= 0;
+
+        /// <summary>Everything in here has just been filled in from a save.</summary>
+        internal void Loaded(bool sameLayout)
+        {
+            Nav.RebuildAsLoaded(Office.Obstacles(), Office.StaticBlockedCells);
+            if (!sameLayout)
+                foreach (var agent in _agents)
+                    agent.StandUp();
         }
 
         void Run(float simDelta)

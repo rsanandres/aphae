@@ -373,7 +373,7 @@ namespace Aphae.Tests
                     agent.Memories.Add(memory);
                 var decision = sim.Brain(agent);
                 agent.Execute(decision);
-                var secrets = (System.Random)typeof(Secrets).GetField("_rng",
+                var secrets = (RunRandom)typeof(Secrets).GetField("_rng",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(sim.Secrets);
                 return ($"{decision.Action} {decision.Object?.Id} {decision.Agent?.Id}", sim.Value(), secrets.NextDouble());
             }

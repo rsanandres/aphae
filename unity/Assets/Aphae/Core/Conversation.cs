@@ -52,6 +52,9 @@ namespace Aphae.Core
             B = b;
         }
 
+        /// <summary>Whether this is a talk that can go on. A save that says otherwise is damaged.</summary>
+        internal bool IsSound => A != B && Turn >= 0 && (Turn < TotalLines || Finished);
+
         internal void Start()
         {
             A.EnterTalking(B);

@@ -29,7 +29,7 @@ namespace Aphae.Core
         }
 
         [Serializable]
-        sealed class Data
+        internal sealed class Data
         {
             public Entry[] shared;
             public Voice[] people;

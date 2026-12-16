@@ -43,7 +43,7 @@ namespace Aphae.Core
 
         readonly Circle _rings, _edge, _table;
 
-        sealed class Reply
+        internal sealed class Reply
         {
             public AgentSim Who, To;
             public string Key, Tone;

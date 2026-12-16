@@ -55,14 +55,14 @@ namespace Aphae.Core
         /// <summary>Somebody with only one thing to say about their own card or page keeps it to themselves for this long, in game minutes.</summary>
         const float OnlyLineAgainAfter = 720f;
 
-        sealed class Pitch
+        internal sealed class Pitch
         {
             public AgentSim Who;
             public readonly List<AgentSim> ToAnswer = new List<AgentSim>();
             public float NextAt;
         }
 
-        sealed class Writing
+        internal sealed class Writing
         {
             public float StuckAt = float.PositiveInfinity;
             public bool IsStuck;

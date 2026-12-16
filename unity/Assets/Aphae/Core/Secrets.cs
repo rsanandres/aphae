@@ -47,7 +47,7 @@ namespace Aphae.Core
         public const float AboutMe = 5f;            // either way
 
         // What is kept per agent, in cast order.
-        sealed class File
+        internal sealed class File
         {
             public AgentSim Agent;
             public Secret Hidden;

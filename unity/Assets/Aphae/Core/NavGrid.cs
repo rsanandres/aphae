@@ -61,6 +61,14 @@ namespace Aphae.Core
             Version++;
         }
 
+        /// <summary>After a load: the floor under the furniture where it now is, with the number it was saved with. Nobody has to look for another way.</summary>
+        internal void RebuildAsLoaded(IEnumerable<Rect> obstacles, bool[] staticBlocked)
+        {
+            int version = Version;
+            Rebuild(obstacles, staticBlocked);
+            Version = version;
+        }
+
         /// <summary>The same floor as another grid of this size, with these cells taken as well.</summary>
         internal void CopyFrom(NavGrid other, Func<Vector2, bool> taken)
         {

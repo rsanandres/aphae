@@ -137,7 +137,7 @@ namespace Aphae.Core
         }
 
         /// <summary>A small binary min-heap of (cell, priority).</summary>
-        sealed class Heap
+        internal sealed class Heap
         {
             readonly List<(int item, float priority)> _items = new List<(int, float)>();
             public int Count => _items.Count;

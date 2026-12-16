@@ -60,13 +60,13 @@ namespace Aphae.Core
     /// </summary>
     public sealed class Producer
     {
-        sealed class Standing
+        internal sealed class Standing
         {
             public float Trust;
             public float Baseline;
         }
 
-        sealed class Queued
+        internal sealed class Queued
         {
             public ProducerMove Move;
             public string A;
@@ -87,7 +87,7 @@ namespace Aphae.Core
             public bool BoothBlocked;
         }
 
-        struct Picture
+        internal struct Picture
         {
             public AgentSim Who;
             public float Refuse;

@@ -209,14 +209,25 @@ namespace Aphae.Core
         {
             if (!IsRunning || Card != null)
                 return;
-            Steps++;
-            Sim.Step(StepMinutes);
-            int minute = (int)Sim.Clock.GameMinutes;
-            if (minute == _minute)
-                return;
-            _minute = minute;
-            EachMinute();
+            IsStepping = true;
+            try
+            {
+                Steps++;
+                Sim.Step(StepMinutes);
+                int minute = (int)Sim.Clock.GameMinutes;
+                if (minute == _minute)
+                    return;
+                _minute = minute;
+                EachMinute();
+            }
+            finally
+            {
+                IsStepping = false;
+            }
         }
+
+        /// <summary>A step is under way, so half of it has happened and half has not. No time to save.</summary>
+        internal bool IsStepping { get; private set; }
 
         void EachMinute()
         {
@@ -598,17 +609,9 @@ namespace Aphae.Core
             Recorder.Stop();
             foreach (var agent in Sim.Agents)
                 agent.QuietUntil = 0f;
-            Sim.Brain = _brain;
             Sim.Pace = null;
             Sim.Secrets.NobodyPassesOn = false;
-            Sim.Secrets.HasUnknownTeller = null;
-            Sim.Secrets.WasTold -= OnTold;
-            Sim.Secrets.Admitted -= OnAdmitted;
-            Sim.Secrets.Exposed -= OnExposed;
-            Sim.Remembered -= OnRemembered;
-            Sim.Conversations.Started -= Fallout.OnTalkStarted;
-            Sim.Conversations.Ended -= Fallout.OnTalkEnded;
-            Sim.Conversations.Ended -= Fallout.Spread.OnTalkEnded;
+            StopListening();
             if (cut)
             {
                 Phase = EpisodePhase.Night;
@@ -619,6 +622,28 @@ namespace Aphae.Core
             else
                 Sim.Clock.SetSpeed(_speedBefore);
             CardChanged?.Invoke();
+        }
+
+        void StopListening()
+        {
+            Sim.Brain = _brain;
+            Sim.Secrets.HasUnknownTeller = null;
+            Sim.Secrets.WasTold -= OnTold;
+            Sim.Secrets.Admitted -= OnAdmitted;
+            Sim.Secrets.Exposed -= OnExposed;
+            Sim.Remembered -= OnRemembered;
+            Sim.Conversations.Started -= Fallout.OnTalkStarted;
+            Sim.Conversations.Ended -= Fallout.OnTalkEnded;
+            Sim.Conversations.Ended -= Fallout.Spread.OnTalkEnded;
+        }
+
+        /// <summary>Everything in here has just been filled in from a save. The constructor has it listening, which by the night is over.</summary>
+        internal void Loaded()
+        {
+            if (Phase != EpisodePhase.Night)
+                return;
+            Recorder.Stop();
+            StopListening();
         }
     }
 }

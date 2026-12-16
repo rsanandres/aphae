@@ -15,7 +15,7 @@ namespace Aphae.Core
     /// </summary>
     sealed class EpisodeFootage
     {
-        sealed class Spoken
+        internal sealed class Spoken
         {
             public AgentSim Who;
             public string Line, Kind;

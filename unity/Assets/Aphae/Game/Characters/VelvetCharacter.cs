@@ -248,7 +248,7 @@ namespace Aphae.Game
             if (AgentId == "dave") Move("Muzzle.001", Vector3.zero, default, mouthScale);
             _contacts?.Tick(_pose, _clock, _ease);
             // The Head pivot is the neck. ArmRight sits on the speaker's left, so the hand stays on that side of the mouth.
-            // Boo's hand is large enough to cross the gap, so his sits further aside and a little back.
+            // Boo's hand is large enough to cross the gap, so hers sits further aside and a little back.
             if (hush && _parts.TryGetValue(mouth, out var lips))
             {
                 Vector3 at = lips.Transform.position;
@@ -261,7 +261,7 @@ namespace Aphae.Game
                 }
                 float s = Mathf.Abs(transform.lossyScale.x);
                 float ahead = AgentId == "alice" ? -0.05f : 0.035f;
-                float side = AgentId == "alice" ? -0.25f : -0.05f;
+                float side = AgentId == "alice" ? -0.30f : -0.05f;
                 Vector3 beside = at + transform.forward * (ahead * s) + transform.right * (side * s);
                 _contacts.HoldRight(beside, 1f);
             }

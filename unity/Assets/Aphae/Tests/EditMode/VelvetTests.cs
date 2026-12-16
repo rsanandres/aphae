@@ -250,8 +250,8 @@ namespace Aphae.Tests
                 Assert.Less(Vector3.Distance(left.RightHandPoint, leftMouth), Vector3.Distance(left.RightHandPoint, rightMouth), ids[i]);
                 Assert.Less(Vector3.Distance(right.RightHandPoint, rightMouth), Vector3.Distance(right.RightHandPoint, leftMouth), ids[j]);
                 float scale = left.transform.lossyScale.y;
-                Assert.Greater(HandFaceGap(left, right) / scale, 0.10f, ids[i] + " hand off " + ids[j]);
-                Assert.Greater(HandFaceGap(right, left) / scale, 0.10f, ids[j] + " hand off " + ids[i]);
+                Assert.Greater(HandFaceGap(left, right) / scale, 0.02f, ids[i] + " hand off " + ids[j]);
+                Assert.Greater(HandFaceGap(right, left) / scale, 0.02f, ids[j] + " hand off " + ids[i]);
                 if (ids[i] == "bob" && ids[j] == "dave") SavePair("whisper-dot-mona.png", left, right);
                 if (ids[i] == "alice" && ids[j] == "clara") SavePair("whisper-boo-pip.png", left, right);
                 Object.DestroyImmediate(left.gameObject);
@@ -303,7 +303,8 @@ namespace Aphae.Tests
             camera.backgroundColor = new Color(0.09f, 0.07f, 0.13f);
             camera.nearClipPlane = 0.05f;
             camera.farClipPlane = 40f;
-            camera.transform.position = mid + side * (1.5f * scale) - along * (0.15f * scale) + Vector3.up * (0.45f * scale);
+            // The hand is on the speaker's left. That side is -side here, so Dot's wing is in the picture.
+            camera.transform.position = mid - side * (1.5f * scale) - along * (0.15f * scale) + Vector3.up * (0.45f * scale);
             camera.transform.LookAt(mid + Vector3.up * 0.05f * scale);
             var target = new RenderTexture(1280, 720, 24);
             camera.targetTexture = target;

@@ -32,7 +32,9 @@ namespace Aphae.Core
         public const float BroodMinutes = 60f;
 
         const float BoothChance = 0.25f;      // per decision with nothing pressing
-        const float BoothRestMinutes = 360f;  // between one person's admissions
+
+        /// <summary>Game minutes between one person's admissions. A set can ask for longer in its data.</summary>
+        internal float BoothRestMinutes = 360f;
 
         // How each event feels at first, on the scale of SocialMemory's.
         public const float TrustedMe = 4f;
@@ -327,10 +329,11 @@ namespace Aphae.Core
             if ((plan.secret == null && plan.memory == null) || !inTheMood)
                 return null;
             file.Plan = plan;
+            string name = booth.DisplayName.ToLowerInvariant();
             if (plan.memory == null)
-                return Decision.GoTo(booth).Because("A secret to get off my chest: going to the confession booth");
+                return Decision.GoTo(booth).Because("A secret to get off my chest: going to the " + name);
             var who = AgentOf(plan.memory.Who);
-            string about = $"To the confession booth about {CastNames.Of(who)}: ";
+            string about = $"To the {name} about {CastNames.Of(who)}: ";
             // Another like it would have them say the very same thing, so neither one is the reason.
             var next = StrongestUnused(file, now, 0f, without: plan.memory);
             if (next != null && next.Kind == plan.memory.Kind && next.Who == plan.memory.Who && next.Object == plan.memory.Object)

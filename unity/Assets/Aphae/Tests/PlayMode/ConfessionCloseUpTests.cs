@@ -581,7 +581,7 @@ namespace Aphae.Tests
             string line = CloseUp.Overlay.LineText;
 
             // Round all the sets and back, with the pan key down all the while.
-            foreach (string set in new[] { "velvet", PlayableSetController.OfficeSetId, "studio" })
+            foreach (string set in new[] { "velvet", "arcade", PlayableSetController.OfficeSetId, "studio" })
             {
                 _keys.State = new KeyboardState(Key.D, Key.O);
                 yield return null;

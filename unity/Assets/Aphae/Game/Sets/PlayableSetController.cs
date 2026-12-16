@@ -23,6 +23,7 @@ namespace Aphae.Game
         Volume _volume;
         PlayableSetStage _stage;
         PlayableSetDefinition _definition;
+        Simulation _activitiesSim;
         bool _paper;
         readonly Dictionary<string, Simulation> _sims = new Dictionary<string, Simulation>();
 
@@ -221,13 +222,18 @@ namespace Aphae.Game
         static List<string> DataSetIds()
         {
             var assets = Resources.LoadAll<TextAsset>("Data/sets");
-            var ids = new List<string>(assets.Length);
+            var entries = new List<(string id, int order)>(assets.Length);
             foreach (var asset in assets)
             {
-                if (asset != null && !string.IsNullOrEmpty(asset.name))
-                    ids.Add(asset.name);
+                if (asset == null || string.IsNullOrEmpty(asset.name))
+                    continue;
+                var def = PlayableSetDefinition.FromJson(asset.text);
+                entries.Add((asset.name, def != null ? def.order : 0));
             }
-            ids.Sort(StringComparer.Ordinal);
+            entries.Sort((a, b) => PlayableSetDefinition.CompareOrder(a.id, a.order, b.id, b.order));
+            var ids = new List<string>(entries.Count);
+            foreach (var entry in entries)
+                ids.Add(entry.id);
             return ids;
         }
 
@@ -281,6 +287,25 @@ namespace Aphae.Game
                 views.Add(view);
             }
             _root.RebindPlayableWorld(sim, views);
+            WireActivities(sim);
         }
+
+        void WireActivities(Simulation sim)
+        {
+            if (_activitiesSim != null && _activitiesSim.Activities != null)
+                _activitiesSim.Activities.Remarked -= OnActivityRemark;
+            _activitiesSim = sim;
+            if (_activitiesSim != null && _activitiesSim.Activities != null)
+                _activitiesSim.Activities.Remarked += OnActivityRemark;
+        }
+
+        void OnActivityRemark(AgentSim speaker, string line, string tone)
+        {
+            var view = _root.ViewOf(speaker);
+            if (view != null && _root.Bubbles != null)
+                _root.Bubbles.Show(view, line, Config.ConversationLineDuration, tone);
+        }
+
+        void OnDestroy() => WireActivities(null);
     }
 }

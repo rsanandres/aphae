@@ -413,18 +413,31 @@ These groups are independent of VisualLibrary and agent IDs. Press Play
 and all five personalities start in the Studio. The test office still starts
 Alice, Bob and Clara. The Studio walk mask, seats, use points and camera
 are `Resources/Data/sets/studio.json`. Velvet, the piano bar, is
-`velvet.json` next to it. Arcade, Pool and the Story room stay gallery-only
-until each gets a data file of the same shape; that does not need new code.
-The confession booth is a station in that file: someone sits in the red
-chair, facing the room, and confesses. O, or the set button, goes Studio,
-Velvet, Office and round again: every playable set that has data, by name,
-then the test office. Each set keeps the look last picked for it, Night or
-Paper.
+`velvet.json` next to it, and the Arcade is `arcade.json`. Pool and the Story
+room stay gallery-only until each gets a data file of the same shape; that does
+not need new code. The confession booth is a station in that file: someone sits
+in the red chair, facing the room, and confesses. O, or the set button, goes
+Studio, Velvet, Arcade, Office and round again: every playable set that has
+data, by its `order`, then the test office. Each set keeps the look last picked
+for it, Night or Paper.
+
+In the Arcade people play the cabinets, dance, and play air hockey, which takes
+two. `Core/RoomActivities.cs` runs that, and only for a set with those stations.
+Someone at the table waits for an opponent for 15 game minutes and asks whoever
+is idle; if nobody comes they say so, leave, and do not try again for 90. The
+winner and the loser both remember the last match with each other. Two people
+danced together when their dances overlapped by five minutes. A shy person does
+not set off for the floor while more than one other is near it. Its photo booth
+and snack bar are plain boxes for now, and players use the poses the other sets
+already had.
 
 A set's data can also use these:
 
 - `hiddenPreviewGroups`: parts of the model to leave out, by name. Velvet
   hides the five posed figures, so the people who live there can use the room.
+- `movedGroups`: parts of the model to shift, by name, in the same units
+  as the props. The Arcade moves its air hockey table half a unit, so the
+  widest character fits between the table and the low wall.
 - `props`: simple shapes (`Box`, `Cylinder`, `Sphere`) added to the room.
   Each wears the material of a named part of the model, so it follows Night
   and Paper. Velvet's booth, stage step and footrests are props.
@@ -436,6 +449,10 @@ A set's data can also use these:
 - `seatsPassedOver`: people take the nearest free seat, so in a long room one
   seat is used all day. With 2, the last two of a kind are passed over for the
   nearest other that is free. 0, the default, changes nothing.
+- `order`: where the set comes when O goes round. Lower comes first.
+- `matchPairs`: two stations that are the two ends of one game for two.
+- `boothRestMinutes`: how long someone leaves the booth alone after a
+  confession. 0, the default, keeps the usual six hours.
 - `floorZones`: how high the floor is. Velvet's round stage is one zone per row.
 - `pose` on a station: `Type`, `Sit`, `Sip`, `Perch` (a high stool), `Play`
   (at the piano) or `Sing`. For the seated ones the use point is the hips,

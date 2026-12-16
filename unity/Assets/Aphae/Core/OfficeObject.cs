@@ -71,8 +71,11 @@ namespace Aphae.Core
         public float EffectOn(NeedType need) => NeedEffects.TryGetValue(need, out float v) ? v : 0f;
 
         public const string ConfessionBooth = "confession_booth";
+        public const string Cabinet = "cabinet";
+        public const string AirHockey = "air_hockey";
+        public const string DanceFloor = "dance_floor";
 
-        public static readonly string[] KnownTypes = { "desk", "couch", "coffee_machine", ConfessionBooth };
+        public static readonly string[] KnownTypes = { "desk", "couch", "coffee_machine", ConfessionBooth, Cabinet, AirHockey, DanceFloor };
 
         /// <summary>Build an object of a known type, or null for an unknown one.</summary>
         public static OfficeObject Create(string type, Vector2 position)
@@ -95,6 +98,18 @@ namespace Aphae.Core
                 case ConfessionBooth: // time for a deep breath and one admission; it restores nothing
                     obj = new OfficeObject(ConfessionBooth, "Confession Booth", new Vector2Int(24, 16), 15f, 1,
                         new Dictionary<NeedType, float>());
+                    break;
+                case Cabinet: // a twenty-minute solo cabinet run
+                    obj = new OfficeObject(Cabinet, "Arcade Cabinet", new Vector2Int(20, 16), 20f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 30f }, { NeedType.Energy, -3f } });
+                    break;
+                case AirHockey: // a brisk two-player table match once both players arrive
+                    obj = new OfficeObject(AirHockey, "Air Hockey", new Vector2Int(32, 18), 12f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Social, 25f }, { NeedType.Productivity, 20f }, { NeedType.Energy, -6f } });
+                    break;
+                case DanceFloor: // sixteen minutes on the lit tiles, alone or with company
+                    obj = new OfficeObject(DanceFloor, "Dance Floor", new Vector2Int(16, 16), 16f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 15f }, { NeedType.Social, 15f }, { NeedType.Energy, -5f } });
                     break;
                 default:
                     return null;

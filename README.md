@@ -66,11 +66,13 @@ Five characters live in the Studio. They talk, remember how they were treated, p
 
 You're the producer for one day, which takes about 17 minutes. Someone tells the booth a secret, and at 15:00 you choose: air the tape, bury it or warn them. You also get two smaller moves to use at any point in the day, like asking two people to sit together or starting a rumour. There are four endings. Suggestions, interviews, goals, life events, saves and Ollama support are still missing. The people are stand-ins for an animal cast that can't move yet, which is why Alice confesses to ghost problems.
 
-G takes you around the sets as they were first drawn, with a Story room too. Nobody lives in the Arcade, the Pool or the Story room yet, and the animals in Velvet are only posed.
+Press O to go round the places you can play in: the Studio, Velvet, the Arcade and the test office. In the Arcade the five play the cabinets, meet at the air hockey table, dance, sit on the sofa and confess in the photo booth. The day with a choice at 15:00 is only in the Studio.
+
+G takes you around the sets as they were first drawn, with a Story room too. There the animals in Velvet are only posed, and nobody lives in the Pool or the Story room yet.
 
 | Velvet | Arcade | Pool |
 |:--:|:--:|:--:|
-| ![A bar with a frog singing on stage, a cat, a bird, a ghost and a banana](unity/docs/screenshots/velvet.jpg) | ![Arcade cabinets, an air hockey table and a dance floor, with no characters](unity/docs/screenshots/arcade.jpg) | ![A pool with swim rings, sun loungers and an umbrella, with no characters](unity/docs/screenshots/pool.jpg) |
+| ![A bar with a frog singing on stage, a cat, a bird, a ghost and a banana](unity/docs/screenshots/velvet.jpg) | ![The Arcade: a ghost and a frog at the air hockey table, a cat on the dance floor, and a banana and a bird on the sofa](unity/docs/screenshots/arcade.jpg) | ![A pool with swim rings, sun loungers and an umbrella, with no characters](unity/docs/screenshots/pool.jpg) |
 
 To run it from the source, open `unity/` in Unity 6000.3.29f1, load `Assets/Scenes/Office.unity` and press Play. Controls are in [unity/README.md](unity/README.md).
 

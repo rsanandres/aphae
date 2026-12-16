@@ -15,14 +15,23 @@ namespace Aphae.Core
         /// <summary>Around the middle of the rings: the water, both edges and the table.</summary>
         public const float SwimWatchRadius = 100f;
         const float SharedSwimSocialBonus = 8f;
-        const float SwimWarmth = 0.2f;
-        const float SplashWarmth = 0.25f;     // both ways, when it is funny
+        const float SwimWarmth = 0.05f;
+        const float SplashWarmth = 0.05f;     // both ways, when it is funny
         const float RivalSplash = -1.5f;
         const float RivalSplashTrust = -1f;
-        const float FunnySplash = 2.5f;       // how it feels to look back on
-        const float MildSplash = 1.5f;
+        const float FunnySplash = 1.6f;       // how it feels to look back on
+        const float MildSplash = 1.1f;
         const float RivalSplashFelt = -4.5f;  // enough to bring up in the cabin
+        const float RivalsTogether = 1.5f;
         const float SplashChance = 0.3f;
+        /// <summary>After a float, a sit or a drink someone does something else for this long before they fancy the same again.</summary>
+        public const float PoolRestMinutes = 120f;
+        /// <summary>How often someone who only fancied a chat finds something to do by the water instead. People are never far apart here, so without it they talk all day.</summary>
+        const float WaterOverChat = 0.5f;
+        /// <summary>And with a close friend, who they will see in the water anyway.</summary>
+        const float WaterOverOldFriends = 0.85f, OldFriends = 60f;
+        /// <summary>How often somebody who could idle goes and does one of these.</summary>
+        const float FancySomething = 0.5f;
         /// <summary>How long two people are together before the first of them says something, in game minutes.</summary>
         const float FirstWordAfter = 2f;
         const float ReplyAfter = 3.5f;
@@ -40,6 +49,7 @@ namespace Aphae.Core
         readonly List<Reply> _replies = new List<Reply>();
         readonly Dictionary<Circle, float> _nextWord = new Dictionary<Circle, float>();
         readonly HashSet<string> _stayedOut = new HashSet<string>();
+        readonly Dictionary<(string, Circle), float> _hadEnoughUntil = new Dictionary<(string, Circle), float>();
 
         public int Swims => (_rings?.Alone ?? 0) + (_rings?.Shared ?? 0);
         public int SharedSwims => _rings?.Shared ?? 0;
@@ -63,8 +73,16 @@ namespace Aphae.Core
             if (decision.Action == ActionType.TalkToAgent && decision.Agent != null)
             {
                 decision = JoinAtThePool(agent, decision, now);
-                if (decision.Action == ActionType.TalkToAgent && decision.Memory == null && urgent > 70f && Chance(GameOverChat))
+                if (decision.Action == ActionType.TalkToAgent && decision.Memory == null && urgent > 70f && Chance(agent.Relationships.With(decision.Agent.Name).Affinity > OldFriends ? WaterOverOldFriends : WaterOverChat))
                     decision = PickAtThePool(agent, decision, now) ?? decision;
+            }
+
+            // The edge is nearer than the rings from nearly everywhere, so a swimmer looks up once more.
+            if (decision.Action == ActionType.GoToObject && decision.Object != null && CircleOf(decision.Object) == _edge && WouldSwim(agent, now) && Chance(0.5f))
+            {
+                var ring = FindOpen(agent, _rings.Spots);
+                if (ring != null)
+                    decision = Decision.GoTo(ring).Because(decision.Reason, decision.Memory);
             }
 
             if (decision.Action == ActionType.GoToObject && decision.Object != null && CircleOf(decision.Object) == _rings &&
@@ -74,11 +92,17 @@ namespace Aphae.Core
                 decision = FeetIn(agent, decision, "Too many people about to swim") ?? Decision.Idle.Because("Too many people about to swim");
             }
 
-            if ((decision.Action == ActionType.Idle || decision.Action == ActionType.Wander) && urgent > 55f && !_sim.Privacy.IsConfessing(agent))
+            if ((decision.Action == ActionType.Idle || decision.Action == ActionType.Wander) && urgent > 55f && !_sim.Privacy.IsConfessing(agent) && Chance(FancySomething))
                 decision = PickAtThePool(agent, decision, now) ?? decision;
 
             return FitPoolReason(agent, decision);
         }
+
+        bool HadEnough(AgentSim agent, Circle circle, float now) =>
+            circle != null && _hadEnoughUntil.TryGetValue((agent.Id, circle), out float until) && now < until;
+
+        OfficeObject FindFancied(AgentSim agent, Circle circle, float now) =>
+            circle == null || HadEnough(agent, circle, now) ? null : FindOpen(agent, circle.Spots);
 
         // Whether they would get in a ring now, as themselves and with these people about.
         bool WouldSwim(AgentSim agent, float now) =>
@@ -90,7 +114,7 @@ namespace Aphae.Core
             if (spot == null)
                 return null;
             _stayedOut.Add(agent.Id);
-            return Decision.GoTo(spot).Because(why + ": feet in the water instead", instead.Memory);
+            return Decision.GoTo(spot).Because(why + ": sitting on the edge instead", instead.Memory);
         }
 
         // Joining in keeps the reason they set off with when a memory was behind it.
@@ -129,7 +153,7 @@ namespace Aphae.Core
                     var partner = FindOtherAt(agent, circle);
                     if (partner == null || SocialMemory.KeepsAway(agent, partner, now) != null || (circle == _rings && !WouldSwim(agent, now)))
                         continue;
-                    var beside = FindOpen(agent, circle.Spots);
+                    var beside = FindFancied(agent, circle, now);
                     if (beside != null)
                         return Decision.GoTo(beside).Because($"Joining {CastNames.Of(partner)} {Where(circle)}");
                 }
@@ -139,10 +163,12 @@ namespace Aphae.Core
             {
                 if (WouldSwim(agent, now))
                 {
-                    var ring = FindOpen(agent, _rings.Spots);
+                    var ring = FindFancied(agent, _rings, now);
                     if (ring != null)
                         return Decision.GoTo(ring).Because("Fancy a float: going to get a ring");
                 }
+                else if (HadEnough(agent, _edge, now))
+                    return null;
                 else if (!IsShy(agent))
                     return FeetIn(agent, current, "Not getting in");
                 else if (!IsShyDanceCooled(agent, now))
@@ -154,14 +180,14 @@ namespace Aphae.Core
 
             if (roll < 0.8f)
             {
-                var edge = FindOpen(agent, _edge?.Spots);
+                var edge = FindFancied(agent, _edge, now);
                 if (edge != null)
-                    return Decision.GoTo(edge).Because("Feet in the water for a bit");
+                    return Decision.GoTo(edge).Because("Sitting by the water for a bit");
             }
 
             if (roll < 0.9f)
             {
-                var seat = FindOpen(agent, _table?.Spots);
+                var seat = FindFancied(agent, _table, now);
                 if (seat != null)
                     return Decision.GoTo(seat).Because("A drink at the table");
             }
@@ -179,7 +205,7 @@ namespace Aphae.Core
             var circle = CircleOf(decision.Object);
             string where = circle == null ? "going to the " + decision.Object.DisplayName.ToLowerInvariant()
                 : circle == _rings ? "going to get a ring"
-                : circle == _edge ? "feet in the water"
+                : circle == _edge ? "sitting by the water"
                 : "a drink at the table";
             return decision.Because(why + ": " + where, decision.Memory);
         }
@@ -191,6 +217,7 @@ namespace Aphae.Core
             if (circle == _dance)
                 return;
             _nextWord[circle] = _sim.Clock.GameMinutes + FirstWordAfter;
+            _hadEnoughUntil[(agent.Id, circle)] = _sim.Clock.GameMinutes + PoolRestMinutes;
             if (circle == _edge && _stayedOut.Remove(agent.Id) && Chance(0.5f))
                 Say(agent, "stayOut", "", "");
         }
@@ -235,10 +262,19 @@ namespace Aphae.Core
                 else
                 {
                     PoolChats++;
+                    StillRivals(a, b);
                     Say(a, "chat", CastNames.Of(b), "");
                     _replies.Add(new Reply { Who = b, To = a, Key = "chat", Tone = "", At = now + ReplyAfter });
                 }
             }
+        }
+
+        // Rivals next to each other in a small place get on each other's nerves a little.
+        static void StillRivals(AgentSim a, AgentSim b)
+        {
+            foreach (var feeling in new[] { a.Relationships.With(b.Name), b.Relationships.With(a.Name) })
+                if (feeling.Affinity < RivalAffinity)
+                    feeling.Affinity = Mathf.Clamp(feeling.Affinity - RivalsTogether, -100f, 100f);
         }
 
         // Funny from a friend, and one more thing from a rival.

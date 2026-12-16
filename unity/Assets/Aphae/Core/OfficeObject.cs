@@ -137,7 +137,7 @@ namespace Aphae.Core
                     break;
                 case PoolEdge: // sat on the side for twelve minutes with the water round their ankles
                     obj = new OfficeObject(PoolEdge, "Pool Edge", new Vector2Int(16, 16), 12f, 1,
-                        new Dictionary<NeedType, float> { { NeedType.Productivity, 18f }, { NeedType.Social, 5f }, { NeedType.Energy, 5f } });
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 20f }, { NeedType.Social, 5f } });
                     break;
                 case DrinkTable: // a drink sitting down
                     obj = new OfficeObject(DrinkTable, "Drinks Table", new Vector2Int(16, 16), 12f, 1,

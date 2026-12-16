@@ -50,31 +50,29 @@ Characters also have goals, date, hold grudges, get old and die.
 
 ## The Unity version
 
-This one is early. [Download it for Mac](https://github.com/rsanandres/aphae/releases/tag/v0.3.0) and play one episode, about 17 minutes. The Arcade, the Pool, the Story room and the new cast aren't in the v0.3.0 download yet and come with the next one. The app isn't signed, so macOS will block it the first time. Open System Settings > Privacy & Security and click Open Anyway. Windows is upcoming.
+This one is early. [Download it for Mac](https://github.com/rsanandres/aphae/releases/tag/v0.4.0) and play one episode, about 17 minutes. The app isn't signed, so macOS will block it the first time. Open System Settings > Privacy & Security and click Open Anyway. Windows is upcoming.
 
-![The Studio: five characters, two desks, a blue couch, a coffee counter and a red confession booth](unity/docs/screenshots/studio.jpg)
+![The Studio, with Boo, Dot, Pip, Mona and Peel](unity/docs/screenshots/studio.jpg)
 
-![Close-up of Alice confessing in the red booth chair, with a caption](unity/docs/screenshots/confession.jpg)
+![Close-up of Mona confessing in the red booth, with a caption](unity/docs/screenshots/confession.jpg)
 
-Five characters live in the Studio. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and switch the set between Night and Paper. After the episode, press O for Velvet, a piano bar where the same five sing, play the piano and drink at the bar, and O again for an older test office where you can move the furniture.
+Boo the ghost, Dot the bird, Pip the frog, Mona the cat and Peel the banana live in the Studio. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and switch the set between Night and Paper.
 
-| The panel you get by clicking Dave | The Studio in Paper |
-|:--:|:--:|
-| ![Dave selected in the Studio. The panel shows need bars and a Why list, with the line "Friendlier with Alice: she trusted me with a secret this morning"](unity/docs/screenshots/info-panel.jpg) | ![The whole Studio against a light cream background, with Alice and Emma at the desks](unity/docs/screenshots/studio-paper.jpg) |
+![Peel selected in the Studio. The panel shows need bars and a Why list](unity/docs/screenshots/info-panel.jpg)
 
-![The choice card at 15:00, asking what happens to Alice's tape, with three options: Air the tape, Bury it and Warn Alice](unity/docs/screenshots/choice.jpg)
+![The choice card at 15:00, asking what happens to Mona's tape](unity/docs/screenshots/choice.jpg)
 
-You're the producer for one day, which takes about 17 minutes. Someone tells the booth a secret, and at 15:00 you choose: air the tape, bury it or warn them. You also get two smaller moves to use at any point in the day, like asking two people to sit together or starting a rumour. There are four endings. Suggestions, interviews, goals, life events, saves and Ollama support are still missing. The people are stand-ins for an animal cast that can't move yet, which is why Alice confesses to ghost problems.
+You're the producer for one day, which takes about 17 minutes. Someone tells the booth a secret, and at 15:00 you choose: air the tape, bury it or warn them. You also get two smaller moves to use at any point in the day, like asking two people to sit together or starting a rumour. When the day is over you can cut the episode. You pick three moments and put them in order. Two audiences grade it, and the cast watches it the next morning. Suggestions, interviews, goals, life events, saves and Ollama support are still missing.
 
-Press O to go round the places you can play in: the Studio, Velvet, the Arcade, the Pool, the Story room and the test office. In the Arcade the five play the cabinets, meet at the air hockey table, dance, sit on the sofa and confess in the photo booth. At the Pool they float in the swim rings, splash each other, dip their feet, lie on the loungers and confess in the changing cabin. In the Story room they pitch ideas at the round table, move each other's cards on the wall, write or get stuck at the two desks and confess in a small booth. The day with a choice at 15:00 is only in the Studio.
+![The edit desk, with three moments in order](unity/docs/screenshots/cut-desk-full.jpg)
 
-G takes you around the sets as they were first drawn. There the animals in Velvet are only posed, and nobody lives in the others.
+Press O to go round the places you can play in: the Studio, Velvet, the Arcade, the Pool, the Story room and the test office. In the Arcade the five play the cabinets, meet at the air hockey table, dance, sit on the sofa and confess in the photo booth. At the Pool they float in the swim rings, splash each other, dip their feet, lie on the loungers and confess in the changing cabin. In the Story room they pitch ideas at the round table, move each other's cards on the wall, write or get stuck at the two desks and confess in a small booth. The day with a choice at 15:00 is only in the Studio. Press G to see the sets as they were first drawn.
 
 | Velvet | Arcade | Pool |
 |:--:|:--:|:--:|
-| ![A bar with a frog singing on stage, a cat, a bird, a ghost and a banana](unity/docs/screenshots/velvet.jpg) | ![The Arcade: a ghost and a frog at the air hockey table, a cat on the dance floor, and a banana and a bird on the sofa](unity/docs/screenshots/arcade.jpg) | ![The Pool: a ghost and a frog in the swim rings, a banana with its feet in the water, a cat on a lounger and a bird at the little table](unity/docs/screenshots/pool.jpg) |
+| ![Velvet: Pip on stage, Mona at the bar, and Dot, Boo and Peel in the room](unity/docs/screenshots/velvet.jpg) | ![The Arcade: Boo and Pip by the air hockey table, Mona on the dance floor, Peel and Dot on the sofa](unity/docs/screenshots/arcade.jpg) | ![The Pool: Boo and Pip in the swim rings, Peel at the edge, Mona on a lounger and Dot by the table](unity/docs/screenshots/pool.jpg) |
 
-![The Story room: five characters round a table under a wall of cards, with two desks, a coffee counter and a blue couch](unity/docs/screenshots/story-room.jpg)
+![The Story room: Pip, Mona, Peel, Boo and Dot round the table, under a wall of cards](unity/docs/screenshots/story-room.jpg)
 
 To run it from the source, open `unity/` in Unity 6000.3.29f1, load `Assets/Scenes/Office.unity` and press Play. Controls are in [unity/README.md](unity/README.md).
 

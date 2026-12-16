@@ -951,6 +951,79 @@ namespace Aphae.Tests
             Assert.Greater(prompt[0].y, caption[1].y, "one covers the other");
         }
 
+        // Out of the booth at the fastest speed, with what they said still up to be read.
+        IEnumerator OutWithTheCaptionUp(string id)
+        {
+            _sim.Clock.SetSpeed(3);
+            yield return Confess(id);
+            if (!CloseUp.Active && CloseUp.Overlay.PromptVisible)
+                ClickPrompt();
+            string text = _sim.Secrets.InBooth[0].Text;
+            yield return Until(() => _sim.Secrets.InBooth.Count == 0, 20f, id + " never came out");
+            Assert.IsFalse(CloseUp.Active);
+            Assert.IsTrue(CloseUp.Overlay.CaptionVisible);
+            Assert.AreEqual(text, CloseUp.Overlay.LineText);
+        }
+
+        // The first line of a talk, the way the room hears it.
+        IEnumerator Talk(string id, string to)
+        {
+            Assert.IsTrue(_sim.Conversations.TryStart(Agent(id), Agent(to)), $"{id} could not talk to {to}");
+            yield return null;
+            Assert.AreEqual(_sim.Conversations.ConversationOf(Agent(id)).History[0].line, _root.Bubbles.TextFor(Agent(id).Name));
+        }
+
+        bool HasBubble(string id) => _root.Bubbles.FrameFor(_root.ViewOf(Agent(id))).gameObject.activeInHierarchy;
+
+        [UnityTest]
+        public IEnumerator SomeoneWhoTalksInTheRoomHasABubbleWhileTheirCaptionIsStillBeingRead()
+        {
+            yield return Play(ConfessionCamera.Always);
+            yield return OutWithTheCaptionUp("alice");
+            string caption = CloseUp.Overlay.LineText;
+            yield return Talk("alice", "emma");
+            Assert.IsTrue(HasBubble("alice"), "what they say in the room cannot be read");
+            Assert.IsTrue(CloseUp.Overlay.CaptionVisible, "what they said in the booth was cut off");
+            Assert.AreEqual(caption, CloseUp.Overlay.LineText);
+            Assert.AreNotEqual(caption, _root.Bubbles.TextFor("Alice"), "the line is on screen twice");
+        }
+
+        [UnityTest]
+        public IEnumerator TheCaptionKeepsTheNameOfWhoSaidItWhileOthersTalkInTheRoom()
+        {
+            yield return Play(ConfessionCamera.Always);
+            yield return OutWithTheCaptionUp("alice");
+            string caption = CloseUp.Overlay.LineText;
+            yield return Talk("bob", "clara");
+            yield return Talk("emma", "alice");
+            int frames = 0;
+            for (; CloseUp.Overlay.CaptionVisible && frames < 60 * 60; frames++)
+            {
+                Assert.AreEqual(caption, CloseUp.Overlay.LineText);
+                Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "someone else's name is on it");
+                yield return null;
+            }
+            Assert.Greater(frames, 10, "it was hardly up");
+            Assert.IsFalse(CloseUp.Overlay.CaptionVisible, "it never went");
+        }
+
+        [UnityTest]
+        public IEnumerator TheNextOneInTheBoothStillHasACaptionInsteadOfABubble()
+        {
+            yield return Play(ConfessionCamera.Always);
+            yield return OutWithTheCaptionUp("alice");
+            yield return Confess("bob");
+            _sim.Clock.SetSpeed(1); // or Bob can be out again before Alice's has been read
+            Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "nobody is waiting");
+            yield return Talk("alice", "emma");
+            Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "cut off");
+            Assert.IsTrue(HasBubble("alice"));
+            yield return Until(() => CloseUp.Overlay.NameText == "Bob", 15f, "Bob's never came up");
+            yield return null;
+            Assert.IsTrue(_sim.Secrets.InBooth.Any(c => c.Agent == Agent("bob")), "Bob is out already");
+            Assert.IsFalse(HasBubble("bob"), "the line is on screen twice");
+        }
+
         // --- Any set, any of the cast ---
 
         [UnityTest]

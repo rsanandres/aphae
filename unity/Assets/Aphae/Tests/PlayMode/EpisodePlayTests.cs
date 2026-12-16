@@ -683,15 +683,36 @@ namespace Aphae.Tests
             _root.Episode.Begin();
             Episode.SkipOpening();
             Episode.Sim.Clock.SetSpeed(0);
-            var views = _root.AgentViews.Where(v => v.Agent.State != AgentState.Walking).Take(1).Concat(_root.AgentViews).Distinct().Take(2).ToList();
+            var two = _root.AgentViews.Take(2).ToList();
+            foreach (var view in two)
+                view.Agent.Execute(Decision.Idle); // on their feet, and not on the way anywhere
             float Lean(AgentView view) => ((PrimitiveCharacter)view.Visual).Motion.Lean;
+            void Whisper(float seconds)
+            {
+                two[0].Whisper(two[1].Agent, seconds);
+                two[1].Whisper(two[0].Agent, seconds);
+            }
+            void Check(bool leaning, string when)
+            {
+                foreach (var view in two)
+                    Assert.AreEqual(leaning, Lean(view) > (leaning ? 10f : 3f), $"{view.Agent.Name} {when}: {Lean(view)}");
+            }
             yield return new WaitForSecondsRealtime(0.5f);
-            Assert.Less(Lean(views[0]), 3f);
-            views[0].Whisper(views[1].Agent, 1.2f);
+            Check(false, "before");
+            Whisper(1.2f);
             yield return new WaitForSecondsRealtime(0.8f);
-            Assert.AreEqual(views[0].Agent.State == AgentState.Idle, Lean(views[0]) > 10f);
+            Check(true, "whispering");
             yield return new WaitForSecondsRealtime(1.2f);
-            Assert.Less(Lean(views[0]), 3f);
+            Check(false, "when the time is up");
+
+            Whisper(30f);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Check(true, "whispering again");
+            var sim = Episode.Sim;
+            two[1].Agent.Execute(Decision.GoTo(sim.Office.Objects.OrderByDescending(o => Vector2.Distance(o.UsePoint, two[1].Agent.Position)).First()));
+            Assert.AreEqual(AgentState.Walking, two[1].Agent.State);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Check(false, "after one of them walked away");
         }
 
         [UnityTest]

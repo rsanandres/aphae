@@ -34,8 +34,35 @@ namespace Aphae.Tests
         }
 
         // ParityTrace hashes taken on an unmodified copy of main at 192f963, four days a run. Never take them again from a branch that changes the sim.
+        // Unity and .NET round differently, so a seed plays out differently in each. Main was run in both.
         static readonly (int seed, string studio, string velvet, string office, EpisodeChoice choice, string episode)[] MainBaselines =
         {
+#if UNITY_5_3_OR_NEWER
+            (1, "33e6fcdc2ab3fb41cd056451f07e7db952a0aea0c24873aaf03efdb1362ebbb5",
+                "64d18cfa7deeebc7eba868dcf5a689f86ca4598657c4380bd0908fdfaa5b2aea",
+                "deebff4bcfa6725681617f3cdc886895e3b8473a81f846f2425125e919c2158c",
+                EpisodeChoice.Air, "92faa4ee5947e64835a3023d72daf055d971647d3a7c5c3f953b0faea61a69ff"),
+            (2, "61e5b8444b61b897c85a4104b1230bf9ba26f1b438cdb280609d260f9e664eb6",
+                "73ddb636353868040d4f191470ada181e95848582f42bbf647d5af23d156654c",
+                "2ac772bfaf13b821da0f373ede6566620a93ebf2af525118df52b2ef9c954884",
+                EpisodeChoice.Bury, "51dc4a1b32fe50316ca129fa1190f8eb4040ee2f55d42fe61ebb1169b7fbcf8f"),
+            (3, "b66b9ceca52d493f0ef2d98f273b5aa0ba83516917b7eae338b90fd6059e418b",
+                "988cb3a7bcb99e482afc31a5c519a44b8c329c04c56844ad9144d1dd1dafbe24",
+                "54c3a69fc51e787d4befdc4dbbb07990970f7523bfee8c6ecf0a406411bd3739",
+                EpisodeChoice.Warn, "1e486235cfa8c575af38b7474d4c7f818b29ca76a034a67bca4e3be84b896d90"),
+            (4, "cc4fe514f509cda1824c6558eb13763517e7c640534e2996d4dde3e137c36340",
+                "5812acd0f725eb0dc3dda9b9bcc0471a1e5892f31a97f203663b9d4657188856",
+                "301f8c6852fb65d28cd901f4cc20dd6eec1b1b3687a1c43d39362353ba4dbbc5",
+                EpisodeChoice.Air, "1fde48f8e221c091da5eec56195caa8295b4278d11ca6d2a7b8248d8b05a34d2"),
+            (5, "ca0f47e611f633b08513a11a10305f7a06dabeea01370cdcd82123ac8d8dd771",
+                "cb849985df8be4eca28833b188388f25b0af81b562cb117f86606dda5bb2712c",
+                "9f74db11d377cd2bc5e25a065e445649d2338cd60cde3b92b8063abdd0596c6f",
+                EpisodeChoice.Bury, "fbaf27ac37eb85e3dcc5456babc64747b0bd6101a792fdd42540352f2eda85fe"),
+            (6, "25d5c0f7a7b62b324a3e7e30c6b0e31a081987d8e9a47201d22c765ee1341841",
+                "a98d8479271f5a2cd21324a0deede6b56c226878ba15a35f7de7f7017f5a0664",
+                "86ccdbeccab9c2ba6d71b6402c8dc337ee87a8f87da5c3324d78e45a3fb30567",
+                EpisodeChoice.Warn, "4ca566155a9cbb1b78adc6b1fed4f3cb8aef6890029c43172a35a603071d86ad"),
+#else
             (1, "7799e34ee81ff088963ad217ad8d2a25d77c32f5aab0b2f84b2e7a87d7743b5f",
                 "154f7dcda1e0b0c8082c6a8e516c94fc49c675aa7e626afbc30a1a4e366b0ace",
                 "96793381c5648cf7ea792fc9147eb67864c29a8efa04c9f2009d076afa39761a",
@@ -60,6 +87,7 @@ namespace Aphae.Tests
                 "bf440116d8235575304b6a41c0581e991f3d9d65edec0fe20b148a50a17ced54",
                 "28a8b48c6ed0389d3fcbae5133e924a49ed1fdb9ddced14c1ba432a35f652b4f",
                 EpisodeChoice.Warn, "20a08d9d30c015324ae759a2c667bce06407926b3f72b599188f7b7818d008ce"),
+#endif
         };
 
         [Test]

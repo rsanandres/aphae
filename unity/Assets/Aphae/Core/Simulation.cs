@@ -34,6 +34,8 @@ namespace Aphae.Core
         public Producer Producer { get; }
         /// <summary>Optional room activities (cabinets, two-player matches, dance floor). Null on sets without them.</summary>
         public RoomActivities Activities { get; internal set; }
+        /// <summary>Which seats were used last, on sets that have people take turns. Null on the others.</summary>
+        internal SeatTurns Seats;
         public IReadOnlyList<AgentSim> Agents => _agents;
         /// <summary>How many think ticks have been handed out so far.</summary>
         public int ThinkCount { get; private set; }

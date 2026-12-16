@@ -66,7 +66,7 @@ You're the producer for one day, which takes about 17 minutes. Someone tells the
 
 ![The edit desk, with three moments in order](unity/docs/screenshots/cut-desk-full.jpg)
 
-Press O to go round the places you can play in: the Studio, Velvet, the Arcade, the Pool, the Story room and the test office. In Velvet they sing, play the piano and drink at the bar. In the Arcade the five play the cabinets, meet at the air hockey table, dance, sit on the sofa and confess in the photo booth. At the Pool they float in the swim rings, splash each other, dip their feet, lie on the loungers and confess in the changing cabin. In the Story room they pitch ideas at the round table, move each other's cards on the wall, write or get stuck at the two desks and confess in a small booth. The day with a choice at 15:00 is only in the Studio. Press G to see the sets as they were first drawn.
+After the episode, or in free play, press O to go round the places you can play in: the Studio, Velvet, the Arcade, the Pool, the Story room and the test office. In Velvet they sing, play the piano and drink at the bar. In the Arcade the five play the cabinets, meet at the air hockey table, dance, sit on the sofa and confess in the photo booth. At the Pool they float in the swim rings, splash each other, dip their feet, lie on the loungers and confess in the changing cabin. In the Story room they pitch ideas at the round table, move each other's cards on the wall, write or get stuck at the two desks and confess in a small booth. The day with a choice at 15:00 is only in the Studio. Press G there to see the sets as they were first drawn.
 
 | Velvet | Arcade | Pool |
 |:--:|:--:|:--:|

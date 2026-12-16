@@ -606,6 +606,18 @@ namespace Aphae.Tests
         // The edge of Boo's sheet may brush somebody's side. Deeper than this and one stands in the other.
         const float Brush = 0.15f;
 
+        // Others keep clear of the spot the sim holds, so whoever stands there has to be drawn on it.
+        [Test]
+        public void WhoeverStandsAtAStationIsDrawnWhereOthersKeepClearOfThem()
+        {
+            var set = Arcade();
+            foreach (var station in set.stations.Where(s => s.kind != "couch" && s.kind != OfficeObject.ConfessionBooth))
+            {
+                var kept = set.SimToWorldXZ(set.CellToSim(station.approachCol, station.approachRow));
+                Assert.LessOrEqual(Vector2.Distance(kept, new Vector2(station.useWorldX, station.useWorldZ)), 0.1f, station.id);
+            }
+        }
+
         [Test]
         public void OverSevenDaysNobodyStuckStarvingOverlappingAndReasonsStayArcade([Values(1, 2, 3, 4)] int seed)
         {

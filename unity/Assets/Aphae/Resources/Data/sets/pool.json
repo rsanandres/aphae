@@ -18,8 +18,8 @@
     {"name": "Plunge pool", "x": 0.6, "y": 0, "z": 0},
     {"name": "Daybed", "x": -0.5, "y": 0, "z": -0.3},
     {"name": "Daybed.001", "x": -0.5, "y": 0, "z": -0.3},
-    {"name": "Parasol", "x": 0.3, "y": 0, "z": 0.33},
-    {"name": "Towel cart", "x": -0.35, "y": 0, "z": -0.3},
+    {"name": "Parasol", "x": 0.3, "y": 0, "z": -0.03},
+    {"name": "Towel cart", "x": -0.35, "y": 0, "z": 0.15},
     {"name": "Two top", "x": -2.34, "y": 0, "z": 0.6100000000000003},
     {"name": "Pad", "x": -2.49, "y": 0, "z": -0.7400000000000002},
     {"name": "Foot", "x": -2.49, "y": 0, "z": -0.7400000000000002},
@@ -55,8 +55,8 @@
     {"name": "Cabin curtain left 2", "shape": "Cylinder", "x": -7.26, "y": 1.345, "z": 3.04, "size": [0.09999999999999999, 2.47, 0.09999999999999999], "material": "Cushion"},
     {"name": "Cabin curtain right 1", "shape": "Cylinder", "x": -9.25, "y": 1.345, "z": 2.9, "size": [0.12, 2.47, 0.12], "material": "Stripe"},
     {"name": "Cabin curtain right 2", "shape": "Cylinder", "x": -9.24, "y": 1.345, "z": 3.04, "size": [0.09999999999999999, 2.47, 0.09999999999999999], "material": "Cushion"},
-    {"name": "Bar bottle 1", "shape": "Cylinder", "x": -3.8, "y": 1.43, "z": 2.8000000000000003, "size": [0.15, 0.5, 0.15], "material": "Stripe"},
-    {"name": "Bar bottle 2", "shape": "Cylinder", "x": -4.02, "y": 1.3699999999999999, "z": 2.8000000000000003, "size": [0.15, 0.38, 0.15], "material": "Stripe.006"}
+    {"name": "Bar bottle 1", "shape": "Cylinder", "x": -3.8, "y": 1.43, "z": 3.25, "size": [0.15, 0.5, 0.15], "material": "Stripe"},
+    {"name": "Bar bottle 2", "shape": "Cylinder", "x": -4.02, "y": 1.3699999999999999, "z": 3.25, "size": [0.15, 0.38, 0.15], "material": "Stripe.006"}
   ],
   "grid": {
     "columns": 75,
@@ -130,16 +130,21 @@
     {"name": "lounger_1", "minCol": 14, "minRow": 17, "maxCol": 26, "maxRow": 39},
     {"name": "lounger_2", "minCol": 0, "minRow": 17, "maxCol": 12, "maxRow": 39},
     {"name": "lounger_gap_front", "minCol": 11, "minRow": 32, "maxCol": 15, "maxRow": 39},
-    {"name": "parasol_pole", "minCol": 16, "minRow": 16, "maxCol": 17, "maxRow": 17},
-    {"name": "bar", "minCol": 8, "minRow": 0, "maxCol": 23, "maxRow": 10},
+    {"name": "parasol_pole", "minCol": 16, "minRow": 17, "maxCol": 17, "maxRow": 18},
+    {"name": "bar", "minCol": 8, "minRow": 0, "maxCol": 23, "maxRow": 9},
     {"name": "changing_cabin", "minCol": 0, "minRow": 0, "maxCol": 9, "maxRow": 9}
   ],
+  "walkRoundPeople": true,
+  "walkways": [
+    {"name": "along_the_loungers", "minCol": 3, "minRow": 13, "maxCol": 29, "maxRow": 39},
+    {"name": "by_the_edge", "minCol": 24, "minRow": 0, "maxCol": 32, "maxRow": 39}
+  ],
   "spawns": [
-    {"id": "alice", "col": 23, "row": 14},
-    {"id": "bob", "col": 17, "row": 13},
-    {"id": "clara", "col": 29, "row": 28},
-    {"id": "dave", "col": 11, "row": 14},
-    {"id": "emma", "col": 5, "row": 13}
+    {"id": "alice", "col": 22, "row": 11},
+    {"id": "bob", "col": 16, "row": 10},
+    {"id": "clara", "col": 1, "row": 16},
+    {"id": "dave", "col": 10, "row": 11},
+    {"id": "emma", "col": 7, "row": 16}
   ],
   "stations": [
     {"id": "ring_back", "displayName": "Swim ring", "kind": "swim_ring", "pose": "Sit", "approachCol": 29, "approachRow": 38, "useWorldX": 6.55, "useWorldY": 1.0, "useWorldZ": 0.08, "facingX": -0.33, "facingZ": -0.944, "way": [{"x": 4.12, "y": 0, "z": -4.6}, {"x": 4.12, "y": 0.1, "z": -4.3}, {"x": 4.12, "y": 1.12, "z": -3.85}, {"x": 4.12, "y": 1.12, "z": -3.4}, {"x": 4.12, "y": 0.05, "z": -2.85}, {"x": 5.05, "y": 0.05, "z": -0.9}, {"x": 6.55, "y": 0.15, "z": 0.08}], "wayThrough": "ladder", "notFor": ["dave"]},
@@ -148,9 +153,9 @@
     {"id": "edge_front", "displayName": "Pool edge", "kind": "pool_edge", "pose": "Perch", "approachCol": 29, "approachRow": 22, "useWorldX": -0.84, "useWorldY": 1.12, "useWorldZ": -0.7, "facingX": 1.0, "facingZ": 0.0, "way": [{"x": -0.84, "y": 0.5, "z": -0.7}]},
     {"id": "lounger_left", "displayName": "Lounger", "kind": "couch", "pose": "Sit", "approachCol": 27, "approachRow": 27, "useWorldX": -4.25, "useWorldY": 0.98, "useWorldZ": -1.35, "facingX": 0.0, "facingZ": -1.0},
     {"id": "lounger_right", "displayName": "Lounger", "kind": "couch", "pose": "Sit", "approachCol": 13, "approachRow": 26, "useWorldX": -7.72, "useWorldY": 0.98, "useWorldZ": -1.35, "facingX": 0.0, "facingZ": -1.0},
-    {"id": "table_side", "displayName": "Drinks table", "kind": "drink_table", "pose": "Perch", "approachCol": 29, "approachRow": 3, "useWorldX": -1.04, "useWorldY": 1.12, "useWorldZ": 4.14, "facingX": 0.983, "facingZ": -0.184},
+    {"id": "table_side", "displayName": "Drinks table", "kind": "drink_table", "pose": "Perch", "approachCol": 29, "approachRow": 2, "useWorldX": -1.04, "useWorldY": 1.12, "useWorldZ": 4.14, "facingX": 0.983, "facingZ": -0.184},
     {"id": "table_front", "displayName": "Drinks table", "kind": "drink_table", "pose": "Perch", "approachCol": 31, "approachRow": 8, "useWorldX": -0.62, "useWorldY": 1.12, "useWorldZ": 2.88, "facingX": 0.718, "facingZ": 0.696},
-    {"id": "pool_bar", "displayName": "Pool bar", "kind": "coffee_machine", "pose": "Sip", "approachCol": 25, "approachRow": 7, "useWorldX": -2.93, "useWorldY": 0, "useWorldZ": 3.125, "facingX": -1.0, "facingZ": 0.0},
+    {"id": "pool_bar", "displayName": "Pool bar", "kind": "coffee_machine", "pose": "Sip", "approachCol": 25, "approachRow": 6, "useWorldX": -2.93, "useWorldY": 0, "useWorldZ": 3.375, "facingX": -1.0, "facingZ": 0.0},
     {"id": "confession_booth", "displayName": "Changing cabin", "kind": "confession_booth", "pose": "Sit", "approachCol": 4, "approachRow": 10, "useWorldX": -8.25, "useWorldY": 0.82, "useWorldZ": 3.5, "facingX": 0.0, "facingZ": -1.0}
   ],
   "walkTargets": [],

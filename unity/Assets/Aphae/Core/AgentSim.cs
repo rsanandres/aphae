@@ -189,7 +189,7 @@ namespace Aphae.Core
         void NavigateTo(Vector2 destination)
         {
             _destination = destination;
-            _path = _sim.Pathfinder.FindPath(OffTheFloor ? _wayObject.Way.Floor : Position, destination);
+            _path = _sim.Space.WayTo(this, OffTheFloor ? _wayObject.Way.Floor : Position, destination);
             _navVersion = _sim.Pathfinder.Version;
             _waypoint = 0;
             _retargetTimer = 0f;
@@ -254,7 +254,7 @@ namespace Aphae.Core
         // Nobody stays standing on someone or on a use point, however they came to stop there.
         void StepAsideIfCrowded()
         {
-            if (!_sim.Space.IsCrowded(this, Position))
+            if (!_sim.Space.IsCrowded(this, Position) && !_sim.Space.IsInTheWay(this))
                 return;
             Vector2 spot = _sim.Space.ClearSpot(this, Position);
             if (spot == Position)

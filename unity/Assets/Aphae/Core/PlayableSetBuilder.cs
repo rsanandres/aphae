@@ -78,6 +78,10 @@ namespace Aphae.Core
             if (sim.Producer != null)
                 sim.Producer.Place = place;
             sim.Space.Scale = set.personalSpace > 0f ? set.personalSpace : 1f;
+            sim.Space.WalkRoundPeople = set.walkRoundPeople;
+            if (set.walkways != null)
+                foreach (var way in set.walkways)
+                    sim.Space.KeepClear(set.CellToSim(way.minCol, way.minRow), set.CellToSim(way.maxCol, way.maxRow));
             if (set.seatsPassedOver > 0)
                 SeatTurns.Add(sim, set.seatsPassedOver);
             if (set.boothRestMinutes > 0f)

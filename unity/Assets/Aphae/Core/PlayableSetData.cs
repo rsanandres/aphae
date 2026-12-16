@@ -41,6 +41,10 @@ namespace Aphae.Core
         public SetLookConfig paperLook = new SetLookConfig();
         public SetFloorZone[] floorZones = Array.Empty<SetFloorZone>();
         public SetBlockedRect[] blockedRects = Array.Empty<SetBlockedRect>();
+        /// <summary>Floor that is the way through: nobody stops on it while there is room anywhere else.</summary>
+        public SetBlockedRect[] walkways = Array.Empty<SetBlockedRect>();
+        /// <summary>People walk round whoever is standing, where there is room for it. Off: they brush past.</summary>
+        public bool walkRoundPeople;
         public string[] blockedRows = Array.Empty<string>();
         public SetSpawnPoint[] spawns = Array.Empty<SetSpawnPoint>();
         public SetStationData[] stations = Array.Empty<SetStationData>();

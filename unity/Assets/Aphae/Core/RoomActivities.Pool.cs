@@ -27,7 +27,7 @@ namespace Aphae.Core
         /// <summary>After a float, a sit or a drink someone does something else for this long before they fancy the same again.</summary>
         public const float PoolRestMinutes = 120f;
         /// <summary>How often someone who only fancied a chat finds something to do by the water instead. People are never far apart here, so without it they talk all day.</summary>
-        const float WaterOverChat = 0.5f;
+        const float WaterOverChat = 0.62f;
         /// <summary>And with a close friend, who they will see in the water anyway.</summary>
         const float WaterOverOldFriends = 0.85f, OldFriends = 60f;
         /// <summary>How often somebody who could idle goes and does one of these.</summary>

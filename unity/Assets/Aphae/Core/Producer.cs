@@ -38,6 +38,8 @@ namespace Aphae.Core
         public AgentSim B { get; internal set; }
         /// <summary>Whoever a believed rumour was passed on to, or null.</summary>
         public AgentSim PassedTo { get; internal set; }
+        /// <summary>What Who said about it, as it stands in the text. Empty if nobody said anything.</summary>
+        public string Said { get; internal set; } = "";
 
         public ProducerNote(ProducerOutcome outcome, string text, float minutes, Memory memory, AgentSim who)
         {
@@ -106,6 +108,7 @@ namespace Aphae.Core
         readonly List<ProducerNote> _notes = new List<ProducerNote>();
         readonly HashSet<string> _sceneSeats = new HashSet<string>();
         int _used;
+        string _quoted = ""; // by whoever the next note is about
 
         // HeuristicBrain heads off to eat or rest while a need is at or below this, which is above needFirst.
         const float BrainHeadsOffAt = 70f;
@@ -394,6 +397,7 @@ namespace Aphae.Core
                 case MemoryKind.ProducerMadeUp:
                 case MemoryKind.ProducerLeftOut:
                 case MemoryKind.ProducerTension:
+                case MemoryKind.ProducerCut:
                     return true;
                 default:
                     return false;
@@ -717,8 +721,11 @@ namespace Aphae.Core
         string Spoken(AgentSim agent, string key, Memory decisive) =>
             decisive != null ? _data.OwnReason(decisive.Kind) : Answer(agent.Id, key);
 
-        string Quote(string what, AgentSim who, string key, Memory decisive) =>
-            what + " " + CastNames.Of(who) + ": " + Spoken(who, key, decisive);
+        string Quote(string what, AgentSim who, string key, Memory decisive)
+        {
+            _quoted = Spoken(who, key, decisive);
+            return what + " " + CastNames.Of(who) + ": " + _quoted;
+        }
 
         string Clause(AgentSim who, Memory memory, string bandId)
         {
@@ -873,6 +880,13 @@ namespace Aphae.Core
             agent.Memories.Add(new Memory(kind, aboutId ?? "", strength, Now));
         }
 
+        /// <summary>The producer showed something of them in the episode, and they have seen it.</summary>
+        internal void Mind(AgentSim agent, float strength, float trust)
+        {
+            Remember(agent, "", MemoryKind.ProducerCut, strength);
+            LikeLess(agent, trust);
+        }
+
         void LikeLess(AgentSim agent, float amount)
         {
             if (agent == null || amount == 0f)
@@ -990,7 +1004,8 @@ namespace Aphae.Core
 
         ProducerNote Note(ProducerOutcome outcome, string text, Memory memory, AgentSim who)
         {
-            var note = new ProducerNote(outcome, text, Now, memory, who);
+            var note = new ProducerNote(outcome, text, Now, memory, who) { Said = _quoted };
+            _quoted = "";
             _notes.Add(note);
             return note;
         }

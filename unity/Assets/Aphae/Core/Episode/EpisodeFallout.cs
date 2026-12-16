@@ -556,6 +556,7 @@ namespace Aphae.Core
             errand.Talk = talk;
             Words.With("other", talk.B);
             talk.Script = errand.Script(talk.A, talk.B);
+            talk.Scene = errand.Reason;
         }
 
         public void OnTalkEnded(Conversation talk, float affinity, bool completed)

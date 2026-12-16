@@ -226,7 +226,7 @@ namespace Aphae.Core
                 Heading = Words.Say("wrap_heading"),
                 Lines = lines,
                 People = HowTheyFeel(),
-                Options = new[] { new EpisodeOption(Words.Say("button_again")), new EpisodeOption(Words.Say("button_watch")) },
+                Options = new[] { new EpisodeOption(Words.Say("cut_button_start")), new EpisodeOption(Words.Say("button_again")), new EpisodeOption(Words.Say("button_watch")) },
             };
         }
 
@@ -425,7 +425,9 @@ namespace Aphae.Core
                     continue;
                 float change = record.Amount - _episode.TrustAtStart(record.Who);
                 string how = change >= _episode.Data.feelChange ? "up" : change <= -_episode.Data.feelChange ? "down" : "same";
-                lines.Add(new EpisodeLine(Words.Say("feel_" + how) + "\n" + Words.Say(record.Who, "feel_" + how), new[] { record }, record.Who));
+                string feels = Words.Say("feel_" + how), says = Words.Say(record.Who, "feel_" + how);
+                _episode.Recorder.OnLastWord(record.Who, how, says);
+                lines.Add(new EpisodeLine(feels + "\n" + says, new[] { record }, record.Who));
             }
             return lines;
         }

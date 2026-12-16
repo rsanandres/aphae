@@ -95,6 +95,13 @@ namespace Aphae.Core
         ShotTheirsDown,
         /// <summary>They moved a card I had pinned on the wall.</summary>
         MovedMyCard,
+
+        // Written when the cast watches what the producer cut (Core/Episode/Cut).
+
+        /// <summary>The producer put my worst moment, or what I said in the booth, in the episode.</summary>
+        ProducerCut,
+        /// <summary>They talked about me in the episode. Above zero it was kind.</summary>
+        HeardOnScreen,
     }
 
     /// <summary>Who did what, how it felt and when.</summary>

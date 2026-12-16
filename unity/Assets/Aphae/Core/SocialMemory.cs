@@ -240,6 +240,8 @@ namespace Aphae.Core
                 case MemoryKind.ShotMineDown: return pronoun + " shot my idea down";
                 case MemoryKind.ShotTheirsDown: return "I shot " + Their(pronoun) + " idea down";
                 case MemoryKind.MovedMyCard: return pronoun + " moved my card on the wall";
+                case MemoryKind.ProducerCut: return "I was shown at my worst in the episode";
+                case MemoryKind.HeardOnScreen: return memory.Strength > 0f ? pronoun + " said something kind about me in the episode" : pronoun + " talked about me in the episode";
                 default: return $"{pronoun} took the {memory.Object} I wanted";
             }
         }

@@ -169,6 +169,9 @@ namespace Aphae.Core
             return words == null || AgentOf(memory.Who) == null ? null : Fill(words.text, memory);
         }
 
+        /// <summary>Whether whoever a memory is about would be glad to hear how it is put.</summary>
+        internal bool IsFond(Memory memory) => _pool.For(memory.Kind)?.warm ?? memory.Strength > 0f;
+
         // Names come from the character data each time, so a recast changes them here too.
         string Fill(string template, Memory memory) => memory == null ? template : template
             .Replace("{who}", AgentOf(memory.Who) is AgentSim who ? CastNames.Of(who) : "someone")
@@ -219,8 +222,12 @@ namespace Aphae.Core
             teller.Reasons.Add(new Reason((own ? "Trusting a secret to " : "Passing on a secret to ") + CastNames.Of(listener), now));
             if (secret.Tellings.Count >= ExposureCount)
                 Expose(secret);
-            Whispered?.Invoke(teller, listener, aloud ?? Pick(own ? _pool.WhisperOwn : _pool.WhisperOther));
-            WasTold?.Invoke(secret, teller, listener);
+            if (Whispered != null) // a line is only drawn if there is somebody to hear it
+            {
+                aloud ??= Pick(own ? _pool.WhisperOwn : _pool.WhisperOther);
+                Whispered(teller, listener, aloud);
+            }
+            WasTold?.Invoke(secret, teller, listener, aloud);
         }
 
         // --- Fallout ---
@@ -271,8 +278,8 @@ namespace Aphae.Core
         /// The owner learns that from a person then, and not from the secret getting out.
         /// </summary>
         internal Func<Secret, bool> HasUnknownTeller;
-        /// <summary>One person told another: which secret, who, whom.</summary>
-        internal event Action<Secret, AgentSim, AgentSim> WasTold;
+        /// <summary>One person told another: which secret, who, whom, and what the others heard of it. That is null if nobody was listening.</summary>
+        internal event Action<Secret, AgentSim, AgentSim, string> WasTold;
 
         /// <summary>
         /// Somebody tells a secret they know, without the chance and the trust it usually takes. False if the listener may not hear it.
@@ -380,6 +387,7 @@ namespace Aphae.Core
                 case MemoryKind.ProducerLeftOut:
                 case MemoryKind.ProducerBonded:
                 case MemoryKind.ProducerRefused:
+                case MemoryKind.ProducerCut:
                     return true;
                 default:
                     return false;

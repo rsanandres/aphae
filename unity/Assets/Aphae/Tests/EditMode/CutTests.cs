@@ -1,0 +1,537 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aphae.Core;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Aphae.Tests
+{
+    /// <summary>Cutting the episode: what becomes footage, how it is graded, what it costs, and the night after.</summary>
+    public class CutTests
+    {
+        static readonly EpisodeChoice[] Choices = { EpisodeChoice.Air, EpisodeChoice.Bury, EpisodeChoice.Warn };
+        static readonly CutData Data = CutData.Load();
+
+        static Episode AtDesk(int seed, EpisodeChoice choice, bool moves = false)
+        {
+            var episode = EpisodeStage.Play(moves ? EpisodePacing.WithMoves(seed) : EpisodeStage.New(seed), choice);
+            episode.StartCut();
+            Assert.AreEqual(EpisodeCardKind.Cut, episode.Card.Kind);
+            return episode;
+        }
+
+        static void Pick(Episode episode, params int[] ids)
+        {
+            foreach (int id in episode.Cut.picks.Where(p => p >= 0).ToList())
+                episode.PickMoment(id);
+            foreach (int id in ids)
+                episode.PickMoment(id);
+            CollectionAssert.AreEqual(ids, episode.Cut.picks);
+        }
+
+        static EpisodeCard Show(Episode episode, params int[] ids)
+        {
+            Pick(episode, ids);
+            episode.ShowCut();
+            Assert.AreEqual(EpisodeCardKind.Grades, episode.Card.Kind);
+            return episode.Card;
+        }
+
+        static string Text(EpisodeCard card) => string.Join("\n", card.Audiences.SelectMany(a => new[] { a.Name, a.Letter, a.Summary }.Concat(a.Comments))
+            .Concat(card.Moments.Select(m => $"{m.Place} {m.Time} {m.Caption} {m.Line}")).Concat(card.Lines.Concat(card.Warnings).Select(l => l.Text)));
+
+        static string Letters(FootageClip[] cut) => string.Concat(Data.audiences.Select(a => CutScreening.Grade(Data, a, cut).letter));
+
+        // Everything about everybody, to the last bit.
+        static string State(Simulation sim) => string.Join("\n", sim.Agents.Select(a => FormattableString.Invariant($"{a.Id} {a.Position.x:R} {a.Position.y:R} {a.State} {sim.Producer.TrustOf(a):R} ") +
+            string.Join(" ", Enum.GetValues(typeof(NeedType)).Cast<NeedType>().Select(n => a.Needs.Get(n).ToString("R"))) + " " + string.Join(" ", a.Memories.All.Select(m => FormattableString.Invariant($"{m.Kind}/{m.Who}/{m.Strength:R}/{m.Minutes:R}"))))) +
+            FormattableString.Invariant($"\n{sim.Clock.GameMinutes:R} {sim.Value():R}");
+
+        // --- Footage ---
+
+        [Test]
+        public void NothingIsFootageThatThePlayerDidNotSeeOrHear()
+        {
+            int clips = 0, told = 0, inPrivate = 0;
+            for (int seed = 1; seed <= 10; seed++)
+                foreach (var choice in Choices)
+                {
+                    var episode = EpisodeStage.New(seed);
+                    var sim = episode.Sim;
+                    var heard = new HashSet<string>();  // in a bubble, in the booth or on a card
+                    var shown = new HashSet<string>();  // "Dot told Pip.", by the clock
+                    episode.CardChanged += () =>
+                    {
+                        foreach (var line in episode.Card == null ? new EpisodeLine[0] : episode.Card.Lines.Concat(episode.Card.People))
+                            foreach (string part in line.Text.Split('\n'))
+                                heard.Add(part);
+                    };
+                    episode.Said += (_, line, __) => heard.Add(line);
+                    sim.Conversations.LineSpoken += (_, __, ___, line, ____, _____) => heard.Add(line);
+                    sim.Secrets.BoothLine += (_, line, __) => heard.Add(line);
+                    sim.Secrets.Whispered += (_, __, line) => heard.Add(line);
+                    episode.Told += (teller, listener, _) => shown.Add($"{teller.Id} {listener.Id} {sim.Clock.GameMinutes:R}");
+                    EpisodeStage.Until(episode, () => EpisodeStage.AtChoice(episode), "the choice");
+                    if (seed % 2 == 0)
+                        sim.Producer.Issue((ProducerMove)(seed % 3), sim.Agents[0], sim.Agents[1]);
+                    EpisodeStage.Play(episode, choice);
+                    foreach (var note in episode.Desk.Deeds)
+                        heard.Add(note.Said); // on the producer's panel, inside the note
+                    foreach (var line in episode.Card.People)
+                        foreach (string part in line.Text.Split('\n'))
+                            heard.Add(part);
+
+                    foreach (var clip in episode.Footage)
+                    {
+                        clips++;
+                        Assert.Contains(clip.line, heard.ToList(), $"seed {seed} {choice}: {clip.kind}");
+                        if (clip.kind == "told" || clip.kind == "out" || clip.kind == "out_own")
+                        {
+                            told++;
+                            Assert.Contains($"{clip.who} {clip.other} {clip.minutes:R}", shown.ToList(), $"seed {seed} {choice}: nobody was shown this");
+                        }
+                        if (clip.secret != "")
+                            Assert.IsTrue(sim.Secrets.Admissions.Any(a => a.Secret?.Id == clip.secret && a.Minutes <= clip.minutes), $"seed {seed} {choice}: the player never heard {clip.secret}");
+                    }
+                    foreach (var secret in sim.Secrets.All)
+                        foreach (var telling in secret.Tellings.Where(t => t.From != Secret.Tape && !shown.Contains($"{t.From} {t.To} {t.Minutes:R}")))
+                        {
+                            inPrivate++;
+                            Assert.IsFalse(episode.Footage.Any(c => c.secret != "" && c.minutes == telling.Minutes && c.who == telling.From), $"seed {seed} {choice}: told in private, and it is footage");
+                        }
+                }
+            Assert.Greater(clips, 500);
+            Assert.Greater(told, 10);
+            Assert.Greater(inPrivate, 10, "nobody told anything in private, so this shows nothing");
+        }
+
+        [Test]
+        public void ATapeThatWasBuriedIsGone()
+        {
+            for (int seed = 1; seed <= 12; seed++)
+            {
+                var episode = AtDesk(seed, EpisodeChoice.Bury);
+                Assert.IsTrue(episode.Footage.Any(c => c.kind == "confession" && c.line == episode.Tape.Text));
+                Assert.IsFalse(episode.Cut.footage.Any(c => c.line == episode.Tape.Text), $"seed {seed}");
+            }
+        }
+
+        [Test]
+        public void EveryDayGivesSixToNineOfMoreThanOneKindAndInOrder()
+        {
+            for (int seed = 1; seed <= 20; seed++)
+                foreach (var choice in Choices)
+                {
+                    var footage = AtDesk(seed, choice, seed % 2 == 0).Cut.footage;
+                    Assert.That(footage.Count, Is.InRange(6, 9), $"seed {seed} {choice}");
+                    Assert.Greater(footage.Select(c => Data.Of(c.kind).tag).Distinct().Count(), 2);
+                    CollectionAssert.AllItemsAreUnique(footage.Select(c => c.id));
+                    CollectionAssert.AreEqual(footage.OrderBy(c => c.minutes).Select(c => c.id), footage.Select(c => c.id));
+                }
+        }
+
+        // Nobody does anything by themselves, the opening is skipped, and nothing is asked of anybody but what the episode must.
+        [Test]
+        public void TheQuietestDayThereCanBeStillGivesSix([Values(1, 2, 3, 4, 5, 6)] int seed)
+        {
+            foreach (var choice in Choices)
+            {
+                var episode = EpisodeTests.Still(seed, EpisodeTests.Asks(false));
+                episode.SkipOpening();
+                EpisodeStage.Play(episode, choice);
+                episode.StartCut();
+                Assert.GreaterOrEqual(episode.Cut.footage.Count, 6, $"{choice}");
+                Show(episode, episode.Cut.footage.Take(3).Select(c => c.id).ToArray());
+            }
+        }
+
+        [Test]
+        public void ADayWithNoTapeAndNothingElseStillGivesSix()
+        {
+            var sim = SecretStage.Five(1, booth: false);
+            sim.Brain = _ => Decision.Idle;
+            var episode = EpisodeTests.ToWrap(new Episode(sim));
+            episode.StartCut();
+            Assert.GreaterOrEqual(episode.Cut.footage.Count, 6);
+        }
+
+        // --- The desk ---
+
+        [Test]
+        public void TheWrapOffersTheCutFirstAndTheDeskTakesThreeInOrder()
+        {
+            var episode = EpisodeStage.Play(EpisodeStage.New(1), EpisodeChoice.Air);
+            var wrap = episode.Card;
+            CollectionAssert.AreEqual(new[] { "Cut the episode", "Play again", "Keep watching" }, wrap.Options.Select(o => o.Label));
+            episode.PickMoment(0);
+            episode.ShowCut();
+            Assert.AreSame(wrap, episode.Card, "nothing but StartCut opens the desk");
+            episode.StartCut();
+            var ids = episode.Cut.footage.Select(c => c.id).ToList();
+            episode.ShowCut();
+            Assert.AreEqual(EpisodeCardKind.Cut, episode.Card.Kind, "there is nothing to show yet");
+            Pick(episode, ids[0], ids[1], ids[2]);
+            episode.PickMoment(ids[3]);
+            CollectionAssert.AreEqual(new[] { ids[0], ids[1], ids[2] }, episode.Cut.picks, "there were only three places");
+            episode.PickMoment(ids[0]);
+            episode.PickMoment(ids[3]);
+            CollectionAssert.AreEqual(new[] { ids[3], ids[1], ids[2] }, episode.Cut.picks, "the empty place is the one that is filled");
+            episode.SwapMoments(1);
+            CollectionAssert.AreEqual(new[] { ids[3], ids[2], ids[1] }, episode.Cut.picks);
+            episode.SwapMoments(2);
+            episode.PickMoment(9999);
+            CollectionAssert.AreEqual(new[] { ids[3], ids[2], ids[1] }, episode.Cut.picks);
+            episode.Answer(0);
+            Assert.AreEqual(EpisodeCardKind.Cut, episode.Card.Kind);
+            episode.LeaveCut();
+            Assert.AreSame(wrap, episode.Card);
+            episode.StartCut();
+            CollectionAssert.AreEqual(new[] { ids[3], ids[2], ids[1] }, episode.Cut.picks, "it is all still there");
+            episode.ShowCut();
+            Assert.AreEqual(EpisodeCardKind.Grades, episode.Card.Kind);
+            episode.StartCut();
+            Assert.IsEmpty(episode.Cut.grades);
+        }
+
+        [Test]
+        public void EveryMomentSaysWhoWhenAndOneLineThatWasSaid()
+        {
+            foreach (var choice in Choices)
+            {
+                var episode = AtDesk(3, choice, true);
+                foreach (var moment in episode.Card.Moments)
+                {
+                    StringAssert.IsMatch(@"^\d\d:\d\d$", moment.Time);
+                    StringAssert.StartsWith(CastNames.Of(moment.Who), moment.Caption);
+                    Assert.IsNotEmpty(moment.Line);
+                    Assert.IsNotEmpty(moment.TagWord);
+                }
+            }
+        }
+
+        // --- The grades ---
+
+        [Test]
+        public void TheSameSeedFootageAndCutGetTheSameGrades()
+        {
+            string first = null;
+            for (int run = 0; run < 2; run++)
+            {
+                var episode = AtDesk(5, EpisodeChoice.Warn, true);
+                var ids = episode.Cut.footage.Select(c => c.id).ToList();
+                string text = Text(Show(episode, ids[4], ids[0], ids[2]));
+                Show(episodeBack(episode), ids[1], ids[2], ids[3]); // another one in between changes nothing
+                Assert.AreEqual(text, Text(Show(episodeBack(episode), ids[4], ids[0], ids[2])));
+                Assert.AreEqual(first ?? text, text);
+                first = text;
+            }
+            Episode episodeBack(Episode episode) { episode.StartCut(); return episode; }
+        }
+
+        [Test]
+        public void AnotherCutGetsAnotherGradeAndSoDoesAnotherOrder()
+        {
+            int trios = 0, turned = 0;
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                var cuts = CutPacing.Cuts(AtDesk(seed, EpisodeChoice.Air).Cut.footage).ToList();
+                Assert.Greater(cuts.Select(Letters).Distinct().Count(), 5, $"seed {seed}");
+                foreach (var three in cuts.GroupBy(c => string.Join(",", c.Select(x => x.id).OrderBy(x => x))))
+                {
+                    trios++;
+                    turned += three.Select(Letters).Distinct().Count() > 1 ? 1 : 0;
+                }
+            }
+            Assert.Greater(turned, trios / 2, "the order hardly matters");
+        }
+
+        [Test]
+        public void BothAudiencesUseEveryGradeAndPleasingBothIsRareButCanBeDone()
+        {
+            var seen = Data.audiences.Select(_ => new HashSet<char>()).ToArray();
+            int cuts = 0, both = 0;
+            for (int seed = 1; seed <= 12; seed++)
+                foreach (var choice in Choices)
+                    foreach (var cut in CutPacing.Cuts(AtDesk(seed, choice).Cut.footage))
+                    {
+                        string letters = Letters(cut);
+                        for (int i = 0; i < seen.Length; i++)
+                            seen[i].Add(letters[i]);
+                        cuts++;
+                        both += letters == "AA" ? 1 : 0;
+                    }
+            foreach (var letters in seen)
+                Assert.AreEqual("ABCDF", string.Concat(letters.OrderBy(l => l)));
+            Assert.Greater(both, 0);
+            Assert.Less(both, cuts / 100);
+        }
+
+        // Boo only listened to the moan about Peel, and the moment does not name Boo. So it was no bad moment for Boo.
+        [Test]
+        public void WhoeverOnlyListenedIsNotPartOfTheStory()
+        {
+            var moan = new FootageClip { id = 0, kind = "grumble", who = "bob", other = "alice", about = "emma" };
+            var secret = new FootageClip { id = 1, kind = "confession", who = "clara" };
+            FootageClip Nice(string to) => new FootageClip { id = 2, kind = "kind", who = "clara", other = to };
+            bool Says(string audience, string what, params FootageClip[] cut) => CutScreening.Grade(Data, Data.Watching(audience), cut).reasons.Any(r => r.what == what);
+            Assert.IsFalse(Says("blankets", "after_row", moan, secret, Nice("alice")));
+            Assert.IsTrue(Says("blankets", "after_row", moan, secret, Nice("emma")));
+            Assert.IsTrue(Says("blankets", "jumps", moan, Nice("alice"), new FootageClip { id = 3, kind = "joke", who = "emma", other = "dave" }));
+        }
+
+        // A moment of every kind, in every place, next to others: whatever a grade can speak of, there are words for it.
+        [Test]
+        public void EveryCommentPointsAtAMomentInTheCutAndHasWords()
+        {
+            var words = EpisodeWords.Load(1);
+            foreach (var kind in Data.kinds)
+            {
+                Assert.IsTrue(words.Knows("cut_clip_" + kind.id), kind.id);
+                Assert.IsTrue(words.Knows("cut_tag_" + kind.tag), kind.tag);
+            }
+            foreach (var character in SecretPool.Load().Characters)
+                foreach (var secret in character.secrets)
+                    Assert.IsTrue(words.Knows("cut_secret_" + secret.id), secret.id);
+            foreach (var audience in Data.audiences)
+                foreach (char letter in "ABCDF")
+                    Assert.IsTrue(words.Knows($"cut_{audience.id}_{letter}"));
+            var missing = new HashSet<string>();
+            foreach (var audience in Data.audiences)
+                foreach (var a in Data.kinds)
+                    foreach (var b in Data.kinds)
+                        for (int place = 0; place < 3; place++)
+                        {
+                            FootageClip Clip(int id, string kind) => new FootageClip { id = id, kind = kind, who = "alice", other = "bob", about = "clara" };
+                            var cut = new[] { Clip(0, b.id), Clip(1, b.id), Clip(2, b.id) };
+                            cut[place] = Clip(place, a.id);
+                            foreach (var reason in CutScreening.Grade(Data, audience, cut).reasons)
+                            {
+                                Assert.That(reason.clip, Is.InRange(0, 2));
+                                if (!words.Knows($"cut_{audience.id}_{reason.what}") && !words.Knows($"cut_{audience.id}_{reason.what}_{(reason.worth > 0 ? "good" : "bad")}"))
+                                    missing.Add($"cut_{audience.id}_{reason.what} {reason.worth > 0}");
+                            }
+                        }
+            Assert.IsEmpty(missing);
+        }
+
+        [Test]
+        public void EachAudienceSaysTwoOrThreeThingsAboutWhatWasPicked()
+        {
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                var episode = AtDesk(seed, Choices[seed % 3], seed % 2 == 0);
+                foreach (var cut in CutPacing.Cuts(episode.Cut.footage.ToList()).Where((_, i) => i % 23 == 0).ToList())
+                {
+                    if (episode.Card.Kind != EpisodeCardKind.Cut)
+                        episode.StartCut();
+                    var card = Show(episode, cut.Select(c => c.id).ToArray());
+                    Assert.AreEqual(2, card.Audiences.Count);
+                    foreach (var audience in card.Audiences)
+                    {
+                        Assert.That(audience.Comments.Count, Is.InRange(2, 3));
+                        CollectionAssert.AllItemsAreUnique(audience.Comments);
+                        Assert.IsNotEmpty(audience.Summary);
+                        foreach (string line in audience.Comments.Append(audience.Summary))
+                            StringAssert.DoesNotContain("{", line);
+                    }
+                    foreach (var grade in episode.Cut.grades)
+                        foreach (var reason in grade.comments)
+                            CollectionAssert.Contains(episode.Cut.picks, reason.clip);
+                }
+            }
+        }
+
+        // --- What comes of it ---
+
+        static (Episode episode, int[] cut) WithABoothSecretStillIn(Func<Episode, bool> also = null)
+        {
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                var episode = AtDesk(seed, EpisodeChoice.Bury);
+                var clips = episode.Cut.footage;
+                var secret = clips.Find(c => c.kind == "confession" && StillIn(episode, c));
+                if (secret != null && (also == null || also(episode)))
+                    return (episode, new[] { secret.id }.Concat(clips.Where(c => c.kind != "confession").Take(2).Select(c => c.id)).ToArray());
+            }
+            throw new AssertionException("no such day");
+        }
+
+        static bool StillIn(Episode episode, FootageClip clip) => !Said(episode, clip).Exposed;
+        static Secret Said(Episode episode, FootageClip clip) => episode.Sim.Secrets.Admissions.Single(a => a.Agent.Id == clip.who && a.Minutes == clip.minutes).Secret;
+
+        static void Morning(Episode episode, int steps = 5000)
+        {
+            episode.KeepWatching();
+            for (int guard = 0; episode.RunNight(steps); guard++)
+                Assert.Less(guard, 200000);
+        }
+
+        [Test]
+        public void ASecretThatWillGetOutIsNamedWithItsOwnerBeforeAnythingHappens()
+        {
+            var (episode, cut) = WithABoothSecretStillIn(e => e.Cut.footage.Count(c => c.kind == "confession" && StillIn(e, c)) >= 2);
+            var secrets = episode.Cut.footage.Where(c => c.kind == "confession" && StillIn(episode, c)).Take(2).ToList();
+            int other = episode.Cut.footage.First(c => c.kind != "confession").id, another = episode.Cut.footage.Last(c => c.kind != "confession").id;
+            string Name(FootageClip clip) => CastNames.Of(episode.Sim.Agents.Single(a => a.Id == clip.who));
+
+            var both = Show(episode, secrets[0].id, secrets[1].id, other);
+            Assert.AreEqual(2, both.Warnings.Count);
+            for (int i = 0; i < 2; i++)
+                StringAssert.StartsWith(Name(secrets[i]) + "'s secret about ", both.Warnings[i].Text);
+            Assert.IsFalse(Said(episode, secrets[0]).Exposed, "the warning is not the thing itself");
+
+            episode.StartCut();
+            var one = Show(episode, other, secrets[1].id, another);
+            Assert.AreEqual(1, one.Warnings.Count);
+            StringAssert.StartsWith(Name(secrets[1]), one.Warnings[0].Text);
+
+            episode.StartCut();
+            Morning(WithNone());
+            foreach (var secret in secrets)
+                Assert.IsFalse(Said(episode, secret).Exposed && Said(episode, secret).Tellings.Any(t => t.From == Secret.Tape), "it was not in the cut");
+
+            Episode WithNone()
+            {
+                var rest = episode.Cut.footage.Where(c => c.kind != "confession").Take(3).Select(c => c.id).ToArray();
+                Assert.IsEmpty(Show(episode, rest).Warnings);
+                return episode;
+            }
+        }
+
+        [Test]
+        public void WhoeverSaidItInTheBoothHoldsOneThingAgainstYouAndTheSecretIsOut()
+        {
+            var (episode, cut) = WithABoothSecretStillIn();
+            var clip = episode.Cut.Clip(cut[0]);
+            var secret = Said(episode, clip);
+            var owner = episode.Sim.Agents.Single(a => a.Id == clip.who);
+            var card = Show(episode, cut);
+            StringAssert.Contains(CastNames.Of(owner), card.Lines[0].Text);
+            float trust = 0f;
+            IReadOnlyList<(AgentSim who, string line)> said = null;
+            episode.Sim.Clock.TimeTick += _ => trust = episode.Sim.Producer.TrustOf(owner);
+            episode.Morning += (who, _) => said = who;
+            Morning(episode);
+            Assert.AreEqual("08:00", episode.Sim.Clock.TimeString);
+            Assert.IsTrue(secret.Exposed);
+            foreach (var agent in episode.Sim.Agents)
+                Assert.LessOrEqual(agent.Memories.All.Count(m => m.Kind == MemoryKind.ProducerCut), 1);
+            var memory = owner.Memories.All.Single(m => m.Kind == MemoryKind.ProducerCut);
+            Assert.AreEqual(Data.mind.booth, memory.Strength);
+            Assert.AreEqual(trust - Data.mind.boothTrust, episode.Sim.Producer.TrustOf(owner), 0.01f);
+            Assert.AreEqual(1, said.Count(s => s.who == owner));
+            // One cause, one memory: nobody has two bad ones that came of this secret getting out.
+            float now = episode.Sim.Clock.GameMinutes;
+            foreach (var agent in episode.Sim.Agents)
+                Assert.LessOrEqual(agent.Memories.All.Count(m => m.Minutes == now && m.Over == secret && m.Strength < 0f), 1 + secret.Tellings.Count(t => agent == owner && t.From != owner.Id));
+        }
+
+        [Test]
+        public void WhatTheCutDoesIsWhatTheGradesCardSaid()
+        {
+            int marks = 0;
+            for (int seed = 1; seed <= 24; seed++)
+            {
+                var episode = AtDesk(seed, Choices[seed % 3], seed % 2 == 0);
+                var cuts = CutPacing.Cuts(episode.Cut.footage).ToList();
+                var cut = cuts[seed * 37 % cuts.Count];
+                Show(episode, cut.Select(c => c.id).ToArray());
+                var promised = episode.Cut.marks.ToList();
+                foreach (var one in promised.GroupBy(m => (m.who, m.about)))
+                    Assert.AreEqual(1, one.Count(), "two memories for the same thing");
+                Morning(episode);
+                float now = episode.Sim.Clock.GameMinutes;
+                foreach (var agent in episode.Sim.Agents)
+                {
+                    int against = promised.Count(m => m.who == agent.Id && m.about == "");
+                    Assert.AreEqual(against, agent.Memories.All.Count(m => m.Kind == MemoryKind.ProducerCut && m.Minutes == now), $"seed {seed} {agent.Id}");
+                    int about = promised.Count(m => m.who == agent.Id && m.why.StartsWith("heard"));
+                    Assert.AreEqual(about, agent.Memories.All.Count(m => m.Kind == MemoryKind.HeardOnScreen && m.Minutes == now), $"seed {seed} {agent.Id}");
+                }
+                marks += promised.Count;
+            }
+            Assert.Greater(marks, 20);
+        }
+
+        // --- The night ---
+
+        [Test]
+        public void TheMorningIsTheSameHoweverTheNightIsSplitUp()
+        {
+            string first = null;
+            foreach (int steps in new[] { 100000, 997, 64 })
+            {
+                var episode = AtDesk(2, EpisodeChoice.Air);
+                Show(episode, episode.Cut.footage.Take(3).Select(c => c.id).ToArray());
+                int mornings = 0;
+                episode.Morning += (_, __) => mornings++;
+                episode.KeepWatching();
+                Assert.AreEqual(EpisodeCardKind.Night, episode.Card.Kind);
+                float at = episode.Sim.Clock.GameMinutes;
+                episode.Sim.Tick(1f);
+                Assert.AreEqual(at, episode.Sim.Clock.GameMinutes, "the clock is held while the card is up");
+                while (episode.RunNight(steps)) { }
+                Assert.AreEqual(1, mornings);
+                Assert.IsNull(episode.Card);
+                Assert.IsFalse(episode.IsRunning);
+                Assert.IsFalse(episode.Sim.Clock.IsPaused);
+                Assert.AreEqual("08:00", episode.Sim.Clock.TimeString);
+                Assert.IsFalse(episode.RunNight(steps));
+                string state = State(episode.Sim);
+                Assert.AreEqual(first ?? state, state, $"in steps of {steps}");
+                first = state;
+            }
+        }
+
+        [Test]
+        public void WithoutACutKeepWatchingDoesWhatItAlwaysDid()
+        {
+            var states = new List<string>();
+            foreach (bool looked in new[] { false, true })
+            {
+                var episode = EpisodeStage.Play(EpisodeStage.New(4), EpisodeChoice.Warn);
+                float end = episode.Sim.Clock.GameMinutes;
+                if (looked)
+                {
+                    // Looked at the desk, saw the grades, changed their mind.
+                    episode.StartCut();
+                    Show(episode, episode.Cut.footage.Take(3).Select(c => c.id).ToArray());
+                    episode.StartCut();
+                    episode.LeaveCut();
+                }
+                episode.KeepWatching();
+                Assert.IsFalse(episode.IsRunning);
+                Assert.IsNull(episode.Card);
+                Assert.AreEqual(end, episode.Sim.Clock.GameMinutes);
+                for (int i = 0; i < 60 * 120; i++)
+                    episode.Sim.Tick(1f / 60f);
+                states.Add(State(episode.Sim));
+            }
+            Assert.AreEqual(states[0], states[1]);
+        }
+
+        // --- For a save file ---
+
+        [Test]
+        public void ACutIsPlainData()
+        {
+            var seen = new HashSet<Type>();
+            void Check(Type type, string where)
+            {
+                if (type.IsPrimitive || type == typeof(string) || !seen.Add(type))
+                    return;
+                if (type.IsArray) { Check(type.GetElementType(), where); return; }
+                if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>)) { Check(type.GetGenericArguments()[0], where); return; }
+                Assert.IsTrue(type.IsDefined(typeof(SerializableAttribute), false) && type.Namespace == "Aphae.Core", $"{where} is a {type}");
+                foreach (var field in type.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                {
+                    Assert.IsTrue(field.IsPublic, $"{type.Name}.{field.Name} would not be written");
+                    Check(field.FieldType, $"{type.Name}.{field.Name}");
+                }
+            }
+            Check(typeof(EpisodeCut), "a cut");
+            Assert.Greater(seen.Count, 5);
+        }
+    }
+}

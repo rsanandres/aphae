@@ -1237,7 +1237,7 @@ namespace Aphae.Tests
 
         // --- Pictures to look at, only when a folder is given ---
 
-        [UnityTest, Timeout(180000)]
+        [UnityTest, Timeout(300000)]
         public IEnumerator CastFaces()
         {
             string folder = Environment.GetEnvironmentVariable("APHAE_SHOTS");
@@ -1284,15 +1284,15 @@ namespace Aphae.Tests
                     actor.LookAt(view.transform.position + view.transform.right * 1.2f + Vector3.up);
                     if (view.Agent.Id == "alice")
                     {
-                        foreach (var mood in new[] { VelvetMood.Happy, VelvetMood.Nervous, VelvetMood.Smug })
+                        foreach (VelvetMood mood in Enum.GetValues(typeof(VelvetMood)))
                         {
                             actor.SetMood(mood);
-                            Shoot("boo-" + mood.ToString().ToLowerInvariant(), close, .55f, .62f, 8f);
+                            Shoot("boo-" + mood.ToString().ToLowerInvariant(), close, .68f, .72f, 8f);
                         }
                     }
                     actor.LookAt(null);
                     actor.SetMood(VelvetMood.Smug);
-                    Shoot(VelvetCharacter.ModelFor(view.Agent.Id).ToLowerInvariant() + "-closeup", close, .55f, .62f, 8f);
+                    Shoot(VelvetCharacter.ModelFor(view.Agent.Id).ToLowerInvariant() + "-closeup", close, .68f, .72f, 8f);
                     if (view.Agent.Id == "alice" || view.Agent.Id == "dave")
                     {
                         var objects = actor.GetComponentsInChildren<Transform>(true);
@@ -1337,6 +1337,9 @@ namespace Aphae.Tests
                     view.transform.rotation = facing;
                     view.enabled = true;
                 }
+                yield return BooOn("velvet", "bar_stool_1", Path.Combine(folder, "boo-velvet-stool.png"), 70f);
+                yield return BooOn("studio", "lounge_center", Path.Combine(folder, "boo-studio-couch.png"), 0f);
+                yield return BooInTheBooth(Path.Combine(folder, "boo-booth.png"));
             }
             finally
             {
@@ -1347,6 +1350,67 @@ namespace Aphae.Tests
             yield return null;
         }
 
+
+        IEnumerator BooOn(string set, string seat, string file, float yaw)
+        {
+            _root.Sets.Activate(set);
+            _sim = _root.ActiveSim;
+            Quiet();
+            CloseUp.Mode = ConfessionCamera.Never;
+            yield return null;
+            var place = _sim.Office.Objects.First(o => o.Id == seat);
+            var agent = Agent("alice");
+            foreach (var other in _sim.Agents.Where(a => a != agent).ToArray())
+            {
+                other.Position = _sim.Space.ClearSpot(other, new Vector2(4f, 4f));
+                other.Execute(Decision.Idle);
+            }
+            agent.Position = place.UsePoint;
+            agent.Execute(Decision.GoTo(place));
+            yield return Until(() => agent.UsingObject == place, 8f, seat);
+            yield return Frames(30);
+            yield return ShootRoom(agent, file, yaw);
+            agent.Execute(Decision.Idle);
+        }
+
+        IEnumerator BooInTheBooth(string file)
+        {
+            _root.Sets.Activate("studio");
+            _sim = _root.ActiveSim;
+            Quiet();
+            CloseUp.Mode = ConfessionCamera.Always;
+            yield return null;
+            var agent = Agent("alice");
+            agent.Position = Booth(_sim).UsePoint;
+            agent.Execute(Decision.GoTo(Booth(_sim)));
+            yield return Until(() => CloseUp.Active, 8f, "the booth close-up");
+            yield return Frames(15);
+            yield return ShootRoom(agent, file, 0f);
+            CloseUp.Mode = ConfessionCamera.Never;
+        }
+
+        IEnumerator ShootRoom(AgentSim agent, string file, float yaw)
+        {
+            bool hud = _root.Hud.Canvas.enabled;
+            _root.Hud.Canvas.enabled = false;
+            _root.Selection.Deselect();
+            if (!CloseUp.Active)
+            {
+                Model.SetView(yaw, 16f, 4.5f, _root.ViewOf(agent).FocusPoint + Vector3.up * 0.4f);
+                Model.Snap();
+            }
+            yield return Frames(3);
+            var camera = _root.CameraRig.Camera;
+            var target = new RenderTexture(1280, 720, 24);
+            var previous = camera.targetTexture;
+            camera.targetTexture = target;
+            var picture = Grab(camera, target);
+            File.WriteAllBytes(file, picture.EncodeToPNG());
+            Object.Destroy(picture);
+            camera.targetTexture = previous;
+            target.Release();
+            _root.Hud.Canvas.enabled = hud;
+        }
 
         [UnityTest, Timeout(600000)]
         public IEnumerator TakeFrames()

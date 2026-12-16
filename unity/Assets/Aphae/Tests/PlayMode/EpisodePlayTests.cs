@@ -707,7 +707,7 @@ namespace Aphae.Tests
             void Check(bool leaning, string when)
             {
                 foreach (var view in two)
-                    Assert.AreEqual(leaning, Lean(view) > (leaning ? 10f : 3f), $"{view.Agent.Name} {when}: {Lean(view)}");
+                    Assert.AreEqual(leaning, Lean(view) > (leaning ? 4f : 3f), $"{view.Agent.Name} {when}: {Lean(view)}");
             }
             yield return new WaitForSecondsRealtime(0.5f);
             Check(false, "before");

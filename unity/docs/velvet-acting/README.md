@@ -83,19 +83,13 @@ The core's original names remain visible in story logs for compatibility.
 
 ## Validation status
 
-Unity 6000.3.29f1 on Mac passed **445/445 EditMode tests** on the feature
-implementation before merging main's ring-following fix (`27a06ab`). The saved
-summary is [editmode-results.json](editmode-results.json). Targeted PlayMode runs
-passed all five playable Velvet station tests, all six private-booth tests, and
-the all-cast Studio face-visibility test. The station tests exercise every actor
-at the microphone, piano, bar and tables.
-
-Main through `6b58c1c` is integrated. The final full PlayMode run and the newly
-merged ring regression tests are **pending**: Unity is closed under the shared
-machine's explicit resource hold. These screenshots precede that final merge;
-the merge did not change the cast's meshes or acting code. No standalone player
-build has been validated for this feature. The .NET core suite also needs CI
-because this Mac has no `dotnet` executable.
+Unity 6000.3.29f1 on Mac, on this branch after the whisper and the round sheet:
+Edit Mode 495 passed, 0 failed, 12 skipped (507). Play Mode 95 passed, 0 failed,
+2 skipped (97). Those two skips are the picture captures, which run only when
+APHAE_SHOTS is set. Name and pronoun checks that need only Core live in
+CastNameCoreTests, so the GitHub core-tests job compiles them. This Mac has no
+`dotnet`, so that job is the run that proves it. No standalone player build
+has been validated for this feature.
 
 ## Reviewed frames
 
@@ -143,3 +137,12 @@ Happy · annoyed · sad · nervous · smug
 
 The proof script sends all five through the live navigation grid to their actual
 stations, then records Sing, Play and Perch poses together.
+
+### A whisper
+
+A small tilt, one hand by the mouth, and a step apart in the picture only.
+Where they stand in the simulation does not change. Dot with Mona, then Boo with Pip.
+
+![Dot and Mona whispering](whisper-dot-mona.png)
+
+![Boo and Pip whispering](whisper-boo-pip.png)

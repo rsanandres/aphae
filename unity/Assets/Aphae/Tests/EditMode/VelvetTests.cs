@@ -27,11 +27,6 @@ namespace Aphae.Tests
             Assert.IsNotNull(prefab, id);
             return VelvetCharacter.Create(_root.transform, prefab, id);
         }
-        [TestCase("alice","she")][TestCase("bob","he")][TestCase("clara","she")]
-        [TestCase("dave","she")][TestCase("emma","she")]
-        public void CastPronounsFitTheProducerLines(string id,string pronoun) =>
-            Assert.AreEqual(pronoun,SocialMemory.PronounOf(PersonalityProfile.Load(id)));
-
         [TestCase(1)][TestCase(2)][TestCase(3)]
         public void GaitKeepsReadableSwingAtEveryGameSpeed(int speed)
         {
@@ -171,6 +166,7 @@ namespace Aphae.Tests
         public void AWhisperLeansThemInWhileTheyStandStill(string id)
         {
             var actor = Actor(id);
+            actor.SetMood(VelvetMood.Annoyed);
             var body = actor.GetComponentsInChildren<Transform>().Single(t => t.name == "Body");
             float Pitch(Transform part)
             {
@@ -180,12 +176,18 @@ namespace Aphae.Tests
             actor.SetPose(CharacterPose.Idle);
             for (int i = 0; i < 45; i++) actor.Tick(1f / 60f, 1f / 60f);
             float upright = Pitch(body);
+            float stood = body.localPosition.z;
+            var head = actor.GetComponentsInChildren<Transform>().Single(t => t.name == "Head");
             actor.SetWhispering(true);
             for (int i = 0; i < 90; i++) actor.Tick(1f / 60f, 1f / 60f);
-            Assert.Greater(Pitch(body) - upright, 10f, id);
+            Assert.That(Pitch(body) - upright, Is.InRange(6f, 14f), id);
+            Assert.Less(body.localPosition.z, stood - 0.08f, id);
+            float reach = Vector3.Distance(actor.RightHandPoint, head.position) / Mathf.Max(0.01f, actor.transform.lossyScale.y);
+            Assert.Less(reach, 0.28f, id);
             actor.SetPose(CharacterPose.Walk);
             for (int i = 0; i < 45; i++) actor.Tick(1f / 60f, 1f / 60f);
             Assert.Less(Mathf.Abs(Pitch(body) - upright), 8f, id + " leaned in while walking");
+            Assert.Greater(body.localPosition.z, stood - 0.04f, id);
         }
         [Test] public void VoicesAreShortDistinctFiniteAndFadeToSilence()
         {

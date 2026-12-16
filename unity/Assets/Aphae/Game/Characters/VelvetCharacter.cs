@@ -64,22 +64,6 @@ namespace Aphae.Game
             // Keep label layout stable while the body breathes, hops and floats below it.
             actor._anchor.SetParent(go.transform, false);
             actor._anchor.localPosition = new Vector3(0, 1.35f, 0);
-            if (id == "alice")
-            {
-                // Dot.011 is a second shell inside the sheet. Where they cross, the close-up shows a seam through the eyes.
-                var lump = actor._parts["Dot.011"].Transform.GetComponent<Renderer>();
-                if (lump != null) lump.enabled = false;
-                // Eyes and mouth stay on the head, and sit on the sheet now that the inner shell is gone.
-                void Place(string feature, Vector3 local)
-                {
-                    var part = actor._parts[feature].Transform;
-                    part.localPosition = local;
-                    actor._parts[feature] = new Part(part);
-                }
-                Place("Eye.006", new Vector3(-0.152f, 0.409f, 0.352f));
-                Place("Eye.007", new Vector3(0.152f, 0.409f, 0.352f));
-                Place("Mouth", new Vector3(0f, 0.307f, 0.439f));
-            }
             actor._contacts = new VelvetContacts(go.transform, id);
             actor._voice = go.AddComponent<AudioSource>();
             actor._voice.playOnAwake = false;
@@ -151,8 +135,10 @@ namespace Aphae.Game
             if (AgentId == "alice") bob = .07f + .035f * Mathf.Sin(_clock * 1.8f);
             if (seated) { bob *= .1f; roll *= .1f; }
             float jitter = nervous * Mathf.Sin(_clock * 17) * (AgentId == "emma" ? 2.5f : 1.3f);
-            // The same lean the primitive cast uses for a whisper: forward, and only while they are still on their feet.
-            float whisper = _whispering && !seated && (_pose == CharacterPose.Idle || _pose == CharacterPose.Talk) ? 16f : 0f;
+            // These heads are bigger than the primitive cast, so the old lean put the faces through each other.
+            // A whisper is a small tilt and one hand by the mouth. The bodies ease apart in the picture only.
+            bool hush = _whispering && !seated && (_pose == CharacterPose.Idle || _pose == CharacterPose.Talk);
+            float whisper = hush ? 8f : 0f;
             float targetYaw = 0;
             if (_look.HasValue)
             {
@@ -163,16 +149,18 @@ namespace Aphae.Game
             // Peel's head pivot swings the stem, so her nod stays small.
             Vector3 head = new Vector3(sad * 15 - smug * 9 + speech * 4, _yaw + annoyed * 9, smug * -9 + nervous * 5);
             if (AgentId == "emma") head *= .15f;
-            Vector3 body = new Vector3(sad * 12 - smug * 5 + _gait * 4 + whisper, 0, roll + jitter + performance * Mathf.Sin(_clock * 1.6f) * 5);
+            // A smug or sad pitch shares this axis. While they whisper, the small tilt is the one that shows.
+            float moodPitch = hush ? 0f : (sad * 12f - smug * 5f);
+            Vector3 body = new Vector3(moodPitch + _gait * 4 + whisper, 0, roll + jitter + performance * Mathf.Sin(_clock * 1.6f) * 5);
             if (AgentId == "alice")
             {
-                // The head and the sheet are two shells. Nodding the head opens a seam through the eyes.
-                // Turn the whole ghost a little instead. The talking nod stays off the body, so a caption does not rock it.
+                // The sheet is one mesh, dome and body together. A look turns the whole ghost.
+                // The talking nod stays off the body, so a caption does not rock it.
                 // The eyes and the mouth stay on the head, and the hands stay on the arms.
-                body += new Vector3(head.x - speech * 4f, head.y, head.z) * .35f;
+                body += hush ? new Vector3(0f, head.y, 0f) * .35f : new Vector3(head.x - speech * 4f, head.y, head.z) * .35f;
                 head = Vector3.zero;
             }
-            Move("Body", body, new Vector3(0, bob + breath * .007f - sad * .025f, 0), ease: seated ? 1f : -1f);
+            Move("Body", body, new Vector3(0, bob + breath * .007f - sad * .025f, hush ? -.12f : 0f), ease: seated ? 1f : -1f);
             float arm = (AgentId == "bob" ? 18 : 32) * wave * _gait;
             float gesture = speech * (AgentId == "clara" ? 30 : AgentId == "bob" ? 6 : 18);
             float lift = _speaking ? -25 : -happy * 8 + sad * 12;
@@ -185,7 +173,7 @@ namespace Aphae.Game
             if (performance > 0) { right = -88; left = -32 + Mathf.Sin(_clock * 1.6f) * 30 * performance; }
             // Boo's face is only eyes and a mouth, so happy, nervous and smug have to
             // disagree on both arms or the three read as one pose.
-            if (AgentId == "alice" && piano == 0 && performance == 0 && _pose != CharacterPose.Walk && !_speaking)
+            if (AgentId == "alice" && piano == 0 && performance == 0 && _pose != CharacterPose.Walk && !_speaking && !hush)
             {
                 if (happy > 0) { left = -150f; right = -150f; }
                 else if (nervous > 0) { left = -6f; right = -6f; }
@@ -198,8 +186,9 @@ namespace Aphae.Game
                 else if (nervous > 0) armZ = 55f;
                 else if (smug > 0) armZ = 0f;
             }
+            float rightYaw = -performance * 25 - piano * Mathf.Sin(_clock * 1.4f) * 7;
             Move("ArmLeft", new Vector3(left, piano * Mathf.Sin(_clock * 1.2f) * 7, -armZ));
-            Move("ArmRight", new Vector3(right, -performance * 25 - piano * Mathf.Sin(_clock * 1.4f) * 7, armZ));
+            Move("ArmRight", new Vector3(right, rightYaw, armZ));
             // A human knee bend lifts these feet off the footrest: the claws, loafers and
             // boots are authored forward, so perched and piano poses keep them flat and
             // set them down on the rest instead.
@@ -248,6 +237,12 @@ namespace Aphae.Game
             Move(mouth, Vector3.zero, default, mouthScale);
             if (AgentId == "dave") Move("Muzzle.001", Vector3.zero, default, mouthScale);
             _contacts?.Tick(_pose, _clock, _ease);
+            if (hush && _parts.TryGetValue("Head", out var face))
+            {
+                float s = Mathf.Abs(transform.lossyScale.x);
+                Vector3 beside = face.Transform.position + transform.forward * (0.07f * s) + transform.right * (0.045f * s);
+                _contacts.HoldRight(beside, 1f);
+            }
             if (_voice != null)
             {
                 _voice.volume = .22f * (_audio != null ? _audio.SfxVolume : .8f);

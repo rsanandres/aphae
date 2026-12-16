@@ -28,16 +28,6 @@ namespace Aphae.Core
         public static string Of(AgentSim agent) =>
             agent == null ? null : Of(agent.Id) ?? agent.Personality.Name;
 
-        /// <summary>Whole words only, so a line that already says Boo stays as it is.</summary>
-        public static string Read(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-                return text;
-            foreach (var person in People)
-                text = Regex.Replace(text, @"\b" + person.old + @"\b", person.shown);
-            return text;
-        }
-
         public static bool HasOldName(string text)
         {
             if (string.IsNullOrEmpty(text))

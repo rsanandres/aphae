@@ -168,7 +168,7 @@ namespace Aphae.Tests
                 {
                     Check(line);
                     // Spoken lines use the cast name. The pools still say {listener}.
-                    string Heard(string template) => CastNames.Read(template.Replace("{listener}", CastNames.Of(listener)));
+                    string Heard(string template) => template.Replace("{listener}", CastNames.Of(listener));
                     if (bar.Own(speaker.Id).Any(l => Heard(l) == line))
                         own.Add(speaker.Id);
                     foreach (var other in sim.Agents)

@@ -168,9 +168,9 @@ namespace Aphae.Core
         }
 
         // Names come from the character data each time, so a recast changes them here too.
-        string Fill(string template, Memory memory) => memory == null ? template : CastNames.Read(template
+        string Fill(string template, Memory memory) => memory == null ? template : template
             .Replace("{who}", AgentOf(memory.Who) is AgentSim who ? CastNames.Of(who) : "someone")
-            .Replace("{object}", memory.Object));
+            .Replace("{object}", memory.Object);
 
         // --- Telling ---
 

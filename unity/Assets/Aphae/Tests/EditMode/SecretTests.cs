@@ -82,7 +82,7 @@ namespace Aphae.Tests
             foreach (var words in pool.FromMemories)
                 foreach (var agent in sim.Agents)
                     foreach (string obj in new[] { "desk", "couch", "coffee machine", "confession booth" })
-                        all.UnionWith(Phrases(CastNames.Read(words.text.Replace("{who}", CastNames.Of(agent)).Replace("{object}", obj))));
+                        all.UnionWith(Phrases(words.text.Replace("{who}", CastNames.Of(agent)).Replace("{object}", obj)));
             return all;
         }
 

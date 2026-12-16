@@ -168,7 +168,7 @@ namespace Aphae.Core
                 }
             }
 
-            return CastNames.Read(Substitute(line, CastNames.Of(speaker), CastNames.Of(listener), quirk, goal, listenerQuirk, greeting, sim.Clock.TimeString));
+            return Substitute(line, CastNames.Of(speaker), CastNames.Of(listener), quirk, goal, listenerQuirk, greeting, sim.Clock.TimeString);
         }
 
         string[] TraitPool(PersonalityProfile p)

@@ -67,6 +67,9 @@ namespace Aphae.Game
             _right=new Reach(parts["ArmRight"],parts[hands[1]],_wing);
         }
         public void BeginFrame() { _left.BeginFrame(); _right.BeginFrame(); }
+
+        /// <summary>Put the right hand on a world point. A whisper uses this for the hand by the mouth.</summary>
+        public void HoldRight(Vector3 world, float ease) => _right.Blend(world, ease, _floating, _wing);
         public void Tick(CharacterPose pose,float clock,float ease)
         {
             bool performing=pose==CharacterPose.Play || pose==CharacterPose.Sing;

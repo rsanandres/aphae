@@ -718,7 +718,7 @@ namespace Aphae.Core
             decisive != null ? _data.OwnReason(decisive.Kind) : Answer(agent.Id, key);
 
         string Quote(string what, AgentSim who, string key, Memory decisive) =>
-            CastNames.Read(what + " " + CastNames.Of(who) + ": " + Spoken(who, key, decisive));
+            what + " " + CastNames.Of(who) + ": " + Spoken(who, key, decisive);
 
         string Clause(AgentSim who, Memory memory, string bandId)
         {
@@ -883,7 +883,7 @@ namespace Aphae.Core
         }
 
         void Say(AgentSim agent, string text, Memory memory) =>
-            agent.Reasons.Add(new Reason(CastNames.Read(text), Now, memory));
+            agent.Reasons.Add(new Reason(text, Now, memory));
 
         bool TryFreePair(out OfficeObject left, out OfficeObject right, out bool boothBlocked)
         {

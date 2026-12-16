@@ -83,8 +83,8 @@ The core's original names remain visible in story logs for compatibility.
 
 ## Validation status
 
-Unity 6000.3.29f1 on Mac, on this branch after the whisper and the round sheet:
-Edit Mode 495 passed, 0 failed, 12 skipped (507). Play Mode 95 passed, 0 failed,
+Unity 6000.3.29f1 on Mac, on this branch after the whisper hand:
+Edit Mode 496 passed, 0 failed, 12 skipped (508). Play Mode 95 passed, 0 failed,
 2 skipped (97). Those two skips are the picture captures, which run only when
 APHAE_SHOTS is set. Name and pronoun checks that need only Core live in
 CastNameCoreTests, so the GitHub core-tests job compiles them. This Mac has no

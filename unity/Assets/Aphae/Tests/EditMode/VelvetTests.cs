@@ -190,9 +190,21 @@ namespace Aphae.Tests
             Vector3 at = mouth.bounds.center;
             float scale = Mathf.Max(0.01f, actor.transform.lossyScale.y);
             Vector3 hand = actor.RightHandPoint;
-            Assert.Less(Vector3.Distance(hand, at) / scale, 0.16f, id + " hand by the mouth");
-            Assert.Greater(Vector3.Dot(hand - at, actor.transform.forward) / scale, 0.015f, id + " hand in front of the mouth");
+            Vector3 from = (hand - at) / scale;
+            float ahead = Vector3.Dot(from, actor.transform.forward);
+            float side = Vector3.Dot(from, actor.transform.right);
+            Assert.Less(side, -0.02f, id + " hand on the arm's side");
             Assert.Greater(Vector3.Distance(hand, head.position), Vector3.Distance(hand, at), id + " not the neck pivot");
+            if (id == "alice")
+            {
+                Assert.Less(side, -0.20f, "Boo's hand sits further aside");
+                Assert.Less(ahead, -0.02f, "Boo's hand sits back from the mouth");
+            }
+            else
+            {
+                Assert.Less(from.magnitude, 0.16f, id + " hand by the mouth");
+                Assert.Greater(ahead, 0.015f, id + " hand in front of the mouth");
+            }
             actor.SetPose(CharacterPose.Walk);
             for (int i = 0; i < 45; i++) actor.Tick(1f / 60f, 1f / 60f);
             Assert.Less(Mathf.Abs(Pitch(body) - upright), 8f, id + " leaned in while walking");
@@ -237,6 +249,9 @@ namespace Aphae.Tests
                 var rightMouth = MouthCenter(right);
                 Assert.Less(Vector3.Distance(left.RightHandPoint, leftMouth), Vector3.Distance(left.RightHandPoint, rightMouth), ids[i]);
                 Assert.Less(Vector3.Distance(right.RightHandPoint, rightMouth), Vector3.Distance(right.RightHandPoint, leftMouth), ids[j]);
+                float scale = left.transform.lossyScale.y;
+                Assert.Greater(HandFaceGap(left, right) / scale, 0.10f, ids[i] + " hand off " + ids[j]);
+                Assert.Greater(HandFaceGap(right, left) / scale, 0.10f, ids[j] + " hand off " + ids[i]);
                 if (ids[i] == "bob" && ids[j] == "dave") SavePair("whisper-dot-mona.png", left, right);
                 if (ids[i] == "alice" && ids[j] == "clara") SavePair("whisper-boo-pip.png", left, right);
                 Object.DestroyImmediate(left.gameObject);
@@ -305,6 +320,31 @@ namespace Aphae.Tests
             target.Release();
             Object.DestroyImmediate(camera.gameObject);
             Object.DestroyImmediate(lightGo);
+        }
+        static float HandFaceGap(VelvetCharacter speaker, VelvetCharacter partner)
+        {
+            var hand = speaker.GetComponentsInChildren<Renderer>().Single(r => r.name == VelvetCharacter.RightHandPart(speaker.AgentId));
+            var handMesh = hand.GetComponent<MeshFilter>().sharedMesh;
+            var face = new System.Collections.Generic.List<Renderer>();
+            foreach (var renderer in partner.GetComponentsInChildren<Renderer>())
+                if (renderer.name == VelvetCharacter.MouthPart(partner.AgentId) || (partner.AgentId == "dave" && renderer.name == "Muzzle.001"))
+                    face.Add(renderer);
+            Assert.IsNotEmpty(face, partner.AgentId);
+            float best = float.PositiveInfinity;
+            foreach (var part in face)
+            {
+                var mesh = part.GetComponent<MeshFilter>().sharedMesh;
+                foreach (var hv in handMesh.vertices)
+                {
+                    Vector3 hw = hand.transform.TransformPoint(hv);
+                    foreach (var fv in mesh.vertices)
+                    {
+                        float gap = Vector3.Distance(hw, part.transform.TransformPoint(fv));
+                        if (gap < best) best = gap;
+                    }
+                }
+            }
+            return best;
         }
         static Vector3 MouthCenter(VelvetCharacter actor)
         {

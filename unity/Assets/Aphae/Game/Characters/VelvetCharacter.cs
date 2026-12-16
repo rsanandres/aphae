@@ -45,6 +45,11 @@ namespace Aphae.Game
         {
             "emma" => "Gasp", "alice" => "Mouth", "bob" => "Beak", "clara" => "Big note", _ => "Muzzle"
         };
+        /// <summary>The mesh a whisper moves. ArmRight is its parent, on the speaker's left.</summary>
+        public static string RightHandPart(string id) => id switch
+        {
+            "clara" => "Dot.001", "dave" => "Paw.001", "bob" => "Wing.001", "emma" => "Dot.010", _ => "Hand.001"
+        };
         public static string ModelFor(string id) => id switch
         {
             "clara" => "Pip", "dave" => "Mona", "bob" => "Dot", "emma" => "Peel", "alice" => "Boo", _ => null
@@ -242,7 +247,8 @@ namespace Aphae.Game
             Move(mouth, Vector3.zero, default, mouthScale);
             if (AgentId == "dave") Move("Muzzle.001", Vector3.zero, default, mouthScale);
             _contacts?.Tick(_pose, _clock, _ease);
-            // The Head pivot is the neck, inside the body. The hand goes just in front of the mouth, off to the speaker's right, so it shows and stays off the other face.
+            // The Head pivot is the neck. ArmRight sits on the speaker's left, so the hand stays on that side of the mouth.
+            // Boo's hand is large enough to cross the gap, so his sits further aside and a little back.
             if (hush && _parts.TryGetValue(mouth, out var lips))
             {
                 Vector3 at = lips.Transform.position;
@@ -254,7 +260,9 @@ namespace Aphae.Game
                     if (other != null) at = (at + other.bounds.center) * 0.5f;
                 }
                 float s = Mathf.Abs(transform.lossyScale.x);
-                Vector3 beside = at + transform.forward * (0.035f * s) + transform.right * (0.05f * s);
+                float ahead = AgentId == "alice" ? -0.05f : 0.035f;
+                float side = AgentId == "alice" ? -0.25f : -0.05f;
+                Vector3 beside = at + transform.forward * (ahead * s) + transform.right * (side * s);
                 _contacts.HoldRight(beside, 1f);
             }
             if (_voice != null)

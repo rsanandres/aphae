@@ -176,7 +176,7 @@ namespace Aphae.Game
                 case EpisodeCardKind.Exchange:
                     foreach (var line in card.Lines)
                     {
-                        Put(line.Who != null ? line.Who.Personality.Name : card.Heading, SmallSize, line.Who != null ? Heading : Dim, 1f, bold: true);
+                        Put(line.Who != null ? CastNames.Of(line.Who) : card.Heading, SmallSize, line.Who != null ? Heading : Dim, 1f, bold: true);
                         Put(line.Text, QuoteSize, line.Who != null ? Quote : Body, Gap + 2f);
                     }
                     break;
@@ -211,7 +211,7 @@ namespace Aphae.Game
                 _left = left + half + ColumnGap;
                 _width = NameWidth;
                 float from = _y;
-                Put(line.Who.Personality.Name, NoteSize, Heading, bold: true);
+                Put(CastNames.Of(line.Who), NoteSize, Heading, bold: true);
                 _left += NameWidth;
                 _width = half - NameWidth;
                 _y = from;

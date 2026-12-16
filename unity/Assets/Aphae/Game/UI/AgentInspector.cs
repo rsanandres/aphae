@@ -143,12 +143,12 @@ namespace Aphae.Game
                     if (agent.Action == ActionType.GoToObject && agent.TargetObject != null)
                         return "Heading to the " + agent.TargetObject.DisplayName.ToLowerInvariant();
                     if (agent.Action == ActionType.TalkToAgent && agent.TargetAgent != null)
-                        return "Going to talk to " + agent.TargetAgent.Name;
+                        return "Going to talk to " + CastNames.Of(agent.TargetAgent);
                     return "Wandering";
                 case AgentState.Interacting:
                     return agent.TargetObject != null ? "Using the " + agent.TargetObject.DisplayName.ToLowerInvariant() : "Busy";
                 case AgentState.Talking:
-                    return agent.TalkingTo != null ? "Talking with " + agent.TalkingTo.Name : "Talking";
+                    return agent.TalkingTo != null ? "Talking with " + CastNames.Of(agent.TalkingTo) : "Talking";
                 case AgentState.Deciding:
                     return "Thinking";
                 default:

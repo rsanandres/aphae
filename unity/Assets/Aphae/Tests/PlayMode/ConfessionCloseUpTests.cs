@@ -829,7 +829,7 @@ namespace Aphae.Tests
             // HipAnchor is never rotated, so a check on it cannot fail. Body is what a walk turns.
             Transform body = System.Array.Find(rig.GetComponentsInChildren<Transform>(), t => t.name == "Body");
             Assert.IsNotNull(body);
-            Assert.AreEqual("Alice", CloseUp.Overlay.NameText);
+            Assert.AreEqual("Boo", CloseUp.Overlay.NameText);
             var bubble = _root.Bubbles.FrameFor(view);
             Assert.IsNotNull(bubble);
             Assert.IsFalse(bubble.gameObject.activeInHierarchy, "the line is on screen twice");
@@ -909,7 +909,7 @@ namespace Aphae.Tests
                     read[text] = (read.TryGetValue(text, out float so) ? so : 0f) + Time.deltaTime;
                 }
                 if (CloseUp.Active)
-                    Assert.AreEqual(CloseUp.Subject.Agent.Name, CloseUp.Overlay.NameText);
+                    Assert.AreEqual(CastNames.Of(CloseUp.Subject.Agent), CloseUp.Overlay.NameText);
             }
             var said = new List<string>();
             foreach (string id in new[] { "alice", "bob" })
@@ -1005,7 +1005,7 @@ namespace Aphae.Tests
             for (; CloseUp.Overlay.CaptionVisible && frames < 60 * 60; frames++)
             {
                 Assert.AreEqual(caption, CloseUp.Overlay.LineText);
-                Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "someone else's name is on it");
+                Assert.AreEqual("Boo", CloseUp.Overlay.NameText, "someone else's name is on it");
                 yield return null;
             }
             Assert.Greater(frames, 10, "it was hardly up");
@@ -1019,11 +1019,11 @@ namespace Aphae.Tests
             yield return OutWithTheCaptionUp("alice");
             yield return Confess("bob");
             _sim.Clock.SetSpeed(1); // or Bob can be out again before Alice's has been read
-            Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "nobody is waiting");
+            Assert.AreEqual("Boo", CloseUp.Overlay.NameText, "nobody is waiting");
             yield return Talk("alice", "emma");
-            Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "cut off");
+            Assert.AreEqual("Boo", CloseUp.Overlay.NameText, "cut off");
             Assert.IsTrue(HasBubble("alice"));
-            yield return Until(() => CloseUp.Overlay.NameText == "Bob", 15f, "Bob's never came up");
+            yield return Until(() => CloseUp.Overlay.NameText == "Dot", 15f, "Dot's never came up");
             yield return null;
             Assert.IsTrue(_sim.Secrets.InBooth.Any(c => c.Agent == Agent("bob")), "Bob is out already");
             Assert.IsFalse(HasBubble("bob"), "the line is on screen twice");

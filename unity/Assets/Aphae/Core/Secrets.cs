@@ -168,9 +168,9 @@ namespace Aphae.Core
         }
 
         // Names come from the character data each time, so a recast changes them here too.
-        string Fill(string template, Memory memory) => memory == null ? template : template
-            .Replace("{who}", AgentOf(memory.Who)?.Personality.Name ?? "someone")
-            .Replace("{object}", memory.Object);
+        string Fill(string template, Memory memory) => memory == null ? template : CastNames.Read(template
+            .Replace("{who}", AgentOf(memory.Who) is AgentSim who ? CastNames.Of(who) : "someone")
+            .Replace("{object}", memory.Object));
 
         // --- Telling ---
 
@@ -214,7 +214,7 @@ namespace Aphae.Core
             secret.Told(teller.Id, listener.Id, now);
             if (own)
                 SocialMemory.Remember(_sim, listener, teller, MemoryKind.TrustedMe, TrustedMe, over: secret);
-            teller.Reasons.Add(new Reason((own ? "Trusting a secret to " : "Passing on a secret to ") + listener.Personality.Name, now));
+            teller.Reasons.Add(new Reason((own ? "Trusting a secret to " : "Passing on a secret to ") + CastNames.Of(listener), now));
             if (secret.Tellings.Count >= ExposureCount)
                 Expose(secret);
             Whispered?.Invoke(teller, listener, aloud ?? Pick(own ? _pool.WhisperOwn : _pool.WhisperOther));
@@ -330,7 +330,7 @@ namespace Aphae.Core
             if (plan.memory == null)
                 return Decision.GoTo(booth).Because("A secret to get off my chest: going to the confession booth");
             var who = AgentOf(plan.memory.Who);
-            string about = $"To the confession booth about {who.Personality.Name}: ";
+            string about = $"To the confession booth about {CastNames.Of(who)}: ";
             // Another like it would have them say the very same thing, so neither one is the reason.
             var next = StrongestUnused(file, now, 0f, without: plan.memory);
             if (next != null && next.Kind == plan.memory.Kind && next.Who == plan.memory.Who && next.Object == plan.memory.Object)

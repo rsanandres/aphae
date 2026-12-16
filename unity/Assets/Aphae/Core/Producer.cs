@@ -196,7 +196,7 @@ namespace Aphae.Core
                 return _data.pickDifferent;
             var picture = PictureOf(move, a, b, null);
             var memory = MemoryThatChangesBand(move, a, b, picture);
-            return picture.Who.Name + " " + picture.BandWords + ". " + Because(move, a, b, picture, memory);
+            return CastNames.Of(picture.Who) + " " + picture.BandWords + ". " + Because(move, a, b, picture, memory);
         }
 
         /// <summary>
@@ -526,7 +526,7 @@ namespace Aphae.Core
                 if (third != null)
                 {
                     Remember(third, subject.Id, MemoryKind.ProducerPassed, _data.passed);
-                    Say(third, Fill(_data.heardRumour, Cap(SocialMemory.PronounOf(third.Personality)), subject.Name), null);
+                    Say(third, Fill(_data.heardRumour, Cap(SocialMemory.PronounOf(third.Personality)), CastNames.Of(subject)), null);
                 }
                 string text = Quote(third != null ? "Believed, and passed on once." : "Believed it.", listener, lineKey, decisive);
                 var note = Note(outcome, text, decisive, listener);
@@ -718,14 +718,14 @@ namespace Aphae.Core
             decisive != null ? _data.OwnReason(decisive.Kind) : Answer(agent.Id, key);
 
         string Quote(string what, AgentSim who, string key, Memory decisive) =>
-            what + " " + who.Name + ": " + Spoken(who, key, decisive);
+            CastNames.Read(what + " " + CastNames.Of(who) + ": " + Spoken(who, key, decisive));
 
         string Clause(AgentSim who, Memory memory, string bandId)
         {
             string pronoun = Cap(SocialMemory.PronounOf(who.Personality));
             if (memory == null)
-                return Fill(_data.TrustReason(bandId), pronoun, who.Name);
-            return Fill(_data.MemoryReason(memory.Kind), pronoun, who.Name);
+                return Fill(_data.TrustReason(bandId), pronoun, CastNames.Of(who));
+            return Fill(_data.MemoryReason(memory.Kind), pronoun, CastNames.Of(who));
         }
 
         // --- Waiting ---
@@ -883,7 +883,7 @@ namespace Aphae.Core
         }
 
         void Say(AgentSim agent, string text, Memory memory) =>
-            agent.Reasons.Add(new Reason(text, Now, memory));
+            agent.Reasons.Add(new Reason(CastNames.Read(text), Now, memory));
 
         bool TryFreePair(out OfficeObject left, out OfficeObject right, out bool boothBlocked)
         {

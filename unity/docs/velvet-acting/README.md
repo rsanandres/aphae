@@ -13,8 +13,8 @@ office keeps its original three agents and seeded simulation.
 | emma / Emma | Peel | Eager nervous banana newcomer; quick steps, tremble and wide eyes, rising high chirp |
 | alice / Alice | Boo | Former employee and ghost manager; floats, airy gestures and tremolo voice |
 
-World labels and the inspector show the performer with the original name in
-parentheses. IDs and simulation names remain stable because existing relationships,
+World labels, the inspector, cards and spoken lines show the performer name
+on its own. IDs and simulation names remain stable because existing relationships,
 memories and dialogue use them. Descriptions and speech styles reflect the cast.
 
 ## Sources and runtime

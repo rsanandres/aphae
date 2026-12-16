@@ -82,7 +82,7 @@ namespace Aphae.Tests
             foreach (var words in pool.FromMemories)
                 foreach (var agent in sim.Agents)
                     foreach (string obj in new[] { "desk", "couch", "coffee machine", "confession booth" })
-                        all.UnionWith(Phrases(words.text.Replace("{who}", agent.Personality.Name).Replace("{object}", obj)));
+                        all.UnionWith(Phrases(CastNames.Read(words.text.Replace("{who}", CastNames.Of(agent)).Replace("{object}", obj))));
             return all;
         }
 
@@ -179,7 +179,7 @@ namespace Aphae.Tests
             for (int i = 0; i < 40 && !secret.KnownBy("bob"); i++)
                 Talk(sim, alice, bob, trustOfA: Secrets.ConfideTrustGate + 0.5f);
             Assert.IsTrue(secret.KnownBy("bob"), "half a point more is enough");
-            Assert.AreEqual("Trusting a secret to " + bob.Name, alice.Reasons.Latest.Text);
+            Assert.AreEqual("Trusting a secret to " + CastNames.Of(bob), alice.Reasons.Latest.Text);
             Assert.IsNotNull(Latest(bob, MemoryKind.TrustedMe, "alice"));
             Assert.AreEqual(0, sim.Secrets.HiddenBy(bob).Tellings.Count, "his own he keeps: he does not trust her");
         }
@@ -195,7 +195,7 @@ namespace Aphae.Tests
                 Talk(sim, bob, clara, trustOfA: Secrets.PassTrustGate);
             Assert.IsFalse(secret.KnownBy("clara"));
             TalkUntilTold(sim, secret, bob, clara);
-            Assert.AreEqual("Passing on a secret to " + clara.Name, bob.Reasons.Latest.Text);
+            Assert.AreEqual("Passing on a secret to " + CastNames.Of(clara), bob.Reasons.Latest.Text);
             Assert.IsTrue(secret.PassedOnBy("bob"));
             Assert.IsFalse(secret.PassedOnBy("alice"), "it was hers to tell");
         }
@@ -325,7 +325,7 @@ namespace Aphae.Tests
                     continue; // it came down to someone who kept quiet instead
                 changed++;
                 Assert.AreEqual("bob", quiet.decision.Agent.Id, $"seed {seed}");
-                Assert.AreEqual($"Avoiding {Who(leaked.sim, "bob").Name}: he let my secret out just now", reason.Text);
+                Assert.AreEqual($"Avoiding {CastNames.Of(Who(leaked.sim, "bob"))}: he let my secret out just now", reason.Text);
             }
             Assert.Greater(leaks, 10);
             Assert.Greater(changed, 2);
@@ -358,7 +358,7 @@ namespace Aphae.Tests
             var secret = sim.Secrets.HiddenBy(alice);
             Assert.AreSame(couch, secret.Source);
             Assert.AreEqual("bob", secret.About);
-            Assert.AreEqual($"Not over {Who(sim, "bob").Name} and the couch.", sim.Secrets.Say(secret));
+            Assert.AreEqual($"Not over {CastNames.Of(Who(sim, "bob"))} and the couch.", sim.Secrets.Say(secret));
             Run(sim, 60f);
             Assert.AreSame(secret, sim.Secrets.All.Single(), "one at a time");
         }
@@ -509,13 +509,13 @@ namespace Aphae.Tests
                     visit = decision;
             }
             Assert.AreSame(snub, visit.Memory);
-            Assert.AreEqual($"To the confession booth about {Who(sim, "bob").Name}: he ignored me just now", visit.Reason);
+            Assert.AreEqual($"To the confession booth about {CastNames.Of(Who(sim, "bob"))}: he ignored me just now", visit.Reason);
             SendToBooth(sim, "alice");
             Run(sim, 20f);
             var said = sim.Secrets.Admissions.Last();
             Assert.AreSame(snub, said.Memory);
             Assert.IsNull(said.Secret);
-            StringAssert.Contains(Who(sim, "bob").Name, said.Text);
+            StringAssert.Contains(CastNames.Of(Who(sim, "bob")), said.Text);
         }
 
         [Test]
@@ -542,7 +542,7 @@ namespace Aphae.Tests
                 return default;
             }
             Memory By(string who) => new Memory(MemoryKind.Ignored, who, SocialMemory.Ignored, 1200f);
-            string bob = Who(Quiet(), "bob").Name;
+            string bob = CastNames.Of(Who(Quiet(), "bob"));
 
             Memory one = By("clara"), other = By("bob");
             Assert.AreSame(other, Visit(one, other).Memory, "without it she would have talked about someone else");

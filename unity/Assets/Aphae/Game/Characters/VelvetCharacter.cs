@@ -26,7 +26,7 @@ namespace Aphae.Game
         CharacterPose _pose;
         Vector3? _look;
         float _clock, _phase, _speed, _gait, _yaw, _speechClock, _ease = 1;
-        bool _speaking;
+        bool _speaking, _whispering;
         AudioSource _voice;
         AudioClip _clip;
         AudioDirector _audio;
@@ -44,7 +44,7 @@ namespace Aphae.Game
         {
             "clara" => "Pip", "dave" => "Mona", "bob" => "Dot", "emma" => "Peel", "alice" => "Boo", _ => null
         };
-        public static string DisplayName(AgentSim agent) => ModelFor(agent.Id) is string name ? name + " (" + agent.Name + ")" : agent.Name;
+        public static string DisplayName(AgentSim agent) => CastNames.Of(agent);
         public static VelvetCharacter Create(Transform parent, GameObject prefab, string id)
         {
             var go = Instantiate(prefab, parent, false);
@@ -92,6 +92,7 @@ namespace Aphae.Game
         public void SetPose(CharacterPose pose) => _pose = pose;
         public void SetLocomotion(float speed01) => _speed = Mathf.Clamp01(speed01);
         public void LookAt(Vector3? worldPoint) => _look = worldPoint;
+        public void SetWhispering(bool whispering) => _whispering = whispering;
         public void SetSpeaking(bool speaking)
         {
             if (speaking && !_speaking) _speechClock = 0;
@@ -134,7 +135,9 @@ namespace Aphae.Game
             if (AgentId == "alice") bob = .07f + .035f * Mathf.Sin(_clock * 1.8f);
             if (seated) { bob *= .1f; roll *= .1f; }
             float jitter = nervous * Mathf.Sin(_clock * 17) * (AgentId == "emma" ? 2.5f : 1.3f);
-            Move("Body", new Vector3(sad * 12 - smug * 5 + _gait * 4, 0, roll + jitter + performance * Mathf.Sin(_clock * 1.6f) * 5),
+            // The same lean the primitive cast uses for a whisper: forward, and only while they are still on their feet.
+            float whisper = _whispering && !seated && (_pose == CharacterPose.Idle || _pose == CharacterPose.Talk) ? 16f : 0f;
+            Move("Body", new Vector3(sad * 12 - smug * 5 + _gait * 4 + whisper, 0, roll + jitter + performance * Mathf.Sin(_clock * 1.6f) * 5),
                 new Vector3(0, bob + breath * .007f - sad * .025f, 0), ease: seated ? 1f : -1f);
             float arm = (AgentId == "bob" ? 18 : 32) * wave * _gait;
             float gesture = speech * (AgentId == "clara" ? 30 : AgentId == "bob" ? 6 : 18);

@@ -167,6 +167,26 @@ namespace Aphae.Tests
             }
             Assert.Greater(Quaternion.Angle(piano,singing),10,"piano and singing need different gestures");
         }
+        [TestCase("alice")][TestCase("bob")][TestCase("clara")][TestCase("dave")][TestCase("emma")]
+        public void AWhisperLeansThemInWhileTheyStandStill(string id)
+        {
+            var actor = Actor(id);
+            var body = actor.GetComponentsInChildren<Transform>().Single(t => t.name == "Body");
+            float Pitch(Transform part)
+            {
+                float x = part.localEulerAngles.x;
+                return x > 180f ? x - 360f : x;
+            }
+            actor.SetPose(CharacterPose.Idle);
+            for (int i = 0; i < 45; i++) actor.Tick(1f / 60f, 1f / 60f);
+            float upright = Pitch(body);
+            actor.SetWhispering(true);
+            for (int i = 0; i < 90; i++) actor.Tick(1f / 60f, 1f / 60f);
+            Assert.Greater(Pitch(body) - upright, 10f, id);
+            actor.SetPose(CharacterPose.Walk);
+            for (int i = 0; i < 45; i++) actor.Tick(1f / 60f, 1f / 60f);
+            Assert.Less(Mathf.Abs(Pitch(body) - upright), 8f, id + " leaned in while walking");
+        }
         [Test] public void VoicesAreShortDistinctFiniteAndFadeToSilence()
         {
             var signatures = new System.Collections.Generic.HashSet<float>();

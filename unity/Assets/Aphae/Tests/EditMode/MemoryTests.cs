@@ -67,12 +67,12 @@ namespace Aphae.Tests
             Assert.AreEqual(ActionType.TalkToAgent, without.decision.Action);
             Assert.AreEqual("bob", without.decision.Agent.Id);
             Assert.IsNull(without.alice.Reasons.Latest.Memory);
-            Assert.AreEqual("Wanting company: going over to " + without.bob.Name, without.alice.Reasons.Latest.Text);
+            Assert.AreEqual("Wanting company: going over to " + CastNames.Of(without.bob), without.alice.Reasons.Latest.Text);
 
             Assert.AreEqual(ActionType.TalkToAgent, with.decision.Action);
             Assert.AreEqual("clara", with.decision.Agent.Id);
             Assert.AreSame(memory, with.alice.Reasons.Latest.Memory);
-            Assert.AreEqual($"Avoiding {with.bob.Name}: {They(with.bob)} ignored me just now", with.alice.Reasons.Latest.Text);
+            Assert.AreEqual($"Avoiding {CastNames.Of(with.bob)}: {They(with.bob)} ignored me just now", with.alice.Reasons.Latest.Text);
             Assert.AreEqual(without.nextRoll, with.nextRoll, "looking memories up drew a random number");
         }
 
@@ -91,7 +91,7 @@ namespace Aphae.Tests
                 if (before == "clara")
                     Assert.AreEqual("clara", after, $"seed {seed}: a snub by Bob is no reason to leave Clara");
                 Assert.AreEqual(before != after, with.alice.Reasons.Latest.Memory != null, $"seed {seed}");
-                Assert.AreEqual(before != after, with.alice.Reasons.Latest.Text.StartsWith("Avoiding " + with.bob.Name), $"seed {seed}");
+                Assert.AreEqual(before != after, with.alice.Reasons.Latest.Text.StartsWith("Avoiding " + CastNames.Of(with.bob)), $"seed {seed}");
             }
             Assert.That(bobWithout, Is.InRange(120, 180), "about even without the memory");
             Assert.Less(bobWith, bobWithout / 2, "far fewer with it");
@@ -113,7 +113,7 @@ namespace Aphae.Tests
                     continue;
                 }
                 Assert.AreEqual("bob", with.decision.Agent.Id);
-                Assert.AreEqual($"Looking for {with.bob.Name}: we had a good talk just now", with.alice.Reasons.Latest.Text);
+                Assert.AreEqual($"Looking for {CastNames.Of(with.bob)}: we had a good talk just now", with.alice.Reasons.Latest.Text);
                 drawn++;
             }
             Assert.That(drawn, Is.InRange(30, 90), "a pull, not a rule");
@@ -144,7 +144,7 @@ namespace Aphae.Tests
 
             var decision = brain.Decide(alice);
             Assert.AreEqual(ActionType.Wander, decision.Action);
-            Assert.AreEqual($"Avoiding {bob.Name}: {They(bob)} ignored me just now", decision.Reason);
+            Assert.AreEqual($"Avoiding {CastNames.Of(bob)}: {They(bob)} ignored me just now", decision.Reason);
 
             alice.Needs.Set(NeedType.Social, 30f);
             decision = brain.Decide(alice);
@@ -236,7 +236,7 @@ namespace Aphae.Tests
                     continue;
                 found++;
                 var (both, sim) = Replay(seed, 55f, snub, talk);
-                string bob = Who(sim, "bob").Name, clara = Who(sim, "clara").Name;
+                string bob = CastNames.Of(Who(sim, "bob")), clara = CastNames.Of(Who(sim, "clara"));
                 Assert.AreEqual("clara", both.Agent.Id);
                 Assert.IsNull(both.Memory, $"seed {seed}: she goes to Clara without it too");
                 Assert.AreEqual($"Going to {clara}, not {bob}: I feel better about {clara} right now", both.Reason);
@@ -273,12 +273,12 @@ namespace Aphae.Tests
                 {
                     neither++;
                     Assert.IsNull(decision.Memory);
-                    Assert.AreEqual($"{(social < 30f ? "Lonely" : "Wanting company")}: going over to {Who(sim, now).Name}", decision.Reason);
+                    Assert.AreEqual($"{(social < 30f ? "Lonely" : "Wanting company")}: going over to {CastNames.Of(Who(sim, now))}", decision.Reason);
                 }
                 else if (decision.Memory != null)
                 {
                     named++;
-                    if (decision.Reason.StartsWith("Avoiding " + PersonalityProfile.Load("dave").Name))
+                    if (decision.Reason.StartsWith("Avoiding " + CastNames.Of("dave")))
                         aboutDave++;
                     CollectionAssert.Contains(decisive, decision.Memory, $"seed {seed}: {decision.Reason}");
                 }
@@ -306,7 +306,7 @@ namespace Aphae.Tests
             var decision = new HeuristicBrain(sim).Decide(alice);
             Assert.AreEqual(ActionType.Wander, decision.Action);
             Assert.IsNull(decision.Memory, "either one would do");
-            Assert.AreEqual($"Avoiding {bob.Name}: more than one sore point between us", decision.Reason);
+            Assert.AreEqual($"Avoiding {CastNames.Of(bob)}: more than one sore point between us", decision.Reason);
         }
 
         [Test]
@@ -319,7 +319,7 @@ namespace Aphae.Tests
                     Who(sim, "alice").Memories.Add(memory);
                 return SocialMemory.ForLine(Who(sim, "alice"), Who(sim, "bob"), kind, sim.Clock.GameMinutes);
             }
-            string bob = Who(QuietSim(), "bob").Name;
+            string bob = CastNames.Of(Who(QuietSim(), "bob"));
 
             var big = Felt("bob", -5f);
             Assert.AreSame(big, Why("negative", big, Felt("bob", -1f)).Memory);
@@ -517,7 +517,7 @@ namespace Aphae.Tests
             Assert.IsTrue(wasCold);
             Only(bob, MemoryKind.ColdTalk, "alice", SocialMemory.ColdTalk);
             Assert.AreEqual(MemoryKind.GoodTalk, alice.Memories.All.Last().Kind, "he was friendly enough to her");
-            Assert.AreEqual(1, alice.Reasons.Recent.Count(r => r.Text == $"Short with {bob.Name}: {They(bob)} ignored me just now"), "said once, not per line");
+            Assert.AreEqual(1, alice.Reasons.Recent.Count(r => r.Text == $"Short with {CastNames.Of(bob)}: {They(bob)} ignored me just now"), "said once, not per line");
         }
 
         [Test]
@@ -595,9 +595,9 @@ namespace Aphae.Tests
                     Assert.AreSame(decision.Memory, agent.Reasons.Latest.Memory);
                     // Avoiding someone never means walking over to them; looking for them always does.
                     if (decision.Reason.StartsWith("Avoiding "))
-                        StringAssert.DoesNotStartWith($"Avoiding {decision.Agent?.Name}:", decision.Reason);
+                        StringAssert.DoesNotStartWith($"Avoiding {CastNames.Of(decision.Agent)}:", decision.Reason);
                     if (decision.Reason.StartsWith("Looking for "))
-                        StringAssert.StartsWith($"Looking for {decision.Agent.Name}:", decision.Reason);
+                        StringAssert.StartsWith($"Looking for {CastNames.Of(decision.Agent)}:", decision.Reason);
                 };
                 for (int i = 0; i < 60 * 2880; i++)
                 {
@@ -621,7 +621,7 @@ namespace Aphae.Tests
                         fromMemory++;
                         CollectionAssert.Contains(agent.Memories.All, reason.Memory);
                         var about = Who(sim, reason.Memory.Who);
-                        StringAssert.Contains($"{about.Name}: {SocialMemory.Describe(reason.Memory, about, reason.Minutes)}", reason.Text);
+                        StringAssert.Contains($"{CastNames.Of(about)}: {SocialMemory.Describe(reason.Memory, about, reason.Minutes)}", reason.Text);
                         bool good = reason.Text.StartsWith("Looking for ") || reason.Text.StartsWith("Friendlier with ");
                         Assert.AreEqual(good, reason.Memory.Strength > 0f, reason.Text);
                     }
@@ -690,7 +690,7 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void AReasonFollowsTheNameInTheCharacterData()
+        public void AReasonUsesTheCastNameAndThePronounFromTheData()
         {
             var renamed = PersonalityProfile.Load("bob");
             renamed.Name = "Zebedee";
@@ -702,11 +702,11 @@ namespace Aphae.Tests
             alice.Needs.Set(NeedType.Social, 55f);
             var brain = new HeuristicBrain(sim);
 
-            Assert.AreEqual("Wanting company: going over to Zebedee", brain.Decide(alice).Reason);
+            Assert.AreEqual("Wanting company: going over to Dot", brain.Decide(alice).Reason);
             alice.Memories.Add(Snub("bob", GameClock.StartMinutes)); // remembered by id
-            Assert.AreEqual("Avoiding Zebedee: they ignored me just now", brain.Decide(alice).Reason);
-            renamed.Name = "Zeb"; // even after the memory was made
-            Assert.AreEqual("Avoiding Zeb: they ignored me just now", brain.Decide(alice).Reason);
+            Assert.AreEqual("Avoiding Dot: they ignored me just now", brain.Decide(alice).Reason);
+            renamed.Name = "Zeb"; // the personality name is not what a player reads
+            Assert.AreEqual("Avoiding Dot: they ignored me just now", brain.Decide(alice).Reason);
         }
 
         // --- Replays ---

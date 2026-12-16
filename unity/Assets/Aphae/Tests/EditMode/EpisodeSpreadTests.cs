@@ -48,7 +48,7 @@ namespace Aphae.Tests
         }
 
         static List<Telling> Passed(Episode episode) => episode.Tape.Secret.Tellings.Where(t => t.From != Secret.Tape && t.From != episode.Owner.Id).ToList();
-        static string NameOf(Episode episode, string id) => episode.Sim.Agents.Single(a => a.Id == id).Name;
+        static string NameOf(Episode episode, string id) => CastNames.Of(episode.Sim.Agents.Single(a => a.Id == id));
         static bool Knows(Episode episode, AgentSim teller) => episode.Records.Any(r => r.Kind == RecordKind.FoundOut && r.Who == episode.Owner && r.Other == teller);
         static List<Memory> Of(AgentSim who, AgentSim about, MemoryKind kind) => who.Memories.All.Where(m => m.Who == about.Id && m.Kind == kind).ToList();
 
@@ -187,7 +187,7 @@ namespace Aphae.Tests
                     episode.Told += (who, whom, line) =>
                     {
                         told.Add((who.Id, whom.Id));
-                        Assert.AreEqual($"{who.Name} told {whom.Name}.", line);
+                        Assert.AreEqual($"{CastNames.Of(who)} told {CastNames.Of(whom)}.", line);
                     };
                     episode.Sim.Secrets.Whispered += (who, whom, line) => aloud.Add((who.Id, whom.Id, line));
                     EpisodeStage.Play(episode, choice);
@@ -209,11 +209,11 @@ namespace Aphae.Tests
         public void TheChoiceCardSaysWhoHeardItFromWhomAndThatTheOwnerDoesNotKnow()
         {
             var episode = Leaked(1, out var teller, out var heard);
-            Assert.AreEqual($"{teller.Name} knows. {heard.Name} heard it from {teller.Name}. {episode.Owner.Name} doesn't know that.", episode.Card.Lines[1].Text);
+            Assert.AreEqual($"{CastNames.Of(teller)} knows. {CastNames.Of(heard)} heard it from {CastNames.Of(teller)}. {CastNames.Of(episode.Owner)} doesn't know that.", episode.Card.Lines[1].Text);
             string bury = episode.Card.Options[1].Body, warn = episode.Card.Options[2].Body;
             Assert.IsTrue(Says("bury_tells_heard", bury), bury);
-            StringAssert.Contains($"tell {heard.Name}. {heard.Name} already knows.", bury);
-            StringAssert.DoesNotContain($"decide it was {heard.Name}", warn, "blamed, and the owner has no idea they know");
+            StringAssert.Contains($"tell {CastNames.Of(heard)}. {CastNames.Of(heard)} already knows.", bury);
+            StringAssert.DoesNotContain($"decide it was {CastNames.Of(heard)}", warn, "blamed, and the owner has no idea they know");
         }
 
         [Test]
@@ -226,7 +226,7 @@ namespace Aphae.Tests
                 var knows = Others(episode)[0];
                 Confide(episode, episode.Tape.Secret, knows);
                 AtChoice(episode);
-                Assert.AreEqual(says, episode.Card.Options[1].Body.Contains($"{knows.Name} might tell someone."), episode.Card.Options[1].Body);
+                Assert.AreEqual(says, episode.Card.Options[1].Body.Contains($"{CastNames.Of(knows)} might tell someone."), episode.Card.Options[1].Body);
             }
         }
 
@@ -241,7 +241,7 @@ namespace Aphae.Tests
             PassOn(episode, heard, last);
             Assert.IsTrue(episode.Tape.Secret.Exposed);
             ToWrap(episode);
-            StringAssert.IsMatch($"^{heard.Name} told {last.Name} at \\d\\d:\\d\\d, and then it was out\\.$", cards.Last(c => c.Kind == EpisodeCardKind.Headline).Lines[1].Text);
+            StringAssert.IsMatch($"^{CastNames.Of(heard)} told {CastNames.Of(last)} at \\d\\d:\\d\\d, and then it was out\\.$", cards.Last(c => c.Kind == EpisodeCardKind.Headline).Lines[1].Text);
         }
 
         // --- What the owner knows ---
@@ -262,7 +262,7 @@ namespace Aphae.Tests
             Assert.Less(episode.Owner.Relationships.With(teller.Name).Trust, trust);
             Assert.AreEqual(1, episode.Records.Count(r => r.Kind == RecordKind.Memory && r.Who == episode.Owner && r.Other == teller && r.Memory.Kind == MemoryKind.LeakedMine));
             Assert.AreEqual(1, episode.Records.Count(r => r.Kind == RecordKind.Memory && r.Who == teller && r.Memory.Kind == MemoryKind.MyLeak));
-            string Line(AgentSim who, string key) => Lines.People.Single(p => p.id == who.Id).lines.Single(l => l.key == key).say.Single().Replace("{teller}", teller.Name).Replace("{heard}", heard.Name);
+            string Line(AgentSim who, string key) => Lines.People.Single(p => p.id == who.Id).lines.Single(l => l.key == key).say.Single().Replace("{teller}", CastNames.Of(teller)).Replace("{heard}", CastNames.Of(heard));
             var order = new[] { (heard, "heard"), (episode.Owner, "heard_reply"), (episode.Owner, "confront"), (teller, "confronted") }.Select(x => said.IndexOf((x.Item1.Id, Line(x.Item1, x.Item2)))).ToList();
             CollectionAssert.DoesNotContain(order, -1, string.Join(" | ", said));
             CollectionAssert.IsOrdered(order);
@@ -293,7 +293,7 @@ namespace Aphae.Tests
             };
             ToWrap(episode);
             Assert.IsTrue(Knows(episode, second) && Knows(episode, first), string.Join(" | ", said));
-            string Line(AgentSim who, string key, AgentSim teller, AgentSim heard) => Lines.People.Single(p => p.id == who.Id).lines.Single(l => l.key == key).say.Single().Replace("{teller}", teller.Name).Replace("{heard}", heard.Name);
+            string Line(AgentSim who, string key, AgentSim teller, AgentSim heard) => Lines.People.Single(p => p.id == who.Id).lines.Single(l => l.key == key).say.Single().Replace("{teller}", CastNames.Of(teller)).Replace("{heard}", CastNames.Of(heard));
             var order = new[]
             {
                 (last, Line(last, "heard_open", second, last)), (episode.Owner, Line(episode.Owner, "confront_heard", second, last)), (second, Line(second, "confront_heard_reply", first, second)),
@@ -329,11 +329,11 @@ namespace Aphae.Tests
             goes = last;
             ToWrap(episode);
             Assert.IsTrue(Knows(episode, second), string.Join(" | ", said));
-            int told = said.IndexOf((second.Id, Says(second, "accused_talked").Single().Replace("{heard}", last.Name)));
+            int told = said.IndexOf((second.Id, Says(second, "accused_talked").Single().Replace("{heard}", CastNames.Of(last))));
             Assert.Greater(told, 0, string.Join(" | ", said));
             Assert.AreEqual(episode.Owner.Id, said[told - 1].who);
-            Assert.AreEqual(Says(episode.Owner, "confront_known").Single().Replace("{heard}", last.Name), said[told - 1].line);
-            CollectionAssert.DoesNotContain(said, (episode.Owner.Id, Says(episode.Owner, "confront_heard").Single().Replace("{heard}", last.Name)));
+            Assert.AreEqual(Says(episode.Owner, "confront_known").Single().Replace("{heard}", CastNames.Of(last)), said[told - 1].line);
+            CollectionAssert.DoesNotContain(said, (episode.Owner.Id, Says(episode.Owner, "confront_heard").Single().Replace("{heard}", CastNames.Of(last))));
         }
 
         [Test]
@@ -379,11 +379,11 @@ namespace Aphae.Tests
             Confide(episode, episode.Tape.Secret, others[2]);
             AtChoice(episode);
             Assert.IsTrue(episode.WasKnown);
-            Assert.AreEqual($"It's out already. {others[0].Name} told {others[1].Name}.", episode.Card.Lines[1].Text);
+            Assert.AreEqual($"It's out already. {CastNames.Of(others[0])} told {CastNames.Of(others[1])}.", episode.Card.Lines[1].Text);
             Choose(episode, EpisodeChoice.Bury);
             string line = cards.Last().Lines[1].Text;
             StringAssert.StartsWith("It was out by ", line);
-            StringAssert.Contains($"when {others[2].Name} heard it from {episode.Owner.Name}. {others[0].Name} told {others[1].Name} at ", line);
+            StringAssert.Contains($"when {CastNames.Of(others[2])} heard it from {CastNames.Of(episode.Owner)}. {CastNames.Of(others[0])} told {CastNames.Of(others[1])} at ", line);
             AssertTraced(episode, cards.Last());
         }
 
@@ -393,7 +393,7 @@ namespace Aphae.Tests
             var episode = Leaked(1, out var teller, out var heard);
             var cards = Watch(episode);
             Choose(episode, EpisodeChoice.Bury);
-            StringAssert.IsMatch($"^By 15:00, {teller.Name} and {heard.Name} knew\\. {teller.Name} told {heard.Name} at \\d\\d:\\d\\d\\.$", cards.Last().Lines[1].Text);
+            StringAssert.IsMatch($"^By 15:00, {CastNames.Of(teller)} and {CastNames.Of(heard)} knew\\. {CastNames.Of(teller)} told {CastNames.Of(heard)} at \\d\\d:\\d\\d\\.$", cards.Last().Lines[1].Text);
         }
 
         [Test]
@@ -439,7 +439,7 @@ namespace Aphae.Tests
             string admits = null;
             episode.Sim.Conversations.LineSpoken += (_, who, __, line, ___, ____) =>
             {
-                if (who == teller && Lines.People.Single(p => p.id == who.Id).lines.Single(l => l.key == "accused_talked").say.Single().Replace("{heard}", heard.Name) == line)
+                if (who == teller && Lines.People.Single(p => p.id == who.Id).lines.Single(l => l.key == "accused_talked").say.Single().Replace("{heard}", CastNames.Of(heard)) == line)
                     admits = line;
             };
             Choose(episode, EpisodeChoice.Warn);

@@ -93,15 +93,15 @@ namespace Aphae.Core
             return entry.say.Length == 1 ? entry.say[0] : entry.say[_rng.Next(entry.say.Length)];
         }
 
-        string Fill(string template) => Slot.Replace(template, match =>
+        string Fill(string template) => CastNames.Read(Slot.Replace(template, match =>
         {
             string slot = match.Groups[1].Value;
             if (!_fills.TryGetValue(slot, out object value))
                 throw new InvalidOperationException($"nothing to put in {match.Value} of \"{template}\"");
             if (value is AgentSim agent)
-                return match.Groups[2].Success ? Grammar(agent, match.Groups[2].Value) : agent.Personality.Name;
+                return match.Groups[2].Success ? Grammar(agent, match.Groups[2].Value) : CastNames.Of(agent);
             return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
-        });
+        }));
 
         /// <summary>"he", "him", "his", "himself", and the verb that goes with them. A capital gives a capital.</summary>
         public static string Grammar(AgentSim agent, string form)
@@ -130,7 +130,7 @@ namespace Aphae.Core
         {
             string text = "";
             for (int i = 0; i < people.Count; i++)
-                text += (i == 0 ? "" : i == people.Count - 1 ? " and " : ", ") + people[i].Personality.Name;
+                text += (i == 0 ? "" : i == people.Count - 1 ? " and " : ", ") + CastNames.Of(people[i]);
             return text;
         }
     }

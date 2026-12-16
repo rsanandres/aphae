@@ -254,7 +254,7 @@ play in the same simulation.
   The wrap says what each one was and what came of it. One that is still
   waiting at 15:00 or 22:00 holds nothing up.
 - What people remember of a move weighs on what they do about the tape: who
-  is kind, who asks, who gets told or blamed. It counts as much as it still
+  is kind, who asks, who gets told or blamed, who passes it on. It counts as much as it still
   hurts or pleases by then. Air on the choice card says so if it shifts the
   chance by enough. Warn never does, because it seldom matters there. The
   wrap names a move only if the same roll without that memory would have gone
@@ -270,7 +270,7 @@ play in the same simulation.
   that person's face, and never about a secret that is still in. The lines
   are the ones the booth has for memories. Free play has none of this.
 - At 20:15 there can be one more scene about the tape: someone who was told
-  it and kept it is thanked, someone who was refused asks again, or an owner
+  it is thanked for keeping it, as far as the owner knows, someone who was refused asks again, or an owner
   who had gone quiet comes back. With nothing on record to go on there is none.
 - A confession under way at 20:00 is waited for. One that comes later still
   makes no tape, and the wrap says it came too late.
@@ -286,12 +286,29 @@ play in the same simulation.
   one the seed always gave.
 - The seed also shuffles who joins first and where they start, or Emma would
   have the tape in two episodes out of five.
-- While an episode runs, only its owner tells a secret. Nobody passes it on.
+- **The secret on the tape goes round** (`Core/Episode/EpisodeSpread.cs`,
+  numbers under `spread`). Every other secret stays with whoever was told.
+  - Someone who was told may pass it on at the end of a finished talk, once
+    each, to a person they trust. Less agreeable and more nervous people do it
+    more, and so do people with something against the owner. Three who know and
+    it is out.
+  - Before 15:00 it goes one step at most, and only while exactly one person
+    knows. After Bury it goes further than after Warn. Someone the owner has
+    blamed is the most likely to talk.
+  - The owner is not told that it happened. Whoever was told can go to the
+    owner and say they have heard, and from whom, or say it when the two of
+    them talk anyway. Then the owner holds it against the one who passed it on
+    and goes to ask them.
+  - The room shows it: the two lean in, and a line by the clock says who told
+    whom for four real seconds at any speed. The wrap names the chain.
+  - It has random numbers of its own, so an episode in which nobody passes it
+    on goes as it would without this.
 - If every tape has got out by itself, one more person is sent at 13:40. If
   that fails too, the choice is about a secret everyone knows, with its own
-  words. Neither has come up in 300 seeds.
+  words. Both are rare.
 - `Game/Episode/EpisodeDirector.cs` runs it on screen. How the cards look is
-  all in `EpisodeCards.cs`, and the line next to the clock in `EpisodeBar.cs`.
+  all in `EpisodeCards.cs`, the line next to the clock in `EpisodeBar.cs`, and
+  the one under it, about who told whom, in `EpisodeNote.cs`.
 - It runs on any set with a booth. `episode.json` says which one it opens in.
 
 [EPISODE_PACING.md](EPISODE_PACING.md) has how a hundred seeds end.

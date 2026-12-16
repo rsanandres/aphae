@@ -30,6 +30,7 @@ namespace Aphae.Game
         public float PoseSharpness = 10f;
         public float HeadTurnLimit = 60f;
         public float PerchLegDegrees = -60f;
+        public float WhisperDegrees = 16f;
 
         readonly Rig _rig;
         readonly Vector3 _bodyRest, _headRest;
@@ -51,6 +52,10 @@ namespace Aphae.Game
         public float Speed { get => _speed; set => _speed = Mathf.Clamp01(value); }
         public Vector3? LookTarget { get => _lookAt; set => _lookAt = value; }
         public bool Speaking { get => _speaking; set => _speaking = value; }
+        /// <summary>Leaning in to say or hear something in private. Only on their feet and standing still.</summary>
+        public bool Whispering { get; set; }
+        /// <summary>How far forward the body leans, in degrees.</summary>
+        public float Lean => _lean;
         /// <summary>How much of the walking gait is showing, 0-1.</summary>
         public float Gait => _gait;
 
@@ -132,6 +137,9 @@ namespace Aphae.Game
                     }
                     break;
             }
+
+            if (Whispering && (_pose == CharacterPose.Idle || _pose == CharacterPose.Talk))
+                lean += WhisperDegrees;
 
             // The gait rides on top of the pose.
             legL += swing * LegSwing * _gait;

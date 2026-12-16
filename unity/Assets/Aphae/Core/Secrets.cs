@@ -207,7 +207,7 @@ namespace Aphae.Core
         static bool MayHear(Secret secret, AgentSim listener) =>
             listener.Id != secret.Owner && listener.Id != secret.About && !secret.KnownBy(listener.Id);
 
-        void Tell(Secret secret, AgentSim teller, AgentSim listener)
+        void Tell(Secret secret, AgentSim teller, AgentSim listener, string aloud = null)
         {
             float now = _sim.Clock.GameMinutes;
             bool own = teller.Id == secret.Owner;
@@ -217,7 +217,8 @@ namespace Aphae.Core
             teller.Reasons.Add(new Reason((own ? "Trusting a secret to " : "Passing on a secret to ") + listener.Personality.Name, now));
             if (secret.Tellings.Count >= ExposureCount)
                 Expose(secret);
-            Whispered?.Invoke(teller, listener, Pick(own ? _pool.WhisperOwn : _pool.WhisperOther));
+            Whispered?.Invoke(teller, listener, aloud ?? Pick(own ? _pool.WhisperOwn : _pool.WhisperOther));
+            WasTold?.Invoke(secret, teller, listener);
         }
 
         // --- Fallout ---
@@ -238,12 +239,14 @@ namespace Aphae.Core
                 bool direct = secret.ToldByOwner(knower.Id);
                 if (secret.PassedOnBy(knower.Id))
                 {
-                    SocialMemory.Remember(_sim, owner, knower, MemoryKind.LeakedMine, direct ? LeakedMine : LeakedMineHeard, over: secret);
+                    if (HasUnknownTeller == null)
+                        SocialMemory.Remember(_sim, owner, knower, MemoryKind.LeakedMine, direct ? LeakedMine : LeakedMineHeard, over: secret);
                     SocialMemory.Remember(_sim, knower, owner, MemoryKind.MyLeak, MyLeak, over: secret);
                 }
                 else if (direct)
                 {
-                    SocialMemory.Remember(_sim, owner, knower, MemoryKind.KeptMine, KeptMine, over: secret);
+                    if (HasUnknownTeller?.Invoke(secret) != true) // it could have been any of them
+                        SocialMemory.Remember(_sim, owner, knower, MemoryKind.KeptMine, KeptMine, over: secret);
                     SocialMemory.Remember(_sim, knower, owner, MemoryKind.SecretOut, SecretOut, over: secret);
                 }
                 else
@@ -259,15 +262,25 @@ namespace Aphae.Core
 
         // --- What an episode can do ---
 
-        /// <summary>While an episode runs, only its owner tells a secret: no card has words for anyone else doing it.</summary>
+        /// <summary>While an episode runs nobody passes a secret on by themselves. It decides that for the one on the tape.</summary>
         internal bool NobodyPassesOn;
+        /// <summary>
+        /// Set while an episode runs: whether someone passed a secret on without its owner knowing who.
+        /// The owner learns that from a person then, and not from the secret getting out.
+        /// </summary>
+        internal Func<Secret, bool> HasUnknownTeller;
+        /// <summary>One person told another: which secret, who, whom.</summary>
+        internal event Action<Secret, AgentSim, AgentSim> WasTold;
 
-        /// <summary>Somebody tells a secret they know, without the chance and the trust it usually takes. False if the listener may not hear it.</summary>
-        internal bool Confide(Secret secret, AgentSim teller, AgentSim listener)
+        /// <summary>
+        /// Somebody tells a secret they know, without the chance and the trust it usually takes. False if the listener may not hear it.
+        /// <paramref name="aloud"/> is what the others hear of it, in place of one of the usual lines.
+        /// </summary>
+        internal bool Confide(Secret secret, AgentSim teller, AgentSim listener, string aloud = null)
         {
             if (secret.Exposed || !MayHear(secret, listener) || (teller.Id != secret.Owner && !secret.KnownBy(teller.Id)))
                 return false;
-            Tell(secret, teller, listener);
+            Tell(secret, teller, listener, aloud);
             return true;
         }
 

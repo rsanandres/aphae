@@ -197,7 +197,9 @@ namespace Aphae.Tests
             string Longest(params string[] starts) => words.Shared.Where(e => starts.Any(s => e.key.StartsWith(s))).Select(e => words.Say(e.key)).OrderByDescending(t => t.Length).First();
             var lines = new List<EpisodeLine>
             {
-                Line(Longest("wrap_tape")), Line(Longest("wrap_before")), Line(Longest("chose_", "known_chose_") + " " + words.Say("came_stood_by") + " " + words.Say("came_blamed")),
+                Line(Longest("wrap_tape")), Line(words.Say("wrap_before") + " " + words.Say("wrap_passed")),
+                // Told, asked, passed on twice, and one of the two found out.
+                Line(words.Say("chose_bury") + " " + words.With("names", agents[1]).Say("came_told") + " " + words.Say("came_asked") + " " + words.Say("wrap_passed") + " " + words.Say("wrap_passed") + " " + words.Say("came_found") + " " + words.Say("came_unknown")),
                 Line(Longest("wrap_in_")), Line(Longest("move_")), Line(Longest("move_")),
             };
             var people = new List<EpisodeLine>();
@@ -216,11 +218,11 @@ namespace Aphae.Tests
             string Longest(params string[] starts) => words.Shared.Where(e => starts.Any(s => e.key.StartsWith(s))).Select(e => words.Say(e.key)).OrderByDescending(t => t.Length).First();
             string tape = SecretPool.Load().Characters.SelectMany(c => c.secrets).Select(e => e.text).OrderByDescending(t => t.Length).First();
             return MakeCard(("Kind", EpisodeCardKind.Choice), ("Small", "15:00"), ("Heading", Longest("known_choice_heading")),
-                ("Lines", new[] { Line(tape, agents[0]), Line(words.Say("known_by_owner")) }),
+                ("Lines", new[] { Line(tape, agents[0]), Line(words.With("who", agents[2]).Say("knows_told") + " " + words.Say("knows_from") + " " + words.Say("knows_unaware")) }),
                 ("Options", new[]
                 {
                     new EpisodeOption(words.Say("known_air_label"), words.Say("known_air_body") + " " + words.Say("air_kind") + " " + words.Say("air_unkind")),
-                    new EpisodeOption(words.Say("bury_label"), words.Say("bury_body") + " " + words.Say("bury_tells_last") + " " + words.Say("bury_asks_probably")),
+                    new EpisodeOption(words.Say("bury_label"), words.Say("bury_body") + " " + words.Say("bury_tells_last") + " " + words.Say("bury_passes") + " " + words.Say("bury_asks_probably")),
                     new EpisodeOption(words.Say("known_warn_label"), words.Say("warn_body") + " " + Longest("warn_blame_") + " " + Longest("warn_tell_", "warn_quiet_")),
                 }));
         }
@@ -536,6 +538,160 @@ namespace Aphae.Tests
             yield return null;
             yield return null;
             StringAssert.Contains("Moves left: 1", _root.Episode.Bar.Text);
+        }
+
+        // At the fastest speed, with a card coming up in the middle of it.
+        [UnityTest]
+        public IEnumerator WhoToldWhomCanBeReadAtThreeTimesTheSpeedAndWaitsBehindACard()
+        {
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            _root.Episode.Begin();
+            Episode.SkipOpening();
+            // Someone is in the booth when this starts, and a cut to them would hide the line. Not saved, so whoever uses this Editor keeps their setting.
+            typeof(ConfessionCloseUp).GetProperty("PersistSettings", hidden).SetValue(_root.CloseUp, false);
+            _root.CloseUp.Mode = ConfessionCamera.Ask;
+            RunTo(() => Episode.Phase == EpisodePhase.Midday);
+            var sim = Episode.Sim;
+            var secret = Episode.Tape.Secret;
+            foreach (var agent in sim.Agents)
+                typeof(AgentSim).GetField("QuietUntil", hidden).SetValue(agent, float.MaxValue); // or someone might tell someone else meanwhile
+            sim.Clock.SetSpeed(3);
+            _root.Producer.Choose(ProducerMove.PlantRumour);
+            _root.Producer.Pick(sim.Agents[0]);
+            _root.Producer.Pick(sim.Agents[1]);
+            _root.Producer.Ask();
+            var whom = sim.Agents.First(a => a.Id != secret.Owner && a.Id != secret.About && !secret.KnownBy(a.Id));
+            typeof(Secrets).GetMethod("Confide", hidden).Invoke(sim.Secrets, new object[] { secret, Episode.Owner, whom, null });
+            var note = _root.Episode.Note;
+            yield return null;
+            yield return null;
+            Assert.IsTrue(note.Showing);
+            Assert.AreEqual($"{Episode.Owner.Name} told {whom.Name}.", note.Text);
+            Rect On(Component of)
+            {
+                var corners = new Vector3[4];
+                ((RectTransform)of.transform).GetWorldCorners(corners);
+                return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+            }
+            foreach (string panel in new[] { "StatusBar", EpisodeBar.Name, "SetButton", "Producer/Result", "Producer/ProducerButton" })
+            {
+                var other = _root.Hud.transform.Find(panel);
+                Assert.IsNotNull(other, panel);
+                Assert.IsFalse(other.gameObject.activeInHierarchy && On(note).Overlaps(On(other)), "it is over " + panel);
+            }
+            float shown = 0f, behind = Time.realtimeSinceStartup + 1f;
+            for (; Time.realtimeSinceStartup < behind; shown += Time.unscaledDeltaTime)
+                yield return null;
+            typeof(Episode).GetMethod("Show", hidden).Invoke(Episode, new object[] { LongestChoice() });
+            Assert.IsFalse(note.Showing, "it is up with the card for a frame");
+            float until = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+                Assert.IsFalse(note.Showing, "it is up behind a card");
+            }
+            typeof(Episode).GetMethod("NextCard", hidden).Invoke(Episode, null);
+            Assert.IsNull(Episode.Card);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(note.Showing, "the card took its time away");
+            until = Time.realtimeSinceStartup + 10f;
+            for (; note.Showing; shown += Time.unscaledDeltaTime)
+            {
+                Assert.Less(Time.realtimeSinceStartup, until, "it never goes");
+                yield return null;
+            }
+            Assert.That(shown, Is.InRange(EpisodeNote.Seconds - 0.3f, EpisodeNote.Seconds + 0.5f));
+        }
+
+        /// <summary>Looks at every frame as it is drawn: is the line up, and may it be. After everything else, or it would see the frame half done.</summary>
+        [DefaultExecutionOrder(32000)]
+        sealed class NoteWatch : MonoBehaviour
+        {
+            public GameRoot Root;
+            public float Shown;
+            public string Wrong = "";
+
+            void LateUpdate()
+            {
+                if (!Root.Episode.Note.Showing)
+                    return;
+                Shown += Time.unscaledDeltaTime;
+                if (!Root.Loop.IsPlaying || Root.Shell.PauseVisible || Root.Shell.SettingsVisible)
+                    Wrong += "behind a menu. ";
+                if (Root.CloseUp.Active)
+                    Wrong += "over the close-up. ";
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WhoToldWhomWaitsBehindPauseSettingsAndTheCloseUp()
+        {
+            var was = _root.CloseUp.Mode;
+            try
+            {
+                _root.Episode.Begin();
+                Episode.SkipOpening();
+                _root.CloseUp.Mode = ConfessionCamera.Ask;
+                RunTo(() => Episode.Sim.Secrets.InBooth.Count > 0);
+                Episode.Sim.Clock.SetSpeed(0);
+                var note = _root.Episode.Note;
+                var watch = new GameObject("Note Watch").AddComponent<NoteWatch>();
+                watch.Root = _root;
+                note.Show("Dave told Clara.");
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.IsTrue(note.Showing);
+
+                _root.Loop.Pause();
+                yield return new WaitForSecondsRealtime(0.8f);
+                _root.Shell.OpenSettings(true);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Assert.IsTrue(_root.Shell.SettingsVisible);
+                _root.Shell.OpenSettings(false);
+                yield return new WaitForSecondsRealtime(0.8f);
+                _root.Loop.Resume();
+                yield return new WaitForSecondsRealtime(0.8f);
+                Assert.IsTrue(note.Showing, "the menu took its time away");
+
+                _root.CloseUp.Mode = ConfessionCamera.Always;
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.IsTrue(_root.CloseUp.Active, "it never cut to the booth");
+                yield return new WaitForSecondsRealtime(1f);
+                _root.CloseUp.Leave();
+                yield return null;
+                yield return null;
+                Assert.IsTrue(note.Showing, "the close-up took its time away");
+                float until = Time.realtimeSinceStartup + 10f;
+                while (note.Showing)
+                {
+                    Assert.Less(Time.realtimeSinceStartup, until, "it never goes");
+                    yield return null;
+                }
+                Assert.AreEqual("", watch.Wrong);
+                Assert.That(watch.Shown, Is.InRange(EpisodeNote.Seconds - 0.3f, EpisodeNote.Seconds + 0.5f));
+            }
+            finally
+            {
+                _root.CloseUp.Mode = was;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TwoWhoWhisperLeanInUntilTheyWalkAway()
+        {
+            yield return null;
+            _root.Episode.Begin();
+            Episode.SkipOpening();
+            Episode.Sim.Clock.SetSpeed(0);
+            var views = _root.AgentViews.Where(v => v.Agent.State != AgentState.Walking).Take(1).Concat(_root.AgentViews).Distinct().Take(2).ToList();
+            float Lean(AgentView view) => ((PrimitiveCharacter)view.Visual).Motion.Lean;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.Less(Lean(views[0]), 3f);
+            views[0].Whisper(views[1].Agent, 1.2f);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Assert.AreEqual(views[0].Agent.State == AgentState.Idle, Lean(views[0]) > 10f);
+            yield return new WaitForSecondsRealtime(1.2f);
+            Assert.Less(Lean(views[0]), 3f);
         }
 
         [UnityTest]

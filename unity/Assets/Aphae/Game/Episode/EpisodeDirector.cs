@@ -17,6 +17,8 @@ namespace Aphae.Game
         GameRoot _root;
         EpisodeCards _cards;
         EpisodeBar _bar;
+        EpisodeNote _note;
+        const float WhisperSeconds = 3f;
         // How close an introduction looks, and how far below the person: the card is under them.
         const float IntroDistance = 11f, IntroDrop = 0.9f;
 
@@ -26,6 +28,7 @@ namespace Aphae.Game
         public Episode Episode { get; private set; }
         public EpisodeCards Cards => _cards;
         public EpisodeBar Bar => _bar;
+        public EpisodeNote Note => _note;
         public bool Running => Episode != null && Episode.IsRunning;
         public bool CardUp => Running && Episode.Card != null;
         /// <summary>The keys are a card's: one is up, or was until this frame's press closed it.</summary>
@@ -41,6 +44,7 @@ namespace Aphae.Game
             director._cards.Picked += director.Pick;
             director._cards.SkipPicked += director.Skip;
             director._bar = EpisodeBar.Create(root.Hud.transform);
+            director._note = EpisodeNote.Create(root.Hud.transform);
             return director;
         }
 
@@ -61,6 +65,7 @@ namespace Aphae.Game
             Episode = new Episode(sim, data);
             Episode.CardChanged += ShowCard;
             Episode.Said += OnSaid;
+            Episode.Told += OnTold;
             ShowCard(); // first, so that nobody is seen changing places
             _root.Sets.Show(data.set, sim);
             _root.Hud.ShowSetButton(false);
@@ -123,8 +128,12 @@ namespace Aphae.Game
             _bar.Show(Running ? Episode.Status() : "");
             // The wrap turns the HUD off. Drop the line first, or Keep watching puts it back up.
             if (card != null && card.Kind == EpisodeCardKind.Wrap)
+            {
                 _root.Producer?.DismissResult();
+                _note.Clear();
+            }
             HoldInput(card != null);
+            _note.Tick(0f, NoteIsReadable()); // gone with this frame, not the next
             Introduce(card);
             if (card != null && card.Kind == EpisodeCardKind.Headline && _root.Audio != null)
                 _root.Audio.PlaySting();
@@ -160,6 +169,18 @@ namespace Aphae.Game
                 _root.Bubbles.Show(view, line, seconds);
         }
 
+        // Two people lean in, and a line in the corner says who told whom.
+        void OnTold(AgentSim who, AgentSim whom, string line)
+        {
+            _root.ViewOf(who)?.Whisper(whom, WhisperSeconds);
+            _root.ViewOf(whom)?.Whisper(who, WhisperSeconds);
+            _note.Show(line);
+        }
+
+        // Behind a card, a menu or a close-up nobody can read it, and that time does not count.
+        bool NoteIsReadable() => !CardUp && _root.Hud.Canvas.enabled && _root.Loop.IsPlaying && (_root.Shell == null || !_root.Shell.MenuUp) &&
+            (_root.CloseUp == null || !_root.CloseUp.Active);
+
         void Update()
         {
             if (Running && Episode.Desk.MovesLeft != _movesLeft)
@@ -175,6 +196,9 @@ namespace Aphae.Game
             if (keyboard != null && _root.Loop.IsPlaying && _cards.Ready && !UiKit.HasModifier(keyboard))
                 TakeKeys(keyboard);
         }
+
+        // After everything that can open a menu or cut to the booth this frame.
+        void LateUpdate() => _note.Tick(Time.unscaledDeltaTime, NoteIsReadable());
 
         // The keys written on the buttons. Enter and Space go on from a card with one way on, and never choose.
         void TakeKeys(Keyboard keyboard)

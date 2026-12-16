@@ -38,6 +38,13 @@
     "warnTalks": 2
   },
   "moves": { "perKind": 0.1, "perAsk": 0.08, "perBlame": 0.1, "perTrust": 6, "mention": 0.15 },
+  "spread": {
+    "chance": 0.68, "perAgreeableness": -1.2, "perNeuroticism": 0.6, "perFeeling": -0.06, "perMove": -0.15,
+    "leastUrge": 0.15, "mostUrge": 2.5, "most": 0.9, "leastTrust": 20, "fullTrust": 60,
+    "afterBury": 0.45, "afterWarn": 0.25, "afterBlame": 1.2, "whileQuiet": 0.1, "might": 0.2,
+    "letsOn": 1, "ownsUp": 0.5, "heardAfter": 15, "ownsUpAfter": 60, "confrontAfter": 10, "tries": 12,
+    "toTeller": -5, "tellerTrust": -10, "ashamed": -2
+  },
   "evening": { "from": "20:15", "until": "21:45" },
   "trustWeight": 0.2,
   "feelChange": 4

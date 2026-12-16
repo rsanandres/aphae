@@ -44,8 +44,22 @@ namespace Aphae.Core
         string WhoKnows()
         {
             if (_episode.WasKnown)
+            {
+                // The owner is always the third to tell it before the choice, so look for anyone else who did.
+                foreach (var telling in _episode.Tape.Secret.Tellings)
+                    if (telling.From != _episode.Owner.Id)
+                        return Words.With("who", _episode.Agent(telling.From)).With("other", _episode.Agent(telling.To)).Say("known_by_other");
                 return Words.Say("known_by_owner");
+            }
             var knowers = Fallout.Knowers();
+            var second = knowers.FindAll(agent => Fallout.Spread.TellerTo(agent) != null);
+            if (second.Count > 0)
+            {
+                string text = Words.With("names", EpisodeWords.Names(knowers.FindAll(agent => !second.Contains(agent)))).Say(knowers.Count - second.Count == 1 ? "knows_told" : "knows_some");
+                foreach (var agent in second)
+                    text += " " + Words.With("other", agent).With("who", Fallout.Spread.TellerTo(agent)).Say("knows_from");
+                return text + " " + Words.Say("knows_unaware");
+            }
             return knowers.Count == 0 ? Words.Say("knows_nobody")
                 : Words.With("names", EpisodeWords.Names(knowers)).Say(knowers.Count == 1 ? "knows_one" : "knows_some");
         }
@@ -104,8 +118,11 @@ namespace Aphae.Core
                 var next = Fallout.NextToTell();
                 bool last = Fallout.Knowers().Count == Secrets.ExposureCount - 1;
                 if (next != null)
-                    text += " " + Words.With("other", next).Say(last ? "bury_tells_last" : "bury_tells");
+                    text += " " + Words.With("other", next).Say(Fallout.Spread.HeardItUnknown(next) ? "bury_tells_heard" : last ? "bury_tells_last" : "bury_tells");
             }
+            var passes = Fallout.Spread.WouldPassOn();
+            if (passes != null)
+                text += " " + Words.With("other", passes).Say("bury_passes");
             var asks = Fallout.WouldAsk();
             return asks == null ? text : text + " " + Words.With("other", asks).Say(Fallout.AskChance() >= _episode.Data.bury.probably ? "bury_asks_probably" : "bury_asks_might");
         }
@@ -136,7 +153,7 @@ namespace Aphae.Core
                 default:
                     // Why that person: it has to be the true reason. A move seldom decides anything here, so
                     // where one did pick the person, the card only says who.
-                    int knowers = Fallout.Knowers().Count;
+                    int knowers = Fallout.KnownToOwner().Count;
                     if (!_episode.WasKnown && knowers > 1 && Fallout.WouldBlame() != Fallout.WouldBlame(EpisodeFallout.IsFromMove))
                         return "warn_blame_plain";
                     return _episode.WasKnown ? "warn_blame_known" : knowers == 0 ? "warn_blame_nobody" : knowers == 1 ? "warn_blame_one" : "warn_blame_some";

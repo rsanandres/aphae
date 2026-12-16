@@ -17,6 +17,8 @@ namespace Aphae.Game
         IStationPlacement _placement;
         StyledRenderer _ring;
         Vector3 _lastPosition;
+        AgentSim _whispersWith;
+        float _whisperLeft;
 
         public AgentSim Agent { get; private set; }
         public ICharacterVisual Visual { get; private set; }
@@ -76,6 +78,13 @@ namespace Aphae.Game
         /// <summary>True while this agent is the one speaking in a conversation.</summary>
         public void SetSpeaking(bool speaking) => Visual.SetSpeaking(speaking);
 
+        /// <summary>Lean in towards someone for this many real seconds, or until either of them walks away.</summary>
+        public void Whisper(AgentSim with, float seconds)
+        {
+            _whispersWith = with;
+            _whisperLeft = seconds;
+        }
+
         public void SetSelected(bool selected)
         {
             Selected = selected;
@@ -102,11 +111,16 @@ namespace Aphae.Game
             bool walking = Agent.State == AgentState.Walking && gameSpeed > 0f;
             Visual.SetPose(pose);
             Visual.SetLocomotion(walking ? 1f : 0f);
+            _whisperLeft -= realDelta;
+            if (_whispersWith != null && (_whisperLeft <= 0f || Agent.State == AgentState.Walking || _whispersWith.State == AgentState.Walking))
+                _whispersWith = null;
+            Visual.SetWhispering(_whispersWith != null);
             Vector3? gaze = null;
-            if (Agent.TalkingTo != null)
+            var facing = Agent.TalkingTo ?? _whispersWith;
+            if (facing != null)
                 gaze = _placement != null
-                    ? _placement.ToWorld(Agent.TalkingTo.Position, 1.15f)
-                    : WorldSpace.ToUnity(Agent.TalkingTo.Position, 0.9f);
+                    ? _placement.ToWorld(facing.Position, 1.15f)
+                    : WorldSpace.ToUnity(facing.Position, 0.9f);
             Visual.LookAt(gaze);
             Visual.Tick(realDelta * gameSpeed, realDelta);
 

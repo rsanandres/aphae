@@ -50,6 +50,7 @@ namespace Aphae.Core
         float Stand(AgentSim other)
         {
             float sum = 0f;
+            var shame = Shame(other);
             foreach (var record in _since)
             {
                 bool between = (record.Who == Owner && record.Other == other) || (record.Who == other && record.Other == Owner);
@@ -57,10 +58,25 @@ namespace Aphae.Core
                     continue;
                 if (record.Kind == RecordKind.Memory && record.Memory.Over != _episode.Tape.Secret)
                     continue;
+                if (record.Memory?.Kind == MemoryKind.HidFromMe)
+                    continue; // it stung to hear it from someone else, and that is not a falling out
+                if (record.Memory?.Kind == MemoryKind.MyLeak && record != shame)
+                    continue; // faced about it, and then it got out as well: it is one thing to be ashamed of
                 sum += record.Kind == RecordKind.Memory ? record.Amount : record.Amount * _episode.Data.trustWeight;
                 _stands.Add(record);
             }
             return sum;
+        }
+
+        // Letting it out, as it weighed on them most.
+        EpisodeRecord Shame(AgentSim other)
+        {
+            EpisodeRecord most = null;
+            foreach (var record in _since)
+                if (record.Kind == RecordKind.Memory && record.Who == other && record.Memory.Kind == MemoryKind.MyLeak && record.Memory.Over == _episode.Tape.Secret &&
+                    (most == null || Mathf.Abs(record.Amount) > Mathf.Abs(most.Amount)))
+                    most = record;
+            return most;
         }
 
         // --- Finding records ---
@@ -101,6 +117,9 @@ namespace Aphae.Core
             var out_ = Find(RecordKind.Out);
             if (out_ != null && _episode.Choice != EpisodeChoice.Air)
                 return Moment(out_, "moment_out_owner");
+            var found = Find(RecordKind.FoundOut);
+            if (found != null)
+                return Moment(found, "moment_found");
             var blame = Find(RecordKind.Memory, MemoryKind.BlamedThem);
             if (blame != null)
                 return Moment(blame, "moment_blame");
@@ -162,6 +181,9 @@ namespace Aphae.Core
         // When, and over what. Null if it was only lost trust, which has no moment of its own.
         EpisodeLine WhatTheyFellOutOver()
         {
+            var found = Find(RecordKind.FoundOut);
+            if (found != null)
+                return Line(Words.With("who", found.Who).With("other", found.Other).With("when", Time(found)).Say("fell_out_found"), found);
             var record = Find(RecordKind.Memory, MemoryKind.BlamedThem) ?? Find(RecordKind.Memory, MemoryKind.DodgedMe);
             return record == null ? null : Line(Words.With("who", record.Who).With("other", record.Other).With("when", Time(record))
                 .Say(record.Memory.Kind == MemoryKind.BlamedThem ? "fell_out_blamed" : "fell_out_asked"), record);
@@ -173,7 +195,7 @@ namespace Aphae.Core
             // With no one's name on the telling, it was the tape.
             if (out_.Who == null)
                 return Line(Words.Say("out_by_you"), out_);
-            return Line(Words.With("who", out_.Who).With("other", out_.Other).Say("out_by_owner"), out_);
+            return Line(Words.With("who", out_.Who).With("other", out_.Other).Say(out_.Who == Owner ? "out_by_owner" : "out_by_other"), out_);
         }
 
         EpisodeCard Wrap()
@@ -237,13 +259,26 @@ namespace Aphae.Core
             // And what it turned, if that would have gone the other way without it.
             foreach (Tip tip in System.Enum.GetValues(typeof(Tip)))
             {
-                var tips = _since.FindAll(r => r.Kind == RecordKind.Tipped && r.Tip == tip && IsOf(deed, r.Memory));
+                // Passing it on can come before the choice, and then it may have been about a tape that is no longer the one.
+                var tips = tip == Tip.Talked
+                    ? new List<EpisodeRecord>(_episode.Records).FindAll(r => r.Kind == RecordKind.Tipped && r.Tip == tip && WasAboutTheTape(r) && IsOf(deed, r.Memory))
+                    : _since.FindAll(r => r.Kind == RecordKind.Tipped && r.Tip == tip && IsOf(deed, r.Memory));
                 if (tips.Count == 0)
                     continue;
-                text += " " + Words.With("owner", Owner).With("names", Names(tips, others: tip == Tip.Blamed || tip == Tip.Told)).Say("tipped_" + tip.ToString().ToLowerInvariant());
+                text += " " + Words.With("owner", Owner).With("names", Names(tips, others: tip == Tip.Blamed || tip == Tip.Told)).Say((tip == Tip.Asked && _episode.WasKnown ? "known_" : "") + "tipped_" + tip.ToString().ToLowerInvariant());
                 from.AddRange(tips);
             }
             return new EpisodeLine(text, from);
+        }
+
+        // That they passed it on then, to that person, and not another secret before it.
+        bool WasAboutTheTape(EpisodeRecord talked)
+        {
+            if (_episode.Tape != null)
+                foreach (var telling in _episode.Tape.Secret.Tellings)
+                    if (telling.From == talked.Who.Id && telling.To == talked.Other.Id && Mathf.Abs(telling.Minutes - talked.Minutes) < 0.01f)
+                        return true;
+            return false;
         }
 
         // A move writes its memories in the same moment as its note.
@@ -291,8 +326,19 @@ namespace Aphae.Core
             var from = new List<EpisodeRecord>(told) { choice };
             Words.With("when", Time(choice));
             if (out_ != null)
-                return Line(Words.With("who", out_.Who).With("other", out_.Other).With("when", Time(out_)).Say("wrap_known_owner"), out_);
-            return new EpisodeLine(told.Count == 0 ? Words.Say("wrap_before_nobody") : Words.With("names", Names(told, others: true)).Say("wrap_before"), from);
+                return Line(Words.With("who", out_.Who).With("other", out_.Other).With("when", Time(out_)).Say("wrap_known_owner") + PassedOn(told), from.ToArray());
+            string text = told.Count == 0 ? Words.Say("wrap_before_nobody") : Words.With("names", Names(told, others: true)).Say("wrap_before");
+            return new EpisodeLine(text + PassedOn(told), from);
+        }
+
+        // " Dave told Clara at 14:02.", for each time someone other than the owner told it.
+        string PassedOn(List<EpisodeRecord> tellings)
+        {
+            string text = "";
+            foreach (var telling in tellings)
+                if (telling.Who != null && telling.Who != Owner)
+                    text += " " + Words.With("who", telling.Who).With("other", telling.Other).With("when", Time(telling)).Say("wrap_passed");
+            return text;
         }
 
         /// <summary>What the player chose, and what came of it. If that was nothing, it says so.</summary>
@@ -319,7 +365,7 @@ namespace Aphae.Core
                 case EpisodeChoice.Bury:
                     Add("came_told", Told(), others: true);
                     Add("came_talked", All(RecordKind.Memory, MemoryKind.ToldMeStraight));
-                    Add("came_asked", Asked());
+                    Add(_episode.WasKnown ? "known_came_asked" : "came_asked", Asked());
                     break;
                 default:
                     Add("came_told", Told(), others: true);
@@ -332,6 +378,21 @@ namespace Aphae.Core
                         from.Add(quiet);
                     }
                     break;
+            }
+            if (_episode.Choice != EpisodeChoice.Air)
+            {
+                var passed = _since.FindAll(r => r.Kind == RecordKind.Telling && r.Who != null && r.Who != Owner);
+                text += PassedOn(passed);
+                from.AddRange(passed);
+                var found = All(RecordKind.FoundOut);
+                foreach (var record in found)
+                    Add("came_found", new List<EpisodeRecord> { record }, others: true);
+                var never = new List<EpisodeRecord>();
+                foreach (var record in _episode.Records)
+                    if (record.Kind == RecordKind.Telling && record.Who != null && record.Who != Owner && !found.Exists(f => f.Other == record.Who))
+                        never.Add(record);
+                if (!_episode.WasKnown)
+                    Add("came_unknown", never);
             }
             if (from.Count == 1)
                 text += " " + Words.Say("came_nothing");

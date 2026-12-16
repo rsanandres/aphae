@@ -547,6 +547,9 @@ namespace Aphae.Tests
             const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
             _root.Episode.Begin();
             Episode.SkipOpening();
+            // Someone is in the booth when this starts, and a cut to them would hide the line. Not saved, so whoever uses this Editor keeps their setting.
+            typeof(ConfessionCloseUp).GetProperty("PersistSettings", hidden).SetValue(_root.CloseUp, false);
+            _root.CloseUp.Mode = ConfessionCamera.Ask;
             RunTo(() => Episode.Phase == EpisodePhase.Midday);
             var sim = Episode.Sim;
             var secret = Episode.Tape.Secret;

@@ -828,7 +828,10 @@
         "The plant by the window is looking rough. Someone should water it.",
         "You're having a tough day? Here, take my spot by the coffee machine."
       ],
-      "left_out": ["That clock can't be right. There's no way it's {time}."],
+      "left_out": [
+        "That clock can't be right. There's no way it's {time}.",
+        "It's that kind of day where the coffee isn't strong enough and the clock isn't fast enough."
+      ],
       "lines": {
         "tired": [
           "I'm one blank page away from a nap.",

@@ -370,7 +370,7 @@ namespace Aphae.Core
         {
             var theirs = from.Relationships.With(pitcher.Name);
             var feeling = pitcher.Relationships.With(from.Name);
-            bool isRival = SocialMemory.Warmth(from, pitcher, now) < -10f || theirs.Affinity < RivalAffinity;
+            bool isRival = SocialMemory.Warmth(from, pitcher, now, IsOnlyPlay) < -10f || theirs.Affinity < RivalAffinity;
             bool isCross = isRival || IsCross(from, pitcher, now);
             PitchAnswer answer = isCross
                 ? Chance(isRival ? RivalShoots : CrossShoots) ? PitchAnswer.ShootsDown : PitchAnswer.Reacts
@@ -500,7 +500,7 @@ namespace Aphae.Core
             card.Noticed = true;
             var mover = Person(card.MovedBy);
             var feeling = owner.Relationships.With(mover.Name);
-            bool minds = SocialMemory.Warmth(owner, mover, now) < -10f || feeling.Affinity < RivalAffinity || IsCross(owner, mover, now);
+            bool minds = SocialMemory.Warmth(owner, mover, now, IsOnlyPlay) < -10f || feeling.Affinity < RivalAffinity || IsCross(owner, mover, now);
             if (minds)
             {
                 CardGrudges++;

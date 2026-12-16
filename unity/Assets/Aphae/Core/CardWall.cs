@@ -49,7 +49,7 @@ namespace Aphae.Core
         }
 
         /// <summary>A new card in a free place, or null when there is none.</summary>
-        internal Card Pin(string owner, System.Random rng)
+        public Card Pin(string owner, System.Random rng)
         {
             int place = FreePlace(rng);
             if (place < 0)
@@ -63,13 +63,13 @@ namespace Aphae.Core
         }
 
         /// <summary>The one to take down before this person pins another, or null while they have room for one more.</summary>
-        internal Card OldestOver(string owner) =>
+        public Card OldestOver(string owner) =>
             _cards.FindAll(card => card.Owner == owner).Count >= MostEach ? _cards.Find(card => card.Owner == owner) : null;
 
-        internal void TakeDown(Card card) => _cards.Remove(card);
+        public void TakeDown(Card card) => _cards.Remove(card);
 
         /// <summary>To a free place, by somebody else than its owner. False when there is none.</summary>
-        internal bool Move(Card card, string by, System.Random rng)
+        public bool Move(Card card, string by, System.Random rng)
         {
             int place = FreePlace(rng);
             if (place < 0 || by == card.Owner)
@@ -80,7 +80,7 @@ namespace Aphae.Core
             return true;
         }
 
-        internal void PutBack(Card card)
+        public void PutBack(Card card)
         {
             card.Place = card.Home;
             card.MovedBy = null;
@@ -88,13 +88,13 @@ namespace Aphae.Core
         }
 
         /// <summary>One of the cards that suit, or null. Draws a number only when there is a choice to make.</summary>
-        internal Card Pick(System.Random rng, Predicate<Card> suits)
+        public Card Pick(System.Random rng, Predicate<Card> suits)
         {
             var those = _cards.FindAll(suits);
             return those.Count > 0 ? those[rng.Next(those.Count)] : null;
         }
 
         /// <summary>Somebody's card that was moved and that they have not seen yet, or null.</summary>
-        internal Card Missing(string owner) => _cards.Find(card => card.Owner == owner && card.MovedBy != null && !card.Noticed);
+        public Card Missing(string owner) => _cards.Find(card => card.Owner == owner && card.MovedBy != null && !card.Noticed);
     }
 }

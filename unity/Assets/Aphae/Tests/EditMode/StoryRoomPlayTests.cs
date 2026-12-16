@@ -214,6 +214,56 @@ namespace Aphae.Tests
             Assert.IsTrue(RunUntil(sim, 60f, () => !sim.Agents.Any(AtTheTable)), "and then they get up");
         }
 
+        // Every pitch of every day, by who said it.
+        static Dictionary<string, List<string>> PitchesSaid(Simulation sim)
+        {
+            var room = PlaceLines.Load("story_room");
+            var said = PersonalityProfile.CastIds.ToDictionary(id => id, _ => new List<string>());
+            sim.Activities.Remarked += (who, line, _) =>
+            {
+                if (room.Activity(who.Id, "pitch").Contains(line))
+                    said[who.Id].Add(line);
+            };
+            return said;
+        }
+
+        /// <summary>All six of somebody's ideas before one comes back, over days, and never the same one twice running.</summary>
+        [Test]
+        public void EverybodyGoesThroughAllTheirIdeasBeforeOneComesBack([Values(1, 2)] int seed)
+        {
+            var sim = SetStage.Open("story_room", seed);
+            var said = PitchesSaid(sim);
+            Run(sim, 1440f * 10f);
+            foreach (var one in said)
+            {
+                Assert.Greater(one.Value.Count, 6, one.Key);
+                for (int i = 0; i + 6 <= one.Value.Count; i += 6)
+                    Assert.AreEqual(6, one.Value.Skip(i).Take(6).Distinct().Count(), $"{one.Key}, from pitch {i}");
+                for (int i = 1; i < one.Value.Count; i++)
+                    Assert.AreNotEqual(one.Value[i - 1], one.Value[i], one.Key);
+            }
+        }
+
+        /// <summary>The order comes from the seed, and it goes on where it was after a visit to another set.</summary>
+        [Test]
+        public void TheOrderOfIdeasComesFromTheSeedAndCarriesOnAfterAVisitElsewhere()
+        {
+            Simulation straight = SetStage.Open("story_room", 5), visited = SetStage.Open("story_room", 5), third = SetStage.Open("story_room", 6);
+            var one = PitchesSaid(straight);
+            var other = PitchesSaid(visited);
+            var different = PitchesSaid(third);
+            Run(straight, 1440f * 4f);
+            Run(third, 1440f * 4f);
+            for (int day = 0; day < 4; day++)
+            {
+                Run(visited, 1440f);
+                Run(SetStage.Open("velvet", 5), 60f); // the player is somewhere else, and this one waits
+            }
+            foreach (string id in PersonalityProfile.CastIds)
+                CollectionAssert.AreEqual(one[id], other[id], id);
+            Assert.IsTrue(PersonalityProfile.CastIds.Any(id => !one[id].SequenceEqual(different[id])), "another seed, another order");
+        }
+
         static (AgentSim pitcher, AgentSim from, PitchAnswer how, string line) AnswerBetween(float affinity, PitchAnswer wanted, out Simulation sim, Action<Simulation, AgentSim, AgentSim> first = null)
         {
             for (int seed = 1; seed <= 30; seed++)
@@ -341,18 +391,43 @@ namespace Aphae.Tests
         public void TheWallNeverFillsUp()
         {
             var sim = Quiet();
-            int pinned = 0;
-            sim.Activities.Remarked += (who, line, _) => pinned += PlaceLines.Load("story_room").Activity(who.Id, "pin").Contains(line) ? 1 : 0;
+            var pinned = new HashSet<Reason>();
             for (int round = 0; round < 40; round++)
             {
                 Use(sim, sim.Agents[round % 5], "wall_left");
                 Use(sim, sim.Agents[(round + 2) % 5], "wall_right");
                 Run(sim, 11f);
+                foreach (var agent in sim.Agents)
+                    pinned.UnionWith(agent.Reasons.Recent.Where(r => r.Text == "Pinned a card on the wall"));
             }
-            Assert.Greater(pinned, 15);
+            Assert.Greater(pinned.Count, 15);
             Assert.LessOrEqual(sim.Activities.Cards.All.Count, 10);
             foreach (var owner in sim.Activities.Cards.All.GroupBy(c => c.Owner))
                 Assert.LessOrEqual(owner.Count(), CardWall.MostEach);
+        }
+
+        /// <summary>Somebody with one thing to say about a card of their own does not say it at every card.</summary>
+        [Test]
+        public void TheOnlyLineAboutACardIsNotSaidTwiceInHalfADay()
+        {
+            var sim = SetStage.Open("story_room", 3);
+            var room = PlaceLines.Load("story_room");
+            var last = new Dictionary<string, float>();
+            int said = 0;
+            sim.Activities.Remarked += (who, line, _) =>
+            {
+                foreach (string key in new[] { "pin", "stare", "wrote", "stuck" })
+                {
+                    if (!room.Activity(who.Id, key).Contains(line))
+                        continue;
+                    said++;
+                    if (last.TryGetValue(line, out float before))
+                        Assert.GreaterOrEqual(sim.Clock.GameMinutes - before, 720f, $"{who.Name}: {line}");
+                    last[line] = sim.Clock.GameMinutes;
+                }
+            };
+            Run(sim, 1440f * 4f);
+            Assert.Greater(said, 20);
         }
 
         [Test]

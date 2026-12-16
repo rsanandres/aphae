@@ -26,7 +26,12 @@ namespace Aphae.Tests
         static readonly (int seed, string pool)[] PoolOnMain =
         {
 #if UNITY_5_3_OR_NEWER
-            (0, "taken below"),
+            (1, "871fd359e03b4cc337bb86349dd24795d90b9fe317ac678faf7571d9a49e5e67"),
+            (2, "da8e33ba86a448e64fbf284ce57a1c37746a4348f307f442e026eddc33b350ff"),
+            (3, "6e1b426e1c917ec125019fdec51197ec01e5c5961e7f33c1fabe6463cf790775"),
+            (4, "e4e711701aa658bcbba58354ff004d2dfc94ac88bee529007e2d2236e73768de"),
+            (5, "3cac1272c7aab54c30a3684c64df0d6ba34c0768c9f047514c1bd73f35c32de6"),
+            (6, "959d186cc86e47aca2ba74e5dde55453aa08bafe8fbeaa1a9c32f1f50d87d700"),
 #else
             (1, "04dd577c50d7d84ffb1c03da2f2257bb95bc488c42d4d93976a38e75a1f9af4f"),
             (2, "e874a01c01cb60d135732767fb50c3757d59858b4266fd9498bdab0abcacfa68"),
@@ -277,7 +282,7 @@ namespace Aphae.Tests
                 }
                 foreach (string key in ActivityKeys)
                 {
-                    Assert.GreaterOrEqual(room.Activity(id, key).Count, key == "pitch" ? 3 : 1, $"{id} {key}");
+                    Assert.GreaterOrEqual(room.Activity(id, key).Count, key == "pitch" ? 6 : key == "build" || key == "react" ? 4 : 1, $"{id} {key}");
                     added.AddRange(room.Activity(id, key));
                 }
                 // Both bubbles name who they mean, so it is plain whose idea or card it is.
@@ -437,6 +442,12 @@ namespace Aphae.Tests
                     Assert.GreaterOrEqual(now - lastAtTheWall, Config.ConversationLineDuration - 0.01f, "two at once at the wall: " + line);
                     lastAtTheWall = now;
                 }
+            };
+            // Whoever pitched hears the answer: it names them, so they have to be there.
+            sim.Activities.PitchAnswered += (pitcher, from, _) =>
+            {
+                if (pitcher.UsingObject?.Type != OfficeObject.PitchTable || from.UsingObject?.Type != OfficeObject.PitchTable)
+                    Assert.Fail($"{from.Name} answers {pitcher.Name}, and they are not both at the table");
             };
             for (; step < Day * days; step++)
             {

@@ -270,9 +270,9 @@ namespace Aphae.Core
         }
 
         // Rivals, and anybody who still holds something against the other. An old splash or a pitch shot down does not count, or one would lead to the next all week.
-        static bool IsCross(AgentSim who, AgentSim other, float now) =>
+        static bool IsCross(AgentSim who, AgentSim other, float now, float from = StillCross) =>
             who.Relationships.With(other.Name).Affinity < RivalAffinity ||
-            who.Memories.FeelingAbout(other.Id, now, IsOnlyPlay) <= StillCross;
+            who.Memories.FeelingAbout(other.Id, now, IsOnlyPlay) <= from;
 
         static bool IsOnlyPlay(Memory memory) =>
             memory.Kind == MemoryKind.Splashed || (memory.Kind >= MemoryKind.BuiltOnMine && memory.Kind <= MemoryKind.MovedMyCard);

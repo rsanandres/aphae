@@ -26,9 +26,11 @@ namespace Aphae.Core
         /// <summary>Once two are at the table a third has this long to sit down before somebody starts.</summary>
         const float PitchAfter = 2f;
         /// <summary>How long it takes somebody to think of another idea worth pitching, in game minutes.</summary>
-        const float NextIdeaAfter = 420f;
+        const float NextIdeaAfter = 780f;
         const float FriendBuilds = 0.75f, OthersBuild = 0.3f;
-        const float RivalShoots = 0.85f, CrossShoots = 0.45f;
+        const float RivalShoots = 0.85f, CrossShoots = 0.6f;
+        /// <summary>It takes less than anywhere else to say no to an idea: this much left of a bad memory, in how it feels now.</summary>
+        const float SoreAtTheTable = -2.5f;
         const float RivalShot = -1.5f, RivalShotTrust = -1f, CrossShot = -0.75f;
         const float RivalShotFelt = -4.5f;    // enough to bring up in the booth
         const float CrossShotFelt = -3f;
@@ -39,7 +41,7 @@ namespace Aphae.Core
         const float CardAfter = 5f;
         const float NoticeAfter = 1.5f;
         const float NoticeAtTheWall = 0.8f, NoticeFromTheTable = 0.4f;
-        const float PutsBack = 0.12f, Pins = 0.45f, Moves = 0.22f; // what is left of it they stare
+        const float PutsBack = 0.12f, Pins = 0.45f, Moves = 0.18f; // what is left of it they stare
         const float CardGrudge = -0.5f;
         const float CardGrudgeFelt = -2.8f;
 
@@ -49,6 +51,9 @@ namespace Aphae.Core
         /// <summary>Somebody who got stuck looks for help for this long. After that, or after one try, they have let go of it.</summary>
         const float StuckMinutes = 30f;
         const float ProudOfIt = 0.3f;
+
+        /// <summary>Somebody with only one thing to say about their own card or page keeps it to themselves for this long, in game minutes.</summary>
+        const float OnlyLineAgainAfter = 720f;
 
         sealed class Pitch
         {
@@ -70,7 +75,9 @@ namespace Aphae.Core
         readonly Dictionary<string, float> _nextIdeaAt = new Dictionary<string, float>();
         readonly Dictionary<string, float> _stuckUntil = new Dictionary<string, float>();
         readonly Dictionary<(string, string), string> _lastSaid = new Dictionary<(string, string), string>();
+        readonly Dictionary<(string, string), float> _saidAt = new Dictionary<(string, string), float>();
         readonly List<Session> _atTable = new List<Session>();
+        readonly Dictionary<string, List<string>> _ideasLeft = new Dictionary<string, List<string>>();
         Pitch _pitch;
         AgentSim _waitsToPitch;
         float _waitedToPitch, _nextPitchInvite, _tableFreeAt, _wallFreeAt;
@@ -142,7 +149,7 @@ namespace Aphae.Core
         }
 
         /// <summary>How often someone who only fancied a chat does something for the show instead, and with a close friend.</summary>
-        const float WorkOverChat = 0.38f, WorkOverOldFriends = 0.55f;
+        const float WorkOverChat = 0.42f, WorkOverOldFriends = 0.6f;
 
         Decision? LookForHelp(AgentSim agent, float now)
         {
@@ -244,7 +251,12 @@ namespace Aphae.Core
                     i++;
                 line = pool[(i + 1 + _rng.Next(pool.Count - 1)) % pool.Count];
             }
+            float now = _sim.Clock.GameMinutes;
+            bool isToThemselves = string.IsNullOrEmpty(otherName) && key != "pitchNoShow";
+            if (isToThemselves && line == last && now - _saidAt[(speaker.Id, key)] < OnlyLineAgainAfter)
+                return;
             _lastSaid[(speaker.Id, key)] = line;
+            _saidAt[(speaker.Id, key)] = now;
             Remarked?.Invoke(speaker, string.IsNullOrEmpty(otherName) ? line : line.Replace("{other}", otherName), tone);
         }
 
@@ -304,8 +316,33 @@ namespace Aphae.Core
             _nextIdeaAt[next.Who.Id] = now + NextIdeaAfter;
             Pitches++;
             next.Who.Reasons.Add(new Reason("Pitching an idea at the round table", now));
-            SayFresh(next.Who, "pitch", "", "");
+            Remarked?.Invoke(next.Who, NextIdea(next.Who), "");
             Pitched?.Invoke(next.Who);
+        }
+
+        // All of somebody's ideas once, in an order of their own, before one comes back. Never the same one twice running.
+        string NextIdea(AgentSim who)
+        {
+            if (!_ideasLeft.TryGetValue(who.Id, out var left))
+                _ideasLeft[who.Id] = left = new List<string>();
+            _lastSaid.TryGetValue((who.Id, "pitch"), out string last);
+            if (left.Count == 0)
+            {
+                left.AddRange(_place?.Activity(who.Id, "pitch") ?? Array.Empty<string>());
+                if (left.Count == 0)
+                    return FallbackLine("pitch");
+                for (int i = left.Count - 1; i > 0; i--)
+                {
+                    int j = _rng.Next(i + 1);
+                    (left[i], left[j]) = (left[j], left[i]);
+                }
+                if (left.Count > 1 && left[0] == last)
+                    (left[0], left[left.Count - 1]) = (left[left.Count - 1], left[0]);
+            }
+            string idea = left[0];
+            left.RemoveAt(0);
+            _lastSaid[(who.Id, "pitch")] = idea;
+            return idea;
         }
 
         void WaitForSomebody(AgentSim who, float simDelta, float now)
@@ -371,7 +408,7 @@ namespace Aphae.Core
             var theirs = from.Relationships.With(pitcher.Name);
             var feeling = pitcher.Relationships.With(from.Name);
             bool isRival = SocialMemory.Warmth(from, pitcher, now, IsOnlyPlay) < -10f || theirs.Affinity < RivalAffinity;
-            bool isCross = isRival || IsCross(from, pitcher, now);
+            bool isCross = isRival || IsCross(from, pitcher, now, SoreAtTheTable);
             PitchAnswer answer = isCross
                 ? Chance(isRival ? RivalShoots : CrossShoots) ? PitchAnswer.ShootsDown : PitchAnswer.Reacts
                 : Chance(theirs.Affinity > 15f ? FriendBuilds : OthersBuild) ? PitchAnswer.Builds : PitchAnswer.Reacts;

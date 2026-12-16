@@ -823,8 +823,6 @@
         "I keep switching between tasks and finishing none of them.",
         "Remember when we worked on that project together? Good times, {listener}.",
         "{greeting}, {listener}. Getting much done today?",
-        "Any exciting plans for after work, {listener}?",
-        "How long have you been working here, {listener}? Feels like forever sometimes.",
         "The plant by the window is looking rough. Someone should water it.",
         "You're having a tough day? Here, take my spot by the coffee machine."
       ],
@@ -898,11 +896,16 @@
             "pitch": [
               "A show about five people in one room. Nobody leaves until it's tidy.",
               "Picture a lighthouse with a very firm timetable.",
-              "An episode where everybody gets ten minutes each. I'd run the ten minutes."
+              "An episode where everybody gets ten minutes each. I'd run the ten minutes.",
+              "A mystery in a town where every watch runs slow. I'd fix that in act one.",
+              "A ship with a very good captain and no sea. They make it work.",
+              "An episode where we plan a party and everything goes to plan."
             ],
             "build": [
               "Yes, {other}. And I'd give it a second act.",
-              "I like that, {other}. Let's put it on the wall."
+              "I like that, {other}. Let's put it on the wall.",
+              "Good, {other}. Now give it an ending and I'm in.",
+              "We could open with that, {other}. I'd move things around for it."
             ],
             "shootDown": [
               "No, {other}. We'd never finish it on time.",
@@ -910,7 +913,9 @@
             ],
             "react": [
               "I can see it, {other}. Roughly.",
-              "Thank you, {other}. We'll come back to that."
+              "Thank you, {other}. We'll come back to that.",
+              "Noted, {other}. I'll find it a place.",
+              "That's one way in, {other}. Let me think about it."
             ],
             "pitchNoShow": ["Nobody came. I'll move it to another day."],
             "pin": ["That one's up. It has a beginning and an end."],
@@ -956,11 +961,16 @@
             "pitch": [
               "Okay. A detective who never gets up. The clues come to him.",
               "A show about a very quiet train. That's it. It's quiet.",
-              "An episode where nobody says anything. Big finish. Somebody coughs."
+              "An episode where nobody says anything. Big finish. Somebody coughs.",
+              "A cowboy with nowhere to be. He gets there eventually.",
+              "A cooking show, but it's only toast. Calm toast.",
+              "An episode where it snows indoors and nobody mentions it."
             ],
             "build": [
               "Yeah no totally, {other}. And then the power goes out.",
-              "That's good, {other}. Do that, but slower."
+              "That's good, {other}. Do that, but slower.",
+              "I'd add a long pause, {other}. Then maybe another one.",
+              "Nice, {other}. Somebody should hum over the end."
             ],
             "shootDown": [
               "Huh. I'd skip that one, {other}.",
@@ -968,15 +978,17 @@
             ],
             "react": [
               "Could work, {other}.",
-              "Huh. I'd watch a bit of that, {other}."
+              "Huh. I'd watch a bit of that, {other}.",
+              "Okay, {other}. I'm picturing it. It's blurry.",
+              "Sure, {other}. Why not."
             ],
             "pitchNoShow": ["Just me, then. Good table."],
             "pin": ["One card. It says 'maybe'. We'll see."],
             "moveCard": ["Sorry, {other}'s card. You live here now."],
             "putBack": ["Putting {other}'s card back. I saw nothing."],
             "stare": ["I've read the whole wall. The middle's good."],
-            "cardMovedFriend": ["My card moved. Thanks, {other}. I think."],
-            "cardMovedRival": ["That's not where I left it, {other}. Cool. Great."],
+            "cardMovedFriend": ["My card moved. That'll be {other}. Fine by me."],
+            "cardMovedRival": ["{other} moved my card. Cool. Great."],
             "wrote": ["Got a page done. It's mostly pauses."],
             "stuck": ["Nothing's coming. It's very peaceful."],
             "table": ["Good pouf, that."],
@@ -1012,11 +1024,16 @@
             "pitch": [
               "A musical about the moon! It's lonely, and then it meets a lamp!",
               "An episode where everybody sings what they had for breakfast!",
-              "Two clouds fall in love! It rains in every scene!"
+              "Two clouds fall in love! It rains in every scene!",
+              "A garden where the flowers put on a play! The daisy misses her turn!",
+              "Two snowmen go to the beach! They bring their own snow!",
+              "An episode where we all write a poem and read it out loud!"
             ],
             "build": [
               "Oh my gosh, {other}! And then everybody sings!",
-              "Yes, {other}! And at the end they hug! I'm crying already!"
+              "Yes, {other}! And at the end they hug! I'm crying already!",
+              "And then they find out they were friends all along, {other}!",
+              "I can hear the music already, {other}! It goes up at the end!"
             ],
             "shootDown": [
               "I'm sorry, {other}, but where's the heart? There's no heart!",
@@ -1024,7 +1041,9 @@
             ],
             "react": [
               "Ooh, {other}! I need to sit with that one!",
-              "I felt something, {other}! I don't know what yet!"
+              "I felt something, {other}! I don't know what yet!",
+              "Wow, {other}! My heart went sideways for a second!",
+              "Say it again, {other}! Slower! I want to feel it twice!"
             ],
             "pitchNoShow": ["Nobody came! I had a whole song for the ending!"],
             "pin": ["It's up! Look at it! It's so brave up there!"],
@@ -1032,7 +1051,7 @@
             "putBack": ["Back home you go! {other} will be so happy!"],
             "stare": ["If I squint, it's one big painting!"],
             "cardMovedFriend": ["{other} moved my card! I think it likes it there!"],
-            "cardMovedRival": ["My card! It was happy where it was, {other}!"],
+            "cardMovedRival": ["{other} moved my card! It was happy where it was!"],
             "wrote": ["I wrote a page and I love everybody in it!"],
             "stuck": ["My page is empty and it's looking at me!"],
             "table": ["That was the cosiest sit of my whole life!"],
@@ -1067,12 +1086,17 @@
           "activities": {
             "pitch": [
               "A quiz where nobody gets a point without proof.",
-              "A village baking contest. The judge doesn't eat. I'd watch that.",
-              "An episode where we go back and check who was right. I have a guess."
+              "A village scarecrow contest. The scarecrows are the judges. I'd watch that.",
+              "An episode where we go back and check who was right. I have a guess.",
+              "A town with one rule. Nobody remembers it. They enforce it anyway.",
+              "A courtroom drama about a sandwich. Both sides are wrong.",
+              "An episode where everybody explains themselves. One at a time. Slowly."
             ],
             "build": [
               "It needs a villain, {other}. Otherwise, fine. Good, even.",
-              "I'd keep that, {other}. I don't say that often."
+              "I'd keep that, {other}. I don't say that often.",
+              "Fine, {other}. Add one person who doesn't trust any of it.",
+              "It works, {other}. I looked for the hole. There isn't one."
             ],
             "shootDown": [
               "Who is that for, {other}? Name one person.",
@@ -1080,7 +1104,9 @@
             ],
             "react": [
               "I've heard worse, {other}. Not often.",
-              "That's an idea, {other}. Technically."
+              "That's an idea, {other}. Technically.",
+              "I have questions, {other}. I'll start with the first one.",
+              "Hm. I'd stay for the first half, {other}."
             ],
             "pitchNoShow": ["Nobody came. I won every argument."],
             "pin": ["It's up. It doesn't need explaining."],
@@ -1127,11 +1153,16 @@
             "pitch": [
               "What if somebody's new, and everybody's really nice about it? Is that a show?",
               "A heist! But they give it back! Is it still a heist?",
-              "An episode where we all swap names for a day! Sorry, is that too much?"
+              "An episode where we all swap names for a day! Sorry, is that too much?",
+              "A pirate who gets seasick! Do the others help? I'd help!",
+              "What if there's a door and nobody opens it? For the whole show? Is that allowed?",
+              "An episode where we all move one seat to the left! What happens? I don't know yet!"
             ],
             "build": [
               "Yes, {other}! And then there's a twist! Can I think of the twist?",
-              "I love it, {other}! What happens next? Can it be a dog?"
+              "I love it, {other}! What happens next? Can it be a dog?",
+              "Ooh, {other}! Can there be a part two? Can there be a part three?",
+              "What if it all happens at night, {other}? Is that better?"
             ],
             "shootDown": [
               "Sorry, {other}! I don't get it! Is it me? I don't think it's me!",
@@ -1139,15 +1170,17 @@
             ],
             "react": [
               "Oh! Okay, {other}! Is that the whole thing?",
-              "I think I like it, {other}! Do I like it?"
+              "I think I like it, {other}! Do I like it?",
+              "Wait, {other}! What was the middle part? Was there a middle?",
+              "I'm nodding, {other}! Is this when we nod?"
             ],
             "pitchNoShow": ["Did I get the time wrong? Is it me?"],
             "pin": ["I pinned it! Is it level? Is it meant to be level?"],
             "moveCard": ["I moved {other}'s card! Was I allowed? I've moved it now!"],
             "putBack": ["I'm putting {other}'s card back! Did anybody see?"],
             "stare": ["Do I read it across or down? Is it both?"],
-            "cardMovedFriend": ["Did you move my card, {other}? It's nicer there! Is it?"],
-            "cardMovedRival": ["{other}? Was my card in the way? Was it really?"],
+            "cardMovedFriend": ["Did {other} move my card? It's nicer there! Is it?"],
+            "cardMovedRival": ["Did {other} move my card? Was it in the way? Was it really?"],
             "wrote": ["I finished a page! Is a page a lot?"],
             "stuck": ["How do you start? Does everyone just start?"],
             "table": ["I didn't spill anything! Did I?"],

@@ -167,12 +167,14 @@ namespace Aphae.Tests
                 sim.Conversations.LineSpoken += (_, speaker, listener, line, __, ___) =>
                 {
                     Check(line);
-                    if (bar.Own(speaker.Id).Any(l => l.Replace("{listener}", listener.Name) == line))
+                    // Spoken lines use the cast name. The pools still say {listener}.
+                    string Heard(string template) => template.Replace("{listener}", CastNames.Of(listener));
+                    if (bar.Own(speaker.Id).Any(l => Heard(l) == line))
                         own.Add(speaker.Id);
                     foreach (var other in sim.Agents)
                         if (other != speaker)
-                            Assert.IsFalse(bar.Own(other.Id).Any(l => l.Replace("{listener}", listener.Name) == line), $"{speaker.Name} said {other.Name}'s line");
-                    if (fromPlace.Any(l => l.Replace("{listener}", listener.Name) == line))
+                            Assert.IsFalse(bar.Own(other.Id).Any(l => Heard(l) == line), $"{speaker.Name} said {other.Name}'s line");
+                    if (fromPlace.Any(l => Heard(l) == line))
                         added++;
                 };
                 sim.Secrets.BoothLine += (_, line, __) => Check(line);

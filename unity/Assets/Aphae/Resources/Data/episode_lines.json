@@ -163,7 +163,7 @@
   ],
   "people": [
     {"id": "alice", "lines": [
-      {"key": "intro", "say": ["I sent everyone the schedule last night. Bob hasn't opened it.", "I run the Monday meeting. I've already sent out next week's agenda.", "I've blocked out nine to five for this. After five I have a list.", "I've read everyone's job description. I seem to be the only one who has."]},
+      {"key": "intro", "say": ["I sent everyone the schedule last night. Dot hasn't opened it.", "I run the Monday meeting. I've already sent out next week's agenda.", "I've blocked out nine to five for this. After five I have a list.", "I've read everyone's job description. I seem to be the only one who has."]},
       {"key": "answer_air", "say": ["That wasn't on the schedule. I'd have liked it on the schedule.", "Fine. I have a one o'clock tomorrow with all four of them. I suppose it's about this now.", "I see. Send me the running time, please. I'd like to know how long they all had to sit there."]},
       {"key": "answer_bury", "say": ["Good. I'm crossing it off.", "Thank you. I'd written a statement. I'll file it.", "Thank you. I'd already booked the meeting about it."]},
       {"key": "answer_tell", "say": ["Then I'll tell them in order. I'll need about ten minutes each.", "I'd rather they got it from me. I'll start now."]},
@@ -214,7 +214,7 @@
       {"key": "feel_down", "say": ["I'd like to see what I signed.", "Next time I want to see the tape before anyone else does.", "I'll be copying someone in next time."]}
     ]},
     {"id": "bob", "lines": [
-      {"key": "intro", "say": ["I'm Bob. I fix things. Mostly things I was told were done.", "They said wear what you normally wear. So, the hoodie.", "I said yes to this by accident. There was a checkbox.", "I was told there'd be snacks. There are, so. I'm in."]},
+      {"key": "intro", "say": ["I'm Dot. I fix things. Mostly things I was told were done.", "They said wear what you normally wear. So, the hat.", "I said yes to this by accident. There was a checkbox.", "I was told there'd be snacks. There are, so. I'm in."]},
       {"key": "answer_air", "say": ["You could've asked. I'd have said no, but you could've asked.", "Cool. Yeah no totally. I'll be under my desk.", "Okay. Well. I guess I work from home now."]},
       {"key": "answer_bury", "say": ["Oh. Huh. Thanks. I had a whole plan to move to another city.", "Deleted deleted, or in-the-bin deleted? Okay. Thanks.", "Yeah no, that's good. That's really good. I might go and sit down."]},
       {"key": "answer_tell", "say": ["Okay. I'll tell them. I'll mumble it, but I'll tell them.", "Might as well ship it myself."]},
@@ -262,10 +262,10 @@
       {"key": "late_quiet_reply", "say": ["It's fine. I do that most days."]},
       {"key": "feel_up", "say": ["You were all right. I didn't expect to say that on camera.", "I'd do another one. I'd wear the same thing.", "The producer's okay. Don't tell them I said it like that."]},
       {"key": "feel_same", "say": ["It was okay. That's a good score from me.", "I forgot you were there for most of it.", "Yeah, fine. I've had worse Tuesdays.", "I don't have a take on the producer. I've got a take on the chairs."]},
-      {"key": "feel_down", "say": ["I've put tape over my laptop camera.", "I read the checkbox again. I'd like to uncheck it.", "I'm going to need that hoodie footage back."]}
+      {"key": "feel_down", "say": ["I've put tape over my laptop camera.", "I read the checkbox again. I'd like to uncheck it.", "I'm going to need that hat footage back."]}
     ]},
     {"id": "clara", "lines": [
-      {"key": "intro", "say": ["I moved two of your lamps. You'll thank me when you see the greens!", "I'm Clara, I do design, and I cried in the car park, but in a good way!", "Is that the camera? Can it be somewhere with a plant?", "I brought my own cushion! The chair in there is the colour of soup!"]},
+      {"key": "intro", "say": ["I moved two of your lamps. You'll thank me when you see the greens!", "I'm Pip, I sing, and I cried in the car park, but in a good way!", "Is that the camera? Can it be somewhere with a plant?", "I brought my own cushion! The chair in there is the colour of soup!"]},
       {"key": "answer_air", "say": ["Everyone's looking at me and nobody's saying anything!", "Oh my gosh. All of it? Even the bit where I did the voice?", "And I was wearing the orange? On the day you play it, I'm in the orange?"]},
       {"key": "answer_bury", "say": ["Oh! I'm going to hug you. Are producers allowed to be hugged?", "I've been holding my breath since {time}! Literally, I went a bit grey!", "Really gone? Can I see where it was? Oh, I feel about two shades lighter!"]},
       {"key": "answer_tell", "say": ["Okay! Okay. I'll tell them, I'll do it fast, I'll start with whoever has the kindest face!", "No, I want to. I'll draw them a picture first!"]},
@@ -367,7 +367,7 @@
       {"key": "feel_down", "say": ["I've started a file on the producer.", "I've added a page to the release form. You won't enjoy it.", "I've checked what page nine says about complaints."]}
     ]},
     {"id": "emma", "lines": [
-      {"key": "intro", "say": ["Hi! Am I looking at the right bit? Sorry! I'm Emma, I'm the intern!", "I brought a notebook! And a backup notebook! Is this being recorded?", "Is it okay if I say hi to my mum? Is that a whole form?", "I've been here three weeks! Is it three? Do I count the induction?"]},
+      {"key": "intro", "say": ["Hi! Am I looking at the right bit? Sorry! I'm Peel, I'm new here!", "I brought a notebook! And a backup notebook! Is this being recorded?", "Is it okay if I say hi to my mum? Is that a whole form?", "I've been here three weeks! Is it three? Do I count the induction?"]},
       {"key": "answer_air", "say": ["Was I at least loud enough? Sorry. I don't know why I asked that.", "Oh! Okay! Totally fine! Can I go and stand in the stairwell?", "Did everyone everyone hear it? Even the person from post?"]},
       {"key": "answer_bury", "say": ["Really? Can I still say sorry for it? Sorry!", "Oh, thank you! I'd already written nine apologies! I'll save them!", "Can I hug the bin? Is that weird? Thank you!"]},
       {"key": "answer_tell", "say": ["Should I tell them? I should tell them. Is there an order? I'll make an order!", "Absolutely! I'll just say it really fast!"]},

@@ -1,7 +1,7 @@
 {
   "name": "Dave",
-  "description": "The office skeptic and resident contrarian. A data analyst who questions everything and everyone, but his heart is in the right place — mostly.",
-  "backstory": "Dave was a philosophy major who stumbled into data analysis. He brings that questioning mindset to everything. He's been at the company longest and has seen trends come and go.",
+  "description": "Mona is the glaring skeptic from behind the Velvet bar. She cares more than her dry remarks and suspicious stare suggest.",
+  "backstory": "Mona has heard every excuse across the bar. She brings that practiced skepticism to the office and quietly looks after the regulars.",
   "color": [
     0.85,
     0.65,
@@ -16,15 +16,15 @@
   },
   "goals": [
     "Find the truth behind every decision",
-    "Prove that his analysis methods are superior",
-    "Secretly wants to be liked despite his prickly exterior"
+    "Prove that her analysis methods are superior",
+    "Secretly wants to be liked despite her prickly exterior"
   ],
   "quirks": [
     "Always plays devil's advocate",
-    "Keeps a collection of stress balls at his desk",
+    "Keeps a collection of stress balls at her desk",
     "Quotes statistics in casual conversation"
   ],
-  "speech_style": "Sardonic and precise. Loves saying 'well actually' and 'the data suggests otherwise'. Dry wit. Occasionally shows unexpected warmth when caught off guard.",
+  "speech_style": "Short, skeptical observations and dry questions. Warmth is rare and understated.",
   "voice_lines": [
     "Well actually, the data suggests otherwise. It usually does.",
     "I'm not cynical, I'm calibrated. There's a difference. Barely."

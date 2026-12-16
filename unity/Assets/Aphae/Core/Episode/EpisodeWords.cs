@@ -99,7 +99,7 @@ namespace Aphae.Core
             if (!_fills.TryGetValue(slot, out object value))
                 throw new InvalidOperationException($"nothing to put in {match.Value} of \"{template}\"");
             if (value is AgentSim agent)
-                return match.Groups[2].Success ? Grammar(agent, match.Groups[2].Value) : agent.Personality.Name;
+                return match.Groups[2].Success ? Grammar(agent, match.Groups[2].Value) : CastNames.Of(agent);
             return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
         });
 
@@ -130,7 +130,7 @@ namespace Aphae.Core
         {
             string text = "";
             for (int i = 0; i < people.Count; i++)
-                text += (i == 0 ? "" : i == people.Count - 1 ? " and " : ", ") + people[i].Personality.Name;
+                text += (i == 0 ? "" : i == people.Count - 1 ? " and " : ", ") + CastNames.Of(people[i]);
             return text;
         }
     }

@@ -200,6 +200,8 @@ Settings > Confession camera says when:
   the last one often finishes over the normal view. If someone else sits
   down before it has been read, "Always cut" waits so that nobody's face is
   shown over another person's words, and both admissions get their time.
+  Someone who talks in the room before theirs has been read has a bubble as
+  well, and the caption keeps their name on it.
 - **When it waits.** "Always cut" does not cut in while the player is moving
   the camera or dragging furniture. Someone already talking when the set
   comes on screen is only offered.
@@ -360,7 +362,7 @@ for it.
 A bubble with nothing near it sits above its speaker. When bubbles would
 cover each other they move just far enough apart to be read, in the same
 left to right order as their speakers, and stay on screen and clear of the
-panels. Someone whose line is in the close-up caption has no bubble, and
+panels. Someone in the booth whose line is in the caption has no bubble, and
 pushes nobody. `Game/UI/BubbleLayout.cs` works out the places and keeps to
 the arrangement it has until another is clearly better, so bubbles do not
 jump about.
@@ -472,3 +474,12 @@ For a batch run from the repository root, set `UNITY` to the Unity
 ```sh
 "$UNITY" -batchmode -projectPath "$PWD/unity" -runTests -testPlatform PlayMode -testResults "$PWD/gallery-results.xml"
 ```
+
+## Characters that act
+
+The five original Velvet performers now inhabit Studio and playable Velvet via
+VisualLibrary: Pip (clara), Mona (dave), Dot (bob), Peel (emma), and Boo (alice).
+The test office keeps its original three agents. Their rigid parts animate independently, with five moods and synthesized speech
+blips controlled by the Effects slider. Original simulation names remain stable
+for relationship and memory compatibility. See [sources, proof frames, and
+limitations](docs/velvet-acting/README.md).

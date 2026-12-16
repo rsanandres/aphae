@@ -580,7 +580,7 @@ namespace Aphae.Tests
                 string words = line.Text.Split('\n')[0]; // after it, a line of their own
                 var people = line.From.SelectMany(r => new[] { r.Who, r.Other, r.Deed?.PassedTo }).Where(a => a != null).Append(episode.Owner).ToList();
                 foreach (var agent in sim.Agents)
-                    if (Regex.IsMatch(words, $@"\b{agent.Name}\b"))
+                    if (Regex.IsMatch(words, $@"\b{CastNames.Of(agent)}\b"))
                         CollectionAssert.Contains(people, agent, $"{agent.Name} is in no record of: {words}");
                 var times = line.From.SelectMany(r => new[] { EpisodeData.Time(r.Minutes), EpisodeData.Time(r.Minutes + (r.Kind == RecordKind.Quiet ? r.Amount : 0f)) }).Append(episode.Data.end).ToList();
                 foreach (Match time in Clock.Matches(words))
@@ -621,7 +621,10 @@ namespace Aphae.Tests
                     int with = 0, against = 0;
                     foreach (var other in Others(episode))
                     {
-                        float stand = memories.Where(m => m.memory.Over == secret && m.memory.Kind != MemoryKind.HidFromMe && ((m.who == owner && m.memory.Who == other.Id) || (m.who == other && m.memory.Who == owner.Id))).Sum(m => m.memory.Strength)
+                        var between = memories.Where(m => m.memory.Over == secret && m.memory.Kind != MemoryKind.HidFromMe && ((m.who == owner && m.memory.Who == other.Id) || (m.who == other && m.memory.Who == owner.Id))).Select(m => m.memory).ToList();
+                        // Letting it out counts once, as it weighed on them most.
+                        float shame = between.Where(m => m.Kind == MemoryKind.MyLeak).Select(m => m.Strength).OrderByDescending(Mathf.Abs).FirstOrDefault();
+                        float stand = between.Where(m => m.Kind != MemoryKind.MyLeak).Sum(m => m.Strength) + shame
                             + episode.Records.Where(r => r.Kind == RecordKind.Trust && ((r.Who == owner && r.Other == other) || (r.Who == other && r.Other == owner))).Sum(r => r.Amount) * episode.Data.trustWeight;
                         if (stand > 0.01f) with++;
                         if (stand < -0.01f) against++;
@@ -837,7 +840,7 @@ namespace Aphae.Tests
             put = know == 0 ? others[3] : put;
             owner.Memories.Add(new Memory(MemoryKind.ProducerRumour, put.Id, -8f, episode.Sim.Clock.GameMinutes));
             string body = AtChoice(episode).Card.Options[2].Body;
-            StringAssert.Contains(put.Personality.Name, body);
+            StringAssert.Contains(CastNames.Of(put), body);
             string key = know == 0 ? "warn_blame_nobody" : know == 1 ? "warn_blame_one" : "warn_blame_plain";
             Assert.IsTrue(Says(key + "_probably", body), body);
             if (know == 2)
@@ -1247,7 +1250,7 @@ namespace Aphae.Tests
                 var headline = cards.Last(c => c.Kind == EpisodeCardKind.Headline);
                 Assert.AreEqual(episode.Tape.Secret.Exposed, headline.Lines.Skip(1).Any(l => Says("out_by_owner", l.Text) || Says("out_by_other", l.Text)));
                 if (episode.Tape.Secret.Exposed)
-                    StringAssert.StartsWith(episode.Sim.Agents.Single(a => a.Id == episode.Tape.Secret.Tellings[Secrets.ExposureCount - 1].From).Name, headline.Lines[1].Text);
+                    StringAssert.StartsWith(CastNames.Of(episode.Sim.Agents.Single(a => a.Id == episode.Tape.Secret.Tellings[Secrets.ExposureCount - 1].From)), headline.Lines[1].Text);
             }
             Assert.Greater(passed, 0);
         }
@@ -1310,14 +1313,14 @@ namespace Aphae.Tests
                     Assert.IsTrue(plain.Tape.Secret.KnownBy(passes.Id), bury);
                 foreach (var option in plain.Card.Options)
                     foreach (var other in Others(plain).Where(a => a != passes || option != plain.Card.Options[1]))
-                        Assert.IsFalse(Regex.IsMatch(option.Body, $@"{other.Name} (might|would|could|may)( probably)? (tell|pass|talk|say|let|spread|repeat)"), option.Body);
+                        Assert.IsFalse(Regex.IsMatch(option.Body, $@"{CastNames.Of(other)} (might|would|could|may)( probably)? (tell|pass|talk|say|let|spread|repeat)"), option.Body);
             }
         }
 
         static string FillIn(string template, AgentSim owner, AgentSim other) => Regex.Replace(template, @"\{(\w+)(?:\.(\w+))?}", m =>
         {
             var who = m.Groups[1].Value == "owner" ? owner : other;
-            return m.Groups[2].Success ? EpisodeWords.Grammar(who, m.Groups[2].Value) : who.Name;
+            return m.Groups[2].Success ? EpisodeWords.Grammar(who, m.Groups[2].Value) : CastNames.Of(who);
         });
 
         [Test]

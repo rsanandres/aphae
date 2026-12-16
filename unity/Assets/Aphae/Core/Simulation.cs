@@ -257,7 +257,7 @@ namespace Aphae.Core
                 }
             }
             if (target != null)
-                agent.Execute(Decision.TalkTo(target).Because($"Curious about {target.Personality.Name}: we are nothing alike"));
+                agent.Execute(Decision.TalkTo(target).Because($"Curious about {CastNames.Of(target)}: we are nothing alike"));
             else
                 agent.RequestThink();
         }

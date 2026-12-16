@@ -306,7 +306,7 @@ namespace Aphae.Game
 
         void Say(Visit visit)
         {
-            _captions.Say(visit, visit.Confession.Agent.Name, visit.Line, visit.Admission, visit.LineLeft);
+            _captions.Say(visit, CastNames.Of(visit.Confession.Agent), visit.Line, visit.Admission, visit.LineLeft);
             ShowCaption();
         }
 
@@ -316,7 +316,16 @@ namespace Aphae.Game
             // The producer is hidden with the rest of the room during the close-up, so it takes no room.
             float right = !Active && _root.Producer != null ? _root.Producer.RightReserve : 0f;
             _overlay.ShowCaption(_captions.Name, _captions.Text, inspector ? AgentInspector.Width : 0f, right);
-            _root.Bubbles.Muted = _captions.Owner is Visit visit ? _root.ViewOf(visit.Confession.Agent) : null;
+            // In the booth the bubble would only repeat the caption. Once they are out, what they say is something else.
+            _root.Bubbles.Muted = _captions.Owner is Visit visit && InTheBooth(visit.Confession.Agent) ? _root.ViewOf(visit.Confession.Agent) : null;
+        }
+
+        bool InTheBooth(AgentSim agent)
+        {
+            foreach (var confession in _sim.Secrets.InBooth)
+                if (confession.Agent == agent)
+                    return true;
+            return false;
         }
 
         void Update()

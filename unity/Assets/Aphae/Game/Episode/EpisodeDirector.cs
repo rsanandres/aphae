@@ -115,6 +115,7 @@ namespace Aphae.Game
         void KeepWatching()
         {
             Episode.KeepWatching();
+            _note.Clear();
             _bar.Show("");
             _root.Hud.ShowSetButton(true);
         }

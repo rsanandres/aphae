@@ -8,10 +8,10 @@ The numbers in `Resources/Data/cut.json` were tuned on all four rows together.
 
 | Days | Offered: lowest, middle, highest | The Blankets: A, B, C, D, F | The Keyholes: A, B, C, D, F |
 |---|---|---|---|
-| Seeds 1 to 100, no moves | 6, 8, 9 | 6.6, 18.2, 30.6, 27.5, 17.1% | 6.1, 20.5, 33.2, 25.7, 14.5% |
-| Seeds 1 to 100, two moves | 6, 9, 9 | 5.8, 18.0, 29.6, 29.0, 17.7% | 6.2, 17.6, 30.3, 27.4, 18.5% |
-| Seeds 1001 to 1100, no moves | 6, 8, 9 | 6.2, 17.6, 31.2, 27.6, 17.6% | 6.6, 20.9, 33.1, 25.5, 13.9% |
-| Seeds 1001 to 1100, two moves | 6, 9, 9 | 5.4, 17.8, 29.6, 28.4, 18.9% | 5.6, 17.1, 30.6, 27.9, 18.8% |
+| Seeds 1 to 100, no moves | 6, 8, 9 | 6.7, 18.2, 30.7, 27.4, 17.0% | 6.3, 20.8, 34.6, 26.2, 12.2% |
+| Seeds 1 to 100, two moves | 6, 9, 9 | 5.8, 17.9, 29.6, 29.0, 17.8% | 6.4, 17.8, 32.2, 28.3, 15.3% |
+| Seeds 1001 to 1100, no moves | 6, 8, 9 | 6.2, 17.6, 31.2, 27.5, 17.5% | 6.8, 21.2, 34.5, 26.0, 11.5% |
+| Seeds 1001 to 1100, two moves | 6, 9, 9 | 5.4, 17.8, 29.5, 28.3, 19.0% | 5.8, 17.5, 32.7, 28.6, 15.4% |
 
 - No day of the 1,200 had fewer than six moments. 42 to 72 are written down in
   a day, and the desk offers the best mix of them.
@@ -20,11 +20,13 @@ The numbers in `Resources/Data/cut.json` were tuned on all four rows together.
   Those are for a day on which nothing else happens, which `CutTests` builds.
 - An A from both: 0.2 to 0.3% of all cuts. Some cut gets it on 17% of days
   without moves and 27 to 28% with two.
-- A B or better from both: 5 to 7% of cuts, and it can be had on 93 to 95% of days.
-- The order alone changes a grade for 93 to 96% of threes.
+- A B or better from both: 5 to 7% of cuts, and it can be had on 93 to 96% of days.
+- The comments explain the grade: the biggest reason first, no complaint in an
+  A, at least one in a C or worse, and more complaints than praise in an F.
+- The order alone changes a grade for 93 to 95% of threes.
 - No recipe always wins. Taking the same tags in the same order every day, the
   best one for The Blankets (row, kind, kind) gets an A on 37 to 42% of days,
-  and the best one for The Keyholes (secret, gossip, row) on 46 to 52%. The
+  and the best one for The Keyholes (secret, gossip, row) on 46 to 53%. The
   best one for an A from both gets it on 6 to 8%. What makes the difference is
   who is in them, and that is another matter every day.
 
@@ -39,3 +41,11 @@ that secret.
 |---|---|---|---|
 | Aired at 15:00 | 1.45 | 0.23 | -25 |
 | Out through the cut | 0.43 | 0.11 | -8 |
+
+## The night
+
+After a cut, Keep watching runs the same simulation from 22:00 to 08:00 behind
+a card, in the steps the day is made of. Over a hundred seeds on every set with
+a booth, nobody ever stood about for more than 25 minutes without deciding
+something, which is how long it takes to go round five people. In .NET a night
+takes about 15 ms, and about 100 ms at the pool.

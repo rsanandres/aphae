@@ -127,7 +127,7 @@ namespace Aphae.Tests
                     continue;
                 days++;
                 episode.PickMoment(clip.id);
-                foreach (var other in episode.Cut.footage.Where(c => c.kind != "confession").Take(2).ToList())
+                foreach (var other in episode.Cut.footage.Where(c => c.secret == "").Take(2).ToList())
                     episode.PickMoment(other.id);
                 episode.ShowCut();
                 episode.KeepWatching();
@@ -172,7 +172,7 @@ namespace Aphae.Tests
             var wanted = new (string title, Func<string, bool> is_, int seed)[]
             {
                 ("THE BLANKETS LOVE IT", g => g[0] == 'A' && g[1] >= 'D', 3), ("THE KEYHOLES LOVE IT", g => g[1] == 'A' && g[0] >= 'D', 11),
-                ("BOTH LOVE IT", g => g == "AA", 20), ("A BAD ONE", g => g == "FF", 31),
+                ("BOTH LOVE IT", g => g == "AA", 20), ("A BAD ONE", g => g == "FF", 31), ("A BAD ONE FOR THE KEYHOLES", g => g[1] == 'F', 31),
             };
             foreach (var (title, wants, from) in wanted)
                 for (int seed = from; ; seed++)
@@ -189,21 +189,67 @@ namespace Aphae.Tests
                     Print(episode, cuts[cuts.Count / 2]);
                     break;
                 }
-            for (int seed = 41; ; seed++)
+            // Day 42, the same three in two orders.
             {
-                var episode = EpisodeStage.Play(EpisodeStage.New(seed), Choices[seed % 3]);
+                var episode = EpisodeStage.Play(EpisodeStage.New(42), EpisodeChoice.Air);
                 episode.StartCut();
-                foreach (var cut in Cuts(episode.Cut.footage.ToList()))
+                FootageClip Find(string kind, string who) => episode.Cut.footage.Find(c => c.kind == kind && c.who == who);
+                var cut = new[] { Find("visit_unkind", "bob"), Find("confession", "bob"), Find("side_kind", "dave") };
+                Console.WriteLine("\nTHE SAME THREE, TWO ORDERS (seed 42, Air)");
+                Print(episode, cut);
+                Console.WriteLine("  and the other way round");
+                Print(episode, cut.Reverse().ToArray());
+            }
+            // Day 31, the bad cut that was sent first.
+            {
+                var episode = EpisodeStage.Play(EpisodeStage.New(31), EpisodeChoice.Bury);
+                episode.StartCut();
+                Console.WriteLine("\nTWO SECRETS AND A THANK YOU (seed 31, Bury)");
+                Print(episode, new[] { episode.Cut.footage.Find(c => c.kind == "thanks"), episode.Cut.footage.Find(c => c.kind == "confession"), episode.Cut.footage.Find(c => c.kind == "booth_sore") });
+            }
+        }
+
+        /// <summary>The night on every set with a booth, over many seeds: how long anybody stands still, and how long it takes to run.</summary>
+        [Test, Explicit("a measurement; run it by name")]
+        public void Night()
+        {
+            foreach (string set in new[] { "studio", "velvet", "arcade", "pool", "story_room" })
+            {
+                int most = 0;
+                string who = "";
+                double slowest = 0, all = 0;
+                for (int seed = 1; seed <= Seeds; seed++)
                 {
-                    var other = new[] { cut[2], cut[1], cut[0] };
-                    if (Got(cut)[0] > 'B' || Got(other)[0] < 'D' || Got(other)[1] > 'B' || Got(cut)[1] < 'C')
-                        continue;
-                    Console.WriteLine($"\nTHE SAME THREE, TWO ORDERS (seed {seed}, {Choices[seed % 3]})");
-                    Print(episode, cut);
-                    Console.WriteLine("  and the other way round");
-                    Print(episode, other);
-                    return;
+                    var sim = EpisodeStage.Set(seed, set);
+                    var still = sim.Agents.ToDictionary(a => a.Id, _ => 0);
+                    var brain = sim.Brain;
+                    sim.Brain = agent => { still[agent.Id] = 0; return brain(agent); };
+                    var episode = EpisodeStage.Play(new Episode(sim), Choices[seed % 3]);
+                    episode.StartCut();
+                    foreach (int id in episode.Cut.footage.Take(3).Select(c => c.id).ToList())
+                        episode.PickMoment(id);
+                    episode.ShowCut();
+                    var at = sim.Agents.ToDictionary(a => a.Id, a => a.Position);
+                    sim.Clock.TimeTick += _ =>
+                    {
+                        foreach (var agent in sim.Agents)
+                        {
+                            still[agent.Id] = agent.State == AgentState.Interacting || agent.State == AgentState.Talking || agent.Position != at[agent.Id] ? 0 : still[agent.Id] + 1;
+                            at[agent.Id] = agent.Position;
+                            if (still[agent.Id] > most)
+                            {
+                                most = still[agent.Id];
+                                who = $"seed {seed} {agent.Id} {agent.State} {sim.Clock.TimeString}";
+                            }
+                        }
+                    };
+                    episode.KeepWatching();
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    while (episode.RunNight(100000)) { }
+                    slowest = Math.Max(slowest, watch.Elapsed.TotalMilliseconds);
+                    all += watch.Elapsed.TotalMilliseconds;
                 }
+                Console.WriteLine($"{set}, {Seeds} nights: the longest anybody stood still without making up their mind was {most} minutes ({who}); {all / Seeds:0} ms a night, slowest {slowest:0} ms");
             }
         }
 

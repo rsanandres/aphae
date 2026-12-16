@@ -20,6 +20,8 @@ namespace Aphae.Core
             public AgentSim Who;
             public string Line, Kind;
             public float Minutes;
+            /// <summary>It was about a third person, so it says nothing about how these two get on.</summary>
+            public bool IsNews;
         }
 
         readonly Episode _episode;
@@ -49,14 +51,19 @@ namespace Aphae.Core
             _talks.Clear();
         }
 
-        void Add(string kind, float minutes, AgentSim who, AgentSim other, string line, string about = "", string secret = "")
+        void Add(string kind, float minutes, AgentSim who, AgentSim other, string line, string about = "", Secret secret = null)
         {
             if (string.IsNullOrEmpty(line) || who == null)
                 return;
-            _all.Add(new FootageClip
+            var clip = new FootageClip { id = _all.Count, kind = kind, minutes = minutes, who = who.Id, other = other?.Id ?? "", about = about, line = line };
+            secret ??= _episode.Tape?.Secret; // the only one that is told, kept or talked about where the player can see it
+            if (secret != null && _data.Of(kind).carries)
             {
-                id = _all.Count, kind = kind, minutes = minutes, who = who.Id, other = other?.Id ?? "", about = about, line = line, secret = secret,
-            });
+                clip.secret = secret.Id;
+                clip.owner = secret.Owner;
+                clip.since = secret.Minutes;
+            }
+            _all.Add(clip);
         }
 
         // --- What is heard ---
@@ -64,7 +71,7 @@ namespace Aphae.Core
         void OnAdmitted(Confession confession)
         {
             if (confession.Secret != null)
-                Add("confession", confession.Minutes, confession.Agent, null, confession.Text, confession.Secret.About ?? "", confession.Secret.Id);
+                Add("confession", confession.Minutes, confession.Agent, null, confession.Text, confession.Secret.About ?? "", confession.Secret);
             else
                 Add(_episode.Sim.Secrets.IsFond(confession.Memory) ? "booth_warm" : "booth_sore", confession.Minutes, confession.Agent, null, confession.Text, confession.Memory.Who);
         }
@@ -73,11 +80,11 @@ namespace Aphae.Core
         public void OnTold(Secret secret, AgentSim teller, AgentSim listener, string line)
         {
             if (secret.Exposed)
-                Add(teller.Id == secret.Owner ? "out_own" : "out", _episode.Now, teller, listener, line, teller.Id == secret.Owner ? "" : secret.Owner, secret.Id);
+                Add(teller.Id == secret.Owner ? "out_own" : "out", _episode.Now, teller, listener, line, teller.Id == secret.Owner ? "" : secret.Owner, secret);
             else if (teller.Id == secret.Owner)
                 Add("confide", _episode.Now, teller, listener, line);
             else
-                Add("told", _episode.Now, teller, listener, line, secret.Owner, secret.Id);
+                Add("told", _episode.Now, teller, listener, line, secret.Owner, secret);
         }
 
         /// <summary>What somebody says to the room about a tape that has just been played.</summary>
@@ -132,21 +139,21 @@ namespace Aphae.Core
         {
             if (!_talks.TryGetValue(talk, out var said))
                 _talks[talk] = said = new List<Spoken>();
-            said.Add(new Spoken { Who = speaker, Line = line, Kind = kind, Minutes = _episode.Now });
-            if (talk.Script == null)
-                MaybeAboutSomebody(speaker, listener, line);
+            bool isNews = talk.Script == null && IsAboutSomebody(speaker, listener, line);
+            said.Add(new Spoken { Who = speaker, Line = line, Kind = kind, Minutes = _episode.Now, IsNews = isNews });
         }
 
         // Somebody brings up what a third person did. The words are the ones the memory has, so they say which one it was.
-        void MaybeAboutSomebody(AgentSim speaker, AgentSim listener, string line)
+        bool IsAboutSomebody(AgentSim speaker, AgentSim listener, string line)
         {
             var secrets = _episode.Sim.Secrets;
             foreach (var memory in speaker.Memories.All)
                 if (memory.Who != listener.Id && secrets.Retell(memory) == line)
                 {
                     Add(secrets.IsFond(memory) ? "praise" : "grumble", _episode.Now, speaker, listener, line, memory.Who);
-                    return;
+                    return true;
                 }
+            return false;
         }
 
         void OnTalkEnded(Conversation talk, float affinity, bool completed)
@@ -216,7 +223,7 @@ namespace Aphae.Core
         {
             Spoken longest = null;
             foreach (var line in said)
-                if (line.Kind == kind && !CutData.StartsLikeOneOf(line.Line, _data.unquotable) && (longest == null || line.Line.Length > longest.Line.Length))
+                if (line.Kind == kind && !line.IsNews && !CutData.StartsLikeOneOf(line.Line, _data.unquotable) && (longest == null || line.Line.Length > longest.Line.Length))
                     longest = line;
             return longest;
         }

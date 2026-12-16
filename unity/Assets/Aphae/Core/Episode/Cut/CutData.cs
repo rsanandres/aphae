@@ -28,6 +28,8 @@ namespace Aphae.Core
             public bool worst;
             /// <summary>It is about somebody who was not there, and who hears it when the cast watches.</summary>
             public bool heardBad, heardGood;
+            /// <summary>The secret on the tape is told in it, or whoever speaks knows it and shows that. Once the cast has seen that, it is out.</summary>
+            public bool carries;
         }
 
         /// <summary>What an audience likes. The place in the cut multiplies what a moment is worth to them.</summary>
@@ -82,6 +84,8 @@ namespace Aphae.Core
         public Letter[] letters = new Letter[0];
         /// <summary>A reason that moved the score by less is not worth a third comment.</summary>
         public float worth;
+        /// <summary>What a moment is worth to an audience when it does its job. What it falls short of that has held the grade down.</summary>
+        public float good;
         /// <summary>When the cast watches it, the day after.</summary>
         public string morning = "08:00";
         public Mind mind = new Mind();

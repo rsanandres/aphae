@@ -33,13 +33,11 @@ namespace Aphae.Core
             for (int i = 0; i < clips.Length; i++)
             {
                 var kind = data.Of(clips[i].kind);
-                // Where they look hardest, it is the place they talk about.
-                string what = audience.Place(i) > 1f ? i == 0 ? "opening" : "ending" : kind.tag;
-                Add(what, audience.Taste(kind) * audience.Place(i), clips[i]);
+                Add(WhatFor(data, audience, clips[i], i), audience.Taste(kind) * audience.Place(i), clips[i]);
             }
             Story(data, audience, clips, Add);
             grade.letter = Letter(data, audience.id, grade.score);
-            grade.comments = Comments(data, grade);
+            grade.comments = Comments(data, audience, clips, grade);
             return grade;
         }
 
@@ -114,31 +112,72 @@ namespace Aphae.Core
         }
 
         /// <summary>
-        /// The biggest reason that agrees with the grade first, then the biggest of the rest,
-        /// and a third if it counted. No two about the same moment while there is another.
+        /// Two or three of them, and they explain the grade: the biggest first,
+        /// nothing but praise for an A, something that cost it for a C or worse,
+        /// and more complaints than praise for an F. No two of the same sort.
         /// </summary>
-        static List<CutReason> Comments(CutData data, CutGrade grade)
+        static List<CutReason> Comments(CutData data, CutData.Audience audience, FootageClip[] clips, CutGrade grade)
         {
+            var praise = grade.reasons.FindAll(reason => reason.worth > 0f);
+            var complaints = grade.reasons.FindAll(reason => reason.worth < 0f);
+            for (int i = 0; i < clips.Length; i++)
+            {
+                // Not disliked, and it still held the grade down: a weak opening where they look hardest, say.
+                float worth = audience.Taste(data.Of(clips[i].kind));
+                if (worth >= 0f && worth < data.good)
+                    complaints.Add(new CutReason { what = WhatFor(data, audience, clips[i], i), clip = clips[i].id, worth = (worth - data.good) * audience.Place(i), weak = true });
+            }
+            Comparison<CutReason> bySize = (a, b) => Mathf.Abs(a.worth) != Mathf.Abs(b.worth) ? Mathf.Abs(b.worth).CompareTo(Mathf.Abs(a.worth)) : a.clip.CompareTo(b.clip);
+            praise.Sort(bySize);
+            complaints.Sort(bySize);
+
             var comments = new List<CutReason>();
-            bool liked = grade.letter == "A" || grade.letter == "B" || (grade.letter == "C" && grade.score >= 0f);
-            CutReason Best(Predicate<CutReason> match)
+            // Not twice about one moment by itself, and not twice in the same words.
+            bool Fits(CutReason reason) => !comments.Exists(said => Sort(said) == Sort(reason) || (!IsStory(said) && !IsStory(reason) && said.clip == reason.clip));
+            void Take(List<CutReason> from, int count, bool onlyIfItCounts = false)
             {
-                CutReason best = null;
-                foreach (var reason in grade.reasons)
-                    if (!comments.Contains(reason) && match(reason) && (best == null || Mathf.Abs(reason.worth) > Mathf.Abs(best.worth)))
-                        best = reason;
-                return best;
+                foreach (var reason in from)
+                    if (count > 0 && comments.Count < 3 && Fits(reason) && (!onlyIfItCounts || Mathf.Abs(reason.worth) >= data.worth))
+                    {
+                        comments.Add(reason);
+                        count--;
+                    }
             }
-            bool IsNew(CutReason reason) => !comments.Exists(said => said.clip == reason.clip && said.second == reason.second);
-            void Say(CutReason reason)
+            switch (grade.letter)
             {
-                if (reason != null)
-                    comments.Add(reason);
+                case "A":
+                    Take(praise, 2);
+                    Take(praise, 1, onlyIfItCounts: true);
+                    break;
+                case "B":
+                    Take(praise, 2);
+                    Take(complaints.FindAll(reason => !reason.weak), 1, onlyIfItCounts: true);
+                    Take(praise, 1, onlyIfItCounts: true);
+                    break;
+                case "F":
+                    Take(complaints, 2);
+                    Take(praise, 1, onlyIfItCounts: true);
+                    Take(complaints, 1, onlyIfItCounts: true);
+                    break;
+                default:
+                    Take(complaints, 1);
+                    Take(praise, 1);
+                    Take(complaints, 1, onlyIfItCounts: true);
+                    Take(praise, 1, onlyIfItCounts: true);
+                    break;
             }
-            Say(Best(reason => reason.worth > 0f == liked) ?? Best(_ => true));
-            Say(Best(IsNew) ?? Best(_ => true));
-            Say(Best(reason => IsNew(reason) && Mathf.Abs(reason.worth) >= data.worth));
+            Take(grade.letter == "A" || grade.letter == "B" ? praise : complaints, 2 - comments.Count); // two at the very least
+            comments.Sort(bySize);
             return comments;
         }
+
+        internal static bool IsStory(CutReason reason) => reason.what == "thread" || reason.what == "jumps" || reason.what == "repeat" || reason.what == "after_row" || reason.what == "payoff";
+
+        // The words there are for it: see CutRoom.KeyOf.
+        static string Sort(CutReason reason) => IsStory(reason) ? reason.what : reason.weak ? (reason.what == "opening" || reason.what == "ending" ? reason.what : "") + "weak" : reason.what + (reason.worth > 0f);
+
+        // Where they look hardest, it is the place they talk about.
+        static string WhatFor(CutData data, CutData.Audience audience, FootageClip clip, int place) =>
+            audience.Place(place) > 1f ? place == 0 ? "opening" : "ending" : data.Of(clip.kind).tag;
     }
 }

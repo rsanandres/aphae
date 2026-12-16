@@ -22,8 +22,9 @@ namespace Aphae.Core
         /// <summary>Who it is about, if that is somebody else, or empty.</summary>
         public string about = "";
         public string line = "";
-        /// <summary>The secret that is said out loud in it, or the one that went round. Its owner is who or about.</summary>
-        public string secret = "";
+        /// <summary>The secret that is in it, if there is one: which, whose, and since when. One person can have had two about the same other person.</summary>
+        public string secret = "", owner = "";
+        public float since;
 
         /// <summary>
         /// The other person it is about, for the player and for an audience. Whoever only
@@ -43,6 +44,8 @@ namespace Aphae.Core
         /// <summary>The person it comes down to, for a story point.</summary>
         public string who = "";
         public float worth;
+        /// <summary>They did not mind it. It was only not enough.</summary>
+        public bool weak;
     }
 
     [Serializable]
@@ -86,6 +89,8 @@ namespace Aphae.Core
         public List<CutGrade> grades = new List<CutGrade>();
         /// <summary>Who will mind, or not, once the cast has watched it.</summary>
         public List<CutMark> marks = new List<CutMark>();
+        /// <summary>Which way each thing was said about the last cut that was shown, so that the next one is not told the same.</summary>
+        public List<string> spoken = new List<string>();
         /// <summary>When the cast watches it, in game minutes. 0 until the player leaves it at that.</summary>
         public float due;
         public bool watched;

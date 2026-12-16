@@ -569,7 +569,7 @@ namespace Aphae.Core
             }
             if (Now < Cut.due)
                 return true;
-            var gotOut = CutMorning.SecretsItLetsOut(this, Cut).ConvertAll(clip => Agent(clip.who));
+            var gotOut = CutMorning.SecretsItLetsOut(this, Cut).ConvertAll(secret => Agent(secret.Owner));
             var said = CutMorning.Watch(this, _cutData, Cut);
             var notes = new List<string> { Words.Say("cut_watched") };
             foreach (var owner in gotOut)

@@ -140,19 +140,19 @@ namespace Aphae.Tests
                     var episode = EpisodeStage.New(seed, Talkative());
                     var cards = Watch(episode);
                     var told = new List<(string, string)>();
-                    var aloud = new Dictionary<string, string>();
+                    var aloud = new List<(string, string, string)>();
                     episode.Told += (who, whom, line) =>
                     {
                         told.Add((who.Id, whom.Id));
                         Assert.AreEqual($"{who.Name} told {whom.Name}.", line);
                     };
-                    episode.Sim.Secrets.Whispered += (who, _, line) => aloud[who.Id] = line;
+                    episode.Sim.Secrets.Whispered += (who, whom, line) => aloud.Add((who.Id, whom.Id, line));
                     EpisodeStage.Play(episode, choice);
                     foreach (var telling in Passed(episode))
                     {
                         seen++;
                         CollectionAssert.Contains(told, (telling.From, telling.To), $"seed {seed}, {choice}: not in the room");
-                        CollectionAssert.Contains(Lines.People.Single(p => p.id == telling.From).lines.Single(l => l.key == "pass_on").say, aloud[telling.From]);
+                        Assert.IsTrue(Lines.People.Single(p => p.id == telling.From).lines.Single(l => l.key == "pass_on").say.Any(say => aloud.Contains((telling.From, telling.To, say))), $"seed {seed}, {choice}: not said");
                         string line = $"{NameOf(episode, telling.From)} told {NameOf(episode, telling.To)} at {EpisodeData.Time(telling.Minutes)}.";
                         Assert.AreEqual(1, cards.Last().Lines.Count(l => l.Text.Contains(line)), $"seed {seed}, {choice}: \"{line}\" in " + string.Join(" | ", cards.Last().Lines.Select(l => l.Text)));
                     }

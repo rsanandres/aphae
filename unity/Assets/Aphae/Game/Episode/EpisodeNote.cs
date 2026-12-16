@@ -56,6 +56,7 @@ namespace Aphae.Game
             if (_left <= 0f && _waiting.Count > 0)
             {
                 _left = Seconds;
+                _panel.gameObject.SetActive(true); // text that has never been on cannot be measured
                 _label.text = _waiting.Dequeue();
                 _panel.sizeDelta = new Vector2(_label.GetPreferredValues(_label.text, 1000f, Height).x + Padding * 2f, Height);
             }

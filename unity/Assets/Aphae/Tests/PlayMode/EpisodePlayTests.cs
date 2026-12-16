@@ -551,7 +551,7 @@ namespace Aphae.Tests
             var sim = Episode.Sim;
             var secret = Episode.Tape.Secret;
             foreach (var agent in sim.Agents)
-                agent.QuietUntil = float.MaxValue; // or someone might tell someone else meanwhile
+                typeof(AgentSim).GetField("QuietUntil", hidden).SetValue(agent, float.MaxValue); // or someone might tell someone else meanwhile
             sim.Clock.SetSpeed(3);
             _root.Producer.Choose(ProducerMove.PlantRumour);
             _root.Producer.Pick(sim.Agents[0]);

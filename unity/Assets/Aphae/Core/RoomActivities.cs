@@ -14,14 +14,34 @@ namespace Aphae.Core
     {
         public const float AirHockeyWaitMinutes = 15f;
         public const float SoloWaitCooldownMinutes = 90f;
+        /// <summary>After a match someone does something else for this long before the next one.</summary>
+        public const float MatchRestMinutes = 90f;
+        /// <summary>How often someone who only fancied a chat looks for a game instead.</summary>
+        const float GameOverChat = 0.25f;
         public const float ShyExtraversionLimit = 0.4f;
         public const int ShyMaxWatchers = 1;
         public const float DanceWatchRadius = 85f;
-        public const float ShyDanceCooldownMinutes = 20f;
+        public const float ShyDanceCooldownMinutes = 120f;
         public const float WatchCommentCooldownMinutes = 25f;
         public const float WatchDistance = 38f;
         public const float SharedDanceSocialBonus = 10f;
         public const float WatchSocialBonus = 5f;
+        /// <summary>Two people danced together when their dances overlapped this long, in game minutes.</summary>
+        public const float SharedDanceMinutes = 5f;
+        /// <summary>How often someone waiting at the table looks round for an opponent, in game minutes.</summary>
+        public const float InviteEveryMinutes = 3f;
+        const float InviteChance = 0.5f;
+
+        // How a room full of games moves feelings. Kept small on purpose: people play together many times a
+        // day, and at a conversation's +3 to +4 a week of that makes everybody best friends with everybody.
+        const float DanceWarmth = 0.25f;
+        const float MatchWarmth = 0.25f;      // either side, between people who get on
+        const float SoreLoss = -1f;           // someone blunt, beaten by someone who is not a friend
+        const float RivalLoss = -1.5f;
+        const float RivalLossTrust = -1f;
+        const float RivalAffinity = -5f;      // below this they are rivals, whatever happened today
+        /// <summary>A need at or below this comes before any game.</summary>
+        const float NeedFirst = 35f;
 
         sealed class MatchSlot
         {
@@ -29,13 +49,20 @@ namespace Aphae.Core
             public AgentSim Waiter;
             public OfficeObject WaitStation;
             public float WaitedMinutes;
+            public float NextInvite;
             public AgentSim PlayerA, PlayerB;
-            public bool Resolved;
 
             public OfficeObject Opposite(OfficeObject station) => station == EndA ? EndB : station == EndB ? EndA : null;
             public bool Contains(OfficeObject station) => station == EndA || station == EndB;
             public bool HasActive => PlayerA != null && PlayerB != null;
-            public bool Involves(AgentSim agent) => Waiter == agent || PlayerA == agent || PlayerB == agent;
+
+            public void Wait(AgentSim agent, OfficeObject station)
+            {
+                Waiter = agent;
+                WaitStation = station;
+                WaitedMinutes = 0f;
+                NextInvite = InviteEveryMinutes;
+            }
         }
 
         sealed class WatchIntent
@@ -51,7 +78,17 @@ namespace Aphae.Core
         {
             public AgentSim Dancer;
             public OfficeObject Spot;
-            public readonly HashSet<AgentSim> Partners = new HashSet<AgentSim>();
+            /// <summary>Who is on the floor at the same time, and since when.</summary>
+            public readonly Dictionary<AgentSim, float> Beside = new Dictionary<AgentSim, float>();
+            /// <summary>Who shared enough of this dance to count, in the order they left.</summary>
+            public readonly List<AgentSim> Partners = new List<AgentSim>();
+
+            public void Part(AgentSim other, float now)
+            {
+                if (Beside.TryGetValue(other, out float since) && now - since >= SharedDanceMinutes && !Partners.Contains(other))
+                    Partners.Add(other);
+                Beside.Remove(other);
+            }
         }
 
         readonly Simulation _sim;
@@ -64,13 +101,13 @@ namespace Aphae.Core
         readonly bool _hasDance;
 
         readonly Dictionary<string, float> _noSoloWaitUntil = new Dictionary<string, float>();
+        readonly Dictionary<string, float> _restedAt = new Dictionary<string, float>();
         readonly Dictionary<string, float> _shyDanceCooldownUntil = new Dictionary<string, float>();
         readonly Dictionary<string, float> _nextWatchAt = new Dictionary<string, float>();
-        readonly Dictionary<AgentSim, int> _cabinetSessionIds = new Dictionary<AgentSim, int>();
-        readonly HashSet<string> _commentedSessions = new HashSet<string>();
+        // Who has already said something about the game someone is playing now. Gone when the game ends.
+        readonly Dictionary<AgentSim, HashSet<AgentSim>> _commented = new Dictionary<AgentSim, HashSet<AgentSim>>();
         readonly List<WatchIntent> _watches = new List<WatchIntent>();
         readonly List<DanceSession> _dancers = new List<DanceSession>();
-        int _sessionCounter;
 
         public int MatchesCompleted { get; private set; }
         public int MatchesTimedOut { get; private set; }
@@ -85,7 +122,7 @@ namespace Aphae.Core
         public event Action<AgentSim, AgentSim, OfficeObject> MatchFinished;
         /// <summary>Bystander watched and commented on a cabinet player: watcher, player, cabinet.</summary>
         public event Action<AgentSim, AgentSim, OfficeObject> CabinetWatched;
-        /// <summary>Two people finished overlapping dances on the floor.</summary>
+        /// <summary>Someone finished a dance they shared with somebody. Raised for each of the two as they finish.</summary>
         public event Action<AgentSim, AgentSim> DancedTogether;
         /// <summary>A shy person decided not to dance because too many people were around.</summary>
         public event Action<AgentSim, int> ShyDeclinedDance;
@@ -195,6 +232,8 @@ namespace Aphae.Core
         public bool IsOnSoloWaitCooldown(AgentSim agent) =>
             agent != null && _noSoloWaitUntil.TryGetValue(agent.Id, out float until) && _sim.Clock.GameMinutes < until;
 
+        bool IsRestingFromHockey(AgentSim agent, float now) => _restedAt.TryGetValue(agent.Id, out float until) && now < until;
+
         // --- Brain wrapper ---
 
         Decision Decide(AgentSim agent, Func<AgentSim, Decision> inner)
@@ -204,11 +243,11 @@ namespace Aphae.Core
             float now = _sim.Clock.GameMinutes;
             NeedType urgent = agent.Needs.MostUrgent();
             float urgentValue = agent.Needs.Get(urgent);
-            bool criticalNeed = urgentValue <= 35f;
+            bool criticalNeed = urgentValue <= NeedFirst;
 
             // 1. If someone is waiting or walking to an air hockey end and the opposite end is open,
             //    give free agents a strong pull to meet them there so two-player matches happen reliably.
-            if (!criticalNeed && !_sim.Privacy.IsConfessing(agent))
+            if (!criticalNeed && !IsRestingFromHockey(agent, now) && !_sim.Privacy.IsConfessing(agent))
             {
                 if (TryFindOpenMatchPartner(agent, out var waiter, out var openEnd))
                 {
@@ -216,12 +255,20 @@ namespace Aphae.Core
                     {
                         float pull = urgentValue > 70f ? 0.65f : (urgent == NeedType.Social || urgent == NeedType.Productivity ? 0.60f : 0.25f);
                         if (Chance(pull))
-                            return Decision.GoTo(openEnd).Because($"Joining {waiter.Personality.Name} at the air hockey table");
+                            return Decision.GoTo(openEnd).Because($"Joining {CastNames.Of(waiter)} at the air hockey table");
                     }
                 }
             }
 
             Decision decision = inner(agent);
+
+            // Nobody in the middle of a game stops to chat, so go and share what they are doing where that is possible.
+            if (decision.Action == ActionType.TalkToAgent && decision.Agent != null)
+            {
+                decision = JoinInstead(agent, decision, now);
+                if (decision.Action == ActionType.TalkToAgent && decision.Memory == null && urgentValue > 70f && Chance(GameOverChat))
+                    decision = PickIdleArcadeActivity(agent, decision, now) ?? decision;
+            }
 
             // 2. If the inner brain picked an air hockey end, route players to find each other and enforce cooldowns.
             if (decision.Action == ActionType.GoToObject && decision.Object != null && decision.Object.Type == OfficeObject.AirHockey)
@@ -255,11 +302,14 @@ namespace Aphae.Core
             if (slot == null)
                 return decision;
 
+            if (IsRestingFromHockey(agent, now))
+                return FallbackArcadeActivity(agent, now, "Enough air hockey for now");
+
             // Someone already waiting or heading to one end: take the opposite end so they meet up.
             if (TryGetClaimedSide(slot, agent, out var other, out var openEnd))
             {
                 if (openEnd != null && !_sim.Privacy.IsOffLimits(agent, openEnd.UsePoint) && SocialMemory.KeepsAway(agent, other, now) == null)
-                    return Decision.GoTo(openEnd).Because($"Joining {other.Personality.Name} at the air hockey table");
+                    return Decision.GoTo(openEnd).Because($"Joining {CastNames.Of(other)} at the air hockey table");
                 return FallbackArcadeActivity(agent, now, "Air hockey table is busy");
             }
 
@@ -267,38 +317,79 @@ namespace Aphae.Core
             if (BothEndsClaimed(slot, agent))
                 return FallbackArcadeActivity(agent, now, "Air hockey table is full");
 
-            // Solo-wait cooldown after nobody joined last time: do something else instead of coming straight back.
+            // Nobody joined last time: do something else instead of coming straight back.
             if (IsOnSoloWaitCooldown(agent))
                 return FallbackArcadeActivity(agent, now, "Giving air hockey a rest for now");
+            if (!SomeoneMightPlay(agent, now))
+                return FallbackArcadeActivity(agent, now, "Nobody is free for air hockey");
 
             return Decision.GoTo(decision.Object).Because("Up for air hockey: waiting at the table", decision.Memory);
         }
 
         Decision ResolveDanceDecision(AgentSim agent, Decision decision, float now)
         {
-            if (IsShy(agent))
-            {
-                int watchers = CountDanceWatchers(agent);
-                bool cooled = _shyDanceCooldownUntil.TryGetValue(agent.Id, out float until) && now < until;
-                if (watchers > ShyMaxWatchers || cooled)
-                {
-                    if (watchers > ShyMaxWatchers)
-                    {
-                        ShyDanceDeclines++;
-                        _shyDanceCooldownUntil[agent.Id] = now + ShyDanceCooldownMinutes;
-                        ShyDeclinedDance?.Invoke(agent, watchers);
-                    }
-                    var alt = FindOpenCabinet(agent);
-                    if (alt != null)
-                        return Decision.GoTo(alt).Because("Too many people watching to dance: going to the arcade cabinet");
-                    return Decision.Idle.Because("Too many people watching to dance right now");
-                }
-            }
+            if (IsPutOffDancing(agent, now, out int watchers))
+                return TooManyWatching(agent, now, watchers);
 
             var dancing = FindOtherDancer(agent);
             if (dancing != null)
-                return Decision.GoTo(decision.Object).Because($"Joining {dancing.Personality.Name} on the dance floor", decision.Memory);
+                return Decision.GoTo(decision.Object).Because($"Joining {CastNames.Of(dancing)} on the dance floor", decision.Memory);
             return Decision.GoTo(decision.Object).Because("In the mood to dance: heading to the dance floor", decision.Memory);
+        }
+
+        // Asked before they set off, so nobody walks up to the floor and turns round. Once they have set off they dance, whoever turns up.
+        bool IsPutOffDancing(AgentSim agent, float now, out int watchers)
+        {
+            watchers = 0;
+            if (!IsShy(agent))
+                return false;
+            watchers = CountDanceWatchers(agent);
+            return watchers > ShyMaxWatchers || IsShyDanceCooled(agent, now);
+        }
+
+        Decision TooManyWatching(AgentSim agent, float now, int watchers)
+        {
+            // Still put off by the last look: not a new one, and it does not put the next try further away.
+            if (!IsShyDanceCooled(agent, now))
+            {
+                ShyDanceDeclines++;
+                _shyDanceCooldownUntil[agent.Id] = now + ShyDanceCooldownMinutes;
+                ShyDeclinedDance?.Invoke(agent, watchers);
+            }
+            string why = watchers > ShyMaxWatchers ? "Too many people watching to dance" : "Still too shy to dance";
+            var cabinet = FindOpenCabinet(agent);
+            return cabinet != null ? Decision.GoTo(cabinet).Because(why + ": going to the arcade cabinet") : Decision.Idle.Because(why);
+        }
+
+        // Joining in keeps the reason they set off with when a memory was behind it.
+        Decision JoinInstead(AgentSim agent, Decision decision, float now)
+        {
+            var other = decision.Agent;
+            var at = other.UsingObject;
+            if (at == null)
+                return decision;
+            if (at.Type == OfficeObject.Cabinet && TryStartCabinetWatch(agent, now, out var watch, only: other))
+                return decision.Memory != null ? watch.Because(decision.Reason, decision.Memory) : watch;
+
+            OfficeObject spot = null;
+            string words = null;
+            if (at.Type == OfficeObject.DanceFloor && !IsPutOffDancing(agent, now, out _))
+            {
+                spot = FindOpenDanceSpot(agent);
+                words = $"Joining {CastNames.Of(other)} on the dance floor";
+            }
+            else if (at.Type == OfficeObject.AirHockey && IsWaiting(other) && !IsRestingFromHockey(agent, now))
+            {
+                var slot = SlotOf(at);
+                if (TryGetClaimedSide(slot, agent, out _, out var openEnd) && !_sim.Privacy.IsOffLimits(agent, openEnd.UsePoint))
+                    spot = openEnd;
+                words = $"Joining {CastNames.Of(other)} at the air hockey table";
+            }
+            if (spot == null)
+                return decision;
+            return decision.Memory != null
+                ? Decision.GoTo(spot).Because(decision.Reason, decision.Memory)
+                : Decision.GoTo(spot).Because(words);
         }
 
         Decision? PickIdleArcadeActivity(AgentSim agent, Decision current, float now)
@@ -320,41 +411,27 @@ namespace Aphae.Core
                 var openSpot = FindOpenDanceSpot(agent);
                 if (partner != null && openSpot != null && SocialMemory.KeepsAway(agent, partner, now) == null)
                 {
-                    if (!IsShy(agent) || (CountDanceWatchers(agent) <= ShyMaxWatchers && !IsShyDanceCooled(agent, now)))
-                        return Decision.GoTo(openSpot).Because($"Joining {partner.Personality.Name} on the dance floor");
+                    if (!IsPutOffDancing(agent, now, out _))
+                        return Decision.GoTo(openSpot).Because($"Joining {CastNames.Of(partner)} on the dance floor");
                 }
             }
 
             // C. Start waiting at an open air hockey table (if not on solo-wait cooldown).
-            if (roll < 0.65f && !IsOnSoloWaitCooldown(agent))
+            if (roll < 0.65f && !IsRestingFromHockey(agent, now) && !IsOnSoloWaitCooldown(agent) && SomeoneMightPlay(agent, now))
             {
                 var openTable = FindEmptyMatchEnd(agent);
                 if (openTable != null)
                     return Decision.GoTo(openTable).Because("Up for air hockey: waiting at the table");
             }
 
-            // D. Dance solo on the dance floor (respecting shyness).
-            if (roll < 0.80f && _hasDance)
+            // D. Dance solo on the dance floor (respecting shyness). Half of those who found nothing above play a cabinet instead.
+            if (roll < 0.80f && _hasDance && Chance(0.5f))
             {
                 var openSpot = FindOpenDanceSpot(agent);
                 if (openSpot != null)
                 {
-                    if (IsShy(agent))
-                    {
-                        int watchers = CountDanceWatchers(agent);
-                        if (watchers > ShyMaxWatchers)
-                        {
-                            ShyDanceDeclines++;
-                            _shyDanceCooldownUntil[agent.Id] = now + ShyDanceCooldownMinutes;
-                            ShyDeclinedDance?.Invoke(agent, watchers);
-                            var cab = FindOpenCabinet(agent);
-                            return cab != null
-                                ? Decision.GoTo(cab).Because("Too many people watching to dance: going to the arcade cabinet")
-                                : Decision.Idle.Because("Too many people watching to dance right now");
-                        }
-                        if (IsShyDanceCooled(agent, now))
-                            return null;
-                    }
+                    if (IsPutOffDancing(agent, now, out int watchers))
+                        return IsShyDanceCooled(agent, now) ? (Decision?)null : TooManyWatching(agent, now, watchers);
                     return Decision.GoTo(openSpot).Because("In the mood to dance: heading to the dance floor");
                 }
             }
@@ -376,7 +453,7 @@ namespace Aphae.Core
             if (cab != null)
                 return Decision.GoTo(cab).Because(reason + ": going to the arcade cabinet");
             var dance = FindOpenDanceSpot(agent);
-            if (dance != null && (!IsShy(agent) || (CountDanceWatchers(agent) <= ShyMaxWatchers && !IsShyDanceCooled(agent, now))))
+            if (dance != null && !IsPutOffDancing(agent, now, out _))
                 return Decision.GoTo(dance).Because(reason + ": heading to the dance floor");
             return Decision.Idle.Because(reason);
         }
@@ -425,21 +502,17 @@ namespace Aphae.Core
 
             if (obj.Type == OfficeObject.Cabinet)
             {
-                _cabinetSessionIds[agent] = ++_sessionCounter;
+                _commented[agent] = new HashSet<AgentSim>();
                 return;
             }
 
             if (obj.Type == OfficeObject.DanceFloor)
             {
                 var session = new DanceSession { Dancer = agent, Spot = obj };
-                // Link with anyone already dancing on another tile right now.
                 foreach (var other in _dancers)
                 {
-                    if (other.Dancer != agent)
-                    {
-                        other.Partners.Add(agent);
-                        session.Partners.Add(other.Dancer);
-                    }
+                    other.Beside[agent] = _sim.Clock.GameMinutes;
+                    session.Beside[other.Dancer] = _sim.Clock.GameMinutes;
                 }
                 _dancers.Add(session);
                 return;
@@ -456,16 +529,11 @@ namespace Aphae.Core
                 slot.PlayerB = agent;
                 slot.Waiter = null;
                 slot.WaitStation = null;
-                slot.WaitedMinutes = 0f;
-                slot.Resolved = false;
             }
             else if (!slot.HasActive && slot.Waiter == null)
             {
                 // First player arrived: hold their timer until an opponent arrives or wait expires.
-                slot.Waiter = agent;
-                slot.WaitStation = obj;
-                slot.WaitedMinutes = 0f;
-                slot.Resolved = false;
+                slot.Wait(agent, obj);
             }
         }
 
@@ -476,7 +544,7 @@ namespace Aphae.Core
 
             if (obj.Type == OfficeObject.Cabinet)
             {
-                _cabinetSessionIds.Remove(agent);
+                _commented.Remove(agent);
                 return;
             }
 
@@ -492,14 +560,11 @@ namespace Aphae.Core
             if (slot.PlayerA != agent && slot.PlayerB != agent)
                 return;
 
-            if (!slot.Resolved)
-            {
-                slot.Resolved = true;
-                AgentSim a = slot.PlayerA, b = slot.PlayerB;
-                slot.PlayerA = null;
-                slot.PlayerB = null;
-                ResolveMatch(a, b, obj);
-            }
+            // The other one finishes in the same step or the next. The match is settled by then.
+            AgentSim a = slot.PlayerA, b = slot.PlayerB;
+            slot.PlayerA = null;
+            slot.PlayerB = null;
+            ResolveMatch(a, b, obj);
         }
 
         void OnInteractionCancelled(AgentSim agent, OfficeObject obj)
@@ -509,13 +574,13 @@ namespace Aphae.Core
 
             if (obj.Type == OfficeObject.Cabinet)
             {
-                _cabinetSessionIds.Remove(agent);
+                _commented.Remove(agent);
                 return;
             }
 
             if (obj.Type == OfficeObject.DanceFloor)
             {
-                _dancers.RemoveAll(d => d.Dancer == agent);
+                LeaveFloor(agent);
                 return;
             }
 
@@ -527,14 +592,12 @@ namespace Aphae.Core
             {
                 slot.Waiter = null;
                 slot.WaitStation = null;
-                slot.WaitedMinutes = 0f;
             }
             else if (slot.HasActive && (slot.PlayerA == agent || slot.PlayerB == agent))
             {
                 AgentSim partner = slot.PlayerA == agent ? slot.PlayerB : slot.PlayerA;
                 slot.PlayerA = null;
                 slot.PlayerB = null;
-                slot.Resolved = true;
                 if (partner != null && partner.UsingObject != null && slot.Contains(partner.UsingObject))
                     partner.Execute(Decision.Idle.Because("Air hockey cut short"));
             }
@@ -552,28 +615,30 @@ namespace Aphae.Core
             for (int i = 0; i < _matches.Count; i++)
             {
                 var slot = _matches[i];
-                if (slot.Waiter == null)
-                    continue;
                 var waiter = slot.Waiter;
-                if (waiter.UsingObject != slot.WaitStation)
+                if (waiter == null)
+                    continue;
+                slot.WaitedMinutes += simDelta;
+                // Somebody is on their way over: nobody walks off just before they get here.
+                if (IsEndClaimed(slot.Opposite(slot.WaitStation), waiter, out _))
+                    continue;
+                if (slot.WaitedMinutes >= AirHockeyWaitMinutes)
                 {
                     slot.Waiter = null;
                     slot.WaitStation = null;
-                    slot.WaitedMinutes = 0f;
-                    continue;
+                    MatchesTimedOut++;
+                    _noSoloWaitUntil[waiter.Id] = now + SoloWaitCooldownMinutes;
+                    Say(waiter, "airHockeyNoShow", "", "");
+                    waiter.Execute(Decision.Idle.Because("Nobody came for air hockey"));
                 }
-                slot.WaitedMinutes += simDelta;
-                if (slot.WaitedMinutes < AirHockeyWaitMinutes)
-                    continue;
-
-                // Wait timed out: say something, leave, and cool down so they do not come straight back.
-                slot.Waiter = null;
-                slot.WaitStation = null;
-                slot.WaitedMinutes = 0f;
-                MatchesTimedOut++;
-                _noSoloWaitUntil[waiter.Id] = now + SoloWaitCooldownMinutes;
-                Say(waiter, "airHockeyNoShow", "", "");
-                waiter.Execute(Decision.Idle.Because("Nobody came for air hockey"));
+                else if (slot.WaitedMinutes >= slot.NextInvite)
+                {
+                    // People decide only about every 25 minutes, which is longer than the wait, so whoever is idle is asked.
+                    slot.NextInvite += InviteEveryMinutes;
+                    var free = FindSomeoneIdle(waiter, now);
+                    if (free != null && Chance(InviteChance))
+                        free.Execute(Decision.GoTo(slot.Opposite(slot.WaitStation)).Because($"Joining {CastNames.Of(waiter)} at the air hockey table"));
+                }
             }
         }
 
@@ -626,7 +691,7 @@ namespace Aphae.Core
                         continue;
                     if (Vector2.Distance(watcher.Position, player.Position) > WatchDistance)
                         continue;
-                    if (!CanWatchSession(watcher, player, cabinet, now))
+                    if (!CanWatch(watcher, player, now) || SocialMemory.KeepsAway(watcher, player, now) != null)
                         continue;
                     CompleteCabinetWatch(watcher, player, cabinet, now);
                 }
@@ -635,25 +700,39 @@ namespace Aphae.Core
 
         void CompleteCabinetWatch(AgentSim watcher, AgentSim player, OfficeObject cabinet, float now)
         {
-            if (!CanWatchSession(watcher, player, cabinet, now))
+            if (!CanWatch(watcher, player, now))
                 return;
-            string key = SessionKey(watcher, player, cabinet);
-            _commentedSessions.Add(key);
+            _commented[player].Add(watcher);
             _nextWatchAt[watcher.Id] = now + WatchCommentCooldownMinutes;
             watcher.FaceToward(player.Position);
             watcher.Needs.Restore(NeedType.Social, WatchSocialBonus);
             player.Needs.Restore(NeedType.Social, WatchSocialBonus);
             CabinetComments++;
-            Say(watcher, "watch", player.Personality.Name, "");
+            Say(watcher, "watch", CastNames.Of(player), "");
             CabinetWatched?.Invoke(watcher, player, cabinet);
+        }
+
+        // Off the floor, finished or not. Only those who were there for some of it danced together.
+        DanceSession LeaveFloor(AgentSim agent)
+        {
+            float now = _sim.Clock.GameMinutes;
+            var session = _dancers.Find(d => d.Dancer == agent);
+            if (session == null)
+                return null;
+            _dancers.Remove(session);
+            foreach (var other in _dancers)
+            {
+                session.Part(other.Dancer, now);
+                other.Part(agent, now);
+            }
+            return session;
         }
 
         void FinishDance(AgentSim agent)
         {
-            var session = _dancers.Find(d => d.Dancer == agent);
+            var session = LeaveFloor(agent);
             if (session == null)
                 return;
-            _dancers.Remove(session);
 
             if (session.Partners.Count == 0)
             {
@@ -673,19 +752,21 @@ namespace Aphae.Core
                 var rel = agent.Relationships.With(partner.Name);
                 rel.Interactions++;
                 rel.LastInteractionMinutes = now;
-                rel.Affinity = Mathf.Clamp(rel.Affinity + 2f, -100f, 100f);
-                rel.Trust = Mathf.Clamp(rel.Trust + 0.5f, 0f, 100f);
                 rel.Familiarity = Mathf.Clamp(rel.Familiarity + 1.5f, 0f, 100f);
+                // A nicer evening than standing about, but it is talking that makes friends. A rival on the next tile changes nothing.
+                if (rel.Affinity >= RivalAffinity)
+                    rel.Affinity = Mathf.Clamp(rel.Affinity + DanceWarmth, -100f, 100f);
                 DancedTogether?.Invoke(agent, partner);
             }
             if (firstPartner != null && Chance(0.45f))
-                Say(agent, "dance", firstPartner.Personality.Name, "");
+                Say(agent, "dance", CastNames.Of(firstPartner), "");
         }
 
         void ResolveMatch(AgentSim a, AgentSim b, OfficeObject station)
         {
             MatchesCompleted++;
             float now = _sim.Clock.GameMinutes;
+            _restedAt[a.Id] = _restedAt[b.Id] = now + MatchRestMinutes;
 
             float aChance = Mathf.Clamp(0.5f + (a.Personality.Conscientiousness - b.Personality.Conscientiousness) * 0.15f, 0.35f, 0.65f);
             bool aWins = Chance(aChance);
@@ -694,13 +775,13 @@ namespace Aphae.Core
 
             var loserRel = loser.Relationships.With(winner.Name);
             float loserWarmth = SocialMemory.Warmth(loser, winner, now);
-            bool isRival = loserWarmth < -10f || loserRel.Affinity < -5f;
+            bool isRival = loserWarmth < -10f || loserRel.Affinity < RivalAffinity;
             bool isFriend = !isRival && (loserWarmth > 20f || loserRel.Affinity > 15f);
             bool blunt = loser.Personality.Agreeableness < 0.45f;
             bool isSoreLoser = blunt || isRival || (loser.Personality.Neuroticism > 0.65f && Chance(0.5f));
 
             // Replace any prior air-hockey score memory against the same opponent so memory never floods.
-            float winStrength = isRival ? 3.5f : 2.5f;
+            float winStrength = isRival ? Secrets.StrongMemory : 2.5f; // beating a rival is worth telling the booth
             float loseStrength = isRival
                 ? (blunt ? -5.5f : -4.5f)
                 : isFriend
@@ -719,23 +800,22 @@ namespace Aphae.Core
             var winRel = winner.Relationships.With(loser.Name);
             winRel.Interactions++;
             winRel.LastInteractionMinutes = now;
-            winRel.Affinity = Mathf.Clamp(winRel.Affinity + (isRival ? 0.5f : 2.0f), -100f, 100f);
-            winRel.Trust = Mathf.Clamp(winRel.Trust + (isRival ? -0.5f : 1.0f), 0f, 100f);
+            winRel.Affinity = Mathf.Clamp(winRel.Affinity + (isRival ? 0f : MatchWarmth), -100f, 100f);
             winRel.Familiarity = Mathf.Clamp(winRel.Familiarity + 2.0f, 0f, 100f);
 
             loserRel.Interactions++;
             loserRel.LastInteractionMinutes = now;
-            float loserAffinityDelta = isRival ? -2.5f : isFriend ? 2.0f : (blunt ? -0.5f : 1.0f);
-            float loserTrustDelta = isRival ? -1.5f : isFriend ? 1.0f : 0.5f;
+            float loserAffinityDelta = isRival ? RivalLoss : blunt && !isFriend ? SoreLoss : MatchWarmth;
             loserRel.Affinity = Mathf.Clamp(loserRel.Affinity + loserAffinityDelta, -100f, 100f);
-            loserRel.Trust = Mathf.Clamp(loserRel.Trust + loserTrustDelta, 0f, 100f);
+            if (isRival)
+                loserRel.Trust = Mathf.Clamp(loserRel.Trust + RivalLossTrust, 0f, 100f);
             loserRel.Familiarity = Mathf.Clamp(loserRel.Familiarity + 2.0f, 0f, 100f);
 
-            winner.Reasons.Add(new Reason($"Beat {loser.Personality.Name} at air hockey", now, winMem));
-            loser.Reasons.Add(new Reason($"Lost to {winner.Personality.Name} at air hockey", now, loseMem));
+            winner.Reasons.Add(new Reason($"Beat {CastNames.Of(loser)} at air hockey", now, winMem));
+            loser.Reasons.Add(new Reason($"Lost to {CastNames.Of(winner)} at air hockey", now, loseMem));
 
-            Say(winner, "airHockeyWin", loser.Personality.Name, "");
-            Say(loser, isSoreLoser ? "airHockeyLossSore" : "airHockeyLossFriend", winner.Personality.Name, isRival ? "hostile" : "");
+            Say(winner, "airHockeyWin", CastNames.Of(loser), "");
+            Say(loser, isSoreLoser ? "airHockeyLossSore" : "airHockeyLossFriend", CastNames.Of(winner), isRival ? "hostile" : "");
 
             MatchFinished?.Invoke(winner, loser, station);
         }
@@ -830,6 +910,31 @@ namespace Aphae.Core
             return false;
         }
 
+        // Free to come over and play: nothing pressing, not in a confession, not promised to the producer, and not avoiding them.
+        bool WouldPlay(AgentSim agent, AgentSim waiter, float now) =>
+            agent != waiter && !IsRestingFromHockey(agent, now) && !_sim.Privacy.IsConfessing(agent) && !agent.KeepsToThemselves &&
+            agent.Needs.Get(agent.Needs.MostUrgent()) > NeedFirst &&
+            (_sim.Producer == null || !_sim.Producer.IsOnTheWayToSit(agent)) &&
+            SocialMemory.KeepsAway(agent, waiter, now) == null;
+
+        // Worth going to the table: someone has nothing to do right now.
+        bool SomeoneMightPlay(AgentSim self, float now) => FindSomeoneIdle(self, now) != null;
+
+        AgentSim FindSomeoneIdle(AgentSim waiter, float now)
+        {
+            AgentSim nearest = null;
+            var agents = _sim.Agents;
+            for (int i = 0; i < agents.Count; i++)
+            {
+                var other = agents[i];
+                if (other.State != AgentState.Idle || !WouldPlay(other, waiter, now))
+                    continue;
+                if (nearest == null || (other.Position - waiter.Position).sqrMagnitude < (nearest.Position - waiter.Position).sqrMagnitude)
+                    nearest = other;
+            }
+            return nearest;
+        }
+
         OfficeObject FindEmptyMatchEnd(AgentSim self)
         {
             for (int i = 0; i < _matches.Count; i++)
@@ -880,7 +985,7 @@ namespace Aphae.Core
         bool IsShyDanceCooled(AgentSim agent, float now) =>
             _shyDanceCooldownUntil.TryGetValue(agent.Id, out float until) && now < until;
 
-        bool TryStartCabinetWatch(AgentSim watcher, float now, out Decision decision)
+        bool TryStartCabinetWatch(AgentSim watcher, float now, out Decision decision, AgentSim only = null)
         {
             decision = default;
             if (_nextWatchAt.TryGetValue(watcher.Id, out float ready) && now < ready)
@@ -892,11 +997,11 @@ namespace Aphae.Core
             {
                 var player = agents[i];
                 var cabinet = player.UsingObject;
-                if (player == watcher || cabinet == null || cabinet.Type != OfficeObject.Cabinet)
+                if (player == watcher || cabinet == null || cabinet.Type != OfficeObject.Cabinet || (only != null && player != only))
                     continue;
                 if (SocialMemory.KeepsAway(watcher, player, now) != null)
                     continue;
-                if (!CanWatchSession(watcher, player, cabinet, now))
+                if (!CanWatch(watcher, player, now))
                     continue;
                 Vector2? spot = FindWatchSpot(watcher, player);
                 if (spot.HasValue)
@@ -913,7 +1018,7 @@ namespace Aphae.Core
                 Cabinet = pick.cabinet,
                 Spot = pick.spot,
             });
-            decision = Decision.Idle.Because($"Watching {pick.player.Personality.Name} at the arcade cabinet");
+            decision = Decision.Idle.Because($"Watching {CastNames.Of(pick.player)} at the arcade cabinet");
             return true;
         }
 
@@ -939,17 +1044,11 @@ namespace Aphae.Core
             return null;
         }
 
-        bool CanWatchSession(AgentSim watcher, AgentSim player, OfficeObject cabinet, float now)
+        bool CanWatch(AgentSim watcher, AgentSim player, float now)
         {
             if (_nextWatchAt.TryGetValue(watcher.Id, out float ready) && now < ready)
                 return false;
-            return !_commentedSessions.Contains(SessionKey(watcher, player, cabinet));
-        }
-
-        string SessionKey(AgentSim watcher, AgentSim player, OfficeObject cabinet)
-        {
-            _cabinetSessionIds.TryGetValue(player, out int sessionId);
-            return $"{watcher.Id}>{player.Id}@{cabinet.Id}#{sessionId}";
+            return _commented.TryGetValue(player, out var said) && !said.Contains(watcher);
         }
 
         void DropWatchIntent(AgentSim watcher) => _watches.RemoveAll(w => w.Watcher == watcher);

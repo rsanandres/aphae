@@ -46,6 +46,8 @@ namespace Aphae.Core
         public SetWalkTarget[] walkTargets = Array.Empty<SetWalkTarget>();
         /// <summary>Stations that sit next to each other, by id. Seat rivals needs one of these pairs and is unavailable when the list is empty.</summary>
         public SetSeatPair[] seatPairs = Array.Empty<SetSeatPair>();
+        /// <summary>Game minutes before the same person confesses again. 0 keeps the usual six hours.</summary>
+        public float boothRestMinutes;
         /// <summary>Two facing stations for a two-player match (such as opposite ends of an air hockey table).</summary>
         public SetSeatPair[] matchPairs = Array.Empty<SetSeatPair>();
 

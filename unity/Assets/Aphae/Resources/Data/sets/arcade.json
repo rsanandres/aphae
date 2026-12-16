@@ -12,6 +12,7 @@
   "primitiveCharacterScale": 1.45,
   "personalSpace": 1.26,
   "seatsPassedOver": 2,
+  "boothRestMinutes": 720,
   "hiddenPreviewGroups": [
     "Cabinet"
   ],
@@ -138,8 +139,8 @@
     {"id": "cabinet_3", "displayName": "Arcade cabinet", "kind": "cabinet", "pose": "Sing", "approachCol": 22, "approachRow": 14, "useWorldX": -3.75, "useWorldY": 0, "useWorldZ": 1.375, "facingX": 0, "facingZ": 1},
     {"id": "cabinet_4", "displayName": "Arcade cabinet", "kind": "cabinet", "pose": "Sing", "approachCol": 14, "approachRow": 14, "useWorldX": -5.75, "useWorldY": 0, "useWorldZ": 1.375, "facingX": 0, "facingZ": 1},
     {"id": "cabinet_5", "displayName": "Arcade cabinet", "kind": "cabinet", "pose": "Sing", "approachCol": 5, "approachRow": 14, "useWorldX": -8.0, "useWorldY": 0, "useWorldZ": 1.375, "facingX": 0, "facingZ": 1},
-    {"id": "air_hockey_left", "displayName": "Air hockey", "kind": "air_hockey", "pose": "Sing", "approachCol": 73, "approachRow": 28, "useWorldX": 9.0, "useWorldY": 0, "useWorldZ": -2.125, "facingX": -1, "facingZ": 0},
-    {"id": "air_hockey_right", "displayName": "Air hockey", "kind": "air_hockey", "pose": "Sing", "approachCol": 49, "approachRow": 28, "useWorldX": 3.0, "useWorldY": 0, "useWorldZ": -2.125, "facingX": 1, "facingZ": 0},
+    {"id": "air_hockey_left", "displayName": "Air hockey table", "kind": "air_hockey", "pose": "Sing", "approachCol": 73, "approachRow": 28, "useWorldX": 9.0, "useWorldY": 0, "useWorldZ": -2.125, "facingX": -1, "facingZ": 0},
+    {"id": "air_hockey_right", "displayName": "Air hockey table", "kind": "air_hockey", "pose": "Sing", "approachCol": 49, "approachRow": 28, "useWorldX": 3.0, "useWorldY": 0, "useWorldZ": -2.125, "facingX": 1, "facingZ": 0},
     {"id": "dance_1", "displayName": "Dance floor", "kind": "dance_floor", "pose": "Sing", "approachCol": 33, "approachRow": 17, "useWorldX": -1.0, "useWorldY": 0.12, "useWorldZ": 0.625, "facingX": 0.5, "facingZ": -0.866},
     {"id": "dance_2", "displayName": "Dance floor", "kind": "dance_floor", "pose": "Sing", "approachCol": 41, "approachRow": 17, "useWorldX": 1.0, "useWorldY": 0.12, "useWorldZ": 0.625, "facingX": -0.5, "facingZ": -0.866},
     {"id": "dance_3", "displayName": "Dance floor", "kind": "dance_floor", "pose": "Sing", "approachCol": 33, "approachRow": 25, "useWorldX": -1.0, "useWorldY": 0.12, "useWorldZ": -1.375, "facingX": 0.5, "facingZ": 0.866},

@@ -153,8 +153,9 @@ So the effect is small.
 
 ## What the moves do
 
-`DoTheMovesMatter`, from before the secret could go round, 300 episodes a row: the same seed and choice with
-something done between the tape and the choice, against nothing done.
+`DoTheMovesMatter`, from before the secret could go round, 300 episodes a row:
+the same seed and choice with something done between the tape and the choice,
+against nothing done.
 
 | Done | Another ending | Someone stands elsewhere | The wrap says a move decided something | The choice card speaks of one |
 |---|---|---|---|---|

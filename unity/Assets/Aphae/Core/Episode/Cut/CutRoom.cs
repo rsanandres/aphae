@@ -109,6 +109,7 @@ namespace Aphae.Core
             {
                 Kind = EpisodeCardKind.Cut,
                 Heading = Words.Say("cut_heading"),
+                Small = Words.Say("cut_empty"), // for a place with nothing in it
                 Lines = new[] { new EpisodeLine(Words.Say("cut_how"), none) },
                 Moments = Moments(),
                 Audiences = audiences,

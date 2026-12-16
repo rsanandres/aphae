@@ -172,21 +172,22 @@ namespace Aphae.Core
         // A talk with a point to it. The first line says what it is about.
         void Scene(Conversation talk, Spoken first)
         {
+            float now = _episode.Now; // as on the wrap, where it has happened once it is over
             switch (talk.Scene)
             {
-                case "reason_visit_kind": Add("visit_kind", first.Minutes, talk.A, talk.B, first.Line); break;
-                case "reason_visit_unkind": Add("visit_unkind", first.Minutes, talk.A, talk.B, first.Line); break;
+                case "reason_visit_kind": Add("visit_kind", now, talk.A, talk.B, first.Line); break;
+                case "reason_visit_unkind": Add("visit_unkind", now, talk.A, talk.B, first.Line); break;
                 case "reason_late_asks":
-                case "reason_ask": Add("ask", first.Minutes, talk.A, talk.B, first.Line); break;
-                case "reason_blame": Add("accuse", first.Minutes, talk.A, talk.B, first.Line); break;
-                case "reason_confront": Add("confront", first.Minutes, talk.A, talk.B, first.Line); break;
+                case "reason_ask": Add("ask", now, talk.A, talk.B, first.Line); break;
+                case "reason_blame": Add("accuse", now, talk.A, talk.B, first.Line); break;
+                case "reason_confront": Add("confront", now, talk.A, talk.B, first.Line); break;
                 case "reason_talk":
-                case "reason_confide": Add("confide", first.Minutes, talk.A, talk.B, first.Line); break;
-                case "reason_heard": Add("owns_up", first.Minutes, first.Who, first.Who == talk.A ? talk.B : talk.A, first.Line); break;
-                case "reason_late_quiet": Add("comes_back", first.Minutes, talk.A, talk.B, first.Line); break;
+                case "reason_confide": Add("confide", now, talk.A, talk.B, first.Line); break;
+                case "reason_heard": Add("owns_up", now, first.Who, first.Who == talk.A ? talk.B : talk.A, first.Line); break;
+                case "reason_late_quiet": Add("comes_back", now, talk.A, talk.B, first.Line); break;
                 case "reason_late_kept":
                     // The player was shown who had talked, whatever the owner thinks.
-                    Add(_all.Exists(clip => clip.who == talk.B.Id && (clip.kind == "told" || clip.kind == "out")) ? "thanks_false" : "thanks", first.Minutes, talk.A, talk.B, first.Line);
+                    Add(_all.Exists(clip => clip.who == talk.B.Id && (clip.kind == "told" || clip.kind == "out")) ? "thanks_false" : "thanks", now, talk.A, talk.B, first.Line);
                     break;
             }
         }

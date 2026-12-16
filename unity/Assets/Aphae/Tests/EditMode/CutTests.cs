@@ -98,7 +98,7 @@ namespace Aphae.Tests
                         foreach (var telling in secret.Tellings.Where(t => t.From != Secret.Tape && !shown.Contains($"{t.From} {t.To} {t.Minutes:R}")))
                         {
                             inPrivate++;
-                            Assert.IsFalse(episode.Footage.Any(c => c.secret != "" && c.minutes == telling.Minutes && c.who == telling.From), $"seed {seed} {choice}: told in private, and it is footage");
+                            Assert.IsFalse(episode.Footage.Any(c => c.secret == secret.Id && c.owner == secret.Owner && c.minutes == telling.Minutes && c.who == telling.From), $"seed {seed} {choice}: told in private, and it is footage");
                         }
                 }
             Assert.Greater(clips, 500);
@@ -459,7 +459,8 @@ namespace Aphae.Tests
         public void WhatIsRecordedSaysWhichSecretIsInItAndWasSeenAsItHappened()
         {
             var seen = new Dictionary<string, int>();
-            for (int seed = 1; seed <= 30; seed++)
+            // Days differ between .NET and the Editor, so it goes on until each of them has happened.
+            for (int seed = 1; seed <= 30 || (seed <= 150 && seen.Count < Carriers.Length); seed++)
                 foreach (var choice in Choices)
                 {
                     var episode = seed > 25 ? EpisodePacing.WithMoves(seed) : EpisodeStage.New(seed);

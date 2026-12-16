@@ -95,10 +95,12 @@ namespace Aphae.Game
             _listened = null;
         }
 
-        void OnConversationStarted(Conversation _) => _audio.SetMurmur(true);
+        void OnConversationStarted(Conversation _) => _audio.SetMurmur(!_root.Hushed);
 
         void OnConversationEnded(Conversation conversation, float delta, bool completed)
         {
+            if (_root.Hushed)
+                return;
             _audio.SetMurmur(_listened != null && _listened.Conversations.Active.Count > 1);
             if (!completed || delta < 1f)
                 return;
@@ -113,6 +115,8 @@ namespace Aphae.Game
         // In front of whoever gets it, on the side it came from.
         void OnSplashed(AgentSim from, AgentSim to, bool funny)
         {
+            if (_root.Hushed)
+                return;
             var wet = _root.ViewOf(to);
             var dry = _root.ViewOf(from);
             if (wet == null || dry == null)
@@ -127,10 +131,16 @@ namespace Aphae.Game
 
         static Vector3 OnTheWater(AgentView view) => new Vector3(view.transform.position.x, WaterLevel, view.transform.position.z);
 
-        void OnSpeedChanged(int _) => _audio.PlayClick();
+        void OnSpeedChanged(int _)
+        {
+            if (!_root.Hushed)
+                _audio.PlayClick();
+        }
 
         void OnInteractionFinished(AgentSim agent, OfficeObject obj)
         {
+            if (_root.Hushed)
+                return;
             var view = _root.ViewOf(agent);
             if (view == null)
                 return;
@@ -198,7 +208,7 @@ namespace Aphae.Game
                 _stepTimers.Remove(dead);
             foreach (var view in _root.AgentViews)
             {
-                if (view == null)
+                if (view == null || _root.Hushed)
                     continue;
                 if (view.Agent.State != AgentState.Walking)
                 {

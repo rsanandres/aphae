@@ -1013,6 +1013,7 @@ namespace Aphae.Tests
             yield return Play(ConfessionCamera.Always);
             yield return OutWithTheCaptionUp("alice");
             yield return Confess("bob");
+            _sim.Clock.SetSpeed(1); // or Bob can be out again before Alice's has been read
             Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "nobody is waiting");
             yield return Talk("alice", "emma");
             Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "cut off");

@@ -251,6 +251,9 @@ namespace Aphae.Tests
             yield return Until(() => pitcher != null, 30f, "no pitch");
             yield return Frames(40);
             yield return Shoot("pitch");
+            _root.Sets.ApplySavedView(true);
+            yield return Shoot("pitch-whole-set");
+            yield return Look(Between("alice", "bob", "clara", "dave", "emma"), 0f, 38f, 13f);
             for (int i = 0; i < 4; i++)
             {
                 from = null;

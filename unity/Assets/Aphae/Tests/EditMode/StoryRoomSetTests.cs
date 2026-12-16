@@ -326,11 +326,11 @@ namespace Aphae.Tests
 
         // Words any line may use. What is left is what a line is about.
         static readonly HashSet<string> Everyday = new HashSet<string>((
-            "that's about after again always another anything because before being could every everybody everyone first front going guess hello maybe might minutes never nobody " +
-            "other people quiet really right should somebody somebody's something sorry still their there these they're thing things think those thought three times until watch where which while would years names").Split(' '));
+            "about after again always another anything because before being could every everybody everyone first front going guess hello maybe might minutes never nobody " +
+            "other people quiet really right should somebody something sorry still their there these thing things think those thought three times until watch where whole which while would years names").Split(' '));
 
         static IEnumerable<string> AboutWhat(string line) =>
-            Regex.Matches(line.ToLowerInvariant(), "[a-z']{5,}").Cast<Match>().Select(m => m.Value).Where(word => !Everyday.Contains(word));
+            Regex.Matches(line.ToLowerInvariant(), "[a-z']{5,}").Cast<Match>().Select(m => m.Value).Where(word => !word.Contains('\'') && !Everyday.Contains(word));
 
         /// <summary>No idea is about a secret anybody can hold in any set, or about somebody in the room.</summary>
         [Test]

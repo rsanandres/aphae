@@ -130,7 +130,7 @@
     {"name": "lounger_1", "minCol": 14, "minRow": 17, "maxCol": 26, "maxRow": 39},
     {"name": "lounger_2", "minCol": 0, "minRow": 17, "maxCol": 12, "maxRow": 39},
     {"name": "lounger_gap_front", "minCol": 11, "minRow": 32, "maxCol": 15, "maxRow": 39},
-    {"name": "parasol_pole", "minCol": 14, "minRow": 16, "maxCol": 18, "maxRow": 18},
+    {"name": "parasol_pole", "minCol": 16, "minRow": 17, "maxCol": 17, "maxRow": 18},
     {"name": "bar", "minCol": 8, "minRow": 0, "maxCol": 23, "maxRow": 9},
     {"name": "changing_cabin", "minCol": 0, "minRow": 0, "maxCol": 9, "maxRow": 9}
   ],

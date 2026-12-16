@@ -312,14 +312,19 @@ namespace Aphae.Tests
             Crowd(sim, bob);
             foreach (var agent in sim.Agents)
                 Content(agent);
+            // Restless and right beside the floor, so it is the first thing they think of.
+            bob.Position = At(sim, "dance_1").UsePoint + new Vector2(8f, 0f);
+            bob.Needs.Set(NeedType.Productivity, 45f);
             for (int i = 0; i < 400; i++)
                 Assert.AreNotEqual(OfficeObject.DanceFloor, brain(bob).Object?.Type);
             Assert.AreEqual(1, sim.Activities.ShyDanceDeclines, "one look, not four hundred");
 
             // The room clears. They were put off at the first look, and looking again since did not put it further away.
             Run(sim, RoomActivities.ShyDanceCooldownMinutes / 2f);
+            bob.Needs.Set(NeedType.Productivity, 45f);
             for (int i = 0; i < 100; i++)
                 brain(bob);
+            Assert.AreEqual(1, sim.Activities.ShyDanceDeclines);
             Run(sim, RoomActivities.ShyDanceCooldownMinutes / 2f + 1f);
             foreach (var agent in sim.Agents.Where(a => a != bob))
                 agent.Position = At(sim, "cabinet_5").UsePoint;
@@ -553,7 +558,7 @@ namespace Aphae.Tests
 
         // A sheet with two round hands, a bluebird, a frog, a cat and a banana. The bird has feet, and may forget how they work.
         static readonly Regex NotTheirBodies = new Regex(
-            @"\b(hair|ponytail|beard|hands?|fingers?|fingertips|thumbs?|wrists?|elbows?|knuckles|shoes?|sneakers|laces|socks|sleeves?|pockets?|bag|legs?|knees?|foot)\b|" + OldNames,
+            @"\b(hair|ponytail|beard|hands?|fingers?|fingertips|thumbs?|wrists?|elbows?|knuckles|shoes?|sneakers|laces|socks|sleeves?|pocket\w*|bag|legs?|knees?|foot)\b|" + OldNames,
             RegexOptions.IgnoreCase);
 
         [Test]

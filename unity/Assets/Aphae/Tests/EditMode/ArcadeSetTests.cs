@@ -599,7 +599,11 @@ namespace Aphae.Tests
             return seat != null ? new Vector2(seat.useWorldX, seat.useWorldZ) : set.SimToWorldXZ(agent.Position);
         }
 
-        static float HalfWidth(AgentSim agent) => agent.Id == "emma" ? 0.35f : agent.Id == "alice" ? 0.3f : 0.26f;
+        // Half of each body without its hands, from the models: Boo, Dot, Pip, Mona, Peel.
+        static float HalfWidth(AgentSim agent) =>
+            agent.Id switch { "alice" => 0.456f, "bob" => 0.334f, "clara" => 0.39f, "dave" => 0.315f, _ => 0.418f };
+        // The edge of Boo's sheet may brush somebody's side. Deeper than this and one stands in the other.
+        const float Brush = 0.15f;
 
         [Test]
         public void OverSevenDaysNobodyStuckStarvingOverlappingAndReasonsStayArcade([Values(1, 2, 3, 4)] int seed)
@@ -634,7 +638,7 @@ namespace Aphae.Tests
                     {
                         var b = sim.Agents[j];
                         bool passing = a.State == AgentState.Walking || b.State == AgentState.Walking;
-                        inside[i, j] = !passing && Vector2.Distance(Drawn(set, a), Drawn(set, b)) < (HalfWidth(a) + HalfWidth(b)) * set.primitiveCharacterScale
+                        inside[i, j] = !passing && Vector2.Distance(Drawn(set, a), Drawn(set, b)) < (HalfWidth(a) + HalfWidth(b)) * set.primitiveCharacterScale - Brush
                             ? inside[i, j] + 1 : 0;
                         Assert.LessOrEqual(inside[i, j], 2, $"seed {seed}: {a.Name} ({a.State} {a.UsingObject?.Id}@{Drawn(set, a)}) overlaps {b.Name} ({b.State} {b.UsingObject?.Id}@{Drawn(set, b)}) dist={Vector2.Distance(Drawn(set, a), Drawn(set, b)):0.00}");
                     }

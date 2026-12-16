@@ -10,7 +10,7 @@
   "defaultLook": "Night",
   "supportedLooks": ["Night", "Paper"],
   "primitiveCharacterScale": 1.45,
-  "personalSpace": 1.26,
+  "personalSpace": 1.5,
   "seatsPassedOver": 2,
   "boothRestMinutes": 720,
   "hiddenPreviewGroups": [
@@ -123,7 +123,7 @@
     {"name": "lounge_arm_r", "minCol": 4, "minRow": 19, "maxCol": 6, "maxRow": 26},
     {"name": "lounge_seats", "minCol": 7, "minRow": 22, "maxCol": 21, "maxRow": 26},
     {"name": "lounge_table", "minCol": 8, "minRow": 28, "maxCol": 20, "maxRow": 34},
-    {"name": "pouf_left", "minCol": 21, "minRow": 28, "maxCol": 27, "maxRow": 34},
+    {"name": "pouf_left", "minCol": 21, "minRow": 28, "maxCol": 28, "maxRow": 34},
     {"name": "pouf_right", "minCol": 1, "minRow": 28, "maxCol": 7, "maxRow": 34}
   ],
   "spawns": [

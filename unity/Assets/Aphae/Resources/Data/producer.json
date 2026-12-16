@@ -62,6 +62,7 @@
     {"id": "ProducerLeftOut", "text": "{Pronoun} still remembers the star.", "own": "I still remember the star."},
     {"id": "ProducerTension", "text": "{Pronoun} still remembers being sat there.", "own": "I still remember being sat there."},
     {"id": "ProducerBonded", "text": "{Pronoun} still remembers siding against you.", "own": "I still remember siding against you."},
+    {"id": "ProducerCut", "text": "{Pronoun} still remembers the episode.", "own": "I still remember what you put in the episode."},
     {"id": "ProducerStar", "text": "{Pronoun} still remembers the star.", "own": "I still remember the star."}
   ],
   "voices": [

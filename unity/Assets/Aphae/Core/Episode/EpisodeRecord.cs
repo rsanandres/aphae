@@ -84,7 +84,7 @@ namespace Aphae.Core
         InAndFellOut,
     }
 
-    public enum EpisodeCardKind { Title, Intro, Choice, Exchange, Moment, Headline, Wrap }
+    public enum EpisodeCardKind { Title, Intro, Choice, Exchange, Moment, Headline, Wrap, Cut, Grades, Night }
 
     public sealed class EpisodeOption
     {
@@ -108,6 +108,13 @@ namespace Aphae.Core
         public IReadOnlyList<EpisodeLine> Lines { get; internal set; } = new EpisodeLine[0];
         /// <summary>On the wrap: how each of them feels about the producer.</summary>
         public IReadOnlyList<EpisodeLine> People { get; internal set; } = new EpisodeLine[0];
+        /// <summary>At the edit desk: the moments there are. On the grades: the three that were picked.</summary>
+        public IReadOnlyList<CutMoment> Moments { get; internal set; } = new CutMoment[0];
+        public IReadOnlyList<CutAudience> Audiences { get; internal set; } = new CutAudience[0];
+        /// <summary>What the three places of a cut are called.</summary>
+        public IReadOnlyList<string> Places { get; internal set; } = new string[0];
+        /// <summary>On the grades: each secret that gets out if the player leaves it at this cut.</summary>
+        public IReadOnlyList<EpisodeLine> Warnings { get; internal set; } = new EpisodeLine[0];
         public IReadOnlyList<EpisodeOption> Options { get; internal set; }
         /// <summary>Whose card it is, or null.</summary>
         public AgentSim Who { get; internal set; }

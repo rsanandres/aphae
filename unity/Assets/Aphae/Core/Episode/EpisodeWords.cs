@@ -70,6 +70,21 @@ namespace Aphae.Core
 
         public string Say(string key) => Fill(Pick(Array.Find(_data.shared ?? new Entry[0], e => e.key == key), key));
 
+        /// <summary>The same, with the way to say it picked by its number, so nothing is drawn.</summary>
+        public string Say(string key, int way)
+        {
+            var entry = Array.Find(_data.shared ?? new Entry[0], e => e.key == key);
+            if (entry?.say == null || entry.say.Length == 0)
+                throw new InvalidOperationException($"episode_lines.json has nothing for '{key}'");
+            return Fill(entry.say[way % entry.say.Length]);
+        }
+
+        /// <summary>How many ways there are to say a shared line.</summary>
+        public int Ways(string key) => Array.Find(_data.shared ?? new Entry[0], e => e.key == key)?.say?.Length ?? 0;
+
+        /// <summary>Whether there is a shared line for this.</summary>
+        public bool Knows(string key) => Array.Exists(_data.shared ?? new Entry[0], e => e.key == key);
+
         /// <summary>The same, in one person's own voice.</summary>
         public string Say(AgentSim who, string key)
         {

@@ -95,6 +95,13 @@ namespace Aphae.Core
         ShotTheirsDown,
         /// <summary>They moved a card I had pinned on the wall.</summary>
         MovedMyCard,
+
+        // Written when the cast watches what the producer cut (Core/Episode/Cut).
+
+        /// <summary>The producer put my worst moment, or what I said in the booth, in the episode.</summary>
+        ProducerCut,
+        /// <summary>They talked about me in the episode. Above zero it was kind.</summary>
+        HeardOnScreen,
     }
 
     /// <summary>Who did what, how it felt and when.</summary>
@@ -186,13 +193,25 @@ namespace Aphae.Core
             if (score == null)
                 throw new ArgumentNullException(nameof(score));
             _all.RemoveAll(memory => memory.Who == score.Who && (memory.Kind == score.Kind || (IsMatch(memory) && IsMatch(score)) || (IsPitch(memory) && IsPitch(score))));
+            return AddIfRoom(score);
+        }
+
+        /// <summary>
+        /// Remember something without losing anything that came out of a secret.
+        /// With no room left it takes the place of the faintest of the others,
+        /// and only if that one is fainter. Otherwise it is not kept: false.
+        /// </summary>
+        public bool AddIfRoom(Memory memory)
+        {
+            if (memory == null)
+                throw new ArgumentNullException(nameof(memory));
             if (_all.Count >= Cap)
             {
                 int weakest = -1;
-                float least = Mathf.Abs(score.Strength);
+                float least = Mathf.Abs(memory.Strength);
                 for (int i = 0; i < _all.Count; i++)
                 {
-                    float strength = Mathf.Abs(_all[i].StrengthAt(score.Minutes));
+                    float strength = Mathf.Abs(_all[i].StrengthAt(memory.Minutes));
                     if (_all[i].Over != null || strength >= least)
                         continue;
                     weakest = i;
@@ -202,7 +221,7 @@ namespace Aphae.Core
                     return false;
                 _all.RemoveAt(weakest);
             }
-            _all.Add(score);
+            _all.Add(memory);
             return true;
         }
 

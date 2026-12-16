@@ -14,8 +14,10 @@ namespace Aphae.Core
         Midday,
         /// <summary>The choice is made, and this is what comes of it.</summary>
         Evening,
-        /// <summary>The closing cards. The clock is held.</summary>
+        /// <summary>The closing cards, and the edit desk. The clock is held.</summary>
         Closing,
+        /// <summary>There was a cut, and the night goes by behind a card until the cast has watched it.</summary>
+        Night,
         /// <summary>The episode has let go of the simulation.</summary>
         Over,
     }
@@ -57,6 +59,12 @@ namespace Aphae.Core
         public IProducerDesk Desk { get; }
         internal System.Random Rng { get; }
         internal EpisodeFallout Fallout { get; }
+        internal EpisodeFootage Recorder { get; }
+        /// <summary>Everything that happened so far that the player saw or heard, in order. The edit desk offers some of it.</summary>
+        public IReadOnlyList<FootageClip> Footage => Recorder.All;
+        readonly CutData _cutData = CutData.Load();
+        CutRoom _cutRoom;
+        EpisodeCard _wrap;
 
         public EpisodePhase Phase { get; private set; } = EpisodePhase.Opening;
         /// <summary>The card that is up, or null. While there is one, no time passes.</summary>
@@ -88,6 +96,8 @@ namespace Aphae.Core
         public event Action<AgentSim, string, float> Said;
         /// <summary>The secret on the tape went from one person to another: who, whom, and a line that says so.</summary>
         public event Action<AgentSim, AgentSim, string> Told;
+        /// <summary>The cast has watched the cut, and time goes on: who has something to say about it and what, and lines that say what came of it.</summary>
+        public event Action<IReadOnlyList<(AgentSim who, string line)>, IReadOnlyList<string>> Morning;
 
         public Episode(Simulation sim, EpisodeData data = null, IProducerDesk desk = null)
         {
@@ -102,6 +112,7 @@ namespace Aphae.Core
             _minute = (int)sim.Clock.GameMinutes;
             _call = new BoothCall(this);
             Fallout = new EpisodeFallout(this);
+            Recorder = new EpisodeFootage(this, _cutData);
             foreach (var agent in sim.Agents)
                 _trustAtStart[agent.Id] = Desk.TrustOf(agent);
 
@@ -287,10 +298,12 @@ namespace Aphae.Core
             Record(new EpisodeRecord { Kind = RecordKind.Admission, Who = confession.Agent, Confession = confession });
         }
 
-        void OnTold(Secret secret, AgentSim teller, AgentSim listener)
+        void OnTold(Secret secret, AgentSim teller, AgentSim listener, string aloud)
         {
-            if (Tape != null && secret == Tape.Secret && IsRunning)
-                Told?.Invoke(teller, listener, Words.With("who", teller).With("other", listener).Say("told_note"));
+            if (Tape == null || secret != Tape.Secret || !IsRunning)
+                return;
+            Recorder.OnTold(secret, teller, listener, aloud);
+            Told?.Invoke(teller, listener, Words.With("who", teller).With("other", listener).Say("told_note"));
         }
 
         void OnExposed(Secret secret) => _out.Add(secret);
@@ -336,7 +349,9 @@ namespace Aphae.Core
             Phase = EpisodePhase.Evening;
             NoteTellings(); // whatever had been told by now comes before the choice
             Record(new EpisodeRecord { Kind = RecordKind.Choice, Who = Owner, Choice = choice });
-            _cards.Enqueue(Fallout.Begin(choice));
+            var exchange = Fallout.Begin(choice);
+            Recorder.OnAnswer(choice, exchange.Lines[1].Text);
+            _cards.Enqueue(exchange);
         }
 
         // --- What the cast can do meanwhile ---
@@ -351,7 +366,11 @@ namespace Aphae.Core
             return booth || decision.Action == ActionType.TalkToAgent ? Decision.Wander.Because(Words.Say("reason_quiet")) : decision;
         }
 
-        internal void Say(AgentSim agent, string line) => Said?.Invoke(agent, line, 5f);
+        internal void Say(AgentSim agent, string line)
+        {
+            Recorder.OnRemark(agent, line);
+            Said?.Invoke(agent, line, 5f);
+        }
 
         internal EpisodeRecord Record(EpisodeRecord record)
         {
@@ -385,14 +404,19 @@ namespace Aphae.Core
             Options = new[] { new EpisodeOption(Words.Say("button_next")) },
         };
 
-        EpisodeCard Intro(AgentSim agent) => new EpisodeCard
+        EpisodeCard Intro(AgentSim agent)
         {
-            Kind = EpisodeCardKind.Intro,
-            Heading = CastNames.Of(agent),
-            Lines = new[] { new EpisodeLine(Words.Say(agent, "intro"), new EpisodeRecord[0], agent) },
-            Options = new[] { new EpisodeOption(Words.Say("button_next")) },
-            Who = agent,
-        };
+            string line = Words.Say(agent, "intro");
+            Recorder.OnIntro(agent, line);
+            return new EpisodeCard
+            {
+                Kind = EpisodeCardKind.Intro,
+                Heading = CastNames.Of(agent),
+                Lines = new[] { new EpisodeLine(line, new EpisodeRecord[0], agent) },
+                Options = new[] { new EpisodeOption(Words.Say("button_next")) },
+                Who = agent,
+            };
+        }
 
         void Show(EpisodeCard card)
         {
@@ -421,10 +445,10 @@ namespace Aphae.Core
             CardChanged?.Invoke();
         }
 
-        /// <summary>Pick one of the card's options, or go on if it has only the one. The last card does not go away by itself: see <see cref="KeepWatching"/>.</summary>
+        /// <summary>Pick one of the card's options, or go on if it has only the one. The last cards do not go away by themselves: see <see cref="StartCut"/> and <see cref="KeepWatching"/>.</summary>
         public void Answer(int option)
         {
-            if (Card == null || option < 0 || option >= Card.Options.Count || Card.Kind == EpisodeCardKind.Wrap)
+            if (Card == null || option < 0 || option >= Card.Options.Count || Card.Kind == EpisodeCardKind.Wrap || Card.Kind >= EpisodeCardKind.Cut)
                 return;
             if (Card.Kind == EpisodeCardKind.Choice)
                 Choose((EpisodeChoice)(option + 1));
@@ -471,7 +495,10 @@ namespace Aphae.Core
             foreach (var agent in Sim.Agents)
                 Record(new EpisodeRecord { Kind = RecordKind.Standing, Who = agent, Amount = Desk.TrustOf(agent) });
             foreach (var deed in Desk.Deeds)
+            {
                 _records.Add(new EpisodeRecord { Kind = RecordKind.Move, Minutes = deed.Minutes, Who = deed.A, Other = deed.B, Deed = deed });
+                Recorder.OnMove(deed);
+            }
             var closing = new EpisodeClosing(this);
             Ending = closing.Ending;
             foreach (var card in closing.Cards())
@@ -479,15 +506,96 @@ namespace Aphae.Core
             NextCard();
         }
 
-        /// <summary>Let go: the same simulation goes on as free play, with nothing of the episode in its way.</summary>
+        // --- Cutting it ---
+
+        /// <summary>The footage, the cut and its grades. Null until the player has sat down at the edit desk.</summary>
+        public EpisodeCut Cut => _cutRoom?.Cut;
+
+        /// <summary>From the wrap, or back from the grades, to the edit desk. What was picked is still there.</summary>
+        public void StartCut()
+        {
+            if (Card?.Kind != EpisodeCardKind.Wrap && Card?.Kind != EpisodeCardKind.Grades)
+                return;
+            if (Card.Kind == EpisodeCardKind.Wrap)
+                _wrap = Card;
+            _cutRoom ??= new CutRoom(this, _cutData, Recorder.Offer());
+            _cutRoom.Forget();
+            Show(_cutRoom.Desk());
+        }
+
+        /// <summary>Put a moment in the first empty place of the cut, or take it out.</summary>
+        public void PickMoment(int id)
+        {
+            if (Card?.Kind == EpisodeCardKind.Cut && _cutRoom.Toggle(id))
+                Show(_cutRoom.Desk());
+        }
+
+        /// <summary>The moment in a place and the one after it change over.</summary>
+        public void SwapMoments(int place)
+        {
+            if (Card?.Kind == EpisodeCardKind.Cut && _cutRoom.Swap(place))
+                Show(_cutRoom.Desk());
+        }
+
+        /// <summary>Show the cut to both audiences. Nothing happens until three are picked.</summary>
+        public void ShowCut()
+        {
+            if (Card?.Kind == EpisodeCardKind.Cut && _cutRoom.Screen())
+                Show(_cutRoom.Grades());
+        }
+
+        /// <summary>From the desk back to the wrap, with nothing cut.</summary>
+        public void LeaveCut()
+        {
+            if (Card?.Kind == EpisodeCardKind.Cut)
+                Show(_wrap);
+        }
+
+        internal bool OwnerKnowsWhoTold(string teller) => Tape != null && Fallout.Spread.OwnerFoundOut(Agent(teller));
+
+        /// <summary>
+        /// The night behind the card, so many steps of it at a time. They are the
+        /// steps the day is made of, so the morning is the same however it is
+        /// split up. False once the cast has watched the cut and the card is gone.
+        /// </summary>
+        public bool RunNight(int steps)
+        {
+            if (Phase != EpisodePhase.Night)
+                return false;
+            for (; steps > 0 && Now < Cut.due; steps--)
+            {
+                Steps++;
+                Sim.Step(StepMinutes);
+            }
+            if (Now < Cut.due)
+                return true;
+            var said = CutMorning.Watch(this, _cutData, Cut);
+            var notes = new List<string> { Words.Say("cut_watched") };
+            foreach (var secret in Cut.letsOut)
+                notes.Add(Words.With("who", Agent(secret.owner)).Say("cut_is_out"));
+            Phase = EpisodePhase.Over;
+            Card = null;
+            Sim.Clock.SetSpeed(_speedBefore);
+            CardChanged?.Invoke();
+            Morning?.Invoke(said, notes);
+            return false;
+        }
+
+        /// <summary>
+        /// Let go: the same simulation goes on as free play, with nothing of the
+        /// episode in its way. After a cut that is from the next morning on, and
+        /// <see cref="RunNight"/> gets it there.
+        /// </summary>
         public void KeepWatching()
         {
-            if (!IsRunning)
+            if (!IsRunning || Phase == EpisodePhase.Night)
                 return;
+            bool cut = Card?.Kind == EpisodeCardKind.Grades;
             _cards.Clear();
             Card = null;
             Phase = EpisodePhase.Over;
             Fallout.Stop();
+            Recorder.Stop();
             foreach (var agent in Sim.Agents)
                 agent.QuietUntil = 0f;
             Sim.Brain = _brain;
@@ -501,7 +609,15 @@ namespace Aphae.Core
             Sim.Conversations.Started -= Fallout.OnTalkStarted;
             Sim.Conversations.Ended -= Fallout.OnTalkEnded;
             Sim.Conversations.Ended -= Fallout.Spread.OnTalkEnded;
-            Sim.Clock.SetSpeed(_speedBefore);
+            if (cut)
+            {
+                Phase = EpisodePhase.Night;
+                CutMorning.Settle(this, Cut);
+                Cut.due = _dayStart + 1440f + EpisodeData.Minutes(_cutData.morning);
+                Card = _cutRoom.Night(); // the clock stays held: only these steps move it
+            }
+            else
+                Sim.Clock.SetSpeed(_speedBefore);
             CardChanged?.Invoke();
         }
     }

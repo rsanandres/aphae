@@ -155,6 +155,7 @@ namespace Aphae.Core
             if (!HeardItUnknown(other) || _rng.NextDouble() >= _data.letsOn)
                 return;
             talk.Script = LetOn(other, "heard_open");
+            talk.Scene = "reason_heard";
             _lettingOn = talk;
         }
 

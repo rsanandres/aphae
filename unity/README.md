@@ -30,6 +30,9 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | Enter or Space on a card | Next. Neither one makes a choice |
 | 1, 2 or 3 on the choice | Pick that one |
 | X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |
+| Enter or Space on the closing card | Cut the episode |
+| At the edit desk | 1 to 9: put a moment in, or take it out. N, M: swap the first two, or the last two. Backspace: take the last one out. Enter: show it. B: back. All of it works with the mouse too |
+| C on the grades | Go back and change the cut |
 | O | Switch between the Studio and the test office. Not during an episode |
 | G during free play | Step through the five gallery sets, then back to the game |
 | Tab / Escape in gallery | Toggle Night and Paper / return immediately |
@@ -248,8 +251,8 @@ One day, 08:00 to 22:00, on top of an ordinary simulation. The rules are in
    - It stayed in, and nobody fell out with the owner over it.
    - It stayed in, and somebody did.
 
-Then **Play again** (a new seed) or **Keep watching**, which goes on as free
-play in the same simulation.
+Then **Cut the episode** (below), **Play again** (a new seed) or **Keep
+watching**, which goes on as free play in the same simulation.
 
 - The producer's two moves a day work as they do in free play, before and
   after the choice, and their backfires cost the same trust the choice does.
@@ -315,10 +318,60 @@ play in the same simulation.
 
 [EPISODE_PACING.md](EPISODE_PACING.md) has how a hundred seeds end.
 
+### Cutting the episode
+
+![The edit desk with a full cut](docs/screenshots/cut-desk-full.jpg)
+
+Three moments out of the day, in order: an opening, a middle and an ending.
+Two audiences watch the same cut and each gives it a letter. The rules are in
+`Core/Episode/Cut`, the numbers in `Resources/Data/cut.json`, and the words in
+`episode_lines.json`, under `cut_`.
+
+- **The footage** (`EpisodeFootage.cs`) is written down while the day runs, as
+  ids, times and the line that was said. It only listens. It takes no random
+  numbers and changes nothing, so the day is the one it would have been
+  without it.
+- Nothing is footage that the player could not have seen or heard. The booth
+  is, as they heard it. A secret whispered to somebody is not, except the one
+  on the tape, because only that one gets a line by the clock.
+- The desk offers six to nine moments. Another one from the same person, of the
+  same kind or with the same tag is worth less, so they get mixed. No rule
+  stops one from being more than half of them, but over the 1,200 days that
+  were measured none ever was.
+- **The grades** (`CutScreening.cs`) come from the cut alone. The same footage
+  and the same cut always get the same two letters. The Blankets like kindness
+  and count the ending twice. The Keyholes like secrets and trouble and count
+  the opening twice. Both like it when the same person keeps turning up, and
+  neither likes the same thing twice. The comments are the biggest reasons for
+  the grade, the biggest first. Only the wording depends on what was said
+  about the cut before.
+- A secret that is still in gets out if a moment in the cut gives it away. The
+  grades name each one, and the player can go back and change the cut. Keep
+  watching settles the list. If one of them gets out by itself in the night,
+  whoever has not heard it still does at 08:00.
+- **The night** runs after Keep watching, and only after a cut: the same
+  simulation from 22:00 to 08:00, in the steps the day is made of, a few
+  milliseconds a frame behind a card. Nothing of it is shown or heard
+  (`GameRoot.Hush`). Without a cut, free play goes on at 22:00.
+- **The morning** (`CutMorning.cs`): everyone watches it at 08:00. Somebody
+  whose booth words were used trusts the producer less, and so does somebody
+  shown at their worst. Who talked about whom is remembered by the one it was
+  about. None of this pushes out a memory that came of a secret: if there is
+  no room it is not kept, and the trust goes down all the same. A secret gets
+  out by the rule for a tape (`Secrets.Air`). They say so
+  in bubbles, and the booth and the inspector know about it afterwards.
+- How the screens look is all in `Game/Episode/EpisodeCutCards.cs`, in four
+  pieces that can each be given a picture: `FilmFrame`, `PlaceBox`, `Stamp`
+  and `Night`.
+
+[CUT_PACING.md](CUT_PACING.md) has the spread of the grades, what a secret
+costs, and how long a night takes.
+
 A build can play one by itself and save a picture of every card:
 `Aphae.app/Contents/MacOS/Aphae --play-episode warn /some/folder`, with
 `air` or `bury` for the other choices, `--speed 3` to hurry and `--moves` to
-make both moves on the way.
+make both moves on the way. At the end it cuts the episode, with a booth
+moment first, and sleeps on it.
 
 ## Tests and checks
 

@@ -82,7 +82,7 @@ namespace Aphae.Tests
         }
 
         /// <summary>At the choice about a secret that had already got out, its owner having told three people themselves.</summary>
-        static Episode Known(int seed, EpisodeData data = null)
+        internal static Episode Known(int seed, EpisodeData data = null)
         {
             data = data ?? EpisodeData.Load();
             data.call.second = data.choice; // nobody is sent again, so it is this one or nothing

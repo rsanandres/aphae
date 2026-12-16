@@ -166,7 +166,7 @@ namespace Aphae.Game
             Producer?.Rebind(ActiveSim);
             Feel?.Rebind(ActiveSim);
             if (Audio != null && ActiveSim != null)
-                Audio.SetMurmur(ActiveSim.Conversations.Active.Count > 0);
+                Audio.SetMurmur(!Hushed && ActiveSim.Conversations.Active.Count > 0);
             WireConversations();
             CloseUp?.Rebind(ActiveSim);
         }
@@ -178,6 +178,21 @@ namespace Aphae.Game
                 Sets.RestorePresentation();
             else
                 Styles.Apply(Styles.CurrentIndex);
+        }
+
+        /// <summary>Nothing that happens in the room is shown or heard: no bubbles, no sounds, no effects.</summary>
+        public bool Hushed { get; private set; }
+
+        /// <summary>For a night that goes by behind a card. After it, everything picks up the room as it is then.</summary>
+        public void Hush(bool hushed)
+        {
+            Hushed = hushed;
+            if (Audio != null)
+                Audio.SetMurmur(false);
+            var views = new List<AgentView>(_agentViews);
+            foreach (var view in views)
+                view.SetSpeaking(false);
+            RebindPlayableWorld(ActiveSim, views); // clears the bubbles, and what the booth was showing
         }
 
         Simulation _conversationSim;
@@ -205,6 +220,8 @@ namespace Aphae.Game
 
         void OnConversationLine(Conversation conversation, AgentSim speaker, AgentSim listener, string line, string kind, string tone)
         {
+            if (Hushed)
+                return;
             ViewOf(speaker)?.SetSpeaking(true);
             ViewOf(listener)?.SetSpeaking(false);
             var view = ViewOf(speaker);
@@ -214,6 +231,8 @@ namespace Aphae.Game
 
         void OnConversationEnded(Conversation conversation, float affinityDelta, bool completed)
         {
+            if (Hushed)
+                return;
             var a = ViewOf(conversation.A);
             var b = ViewOf(conversation.B);
             a?.SetSpeaking(false);
@@ -230,6 +249,8 @@ namespace Aphae.Game
         // A whisper shows only its harmless first words.
         void OnWhisper(AgentSim speaker, AgentSim listener, string line)
         {
+            if (Hushed)
+                return;
             var view = ViewOf(speaker);
             if (view != null)
                 Bubbles.Show(view, line, Config.ConversationLineDuration);
@@ -238,6 +259,8 @@ namespace Aphae.Game
         // In the booth, what is said is for the player, over whoever is speaking.
         void OnBoothLine(Confession confession, string line, float seconds)
         {
+            if (Hushed)
+                return;
             var view = ViewOf(confession.Agent);
             if (view == null)
                 return;
@@ -247,6 +270,8 @@ namespace Aphae.Game
 
         void OnConfessionEnded(Confession confession)
         {
+            if (Hushed)
+                return;
             var view = ViewOf(confession.Agent);
             if (view == null)
                 return;

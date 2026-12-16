@@ -60,7 +60,7 @@ namespace Aphae.Core
             public string id;
             public string[] lines;
             public SecretPool.Entry[] secrets;
-            /// <summary>What they say to the producer here, for the lines that stay in the office.</summary>
+            /// <summary>What they say to the producer here, in place of the shared answer.</summary>
             public ProducerData.Voice producer;
             /// <summary>Short activity remarks for this place (watching cabinets, matches, dancing).</summary>
             public ActivityData activities;
@@ -133,13 +133,13 @@ namespace Aphae.Core
             return fits.ToArray();
         }
 
-        /// <summary>Their answer to the producer, or the one this place has for it when it stays in the office.</summary>
+        /// <summary>Their answer to the producer: the one this place has for it, or else the shared one unless it stays in the office.</summary>
         internal string FitAnswer(string characterId, string key, string line)
         {
-            if (Array.IndexOf(_file.office_only, line) < 0)
-                return line;
             string own = Find(characterId)?.producer?.Line(key);
-            return string.IsNullOrEmpty(own) ? "..." : own;
+            if (!string.IsNullOrEmpty(own))
+                return own;
+            return Array.IndexOf(_file.office_only, line) < 0 ? line : "...";
         }
 
         Character Find(string id) => Array.Find(_place.characters, c => c.id == id);

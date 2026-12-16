@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 using Aphae.Core;
 using NUnit.Framework;
@@ -10,7 +8,7 @@ using UnityEngine;
 
 namespace Aphae.Tests
 {
-    /// <summary>Arcade set: layout, activities, shyness, air hockey memories, lines, 7-day soak, and ebbb22a seed parity.</summary>
+    /// <summary>Arcade set: layout, activities, shyness, air hockey memories, lines, a week of play, and the other sets unchanged from main.</summary>
     public class ArcadeSetTests
     {
         const float Frame = 1f / 60f;
@@ -35,102 +33,50 @@ namespace Aphae.Tests
             return sim;
         }
 
-        static string Hash(string text)
-        {
-            using (var sha = SHA256.Create())
-            {
-                byte[] bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(text));
-                var sb = new StringBuilder(bytes.Length * 2);
-                foreach (byte b in bytes)
-                    sb.Append(b.ToString("x2"));
-                return sb.ToString();
-            }
-        }
-
-        static string TraceSim(Simulation sim, int days)
-        {
-            var sb = new StringBuilder();
-            sim.ActionStarted += (a, d) => sb.Append("A:").Append(a.Id).Append(':').Append((int)d.Action).Append(':').Append(d.Object?.Id ?? d.Agent?.Id ?? "").Append('\n');
-            sim.InteractionStarted += (a, o) => sb.Append("IS:").Append(a.Id).Append(':').Append(o.Id ?? o.Type).Append('\n');
-            sim.InteractionFinished += (a, o) => sb.Append("IF:").Append(a.Id).Append(':').Append(o.Id ?? o.Type).Append('\n');
-            sim.Conversations.LineSpoken += (_, s, l, line, kind, tone) => sb.Append("L:").Append(s.Id).Append('>').Append(l.Id).Append(':').Append(kind).Append(':').Append(tone).Append(':').Append(line).Append('\n');
-            sim.Secrets.BoothLine += (c, line, _) => sb.Append("B:").Append(c.Agent.Id).Append(':').Append(line).Append('\n');
-            sim.Secrets.Whispered += (s, l, line) => sb.Append("W:").Append(s.Id).Append('>').Append(l.Id).Append(':').Append(line).Append('\n');
-            sim.Remembered += (a, m) => sb.Append("M:").Append(a.Id).Append(':').Append((int)m.Kind).Append(':').Append(m.Who).Append(':').Append(m.Strength.ToString("0.00")).Append('\n');
-            for (int step = 0; step < Day * days; step++)
-            {
-                sim.Tick(Frame);
-                if (step % 600 == 0)
-                {
-                    foreach (var a in sim.Agents)
-                        sb.Append(a.Id).Append('@').Append(a.Position.x.ToString("0.00")).Append(',').Append(a.Position.y.ToString("0.00")).Append(',').Append((int)a.State).Append(';');
-                    sb.Append('\n');
-                }
-            }
-            sb.Append("RNG:").Append(sim.Value().ToString("R"));
-            return Hash(sb.ToString());
-        }
-
-        static string TraceEpisode(int seed, EpisodeChoice choice)
-        {
-            var ep = EpisodeStage.Play(EpisodeStage.New(seed), choice);
-            var sb = new StringBuilder();
-            sb.Append(ep.Ending).Append('|').Append(ep.Tape?.Agent.Id ?? "").Append('|').Append(ep.Steps).Append('\n');
-            foreach (var rec in ep.Records)
-                sb.Append(rec.Kind).Append(':').Append(rec.Who).Append(':').Append(rec.Other).Append(':').Append(rec.Minutes.ToString("0.00")).Append('\n');
-            foreach (var a in ep.Sim.Agents)
-                sb.Append(a.Id).Append('@').Append(a.Position.x.ToString("0.00")).Append(',').Append(a.Position.y.ToString("0.00")).Append(';');
-            sb.Append("RNG:").Append(ep.Sim.Value().ToString("R"));
-            return Hash(sb.ToString());
-        }
-
-        // Exact SHA-256 traces recorded directly on unmodified origin/main ebbb22a98a69215445548ba3f216e6b6e87f77c7.
+        // ParityTrace hashes taken on an unmodified copy of main at 192f963, four days a run. Never take them again from a branch that changes the sim.
         static readonly (int seed, string studio, string velvet, string office, EpisodeChoice choice, string episode)[] MainBaselines =
         {
-            (1, "244955ede576b63675503f1110a831d789d4c30592c85e96337c8c367ee3952b",
-                "2993631195c7ec8b861a7cdd2c5af8ca1eea1f5b7abfec2da5c466f41ec4ebb5",
-                "65835746e5fa0b98cd56d71c4ddd8ba93f5f3ba20684de0372fe735d65e8ff41",
-                EpisodeChoice.Air, "73e2a5833c2fc6b7966beb429a3a39e2fda027254c3795f9a163171ea870eca9"),
-            (2, "2a92cade41d250c88c6223e0b97ec279936eebcb0b7b18f2fba106fb5b52abdf",
-                "dbb5ed128fbae2dded4401aa04701f74126f005f3d67d3fdebcdbb6727023741",
-                "558f409a60840754317ea154e6229b695ce8029aa270a8a6bcb810b67bd5396d",
-                EpisodeChoice.Bury, "5e4aca9745043a159a0659836c5924f6112cc9158876a1301a35a8998a1e5e3d"),
-            (3, "b645653feb76bc6e4eb71d90f0d0e5bfc1d045abf60e90d361314d4d32fb721c",
-                "d6ead9a69c2fb8df592e1611eee18dd9fe720e54512840c4c80cfc0edea5aae8",
-                "ecac979edc8223958634359c6d94356ba03a6021379d837772fe2d41e5d585b0",
-                EpisodeChoice.Warn, "24093b9d5684083d67620dee910e87bbf9726850738feeeed5acaf26fb4ca182"),
-            (4, "7b99408a1ac61f3e1ed2bb9a514675f5d013e446c431d64f4d701bc8c0edb2cc",
-                "8c4d574eb6da12c989cdc91a660edead5a5af29beb104174916739849e93d01f",
-                "696f26bd6393c983526a590f8f691493dd6026b5b0a16a701ca2a04b33d5b341",
-                EpisodeChoice.Air, "643da8d0a448286f739a344be1c8e1c9e407add37b4acb06055a4ecad92ea34a"),
-            (5, "c3cfb5fa7bde2cfe8e5d319e3ca469a439e725394e9258cea21617b238d9fad9",
-                "e47d701f170b6245cfe9f9efdcbb8070020d03fcf665ffc1ffc0781a69ecfb23",
-                "b416a0cc038ea12a3b78f813065303270543e4ebaf6ff6983f47a6dd279452ab",
-                EpisodeChoice.Bury, "a7fe14084ec4deb5dc99f021bab86c56f2fb40ebb5a3bc03ddcb5e10a74075eb"),
-            (6, "c6eae2886bea64b4fbdae2bd42a866cbd3da7b3ec92c6c05afb5b25740665251",
-                "fdd354f76b449a83900b6d24c191189bc6f6ec6f44e238b0688dc4124bd1dc28",
-                "014340f1716c31349d55413f67b74629a66af52365882451820329df3158bedb",
-                EpisodeChoice.Warn, "870143aec31ac5429d99dbda520fb6439779dcd65bc3474eec759d43ebbfc220"),
+            (1, "7799e34ee81ff088963ad217ad8d2a25d77c32f5aab0b2f84b2e7a87d7743b5f",
+                "154f7dcda1e0b0c8082c6a8e516c94fc49c675aa7e626afbc30a1a4e366b0ace",
+                "96793381c5648cf7ea792fc9147eb67864c29a8efa04c9f2009d076afa39761a",
+                EpisodeChoice.Air, "a6b1bdb736627b1cb010887703f3f0f20e99b58a5b042c1c9677cc7732dbd453"),
+            (2, "248e0d28d68066d5c6e52cb93bd1f81d9f8faf592a0fe48dae29d1d488773374",
+                "b01b703d42c39e6cef9245ebea4027f9ffca296d1c861179e07a983869846418",
+                "e0084ab83f80edd1f799ba72eade5035067c9c80930cba76367956b5beaad9eb",
+                EpisodeChoice.Bury, "f3568066f7f8917b9fe48866ede307b5f64cd966b115e0daca3ad17410c6fcef"),
+            (3, "93537471a792f581019adb2d5c8ad6fe440cbab0658e30916d70d23176450952",
+                "b79ef8deea576b67f3656faed479094bef89bfb3f0626166cd10801ff7debf6d",
+                "5e5ca76e77d09effcf4d46a308cb2719c7fddf54032b787297d7f91356d24115",
+                EpisodeChoice.Warn, "d7fc0b17cd91b8eb2bf6cf618ae4b362154fa8c9e7969eb7d87c63cf3c830fee"),
+            (4, "781351fd5f2c17af1c7c9192995d3a13bbca76753973c499a521736a5ffd23b5",
+                "7ef97764cc19bc01ff3ddfebed77b0e5264bd8edfb7da594a907acf132a23d9e",
+                "a58ccea875edca4ce2ed26ad20318c30ee1593585b1f84fe43105c55966f1409",
+                EpisodeChoice.Air, "054644c66b6a70cb385b4ba23902d8cc720a23918d7021bdb2f7bcf234607331"),
+            (5, "94f0bdfab01b8cbd57df1a8b5a9492afb8780202ab216d5d72b8ee0b22fe96fe",
+                "71e5f2ff598cd3262260ad269ba7a155c231bbc857e9d8b654908e1c95f5b2ef",
+                "ac08d0f0e411457febf675719eba5ff16f0729b2e50905151d14bb8704dae756",
+                EpisodeChoice.Bury, "5433709542877b29bfd8b78c2e20f741e311cea1a8858f040d0e4028b77d2d24"),
+            (6, "ff489de2d51c79c62158dcb2173848fcd300f23c6b8ffad039909c39b36f8d2e",
+                "bf440116d8235575304b6a41c0581e991f3d9d65edec0fe20b148a50a17ced54",
+                "28a8b48c6ed0389d3fcbae5133e924a49ed1fdb9ddced14c1ba432a35f652b4f",
+                EpisodeChoice.Warn, "20a08d9d30c015324ae759a2c667bce06407926b3f72b599188f7b7818d008ce"),
         };
 
         [Test]
-        public void ExistingSetsAndEpisodeMatchMainByteForByte()
+        public void TheOtherSetsAndTheEpisodePlayAsTheyDoOnMain()
         {
-            var studio = PlayableSetDefinition.Load("studio");
-            var velvet = PlayableSetDefinition.Load("velvet");
             foreach (var b in MainBaselines)
             {
-                var sSim = PlayableSetBuilder.CreateSimulation(studio, b.seed);
-                var vSim = PlayableSetBuilder.CreateSimulation(velvet, b.seed);
-                var oSim = new Simulation(b.seed);
-                Assert.IsNull(sSim.Activities, "Studio must not attach RoomActivities");
-                Assert.IsNull(vSim.Activities, "Velvet must not attach RoomActivities");
-                Assert.IsNull(oSim.Activities, "Office must not attach RoomActivities");
-
-                Assert.AreEqual(b.studio, TraceSim(sSim, 3), $"Studio drift on seed {b.seed}");
-                Assert.AreEqual(b.velvet, TraceSim(vSim, 3), $"Velvet drift on seed {b.seed}");
-                Assert.AreEqual(b.office, TraceSim(oSim, 3), $"Office drift on seed {b.seed}");
-                Assert.AreEqual(b.episode, TraceEpisode(b.seed, b.choice), $"Episode drift on seed {b.seed}");
+                var studio = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("studio"), b.seed);
+                var velvet = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("velvet"), b.seed);
+                var office = new Simulation(b.seed);
+                Assert.IsNull(studio.Activities, "Studio");
+                Assert.IsNull(velvet.Activities, "Velvet");
+                Assert.IsNull(office.Activities, "test office");
+                Assert.AreEqual(b.studio, ParityTrace.OfDays(studio, 4), $"Studio, seed {b.seed}");
+                Assert.AreEqual(b.velvet, ParityTrace.OfDays(velvet, 4), $"Velvet, seed {b.seed}");
+                Assert.AreEqual(b.office, ParityTrace.OfDays(office, 4), $"test office, seed {b.seed}");
+                Assert.AreEqual(b.episode, ParityTrace.OfEpisode(b.seed, b.choice), $"episode, seed {b.seed}");
             }
         }
 
@@ -207,7 +153,7 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void PhotoBoothPrivateAreaTouchesZeroOtherStationsAndHairFitsCurtains()
+        public void PhotoBoothPrivateAreaTouchesZeroOtherStationsAndBooFitsTheOpening()
         {
             var set = Arcade();
             var booth = set.FindStation("confession_booth");
@@ -217,16 +163,22 @@ namespace Aphae.Tests
             var overlapping = office.Objects.Where(o => o.Type != OfficeObject.ConfessionBooth && area.Contains(o.UsePoint)).Select(o => o.Id).ToArray();
             CollectionAssert.IsEmpty(overlapping, "photo booth private area must not overlap any other station");
 
-            // Widest hair fits cleanly between the curtains for CloseUpShot.
-            float hair = 0.35f * set.primitiveCharacterScale;
-            float camera = 2.33f * set.primitiveCharacterScale;
-            foreach (var drape in set.props.Where(p => p.name.StartsWith("Photo booth drape")))
-            {
-                float nearer = booth.useWorldZ - drape.z;
-                float gap = Mathf.Abs(drape.x - booth.useWorldX) - drape.size[0] * 0.5f;
-                Assert.Greater(gap, hair + 0.03f, drape.name + " clips widest hair");
-                Assert.Greater(gap * camera / (camera - nearer), hair, drape.name + " clips close-up");
-            }
+            // Boo is the widest of the cast: 0.564 from the middle to the outside of a hand, and 0.456 to the edge of the sheet in every direction (Boo.glb).
+            float hands = 0.564f * set.primitiveCharacterScale, sheet = 0.456f * set.primitiveCharacterScale;
+            var sides = set.props.Where(p => p.name.StartsWith("Photo booth drape") || p.name.EndsWith("left wall") || p.name.EndsWith("right wall")).ToList();
+            Assert.AreEqual(6, sides.Count);
+            foreach (var side in sides)
+                Assert.Greater(Mathf.Abs(side.x - booth.useWorldX) - side.size[0] * 0.5f, hands + 0.03f, side.name + " cuts into Boo");
+            var back = set.props.Single(p => p.name == "Photo booth back");
+            Assert.Greater(back.z - back.size[2] * 0.5f - booth.useWorldZ, sheet + 0.03f, "Boo sits through the back");
+        }
+
+        /// <summary>No microphone and no piano in here: a player keeps a hand on the controls and does not sing at the screen.</summary>
+        [Test]
+        public void NobodySingsAtAGame()
+        {
+            foreach (var station in Arcade().stations.Where(s => s.kind == OfficeObject.Cabinet || s.kind == OfficeObject.AirHockey))
+                Assert.AreEqual("Sip", station.pose, station.id);
         }
 
         [Test]
@@ -390,6 +342,8 @@ namespace Aphae.Tests
             var left = sim.Office.Objects.Single(o => o.Id == "air_hockey_left");
             var right = sim.Office.Objects.Single(o => o.Id == "air_hockey_right");
 
+            foreach (var other in sim.Agents.Skip(1))
+                other.Needs.Set(NeedType.Hunger, 25f); // nobody comes over until the test sends them
             alice.Position = left.UsePoint;
             alice.Execute(Decision.GoTo(left));
             for (int i = 0; i < 60 && alice.UsingObject != left; i++)
@@ -428,6 +382,8 @@ namespace Aphae.Tests
         {
             var sim = Quiet();
             var alice = sim.Agents[0];
+            foreach (var other in sim.Agents.Skip(1))
+                other.Needs.Set(NeedType.Hunger, 25f); // nobody is free to come over
             var left = sim.Office.Objects.Single(o => o.Id == "air_hockey_left");
             alice.Position = left.UsePoint;
             alice.Execute(Decision.GoTo(left));
@@ -530,8 +486,8 @@ namespace Aphae.Tests
             Assert.Less(rivalDelta, 0f, "losing to a rival lowers affinity");
             Assert.Greater(friendDelta, 0f, "losing to a friend keeps friendship positive");
             var daveSore = PlaceLines.Load("arcade").Activity("dave", "airHockeyLossSore");
-            Assert.IsTrue(daveSore.Any(l => l.Replace("{other}", "Alice") == rivalRemark), "sore loser should say a sore-loser line: " + rivalRemark);
-            Assert.IsTrue(daveSore.Any(l => l.Replace("{other}", "Alice") == friendRemark), "blunt Dave still gives a funny sore-loser excuse: " + friendRemark);
+            Assert.IsTrue(daveSore.Any(l => l.Replace("{other}", "Boo") == rivalRemark), "sore loser should say a sore-loser line: " + rivalRemark);
+            Assert.IsTrue(daveSore.Any(l => l.Replace("{other}", "Boo") == friendRemark), "blunt Dave still gives a funny sore-loser excuse: " + friendRemark);
         }
 
         [Test]
@@ -715,9 +671,9 @@ namespace Aphae.Tests
         [Test]
         public void TheSameSeedReplaysTheSameArcadeWeek()
         {
-            string first = TraceSim(Open(42), 2);
-            Assert.AreEqual(first, TraceSim(Open(42), 2));
-            Assert.AreNotEqual(first, TraceSim(Open(43), 2));
+            string first = ParityTrace.OfDays(Open(42), 2);
+            Assert.AreEqual(first, ParityTrace.OfDays(Open(42), 2));
+            Assert.AreNotEqual(first, ParityTrace.OfDays(Open(43), 2));
         }
 
         [Test, Explicit("Multi-seed 7-day hockey balance and 90-run 20-day Arcade benchmark")]

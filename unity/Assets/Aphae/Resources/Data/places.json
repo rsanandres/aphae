@@ -227,7 +227,7 @@
       "id": "arcade",
       "lines": {
         "tired": [
-          "My legs are done after all those glowing tiles.",
+          "I'm done in after all those glowing tiles.",
           "One more round and I'm collapsing on a pouf."
         ],
         "hungry": [
@@ -246,7 +246,7 @@
         ],
         "negative": [
           "I was next on this cabinet, {listener}.",
-          "Mind the elbow, {listener}. I'm lined up."
+          "Give me some room, {listener}. I'm lined up."
         ],
         "neutral": [
           "The neon in here never gets old, does it?",
@@ -267,11 +267,13 @@
             "rumourRefuses": "That isn't on the scoreboard. I won't pass it on.",
             "rumourPass": "I'll tell one person, between rounds.",
             "starRefuses": "No, thank you. I came here for tokens, not trophies.",
-            "starLeftOut": "Nobody's saving me a turn. I'll sort the tokens."
+            "starLeftOut": "Nobody's saving me a turn. I'll sort the tokens.",
+            "starWorks": "Fine. I'll take it. I had a gap between rounds.",
+            "starBackfire": "They got the star. I kept the score."
           },
           "lines": [
             "Let's focus up. That top score is not going to beat itself.",
-            "I brought a pocketful of tokens. Sorted by size.",
+            "I brought a whole jar of tokens. Sorted by size.",
             "Two rounds of air hockey, one snack, then the dance floor. Sounds like a plan.",
             "Somebody has to wipe down the joysticks. It's me. I'm somebody.",
             "I'm not hovering behind {listener}. I'm scouting the lane.",
@@ -280,11 +282,11 @@
           "secrets": [
             {
               "id": "token_roll",
-              "text": "I bring a backup roll of tokens in my shoe. Nobody ever runs out on my watch."
+              "text": "I keep a backup roll of tokens under my sheet. Nobody ever runs out on my watch."
             },
             {
               "id": "practice_early",
-              "text": "I get here ten minutes early to warm up my air hockey wrist. Nobody has caught me yet."
+              "text": "I get here ten minutes early to warm up my air hockey serve. Nobody has caught me yet."
             }
           ],
           "activities": {
@@ -309,7 +311,7 @@
               "Fifteen minutes and no takers. Moving on."
             ],
             "dance": [
-              "Good beat. Keeps the step count honest."
+              "Good beat. Right on schedule."
             ]
           }
         },
@@ -317,7 +319,8 @@
           "id": "bob",
           "producer": {
             "starRefuses": "Can someone else have it? I'm in the middle of a run.",
-            "starBackfire": "They got a star. I got the sticky button. Cool."
+            "starBackfire": "They got a star. I got the sticky button. Cool.",
+            "starLeftOut": "So nobody's getting a snack with me now. Okay. Great star."
           },
           "lines": [
             "Yeah no totally. I'm just here for the glowing floor tiles.",
@@ -344,14 +347,14 @@
             ],
             "airHockeyWin": [
               "Huh. Yeah no totally, I meant to bounce it like that.",
-              "Good game, {other}. Wrist held up."
+              "Good game, {other}. Wing held up."
             ],
             "airHockeyLossSore": [
               "Yeah no totally. That puck has terrible input lag.",
               "My paddle had a dead zone. Definitely a hardware issue."
             ],
             "airHockeyLossFriend": [
-              "Nice one, {other}. You've got fast hands.",
+              "Nice one, {other}. You're quick.",
               "Yeah no totally, you earned that point, {other}."
             ],
             "airHockeyNoShow": [
@@ -365,6 +368,10 @@
         },
         {
           "id": "clara",
+          "producer": {
+            "rumourRefuses": "They'd never! They lent me their last token!",
+            "starLeftOut": "I waved at everyone and only the lights blinked!"
+          },
           "lines": [
             "Oh my gosh, the neon lights! Every tile is a tiny rainbow!",
             "Dance with me, {listener}! Just one song! Maybe three!",
@@ -376,7 +383,7 @@
           "secrets": [
             {
               "id": "booth_faces",
-              "text": "I went into the photo booth three times just to make silly faces! I hid the strips in my pocket!"
+              "text": "I went into the photo booth three times just to make silly faces! I hid the strips under a lounge cushion!"
             },
             {
               "id": "tile_colors",
@@ -429,7 +436,7 @@
             },
             {
               "id": "dance_count",
-              "text": "I tap my foot on the floor tiles when nobody is near. Strictly to test the sensors."
+              "text": "I tap a paw on the floor tiles when nobody is near. Strictly to test the sensors."
             }
           ],
           "activities": {
@@ -463,7 +470,8 @@
           "producer": {
             "seatRefuses": "Is it okay if I don't? Sorry! I'll just sit on a pouf!",
             "rumourWorks": "Really? They did? But they lent me a token!",
-            "starLeftOut": "Did everyone switch cabinets? Was there a sign about switching cabinets?"
+            "starLeftOut": "Did everyone switch cabinets? Was there a sign about switching cabinets?",
+            "starBackfire": "I did clap! Is it okay if the rest of us go get a snack?"
           },
           "lines": [
             "Which button makes the little blip go faster? I totally pressed all three!",
@@ -480,7 +488,7 @@
             },
             {
               "id": "snack_stash",
-              "text": "I bought four snacks from the snack bar because I couldn't pick one! Sorry! They're all in my bag!"
+              "text": "I bought four snacks from the snack bar because I couldn't pick one! Sorry! They're all hidden behind a pouf!"
             }
           ],
           "activities": {
@@ -494,7 +502,7 @@
             ],
             "airHockeyLossSore": [
               "Wait, did I lose?! Sorry! My paddle totally slipped, rematch!",
-              "Nooo, it bounced right off my own hand! Doesn't count, right, {other}? Sorry!"
+              "Nooo, it bounced right off my own paddle! Doesn't count, right, {other}? Sorry!"
             ],
             "airHockeyLossFriend": [
               "Whoa, awesome shot, {other}! You're totally unstoppable!",

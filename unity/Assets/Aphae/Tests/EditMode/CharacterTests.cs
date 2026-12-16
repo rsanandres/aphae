@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace Aphae.Tests
 {
+    [KeepsSavedSettings]
     public class CharacterTests
     {
         TestStage _stage;

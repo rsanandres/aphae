@@ -35,6 +35,7 @@ namespace Aphae.Tests
 
         // ParityTrace hashes taken on an unmodified copy of main at 192f963, four days a run. Never take them again from a branch that changes the sim.
         // Unity and .NET round differently, so a seed plays out differently in each. Main was run in both.
+        // Velvet's were taken again when its reasons stopped mentioning work. First everything but the reasons was shown to be the same as on main at 7d02e72.
         static readonly (int seed, string studio, string velvet, string office, EpisodeChoice choice, string episode)[] MainBaselines =
         {
 #if UNITY_5_3_OR_NEWER
@@ -64,27 +65,27 @@ namespace Aphae.Tests
                 EpisodeChoice.Warn, "4ca566155a9cbb1b78adc6b1fed4f3cb8aef6890029c43172a35a603071d86ad"),
 #else
             (1, "7799e34ee81ff088963ad217ad8d2a25d77c32f5aab0b2f84b2e7a87d7743b5f",
-                "154f7dcda1e0b0c8082c6a8e516c94fc49c675aa7e626afbc30a1a4e366b0ace",
+                "6b30b93effaab929a5ed16196be7dc47d81e1421e911b394e44e234b70d61f76",
                 "96793381c5648cf7ea792fc9147eb67864c29a8efa04c9f2009d076afa39761a",
                 EpisodeChoice.Air, "a6b1bdb736627b1cb010887703f3f0f20e99b58a5b042c1c9677cc7732dbd453"),
             (2, "248e0d28d68066d5c6e52cb93bd1f81d9f8faf592a0fe48dae29d1d488773374",
-                "b01b703d42c39e6cef9245ebea4027f9ffca296d1c861179e07a983869846418",
+                "b2c175de59c4c9defcca3120757d7d985ccbf7b5407e3312246c60c8e9fdd544",
                 "e0084ab83f80edd1f799ba72eade5035067c9c80930cba76367956b5beaad9eb",
                 EpisodeChoice.Bury, "f3568066f7f8917b9fe48866ede307b5f64cd966b115e0daca3ad17410c6fcef"),
             (3, "93537471a792f581019adb2d5c8ad6fe440cbab0658e30916d70d23176450952",
-                "b79ef8deea576b67f3656faed479094bef89bfb3f0626166cd10801ff7debf6d",
+                "c0702c0fc58126b2e3122c6237df3525c666cfde6e03adc3ca4dec7398745651",
                 "5e5ca76e77d09effcf4d46a308cb2719c7fddf54032b787297d7f91356d24115",
                 EpisodeChoice.Warn, "d7fc0b17cd91b8eb2bf6cf618ae4b362154fa8c9e7969eb7d87c63cf3c830fee"),
             (4, "781351fd5f2c17af1c7c9192995d3a13bbca76753973c499a521736a5ffd23b5",
-                "7ef97764cc19bc01ff3ddfebed77b0e5264bd8edfb7da594a907acf132a23d9e",
+                "27c313302d5933981656b42e4874a912810c4a196bfe792fb9a143187edc96f2",
                 "a58ccea875edca4ce2ed26ad20318c30ee1593585b1f84fe43105c55966f1409",
                 EpisodeChoice.Air, "054644c66b6a70cb385b4ba23902d8cc720a23918d7021bdb2f7bcf234607331"),
             (5, "94f0bdfab01b8cbd57df1a8b5a9492afb8780202ab216d5d72b8ee0b22fe96fe",
-                "71e5f2ff598cd3262260ad269ba7a155c231bbc857e9d8b654908e1c95f5b2ef",
+                "3bb67571f0b9b2dcca42db6bd9f50a3a18694785fc91fe4e34f1828cf29ba79b",
                 "ac08d0f0e411457febf675719eba5ff16f0729b2e50905151d14bb8704dae756",
                 EpisodeChoice.Bury, "5433709542877b29bfd8b78c2e20f741e311cea1a8858f040d0e4028b77d2d24"),
             (6, "ff489de2d51c79c62158dcb2173848fcd300f23c6b8ffad039909c39b36f8d2e",
-                "bf440116d8235575304b6a41c0581e991f3d9d65edec0fe20b148a50a17ced54",
+                "b51868358ed29f2d52516bd3f4094f290684be2a7c905581503ea9e00dfe62ab",
                 "28a8b48c6ed0389d3fcbae5133e924a49ed1fdb9ddced14c1ba432a35f652b4f",
                 EpisodeChoice.Warn, "20a08d9d30c015324ae759a2c667bce06407926b3f72b599188f7b7818d008ce"),
 #endif

@@ -11,6 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace Aphae.Tests
 {
+    [KeepsSavedSettings]
     public class StyleTests
     {
         TestStage _stage;

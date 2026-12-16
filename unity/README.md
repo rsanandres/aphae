@@ -425,11 +425,17 @@ In the Arcade people play the cabinets, dance, and play air hockey, which takes
 two. `Core/RoomActivities.cs` runs that, and only for a set with those stations.
 Someone at the table waits for an opponent for 15 game minutes and asks whoever
 is idle; if nobody comes they say so, leave, and do not try again for 90. The
-winner and the loser both remember the last match with each other. Two people
+winner and the loser both remember the last match with each other, unless their
+memory is full and nothing in it is fainter than the score; a score never pushes
+out a memory that came out of a secret. Two people
 danced together when their dances overlapped by five minutes. A shy person does
 not set off for the floor while more than one other is near it. Its photo booth
 and snack bar are plain boxes for now, and players use the poses the other sets
 already had.
+
+A set that names a `place` in its data, like Velvet and the Arcade, is not an
+office, so no reason there mentions work. `OffDutyReasons` in `Core/Reasons.cs`
+puts those reasons another way and changes nothing else.
 
 A set's data can also use these:
 

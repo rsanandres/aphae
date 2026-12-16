@@ -7,6 +7,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 namespace Aphae.Tests
 {
+    [KeepsSavedSettings]
     public class VelvetActorPlayTests
     {
         [UnityTest]

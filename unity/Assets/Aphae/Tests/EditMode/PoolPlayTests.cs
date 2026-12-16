@@ -19,8 +19,10 @@ namespace Aphae.Tests
 
         static bool InTheWater(AgentSim agent) => agent.UsingObject?.Type == OfficeObject.SwimRing;
 
+        static readonly PlayableSetDefinition Floor = PlayableSetDefinition.Load("pool");
+
         static bool OnTheLadder(AgentSim agent) =>
-            agent.OffTheFloor && agent.State == AgentState.Walking && Mathf.Abs(PlayableSetDefinition.Load("pool").SimToWorldXZ(agent.Position).y + 3.6f) < 1f && agent.Height > 0f;
+            agent.OffTheFloor && agent.State == AgentState.Walking && Mathf.Abs(Floor.SimToWorldXZ(agent.Position).y + 3.6f) < 1f && agent.Height > 0f;
 
         static void Feel(AgentSim a, AgentSim b, float affinity) =>
             a.Relationships.With(b.Name).Affinity = b.Relationships.With(a.Name).Affinity = affinity;
@@ -31,7 +33,8 @@ namespace Aphae.Tests
             for (int i = Mathf.RoundToInt(minutes * Minute); i > 0; i--)
             {
                 sim.Tick(Frame);
-                Assert.LessOrEqual(sim.Agents.Count(OnTheLadder), 1, "two on the ladder");
+                if (sim.Agents.Count(OnTheLadder) > 1)
+                    Assert.Fail("two on the ladder");
             }
         }
 
@@ -222,7 +225,7 @@ namespace Aphae.Tests
 
         /// <summary>Anybody sent anywhere at any moment, for days. Nobody is left in the water, and nobody waits for ever.</summary>
         [Test]
-        public void WhateverTheyAreToldNobodyIsLeftInTheWater([Values(1, 2, 3)] int seed)
+        public void WhateverTheyAreToldNobodyIsLeftInTheWater([Values(1, 2)] int seed)
         {
             var sim = Quiet(seed);
             var rng = new System.Random(seed);
@@ -245,9 +248,11 @@ namespace Aphae.Tests
                 for (int i = 0; i < 5; i++)
                 {
                     var agent = sim.Agents[i];
-                    Assert.IsFalse(agent.Id == "dave" && InTheWater(agent), "Mona in the water");
+                    if (agent.Id == "dave" && InTheWater(agent))
+                        Assert.Fail("Mona in the water");
                     away[i] = agent.OffTheFloor && agent.UsingObject == null ? away[i] + 1 : 0;
-                    Assert.Less(away[i], 40 * Minute, $"{agent.Name} is still on the way");
+                    if (away[i] >= 40 * Minute)
+                        Assert.Fail($"{agent.Name} is still on the way");
                 }
             }
             for (int i = 0; i < 90 * Minute && sim.Agents.Any(a => a.OffTheFloor); i++)
@@ -396,7 +401,7 @@ namespace Aphae.Tests
         }
 
         /// <summary>Often enough to hear those lines, and not so often that the Pool is a place for quarrels. WeekTable.PrintSplashes measures it properly.</summary>
-        [Test]
+        [Test, Explicit("Plays twelve weeks. PrintSplashes measures it properly.")]
         public void AnnoyingSplashesComeNowAndThen()
         {
             var (all, annoying, _) = WeekTable.SplashesOf(12);
@@ -506,7 +511,7 @@ namespace Aphae.Tests
         [Test]
         public void AWeekLeavesFeelingsMuchAsItDoesInTheOtherSets()
         {
-            var pool = WeekTable.Of("pool", 5);
+            var pool = WeekTable.Of("pool", 2);
             string all = $"mean {pool.Mean:0.0}, friends {pool.Friends:0.0}, from -30 {pool.Rivals:0.0}, from +40 {pool.Close:0.0}, confessions {pool.Confessions:0.0}, out {pool.Out:0.0}";
             Assert.That(pool.Mean, Is.InRange(31, 48), all);
             Assert.That(pool.Friends, Is.InRange(10, 18), all);

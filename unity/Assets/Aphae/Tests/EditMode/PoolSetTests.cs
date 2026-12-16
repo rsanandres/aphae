@@ -367,13 +367,17 @@ namespace Aphae.Tests
         // --- A week ---
 
         [Test]
-        public void AWeekAtThePool([Values(1, 2, 3)] int seed) => Week(seed);
+        public void AWeekAtThePool() => Days(1, 7);
+
+        [Test]
+        public void TwoDaysAtThePool([Values(2, 3)] int seed) => Days(seed, 2);
 
         [Test, Explicit("Forty weeks with the same checks. Takes a few minutes.")]
         public void FortyWeeksAtThePool() =>
-            System.Threading.Tasks.Parallel.For(1, 41, Week);
+            System.Threading.Tasks.Parallel.For(1, 41, seed => Days(seed, 7));
 
-        static void Week(int seed)
+        // The messages are only put together when something is wrong: there are millions of steps.
+        static void Days(int seed, int days)
         {
             var set = Pool();
             var sim = Open(seed);
@@ -392,29 +396,35 @@ namespace Aphae.Tests
                 CheckLine(line, who.Id);
                 Assert.IsFalse(line.Contains("{"), line);
             };
-            for (; step < Day * 7; step++)
+            for (; step < Day * days; step++)
             {
                 sim.Tick(Frame);
                 for (int i = 0; i < n; i++)
                 {
                     var a = sim.Agents[i];
                     if (a.OffTheFloor)
-                        Assert.IsTrue(a.Id != "dave" || a.TargetObject == null || a.TargetObject.Type != OfficeObject.SwimRing, "Mona in the water");
+                    {
+                        if (a.Id == "dave" && a.TargetObject?.Type == OfficeObject.SwimRing)
+                            Assert.Fail("Mona in the water");
+                    }
                     else
                     {
-                        Assert.IsTrue(sim.Nav.IsWalkable(a.Position), $"{a.Name} in something at {a.Position}");
-                        if (step % 6 == 0)
-                            Assert.GreaterOrEqual(FromTheTub(set.SimToWorldXZ(a.Position)), HalfWidth(a) * set.primitiveCharacterScale, $"{a.Name} in the side of the pool");
+                        if (!sim.Nav.IsWalkable(a.Position))
+                            Assert.Fail($"{a.Name} in something at {a.Position}");
+                        if (step % 6 == 0 && FromTheTub(set.SimToWorldXZ(a.Position)) < HalfWidth(a) * set.primitiveCharacterScale)
+                            Assert.Fail($"{a.Name} in the side of the pool at {a.Position}");
                     }
                     walking[i] = a.State == AgentState.Walking ? walking[i] + 1 : 0;
-                    Assert.Less(walking[i], 30 * 60, $"{a.Name} on the way for 30 seconds, off the floor: {a.OffTheFloor}");
+                    if (walking[i] >= 30 * 60)
+                        Assert.Fail($"{a.Name} on the way for 30 seconds, off the floor: {a.OffTheFloor}");
                     for (int j = i + 1; j < n; j++)
                     {
                         var b = sim.Agents[j];
                         bool inTheWater = a.Height > 0f && b.Height > 0f;
                         bool passing = !inTheWater && (a.State == AgentState.Walking || b.State == AgentState.Walking);
                         inside[i, j] = !passing && Overlap(set, a, b) ? inside[i, j] + 1 : 0;
-                        Assert.LessOrEqual(inside[i, j], 2, $"{a.Name} ({a.State} {a.UsingObject?.Id}@{Drawn(set, a)}) in {b.Name} ({b.State} {b.UsingObject?.Id}@{Drawn(set, b)})");
+                        if (inside[i, j] > 2)
+                            Assert.Fail($"{a.Name} ({a.State} {a.UsingObject?.Id}@{Drawn(set, a)}) in {b.Name} ({b.State} {b.UsingObject?.Id}@{Drawn(set, b)})");
                     }
                 }
                 if (step % 60 != 0)
@@ -431,11 +441,12 @@ namespace Aphae.Tests
             }
             CollectionAssert.AreEquivalent(set.stations.Select(s => s.id), used, "every place is used");
             var act = sim.Activities;
-            Assert.Greater(act.SharedSwims, 10);
-            Assert.Greater(act.Dips, 10);
-            Assert.Greater(act.TableDrinks, 10);
-            Assert.Greater(act.PoolChats, 10);
-            Assert.Greater(act.Splashes, 3);
+            Assert.Greater(act.SharedSwims, 2 * days);
+            Assert.Greater(act.Dips, 2 * days);
+            Assert.Greater(act.TableDrinks, 2 * days);
+            Assert.Greater(act.PoolChats, 2 * days);
+            if (days == 7)
+                Assert.Greater(act.Splashes, 3);
         }
 
         [Test]

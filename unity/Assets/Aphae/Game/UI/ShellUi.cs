@@ -15,7 +15,7 @@ namespace Aphae.Game
     /// </summary>
     public sealed class ShellUi : MonoBehaviour
     {
-        const float FadeSeconds = 0.3f, PromptPulseSeconds = 1.6f, DimAlpha = 0.62f, NoticeSeconds = 8f;
+        const float FadeSeconds = 0.3f, PromptPulseSeconds = 1.6f, DimAlpha = 0.62f, NoticeSeconds = 8f, ReadingSeconds = 0.1f;
 
         GameRoot _root;
         GameLoop _loop;
@@ -169,7 +169,8 @@ namespace Aphae.Game
             UiKit.Anchor(_noticePanel, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
             _noticePanel.anchoredPosition = new Vector2(0f, 6f);
             _notice = UiKit.MakeText("Label", _noticePanel, "", 10f, Palette.WarmYellow, TextAlignmentOptions.Center);
-            UiKit.Stretch(_notice.rectTransform, 8f, 0f, 8f, 0f);
+            _notice.textWrappingMode = TextWrappingModes.Normal;
+            UiKit.Stretch(_notice.rectTransform, 8f, 3f, 8f, 3f);
             _noticePanel.gameObject.SetActive(false);
         }
 
@@ -178,8 +179,9 @@ namespace Aphae.Game
         {
             _noticePanel.gameObject.SetActive(true); // text that has never been on cannot be measured
             _notice.text = line;
-            _noticePanel.sizeDelta = new Vector2(_notice.GetPreferredValues(line, 1000f, 18f).x + 16f, 18f);
-            _noticeLeft = NoticeSeconds;
+            var size = _notice.GetPreferredValues(line, SaveTextWidth, 0f);
+            _noticePanel.sizeDelta = new Vector2(Mathf.Min(size.x, SaveTextWidth) + 17f, size.y + 6f);
+            _noticeLeft = Mathf.Max(NoticeSeconds, line.Length * ReadingSeconds);
         }
 
         UnityEngine.UI.Button MakeTitleButton(RectTransform root, string label, float x, float height, UnityEngine.Events.UnityAction onClick)

@@ -458,7 +458,7 @@ namespace Aphae.Tests
                 yield return Tried();
                 Assert.AreEqual(SaveLines.CannotWrite, _root.Shell.NoticeText);
                 CollectionAssert.AreEqual(old, Main);
-                yield return new WaitForSecondsRealtime(8.5f);
+                yield return new WaitForSecondsRealtime(9f);
                 Assert.AreEqual("", _root.Shell.NoticeText);
                 yield return Tried();
                 Assert.AreEqual("", _root.Shell.NoticeText, "it said so twice");
@@ -487,8 +487,7 @@ namespace Aphae.Tests
         }
 
         // The save says a secret belongs to somebody who does not exist, and its checks are right. That reads, and goes wrong when the secret gets out.
-        [UnityTest, Timeout(60000)]
-        public IEnumerator AfterAnErrorInAStepNothingIsSaved()
+        IEnumerator GoOnFromASaveThatWillBreak()
         {
             yield return StartAgain();
             yield return FreePlay();
@@ -499,33 +498,122 @@ namespace Aphae.Tests
             yield return Continue();
             yield return new WaitForSecondsRealtime(0.3f);
             Saves.SaveNow();
-            byte[] good = Main;
             Assert.IsFalse(Saves.Broken);
+        }
 
+        // Half of a step, and then an error. As often as asked, and every time in another frame.
+        IEnumerator Break(int times)
+        {
             var air = typeof(Secrets).GetMethod("Air", BindingFlags.NonPublic | BindingFlags.Instance);
-            bool thrown = false;
+            var sim = Sim;
+            int thrown = 0, frame = -1;
             void Out(float _)
             {
-                if (thrown)
+                var secret = sim.Secrets.All.FirstOrDefault(s => !s.Exposed);
+                if (thrown >= times || frame == Time.frameCount || secret == null)
                     return;
-                thrown = true;
-                air.Invoke(Sim.Secrets, new object[] { Sim.Secrets.All.First(s => !s.Exposed) });
+                thrown++;
+                frame = Time.frameCount;
+                air.Invoke(sim.Secrets, new object[] { secret });
             }
-            LogAssert.Expect(LogType.Exception, new Regex("NullReferenceException"));
-            Sim.Clock.TimeTick += Out;
-            float until = Time.realtimeSinceStartup + 5f;
-            while (!thrown && Time.realtimeSinceStartup < until)
+            for (int i = 0; i < times; i++)
+                LogAssert.Expect(LogType.Exception, new Regex("NullReferenceException|TargetInvocationException"));
+            sim.Clock.TimeTick += Out;
+            float until = Time.realtimeSinceStartup + 10f;
+            while (thrown < times && Time.realtimeSinceStartup < until)
                 yield return null;
+            Assert.AreEqual(times, thrown);
             yield return null;
             Assert.IsTrue(Saves.Broken);
-            Saves.SaveNow();
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator AfterAnErrorInAStepNothingIsSavedAndTheKeptSaveGoesOn()
+        {
+            yield return GoOnFromASaveThatWillBreak();
+            byte[] good = Main, before = File.ReadAllBytes(At(SaveFile.BackupName));
+            int files = Directory.GetFiles(_folder).Length;
+            float at = SavedGame.Read(good).Sim.Clock.GameMinutes;
+            yield return Break(1);
+
+            void Same(string when)
+            {
+                Assert.IsTrue(good.SequenceEqual(Main), when + ": a broken game took the place of a good save");
+                Assert.IsTrue(before.SequenceEqual(File.ReadAllBytes(At(SaveFile.BackupName))), when + ": the backup");
+                Assert.AreEqual(files, Directory.GetFiles(_folder).Length, when);
+            }
+            yield return new WaitForSecondsRealtime(0.5f);
+            Same("the step itself");
+            typeof(SaveKeeper).GetField("_since", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(Saves, SaveKeeper.EverySeconds);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Same("half a minute");
+            _root.Sets.Toggle();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Same("another place");
             Saves.SendMessage("OnApplicationFocus", false);
             yield return new WaitForSecondsRealtime(0.5f);
+            Same("the window lost focus");
+            Saves.SendMessage("OnApplicationQuit");
+            Same("on quitting");
             var last = _root;
             _root.ToTitle();
             yield return NextScene(last);
-            CollectionAssert.AreEqual(good, Main, "a broken game took the place of a good save");
-            Assert.IsNotNull(_root.Shell.ContinueButton);
+            Same("on the way to the title");
+
+            // Without starting the program again: the save, not the broken game, and it saves again.
+            Assert.AreEqual(at, Saves.Game.Sim.Clock.GameMinutes);
+            yield return Continue();
+            Assert.IsFalse(Saves.Broken);
+            Assert.Less(Sim.Clock.GameMinutes, at + 5f);
+            Assert.IsFalse(Sim.Secrets.All.Any(s => s.Exposed), "this is the broken game");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Saves.SaveNow();
+            Assert.Greater(SavedGame.Read(Main).Sim.Clock.GameMinutes, at);
+            Assert.AreEqual("", _root.Shell.NoticeText);
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator AnErrorIsSaidOnce()
+        {
+            yield return GoOnFromASaveThatWillBreak();
+            yield return Break(1);
+            yield return null;
+            Assert.AreEqual(SaveLines.Stopped, _root.Shell.NoticeText);
+            yield return new WaitForSecondsRealtime(SaveLines.Stopped.Length * 0.1f + 1f);
+            Assert.AreEqual("", _root.Shell.NoticeText);
+            yield return Break(2);
+            for (int i = 0; i < 30; i++)
+            {
+                Assert.AreEqual("", _root.Shell.NoticeText, "it said so again");
+                yield return null;
+            }
+        }
+
+        // What was put together before the error is whole, and may still arrive.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ASaveOnItsWayWhenTheErrorComesStillArrives()
+        {
+            yield return GoOnFromASaveThatWillBreak();
+            yield return new WaitForSecondsRealtime(0.3f);
+            byte[] then = Now();
+            Saves.Save();
+            Saves.Broke();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsTrue(then.SequenceEqual(Main));
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator AGameWithNoSaveIsNotToldThatItHasOne()
+        {
+            yield return StartAgain();
+            Press(_root.Shell.FreePlayButton);
+            yield return null;
+            yield return null;
+            Saves.Broke();
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.AreEqual("", _root.Shell.NoticeText);
+            Saves.SaveNow();
+            Assert.IsFalse(File.Exists(At(SaveFile.Name)));
         }
 
         // --- Pictures, by name ---
@@ -566,6 +654,8 @@ namespace Aphae.Tests
             yield return new WaitForSecondsRealtime(1f);
             _root.Shell.ShowNotice(SaveLines.CannotWrite);
             yield return Shoot("notice-in-play");
+            _root.Shell.ShowNotice(SaveLines.Stopped);
+            yield return Shoot("notice-stopped");
             _root.ToTitle();
             yield return StartAgain();
             Press(_root.Shell.EpisodeButton);

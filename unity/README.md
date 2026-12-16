@@ -424,7 +424,8 @@ When it saves:
   until it has had a minute of free play. So a wrong click costs nothing.
 - After an error in the simulation nothing is saved any more until the game
   is started again or goes back to the title. A broken game must not take the
-  place of a good save. The player is not told yet.
+  place of a good save. A line says so once. Continue on the title then opens
+  the last save from before the error, and saving works again in it.
 - If the disk is full or the folder is locked, the old save stays, a line
   says so once, and it tries again.
 

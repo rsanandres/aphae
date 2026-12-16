@@ -26,7 +26,7 @@ namespace Aphae.Game
         Task _writing;
         byte[] _last;        // what is in the file, or on its way there
         float _since, _played;
-        bool _worthKeeping, _failing, _looked;
+        bool _worthKeeping, _failing, _looked, _told;
         (string set, EpisodeCard card, int moves, int waiting) _mark;
 
         /// <summary>The save that was there when the title came up, or null when nothing is saved.</summary>
@@ -75,8 +75,28 @@ namespace Aphae.Game
         // An error that came from a button or a key and not from a step.
         void OnLog(string message, string stack, LogType type)
         {
-            if (type == LogType.Exception && stack != null && stack.Contains("Aphae.Core."))
-                Broke();
+            if (type != LogType.Exception || stack == null)
+                return;
+            // Where it was, not what it was about: a line of the trace also names the types a method takes.
+            foreach (string line in stack.Split('\n'))
+            {
+                string at = line.Trim();
+                if (at.StartsWith("Aphae.Core.", StringComparison.Ordinal) || at.StartsWith("at Aphae.Core.", StringComparison.Ordinal))
+                {
+                    Broke();
+                    return;
+                }
+            }
+        }
+
+        // Once, and only if it is true: a game that had no save yet has none to carry on from.
+        void SayItStopped()
+        {
+            if (_told || !Broken)
+                return;
+            _told = true;
+            if (Written > 0 || _file.Found != SaveFound.None)
+                _root.Shell.ShowNotice(SaveLines.Stopped);
         }
 
         bool MaySave => _file != null && !Broken && _worthKeeping && _root.Loop.State != RunState.Title;
@@ -86,6 +106,7 @@ namespace Aphae.Game
             if (_file == null || _root.Loop.State == RunState.Title)
                 return;
             HearFromTheDisk();
+            SayItStopped();
             var sim = _root.ActiveSim;
             var episode = _root.Episode.Running ? _root.Episode.Episode : null;
             var mark = (_root.Sets.ActiveSetId, episode?.Card, sim.Producer.Notes.Count, sim.Producer.WaitingCount);
@@ -203,7 +224,7 @@ namespace Aphae.Game
         {
             _last = null;
             _since = 0f;
-            if (_failing)
+            if (_failing || Broken) // and then there is nothing to try again
                 return;
             _failing = true;
             Debug.LogWarning($"[save] could not save: {error.GetType().Name}");

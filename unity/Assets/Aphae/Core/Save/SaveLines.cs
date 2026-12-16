@@ -14,6 +14,7 @@ namespace Aphae.Core
         public const string Older = "Your save is from an older version and won't open in this one. The file is kept.";
         public const string Newer = "Your save is from a newer version. Update the game to go on with it.";
         public const string CannotWrite = "The game can't save right now. It will keep trying.";
+        public const string Stopped = "Something went wrong, so the game stopped saving. Your last save is kept. Restart the game to carry on from it.";
 
         /// <summary>"Day 1, 14:05, the Studio".</summary>
         public static string Left(SavedGame game) =>

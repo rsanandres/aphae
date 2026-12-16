@@ -200,6 +200,9 @@ Settings > Confession camera says when:
   the last one often finishes over the normal view. If someone else sits
   down before it has been read, "Always cut" waits so that nobody's face is
   shown over another person's words, and both admissions get their time.
+  Someone who is out of the booth and talks in the room keeps their bubble:
+  what is left of their caption goes at once, read or not. Other people's
+  captions stay. During a close-up no bubble shows, so it waits until then.
 - **When it waits.** "Always cut" does not cut in while the player is moving
   the camera or dragging furniture. Someone already talking when the set
   comes on screen is only offered.
@@ -360,7 +363,7 @@ for it.
 A bubble with nothing near it sits above its speaker. When bubbles would
 cover each other they move just far enough apart to be read, in the same
 left to right order as their speakers, and stay on screen and clear of the
-panels. Someone whose line is in the close-up caption has no bubble, and
+panels. Someone in the booth whose line is in the caption has no bubble, and
 pushes nobody. `Game/UI/BubbleLayout.cs` works out the places and keeps to
 the arrangement it has until another is clearly better, so bubbles do not
 jump about.

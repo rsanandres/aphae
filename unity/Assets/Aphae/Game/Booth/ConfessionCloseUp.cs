@@ -341,10 +341,36 @@ namespace Aphae.Game
             Refresh();
         }
 
+        // After everyone has had their say this frame, and before the bubbles are placed.
         void LateUpdate()
         {
             if (Active)
-                Aim();
+                Aim(); // the room's bubbles are hidden, so no caption is in their way
+            else
+                MakeWayForTheRoom();
+        }
+
+        // Someone who has left the booth and is talking again keeps their bubble. What they said in there goes first.
+        void MakeWayForTheRoom()
+        {
+            bool dropped = false;
+            while (_captions.Owner is Visit visit && TalksInTheRoom(visit.Confession.Agent))
+            {
+                _captions.Drop(visit);
+                dropped = true;
+            }
+            if (dropped)
+                ShowCaption();
+        }
+
+        // The bubble of someone in the booth is what the caption says.
+        bool TalksInTheRoom(AgentSim agent)
+        {
+            foreach (var confession in _sim.Secrets.InBooth)
+                if (confession.Agent == agent)
+                    return false;
+            var view = _root.ViewOf(agent);
+            return view != null && _root.Bubbles.FrameFor(view) != null;
         }
     }
 }

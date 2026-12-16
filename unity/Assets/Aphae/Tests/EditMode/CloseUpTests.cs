@@ -91,6 +91,20 @@ namespace Aphae.Tests
             Assert.AreEqual(0f, SecondsShown(captions, Opener, 3f), "the unseen opener makes way");
         }
 
+        [Test]
+        public void TakingSomeonesLinesAwayLeavesTheNextPersonsTheirWholeTime()
+        {
+            var captions = new CaptionQueue();
+            captions.Say(Alice, "Alice", Opener, false, 4f);
+            captions.Say(Alice, "Alice", Secret, true, 8f);
+            captions.Say(Bob, "Bob", "I have five hoodies.", true, 0f);
+            captions.Tick(1f, 1f);
+            captions.Drop(Alice);
+            Assert.IsFalse(captions.Has(Alice));
+            Assert.AreSame(Bob, captions.Owner);
+            Assert.AreEqual(CaptionQueue.ReadingSeconds("I have five hoodies."), SecondsShown(captions, "I have five hoodies.", 1f), 0.05f);
+        }
+
         [TestCase(0f, 1.39f, 1.78f)]
         [TestCase(90f, 1.39f, 1.78f)]
         [TestCase(200f, 0.9f, 1.78f)]

@@ -621,7 +621,10 @@ namespace Aphae.Tests
                     int with = 0, against = 0;
                     foreach (var other in Others(episode))
                     {
-                        float stand = memories.Where(m => m.memory.Over == secret && m.memory.Kind != MemoryKind.HidFromMe && ((m.who == owner && m.memory.Who == other.Id) || (m.who == other && m.memory.Who == owner.Id))).Sum(m => m.memory.Strength)
+                        var between = memories.Where(m => m.memory.Over == secret && m.memory.Kind != MemoryKind.HidFromMe && ((m.who == owner && m.memory.Who == other.Id) || (m.who == other && m.memory.Who == owner.Id))).Select(m => m.memory).ToList();
+                        // Letting it out counts once, as it weighed on them most.
+                        float shame = between.Where(m => m.Kind == MemoryKind.MyLeak).Select(m => m.Strength).OrderByDescending(Mathf.Abs).FirstOrDefault();
+                        float stand = between.Where(m => m.Kind != MemoryKind.MyLeak).Sum(m => m.Strength) + shame
                             + episode.Records.Where(r => r.Kind == RecordKind.Trust && ((r.Who == owner && r.Other == other) || (r.Who == other && r.Other == owner))).Sum(r => r.Amount) * episode.Data.trustWeight;
                         if (stand > 0.01f) with++;
                         if (stand < -0.01f) against++;

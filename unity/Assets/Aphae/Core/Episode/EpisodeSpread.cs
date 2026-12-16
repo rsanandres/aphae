@@ -17,7 +17,7 @@ namespace Aphae.Core
         readonly Episode _episode;
         readonly EpisodeFallout _fallout;
         readonly EpisodeData.Spread _data;
-        readonly System.Random _rng;
+        readonly RunRandom _rng;
         // Who the owner has learned passed it on, and who they have learned knows it. Both for one secret each.
         readonly HashSet<(Secret, string)> _foundOut = new HashSet<(Secret, string)>();
         readonly HashSet<(Secret, string)> _heardOf = new HashSet<(Secret, string)>();
@@ -28,7 +28,7 @@ namespace Aphae.Core
             _episode = episode;
             _fallout = fallout;
             _data = episode.Data.spread;
-            _rng = new System.Random(unchecked(episode.Sim.Seed * 40503 + 977));
+            _rng = new RunRandom(unchecked(episode.Sim.Seed * 40503 + 977));
             _rng.Next(); // the first sample follows the seed too closely
         }
 

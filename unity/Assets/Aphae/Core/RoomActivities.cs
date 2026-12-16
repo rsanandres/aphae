@@ -114,7 +114,7 @@ namespace Aphae.Core
 
         readonly Simulation _sim;
         readonly PlaceLines _place;
-        readonly System.Random _rng;
+        readonly RunRandom _rng;
         readonly List<MatchSlot> _matches = new List<MatchSlot>();
         readonly List<OfficeObject> _cabinets = new List<OfficeObject>();
         readonly List<Circle> _circles = new List<Circle>();
@@ -181,7 +181,7 @@ namespace Aphae.Core
         {
             _sim = sim;
             _place = place;
-            _rng = new System.Random(unchecked(sim.Seed * 73856093 + 19349663));
+            _rng = new RunRandom(unchecked(sim.Seed * 73856093 + 19349663));
 
             var byId = new Dictionary<string, OfficeObject>();
             foreach (var obj in sim.Office.Objects)

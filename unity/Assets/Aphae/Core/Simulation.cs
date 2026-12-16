@@ -14,7 +14,7 @@ namespace Aphae.Core
     {
         readonly List<AgentSim> _agents = new List<AgentSim>();
         readonly StartingTrust _startingTrust = StartingTrust.Load();
-        System.Random _rng;
+        RunRandom _rng;
         float _thinkTimer;
         int _thinkIndex;
 
@@ -76,7 +76,7 @@ namespace Aphae.Core
         public Simulation(int seed, Office office = null, bool spawnCast = true, SecretPool secrets = null, bool withProducer = true)
         {
             Seed = seed;
-            _rng = new System.Random(seed);
+            _rng = new RunRandom(seed);
             Office = office ?? Office.CreateDefault();
 
             Nav = new NavGrid(Office.Bounds);

@@ -57,7 +57,7 @@ namespace Aphae.Core
         public EpisodeData Data { get; }
         public EpisodeWords Words { get; }
         public IProducerDesk Desk { get; }
-        internal System.Random Rng { get; }
+        internal RunRandom Rng { get; }
         internal EpisodeFallout Fallout { get; }
         internal EpisodeFootage Recorder { get; }
         /// <summary>Everything that happened so far that the player saw or heard, in order. The edit desk offers some of it.</summary>
@@ -106,7 +106,7 @@ namespace Aphae.Core
             Desk = desk ?? new ProducerDesk(sim.Producer);
             Words = EpisodeWords.Load(sim.Seed);
             // Not the stream of Secrets, the producer or the words.
-            Rng = new System.Random(unchecked(sim.Seed * 69069 + 362437));
+            Rng = new RunRandom(unchecked(sim.Seed * 69069 + 362437));
             Rng.Next(); // the first sample follows the seed too closely
             _dayStart = (sim.Clock.Day - 1) * 1440f;
             _minute = (int)sim.Clock.GameMinutes;
@@ -143,7 +143,7 @@ namespace Aphae.Core
         /// </summary>
         public static Simulation Stage(PlayableSetDefinition set, int seed)
         {
-            var rng = new System.Random(unchecked(seed * 1566083941 + 6151));
+            var rng = new RunRandom(unchecked(seed * 1566083941 + 6151));
             rng.Next(); // the first sample follows the seed too closely
             int[] Shuffled()
             {

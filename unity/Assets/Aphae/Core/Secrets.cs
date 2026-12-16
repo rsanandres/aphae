@@ -58,7 +58,7 @@ namespace Aphae.Core
 
         readonly Simulation _sim;
         readonly SecretPool _pool;
-        readonly System.Random _rng;
+        readonly RunRandom _rng;
         readonly List<File> _files = new List<File>();
         readonly List<Secret> _all = new List<Secret>();
         readonly List<Confession> _inBooth = new List<Confession>();
@@ -89,7 +89,7 @@ namespace Aphae.Core
         {
             _sim = sim;
             _pool = pool;
-            _rng = new System.Random(unchecked(sim.Seed * 486187739 + 5));
+            _rng = new RunRandom(unchecked(sim.Seed * 486187739 + 5));
             sim.Conversations.Ended += (conversation, _, completed) =>
             {
                 if (completed)

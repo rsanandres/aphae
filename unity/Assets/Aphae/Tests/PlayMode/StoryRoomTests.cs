@@ -126,11 +126,11 @@ namespace Aphae.Tests
             Assert.AreEqual(5, Sim.Activities.Cards.All.Count);
             TheWallShowsTheCards();
             var card = Sim.Activities.Cards.All[0];
-            Assert.IsTrue(Sim.Activities.Cards.Move(card, Sim.Agents.First(a => a.Id != card.Owner).Id, new System.Random(3)));
+            Assert.IsTrue(Sim.Activities.Cards.Move(card, Sim.Agents.First(a => a.Id != card.Owner).Id, new RunRandom(3)));
             yield return Frames(90);
             TheWallShowsTheCards();
             Sim.Activities.Cards.TakeDown(card);
-            Sim.Activities.Cards.Pin("emma", new System.Random(4));
+            Sim.Activities.Cards.Pin("emma", new RunRandom(4));
             yield return Frames(90);
             TheWallShowsTheCards();
             _root.Sets.SelectLook("Paper");
@@ -144,7 +144,7 @@ namespace Aphae.Tests
         {
             Open();
             var sim = Sim;
-            Sim.Activities.Cards.Move(Sim.Activities.Cards.All[0], "nobody", new System.Random(3));
+            Sim.Activities.Cards.Move(Sim.Activities.Cards.All[0], "nobody", new RunRandom(3));
             yield return Frames(60);
             string Places() => string.Join(" ", Sim.Activities.Cards.All.Select(c => $"{c.Number}@{c.Place}"));
             string before = Places();

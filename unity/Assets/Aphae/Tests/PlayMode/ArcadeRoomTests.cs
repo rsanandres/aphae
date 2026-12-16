@@ -40,7 +40,7 @@ namespace Aphae.Tests
             }
             var button = _root.Hud.transform.Find("SetButton").GetComponent<Button>();
             var visited = new List<string> { _root.Sets.ActiveSetId };
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 6; i++)
             {
                 if (way == "button")
                     button.onClick.Invoke();

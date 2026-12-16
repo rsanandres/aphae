@@ -1124,7 +1124,7 @@ namespace Aphae.Tests
                 "dave" => new[] { "Skull", "Eye.002", "Eye.003" },
                 "bob" => new[] { "Head.001", "Shades", "Shades.001" },
                 "emma" => new[] { "Gasp", "Eye.004", "Eye.005" },
-                "alice" => new[] { "Dot.011", "Eye.006", "Eye.007" },
+                "alice" => new[] { "Sheet", "Eye.006", "Eye.007" },
                 _ => new[] { "Face", "Eye" }
             };
             var face = subject.GetComponentsInChildren<MeshRenderer>().Where(r => faceNames.Contains(r.name)).ToArray();
@@ -1236,6 +1236,117 @@ namespace Aphae.Tests
         }
 
         // --- Pictures to look at, only when a folder is given ---
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator CastFaces()
+        {
+            string folder = Environment.GetEnvironmentVariable("APHAE_SHOTS");
+            if (string.IsNullOrEmpty(folder))
+                Assert.Ignore("set APHAE_SHOTS to a folder to save frames");
+            Directory.CreateDirectory(folder);
+            _root.Loop.StartRun();
+            _root.Sets.Activate("studio");
+            var camera = new GameObject("cast face camera").AddComponent<Camera>();
+            camera.CopyFrom(_root.CameraRig.Camera);
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(.09f, .07f, .13f);
+            camera.orthographic = true;
+            camera.enabled = false;
+            var close = new RenderTexture(960, 720, 24);
+            var tile = new RenderTexture(480, 640, 24);
+            camera.targetTexture = close;
+            try
+            {
+                foreach (var view in _root.AgentViews.ToArray())
+                {
+                    var actor = (VelvetCharacter)view.Visual;
+                    view.enabled = false;
+                    Vector2 was = view.Agent.Position;
+                    view.Agent.Position = _root.ActiveSim.Space.ClearSpot(view.Agent, new Vector2(160, 180));
+                    view.Snap();
+                    Quaternion facing = view.transform.rotation;
+                    view.transform.rotation = Quaternion.Euler(0, 180, 0);
+                    actor.SetPose(CharacterPose.Idle);
+                    actor.SetLocomotion(0);
+                    actor.SetSpeaking(false);
+                    void Shoot(string name, RenderTexture target, float size, float height, float pitch)
+                    {
+                        for (int i = 0; i < 50; i++) actor.Tick(0, 1f / 60f);
+                        Vector3 focus = view.transform.position + Vector3.up * height * view.transform.lossyScale.y;
+                        camera.orthographicSize = size * view.transform.lossyScale.y;
+                        camera.transform.rotation = Quaternion.Euler(pitch, 0, 0);
+                        camera.transform.position = focus - camera.transform.forward * 8;
+                        camera.targetTexture = target;
+                        var picture = Grab(camera, target);
+                        File.WriteAllBytes(Path.Combine(folder, name + ".png"), picture.EncodeToPNG());
+                        Object.Destroy(picture);
+                    }
+                    actor.LookAt(view.transform.position + view.transform.right * 1.2f + Vector3.up);
+                    if (view.Agent.Id == "alice")
+                    {
+                        foreach (var mood in new[] { VelvetMood.Happy, VelvetMood.Nervous, VelvetMood.Smug })
+                        {
+                            actor.SetMood(mood);
+                            Shoot("boo-" + mood.ToString().ToLowerInvariant(), close, .55f, .62f, 8f);
+                        }
+                    }
+                    actor.LookAt(null);
+                    actor.SetMood(VelvetMood.Smug);
+                    Shoot(VelvetCharacter.ModelFor(view.Agent.Id).ToLowerInvariant() + "-closeup", close, .55f, .62f, 8f);
+                    if (view.Agent.Id == "alice" || view.Agent.Id == "dave")
+                    {
+                        var objects = actor.GetComponentsInChildren<Transform>(true);
+                        var layers = objects.Select(t => t.gameObject.layer).ToArray();
+                        foreach (var part in objects) part.gameObject.layer = 31;
+                        int mask = camera.cullingMask;
+                        camera.cullingMask = 1 << 31;
+                        camera.clearFlags = CameraClearFlags.SolidColor;
+                        camera.backgroundColor = new Color(.09f, .07f, .13f);
+                        var sheet = new Texture2D(480 * 5, 640, TextureFormat.RGB24, false);
+                        try
+                        {
+                            int column = 0;
+                            foreach (VelvetMood mood in Enum.GetValues(typeof(VelvetMood)))
+                            {
+                                actor.SetMood(mood);
+                                actor.SetPose(CharacterPose.Idle);
+                                actor.LookAt(null);
+                                for (int i = 0; i < 60; i++) actor.Tick(0, 1f / 60f);
+                                Vector3 focus = view.transform.position + Vector3.up * .57f * view.transform.lossyScale.y;
+                                camera.orthographicSize = 1.05f * view.transform.lossyScale.y;
+                                camera.transform.rotation = Quaternion.Euler(14, 0, 0);
+                                camera.transform.position = focus - camera.transform.forward * 15;
+                                camera.targetTexture = tile;
+                                var picture = Grab(camera, tile);
+                                sheet.SetPixels(column * 480, 0, 480, 640, picture.GetPixels());
+                                Object.Destroy(picture);
+                                column++;
+                            }
+                            sheet.Apply();
+                            File.WriteAllBytes(Path.Combine(folder, VelvetCharacter.ModelFor(view.Agent.Id) + "-moods.png"), sheet.EncodeToPNG());
+                        }
+                        finally
+                        {
+                            Object.Destroy(sheet);
+                            camera.cullingMask = mask;
+                            for (int i = 0; i < objects.Length; i++) objects[i].gameObject.layer = layers[i];
+                        }
+                    }
+                    view.Agent.Position = was;
+                    view.Snap();
+                    view.transform.rotation = facing;
+                    view.enabled = true;
+                }
+            }
+            finally
+            {
+                close.Release();
+                tile.Release();
+                Object.Destroy(camera.gameObject);
+            }
+            yield return null;
+        }
+
 
         [UnityTest, Timeout(600000)]
         public IEnumerator TakeFrames()

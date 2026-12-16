@@ -64,6 +64,22 @@ namespace Aphae.Game
             // Keep label layout stable while the body breathes, hops and floats below it.
             actor._anchor.SetParent(go.transform, false);
             actor._anchor.localPosition = new Vector3(0, 1.35f, 0);
+            if (id == "alice")
+            {
+                // Dot.011 is a second shell inside the sheet. Where they cross, the close-up shows a seam through the eyes.
+                var lump = actor._parts["Dot.011"].Transform.GetComponent<Renderer>();
+                if (lump != null) lump.enabled = false;
+                // Eyes and mouth stay on the head, and sit on the sheet now that the inner shell is gone.
+                void Place(string feature, Vector3 local)
+                {
+                    var part = actor._parts[feature].Transform;
+                    part.localPosition = local;
+                    actor._parts[feature] = new Part(part);
+                }
+                Place("Eye.006", new Vector3(-0.152f, 0.409f, 0.352f));
+                Place("Eye.007", new Vector3(0.152f, 0.409f, 0.352f));
+                Place("Mouth", new Vector3(0f, 0.307f, 0.439f));
+            }
             actor._contacts = new VelvetContacts(go.transform, id);
             actor._voice = go.AddComponent<AudioSource>();
             actor._voice.playOnAwake = false;
@@ -137,8 +153,26 @@ namespace Aphae.Game
             float jitter = nervous * Mathf.Sin(_clock * 17) * (AgentId == "emma" ? 2.5f : 1.3f);
             // The same lean the primitive cast uses for a whisper: forward, and only while they are still on their feet.
             float whisper = _whispering && !seated && (_pose == CharacterPose.Idle || _pose == CharacterPose.Talk) ? 16f : 0f;
-            Move("Body", new Vector3(sad * 12 - smug * 5 + _gait * 4 + whisper, 0, roll + jitter + performance * Mathf.Sin(_clock * 1.6f) * 5),
-                new Vector3(0, bob + breath * .007f - sad * .025f, 0), ease: seated ? 1f : -1f);
+            float targetYaw = 0;
+            if (_look.HasValue)
+            {
+                var local = transform.InverseTransformPoint(_look.Value);
+                targetYaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -40, 40);
+            }
+            _yaw = Mathf.Lerp(_yaw, targetYaw, 1 - Mathf.Exp(-6 * realDelta));
+            // Peel's head pivot swings the stem, so her nod stays small.
+            Vector3 head = new Vector3(sad * 15 - smug * 9 + speech * 4, _yaw + annoyed * 9, smug * -9 + nervous * 5);
+            if (AgentId == "emma") head *= .15f;
+            Vector3 body = new Vector3(sad * 12 - smug * 5 + _gait * 4 + whisper, 0, roll + jitter + performance * Mathf.Sin(_clock * 1.6f) * 5);
+            if (AgentId == "alice")
+            {
+                // The head and the sheet are two shells. Nodding the head opens a seam through the eyes.
+                // Turn the whole ghost a little instead. The talking nod stays off the body, so a caption does not rock it.
+                // The eyes and the mouth stay on the head, and the hands stay on the arms.
+                body += new Vector3(head.x - speech * 4f, head.y, head.z) * .35f;
+                head = Vector3.zero;
+            }
+            Move("Body", body, new Vector3(0, bob + breath * .007f - sad * .025f, 0), ease: seated ? 1f : -1f);
             float arm = (AgentId == "bob" ? 18 : 32) * wave * _gait;
             float gesture = speech * (AgentId == "clara" ? 30 : AgentId == "bob" ? 6 : 18);
             float lift = _speaking ? -25 : -happy * 8 + sad * 12;
@@ -196,17 +230,7 @@ namespace Aphae.Game
             Move("Loafer.001", Vector3.zero, planted, ease: plant);
             Move("Boot", Vector3.zero, planted, ease: plant);
             Move("Boot.001", Vector3.zero, planted, ease: plant);
-            float targetYaw = 0;
-            if (_look.HasValue)
-            {
-                var local = transform.InverseTransformPoint(_look.Value);
-                targetYaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -40, 40);
-            }
-            _yaw = Mathf.Lerp(_yaw, targetYaw, 1 - Mathf.Exp(-6 * realDelta));
-            // Peel's head pivot swings the stem, so her nod stays small. Boo's head is
-            // only the face, and a full nod is what separates her moods.
-            float headMotion = AgentId == "emma" ? .15f : 1f;
-            Move("Head", new Vector3(sad * 15 - smug * 9 + speech * 4, _yaw + annoyed * 9, smug * -9 + nervous * 5) * headMotion);
+            Move("Head", head);
             // Authored eyes, brows and mouths move, rather than replacing the original face.
             float blink = Mathf.Repeat(_clock + AgentId.Length * .31f, 4.7f) > 4.56f ? .12f : 1;
             foreach (string eye in _eyes) Move(eye, Vector3.zero, default, new Vector3(1, blink * (1 + nervous * .2f - annoyed * .3f - smug * .2f), 1));

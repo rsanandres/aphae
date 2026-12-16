@@ -50,7 +50,7 @@ Characters also have goals, date, hold grudges, get old and die.
 
 ## The Unity version
 
-This one is early. [Download it for Mac](https://github.com/rsanandres/aphae/releases/tag/v0.3.0) and play one episode, about 17 minutes. The app isn't signed, so macOS will block it the first time. Open System Settings > Privacy & Security and click Open Anyway. Windows is upcoming.
+This one is early. [Download it for Mac](https://github.com/rsanandres/aphae/releases/tag/v0.3.0) and play one episode, about 17 minutes. The Arcade and the new cast aren't in the v0.3.0 download yet and come with the next one. The app isn't signed, so macOS will block it the first time. Open System Settings > Privacy & Security and click Open Anyway. Windows is upcoming.
 
 ![The Studio: five characters, two desks, a blue couch, a coffee counter and a red confession booth](unity/docs/screenshots/studio.jpg)
 

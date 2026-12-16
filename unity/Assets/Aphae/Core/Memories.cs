@@ -160,14 +160,35 @@ namespace Aphae.Core
             _all.RemoveAt(weakest);
         }
 
-        /// <summary>Drop any prior entries matching <paramref name="match"/> and remember <paramref name="memory"/> instead.</summary>
-        public void Replace(Predicate<Memory> match, Memory memory)
+        /// <summary>
+        /// Remember the score of a match, in place of the last one against the
+        /// same person. With no room left it takes the place of the faintest
+        /// memory that did not come out of a secret, and only if that one is
+        /// fainter than the score. Otherwise the score is not kept: false.
+        /// </summary>
+        public bool KeepScore(Memory score)
         {
-            if (memory == null)
-                throw new ArgumentNullException(nameof(memory));
-            if (match != null)
-                _all.RemoveAll(match);
-            Add(memory);
+            if (score == null)
+                throw new ArgumentNullException(nameof(score));
+            _all.RemoveAll(memory => memory.Who == score.Who && (memory.Kind == MemoryKind.WonMatch || memory.Kind == MemoryKind.LostMatch));
+            if (_all.Count >= Cap)
+            {
+                int weakest = -1;
+                float least = Mathf.Abs(score.Strength);
+                for (int i = 0; i < _all.Count; i++)
+                {
+                    float strength = Mathf.Abs(_all[i].StrengthAt(score.Minutes));
+                    if (_all[i].Over != null || strength >= least)
+                        continue;
+                    weakest = i;
+                    least = strength;
+                }
+                if (weakest < 0)
+                    return false;
+                _all.RemoveAt(weakest);
+            }
+            _all.Add(score);
+            return true;
         }
 
         /// <summary>Let go of everything that has faded away.</summary>

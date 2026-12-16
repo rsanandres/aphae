@@ -10,6 +10,7 @@ using UnityEngine.TestTools;
 namespace Aphae.Tests
 {
     /// <summary>The running office with a stand-in confession booth put in it.</summary>
+    [KeepsSavedSettings]
     public class BoothTests
     {
         GameRoot _root;

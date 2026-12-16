@@ -83,14 +83,14 @@ The core's original names remain visible in story logs for compatibility.
 
 ## Validation status
 
-Unity 6000.3.29f1 on Mac, on this branch after the whisper hand and the Arcade:
-Edit Mode 549 passed, 0 failed, 13 skipped (562). Play Mode 108 passed, 0 failed,
+Unity 6000.3.29f1 on Mac, after the whisper hand, the Arcade and Velvet's own reasons:
+Edit Mode 574 passed, 0 failed, 13 skipped (587). Play Mode 108 passed, 0 failed,
 3 skipped (111). The Edit Mode skips are explicit benchmarks. The Play Mode
 skips are picture captures, which run only when APHAE_SHOTS is set. The closest
 whispering hand is Boo's to Dot, 0.033 character units, and every pair clears
 0.02. Name and pronoun checks that need only Core live in
-CastNameCoreTests, so the GitHub core-tests job compiles them. This Mac has no
-`dotnet`, so that job is the run that proves it. No standalone player build
+CastNameCoreTests, so the GitHub core-tests job runs them. The Core tests also
+passed on this Mac with .NET 10: 457 passed, 0 failed. No standalone player build
 has been validated for this feature.
 
 ## Reviewed frames
@@ -144,6 +144,9 @@ stations, then records Sing, Play and Perch poses together.
 
 A small tilt, one hand by the mouth, and a step apart in the picture only.
 Where they stand in the simulation does not change. Dot with Mona, Boo with Pip, then Boo with Dot.
+VelvetTests takes these in Edit Mode when APHAE_SHOTS is set, in the sets' own look and the Studio's night light.
+The first two are from the side. Boo with Dot is from higher up and further round behind Dot, because from the side
+Boo's hand and Dot's beak overlap in the picture.
 
 ![Dot and Mona whispering](whisper-dot-mona.png)
 

@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace Aphae.Tests
 {
+    [KeepsSavedSettings]
     public class FeelAudioTests
     {
         [Test]

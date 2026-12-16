@@ -11,23 +11,18 @@ using UnityEngine.TestTools;
 namespace Aphae.Tests
 {
     /// <summary>Velvet in the running game: the room, the props, the seats, the looks and the set button.</summary>
+    [KeepsSavedSettings]
     public class VelvetPlayTests
     {
         static readonly string[] Keys = { "aphae.look.velvet", "aphae.look.studio" };
 
-        readonly Dictionary<string, string> _saved = new Dictionary<string, string>();
         GameRoot _root;
 
         [UnitySetUp]
         public IEnumerator Load()
         {
-            _saved.Clear();
             foreach (string key in Keys)
-            {
-                if (PlayerPrefs.HasKey(key))
-                    _saved[key] = PlayerPrefs.GetString(key);
                 PlayerPrefs.DeleteKey(key);
-            }
             Time.captureDeltaTime = 1f / 60f;
             yield return SceneManager.LoadSceneAsync("Office");
             _root = Object.FindFirstObjectByType<GameRoot>();
@@ -38,13 +33,6 @@ namespace Aphae.Tests
         {
             Time.captureDeltaTime = 0f;
             Time.timeScale = 1f;
-            foreach (string key in Keys)
-            {
-                if (_saved.TryGetValue(key, out string look))
-                    PlayerPrefs.SetString(key, look);
-                else
-                    PlayerPrefs.DeleteKey(key);
-            }
         }
 
         /// <summary>From the skin of the closest hand to a named part of the room.</summary>

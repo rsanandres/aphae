@@ -14,23 +14,19 @@ using Object = UnityEngine.Object;
 namespace Aphae.Tests
 {
     /// <summary>A private booth and readable bubbles, in the running game as the player sees it at 16:9.</summary>
+    [KeepsSavedSettings]
     public class PrivateBoothTests
     {
-        const string ModeKey = "aphae.confession_camera";
-
         GameRoot _root;
         Simulation _sim;
         RenderTexture _target;
-        bool _hadMode;
-        int _mode, _vsync;
+        int _vsync;
 
         Camera View => _root.CameraRig.Camera;
 
         [UnitySetUp]
         public IEnumerator Load()
         {
-            _hadMode = PlayerPrefs.HasKey(ModeKey);
-            _mode = PlayerPrefs.GetInt(ModeKey, 0);
             _vsync = QualitySettings.vSyncCount;
             QualitySettings.vSyncCount = 0;
             Time.captureDeltaTime = 1f / 60f;
@@ -55,7 +51,6 @@ namespace Aphae.Tests
                 View.targetTexture = null;
             if (_target != null)
                 _target.Release();
-            if (_hadMode) PlayerPrefs.SetInt(ModeKey, _mode); else PlayerPrefs.DeleteKey(ModeKey);
         }
 
         // Put a set on screen from its data alone, with nobody deciding anything.

@@ -10,6 +10,7 @@ using UnityEngine.TestTools;
 
 namespace Aphae.Tests
 {
+    [KeepsSavedSettings]
     public class GalleryTests
     {
         readonly InputTestFixture _fixture = new();

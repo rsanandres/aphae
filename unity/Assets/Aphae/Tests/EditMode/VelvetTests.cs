@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using Aphae.Core;
+using Aphae.EditorTools;
 using Aphae.Game;
 using NUnit.Framework;
 using UnityEditor;
@@ -199,6 +200,7 @@ namespace Aphae.Tests
             {
                 Assert.Less(side, -0.20f, "Boo's hand sits further aside");
                 Assert.Less(ahead, -0.02f, "Boo's hand sits back from the mouth");
+                Assert.Less(from.magnitude, 0.36f, "Boo's hand stays near the mouth");
             }
             else
             {
@@ -260,7 +262,7 @@ namespace Aphae.Tests
                 Assert.Greater(rightGap, 0.02f, ids[j] + " hand off " + ids[i]);
                 if (ids[i] == "bob" && ids[j] == "dave") SavePair("whisper-dot-mona.png", left, right);
                 if (ids[i] == "alice" && ids[j] == "clara") SavePair("whisper-boo-pip.png", left, right);
-                if (ids[i] == "alice" && ids[j] == "bob") SavePair("whisper-boo-dot.png", left, right);
+                if (ids[i] == "alice" && ids[j] == "bob") SavePair("whisper-boo-dot.png", left, right, 0.8f, 0.9f); // from the side their hand and Dot's beak overlap in the picture
                 Object.DestroyImmediate(left.gameObject);
                 Object.DestroyImmediate(right.gameObject);
             }
@@ -289,7 +291,7 @@ namespace Aphae.Tests
             Assert.IsTrue(any, actor.AgentId);
             return best;
         }
-        static void SavePair(string file, VelvetCharacter left, VelvetCharacter right)
+        static void SavePair(string file, VelvetCharacter left, VelvetCharacter right, float height = 0.45f, float round = -0.15f)
         {
             string folder = System.Environment.GetEnvironmentVariable("APHAE_SHOTS");
             if (string.IsNullOrEmpty(folder)) return;
@@ -311,12 +313,27 @@ namespace Aphae.Tests
             camera.nearClipPlane = 0.05f;
             camera.farClipPlane = 40f;
             // The hand is on the speaker's left. That side is -side here, so Dot's wing is in the picture.
-            camera.transform.position = mid - side * (1.5f * scale) - along * (0.15f * scale) + Vector3.up * (0.45f * scale);
+            camera.transform.position = mid - side * (1.5f * scale) + along * (round * scale) + Vector3.up * (height * scale);
             camera.transform.LookAt(mid + Vector3.up * 0.05f * scale);
             var target = new RenderTexture(1280, 720, 24);
             camera.targetTexture = target;
             if (!target.IsCreated()) target.Create();
-            RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = target });
+            // As in a set at night. The project keeps every look's effect switched on, and an earlier test may have left the pixelated look's palette and its own light.
+            var night = PlayableSetDefinition.Load("studio").nightLook;
+            var (mode, sky, equator, ground) = (RenderSettings.ambientMode, RenderSettings.ambientSkyColor, RenderSettings.ambientEquatorColor, RenderSettings.ambientGroundColor);
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = SetLookConfig.ToColor(night.ambientSky, sky);
+            RenderSettings.ambientEquatorColor = SetLookConfig.ToColor(night.ambientEquator, equator);
+            RenderSettings.ambientGroundColor = SetLookConfig.ToColor(night.ambientGround, ground);
+            var looks = StyleStateGuard.LoadAssets();
+            looks.outlineFeature.SetActive(false);
+            looks.quantizeFeature.SetActive(false);
+            try { RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = target }); }
+            finally
+            {
+                StyleStateGuard.Restore();
+                (RenderSettings.ambientMode, RenderSettings.ambientSkyColor, RenderSettings.ambientEquatorColor, RenderSettings.ambientGroundColor) = (mode, sky, equator, ground);
+            }
             var active = RenderTexture.active;
             RenderTexture.active = target;
             var picture = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);

@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace Aphae.Tests
 {
+    [KeepsSavedSettings]
     public class CameraTests
     {
         static ObserverCameraModel NewModel() => new ObserverCameraModel(new Vector2(10f, 6f));

@@ -409,6 +409,141 @@ namespace Aphae.Tests
             Assert.GreaterOrEqual(won.Strength, Secrets.StrongMemory);
         }
 
+        // --- Scores and a full memory ---
+
+        // A full memory: one faint entry, and the rest far stronger than any score.
+        static Memory FillMemory(Simulation sim, AgentSim agent, string about, MemoryKind faintest, bool secret, float faint = 1f)
+        {
+            float now = sim.Clock.GameMinutes;
+            var one = new Memory(faintest, about, faint, now, "", secret ? sim.Secrets.HiddenBy(Who(sim, about)) : null);
+            agent.Memories.Add(one);
+            while (agent.Memories.All.Count < Memories.Cap)
+                agent.Memories.Add(new Memory(MemoryKind.Ignored, about, -8f, now));
+            return one;
+        }
+
+        [TestCase(MemoryKind.AboutMe)]
+        [TestCase(MemoryKind.SecretOut)]
+        [TestCase(MemoryKind.HidFromMe)]
+        [TestCase(MemoryKind.LeakedMine)]
+        [TestCase(MemoryKind.MyLeak)]
+        [TestCase(MemoryKind.TrustedMe)]
+        [TestCase(MemoryKind.KeptMine)]
+        public void AScoreNeverPushesOutASecretOrATrust(MemoryKind kind)
+        {
+            var sim = Quiet();
+            var alice = Who(sim, "alice");
+            FillMemory(sim, alice, "clara", kind, secret: true);
+            var before = alice.Memories.All.ToArray();
+            Assert.IsFalse(alice.Memories.KeepScore(new Memory(MemoryKind.WonMatch, "bob", Secrets.StrongMemory, sim.Clock.GameMinutes)));
+            CollectionAssert.AreEqual(before, alice.Memories.All);
+        }
+
+        [Test]
+        public void AScoreTakesThePlaceOfTheFaintestLighterMemoryThatIsNoSecret()
+        {
+            var sim = Quiet();
+            var alice = Who(sim, "alice");
+            float now = sim.Clock.GameMinutes;
+            var talk = new Memory(MemoryKind.GoodTalk, "dave", 2f, now);
+            var fainter = new Memory(MemoryKind.ColdTalk, "dave", -1.5f, now);
+            alice.Memories.Add(fainter);
+            alice.Memories.Add(talk);
+            var trust = FillMemory(sim, alice, "clara", MemoryKind.TrustedMe, secret: true);
+            var score = new Memory(MemoryKind.WonMatch, "bob", 2.5f, now);
+            Assert.IsTrue(alice.Memories.KeepScore(score));
+            Assert.AreEqual(Memories.Cap, alice.Memories.All.Count);
+            CollectionAssert.DoesNotContain(alice.Memories.All, fainter);
+            foreach (var kept in new[] { talk, trust, score })
+                CollectionAssert.Contains(alice.Memories.All, kept);
+        }
+
+        [Test]
+        public void AnOlderScoreAgainstSomebodyElseGoesOnlyWhenItIsLighter([Values(1f, 4f)] float older)
+        {
+            var sim = Quiet();
+            var alice = Who(sim, "alice");
+            float now = sim.Clock.GameMinutes;
+            var old = new Memory(MemoryKind.WonMatch, "dave", older, now);
+            alice.Memories.Add(old);
+            var trust = FillMemory(sim, alice, "clara", MemoryKind.TrustedMe, secret: true, faint: 0.6f);
+            var score = new Memory(MemoryKind.LostMatch, "bob", -2f, now);
+            Assert.AreEqual(older < 2f, alice.Memories.KeepScore(score));
+            CollectionAssert.Contains(alice.Memories.All, older < 2f ? score : old);
+            CollectionAssert.DoesNotContain(alice.Memories.All, older < 2f ? old : score);
+            CollectionAssert.Contains(alice.Memories.All, trust);
+            Assert.AreEqual(Memories.Cap, alice.Memories.All.Count);
+        }
+
+        [Test]
+        public void ARematchOnlyReplacesTheScoreAgainstTheSamePerson()
+        {
+            var sim = Quiet();
+            var alice = Who(sim, "alice");
+            float now = sim.Clock.GameMinutes;
+            alice.Memories.Add(new Memory(MemoryKind.WonMatch, "bob", 4f, now));
+            var faint = FillMemory(sim, alice, "clara", MemoryKind.GoodTalk, secret: false, faint: 0.6f);
+            var score = new Memory(MemoryKind.LostMatch, "bob", -1f, now);
+            Assert.IsTrue(alice.Memories.KeepScore(score));
+            Assert.AreSame(score, alice.Memories.All.Single(m => m.Who == "bob"));
+            CollectionAssert.Contains(alice.Memories.All, faint);
+        }
+
+        /// <summary>The same match with room for the score and without: what they say, how they feel and what the booth hears does not depend on it.</summary>
+        [Test]
+        public void AMatchWhoseScoreIsNotKeptGoesOnAsUsual([Values(0f, -30f)] float affinity)
+        {
+            (string told, Simulation sim) Match(bool full)
+            {
+                var sim = Quiet();
+                AgentSim alice = Who(sim, "alice"), dave = Who(sim, "dave");
+                KeepBusy(sim, alice, dave);
+                alice.Relationships.With(dave.Name).Affinity = dave.Relationships.With(alice.Name).Affinity = affinity;
+                if (full)
+                    foreach (var player in new[] { alice, dave })
+                        FillMemory(sim, player, "clara", MemoryKind.TrustedMe, secret: true);
+                var told = new List<string>();
+                int remembered = 0, remarks = 0;
+                sim.Remembered += (_, __) => remembered++;
+                sim.Activities.Remarked += (who, line, tone) => { remarks++; told.Add($"{who.Id}: {line} {tone}"); };
+                sim.Activities.MatchFinished += (won, lost, _) => told.Add($"{won.Id} beat {lost.Id}");
+                Use(sim, alice, "air_hockey_left");
+                Use(sim, dave, "air_hockey_right");
+                Run(sim, 13f);
+                Assert.AreEqual(1, sim.Activities.MatchesCompleted);
+                Assert.AreEqual(2, remarks, "both say something");
+                Assert.AreEqual(full ? 0 : 2, remembered);
+                foreach (var (player, other) in new[] { (alice, dave), (dave, alice) })
+                {
+                    Assert.AreEqual(full ? 0 : 1, HockeyMemories(player));
+                    var feeling = player.Relationships.With(other.Name);
+                    told.Add($"{player.Id}: {feeling.Affinity} {feeling.Trust} {feeling.Familiarity} {feeling.Interactions}");
+                    var reason = player.Reasons.Recent.Single(r => r.Text.EndsWith("at air hockey"));
+                    told.Add(reason.Text);
+                    Assert.AreEqual(!full, reason.Memory != null, "a reason names no memory they do not have");
+                }
+                return (string.Join("\n", told), sim);
+            }
+
+            var (room, _) = Match(false);
+            var (noRoom, after) = Match(true);
+            Assert.AreEqual(room, noRoom);
+
+            // Their own secret first, and then something they do remember.
+            var confessor = Who(after, "alice");
+            var said = new List<Confession>();
+            after.Secrets.Admitted += said.Add;
+            for (int visit = 0; visit < 2; visit++)
+            {
+                Use(after, confessor, "confession_booth");
+                Run(after, 16f);
+            }
+            Assert.AreEqual(2, said.Count);
+            Assert.AreEqual(MemoryKind.Ignored, said[1].Memory.Kind);
+            CollectionAssert.Contains(confessor.Memories.All, said[1].Memory);
+            Assert.IsFalse(said[1].Text.Contains("{"), said[1].Text);
+        }
+
         /// <summary>The same seeds, people and start in the three sets. Games must not make a room of best friends, or turn rivals into friends.</summary>
         [Test]
         public void AWeekLeavesFeelingsMuchAsItDoesInTheOtherSets()

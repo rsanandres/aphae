@@ -31,12 +31,17 @@ namespace Aphae.Tests
 
         static readonly string[] ActivityKeys = { "swim", "dip", "table", "chat", "splash", "splashedFriend", "splashedRival", "stayOut" };
 
-        // ParityTrace hashes of the Arcade taken on an unmodified copy of main at 7d02e72, four days a run. The other sets and the episode are in ArcadeSetTests.
+        // ParityTrace hashes of the Arcade taken on an unmodified copy of main at 049d318, four days a run. The other sets and the episode are in ArcadeSetTests.
         // Never take them again from a branch that changes the sim.
         static readonly (int seed, string arcade)[] ArcadeOnMain =
         {
 #if UNITY_5_3_OR_NEWER
-            // UNITY HASHES
+            (1, "1f3cfdb50ed692e8bf45d5a374bd6911f39582fe1dfd767e4ff82276bbed5037"),
+            (2, "f32d6ad822ff99b09a0e9dad50d6ff5cca21b49b10fce2451163bd39e0af2bf2"),
+            (3, "e649f03f11d1cab1347a3accf60d56413673e552697bc130dda524169b73e30a"),
+            (4, "6987aa820881e42d3e6ebd5690ee5651c898c354be74c9fb7d4c451a19a9d6df"),
+            (5, "e748ea0284a7039f946ffcefe3d8501b5d5f1da4661782005e7e20ad6be6ec45"),
+            (6, "554842c6e8acbcdbdfea7f0ed36259bc1f754be05ed2623f6de7ad5ea7c908c7"),
 #else
             (1, "8f1728ca87a73730dc6426c5a9e19a092bbeaaeb0b473ffb2ac82ecb65741828"),
             (2, "feb028da620d0ace3f4580a36f5ef655a6419205479ff4b45c99af4c55217971"),
@@ -272,6 +277,23 @@ namespace Aphae.Tests
                 CheckLine(line, "the Pool");
                 Assert.IsFalse(NotTheirBodies.IsMatch(line), line);
             }
+        }
+
+        /// <summary>Lines about work that the shared list does not mark. The Pool leaves them out, and the other places keep them.</summary>
+        [Test]
+        public void NobodyAtThePoolTalksAboutWork()
+        {
+            var all = DialogueLines.Load();
+            var said = all.Pools().SelectMany(p => p.Value).ToList();
+            var here = all.At(PlaceLines.Load("pool")).Pools().SelectMany(p => p.Value).ToList();
+            var leftOut = PlaceLines.Load("pool").LeftOut;
+            Assert.Greater(leftOut.Count, 5);
+            foreach (string line in leftOut)
+                Assert.IsTrue(said.Contains(line), "not in dialogue.json any more: " + line);
+            foreach (string line in here)
+                Assert.IsFalse(Regex.IsMatch(line, @"\b(work|working|team)\b", RegexOptions.IgnoreCase) && !line.Contains("really good team"), line);
+            Assert.AreEqual(0, PlaceLines.Load("arcade").LeftOut.Count);
+            Assert.AreEqual(0, PlaceLines.Load("bar").LeftOut.Count);
         }
 
         // Mona may say any shared line, and so may somebody who has just floated. So nobody in them is in a ring, wants one, or says whether they have been in.

@@ -96,6 +96,10 @@ namespace Aphae.Tests
             Assert.AreEqual(5, _root.AgentViews.Count);
             yield return null;
             _root.Sets.Toggle();
+            Assert.AreEqual("pool", _root.Sets.ActiveSetId);
+            Assert.AreEqual(5, _root.AgentViews.Count);
+            yield return null;
+            _root.Sets.Toggle();
             Assert.AreEqual("office", _root.Sets.ActiveSetId);
             _root.Sets.Toggle();
             Assert.AreEqual("studio", _root.Sets.ActiveSetId);

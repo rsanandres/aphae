@@ -49,6 +49,16 @@ namespace Aphae.Core
             return Mathf.Lerp(_heights[i], _heights[i + 1], t);
         }
 
+        /// <summary>Over the highest point and down the other side, as in the water. Never on a way that ends at the top.</summary>
+        public bool OverTheTop(float along)
+        {
+            int top = 0;
+            for (int i = 1; i < _heights.Length; i++)
+                if (_heights[i] >= _heights[top])
+                    top = i;
+            return along > _at[top];
+        }
+
         int Leg(float along, out float t)
         {
             int i = 0;

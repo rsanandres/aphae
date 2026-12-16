@@ -73,14 +73,19 @@ namespace Aphae.Core
             get => _position;
             set
             {
+                bool noPath = OffTheFloor && State == AgentState.Walking && _path == null;
                 LetGoOfWay();
                 _position = value;
+                if (noPath)
+                    SetState(AgentState.Idle); // the way was all there was left to walk
             }
         }
         /// <summary>How far above the floor they are, in world units. Only someone on a <see cref="WayIn"/> is.</summary>
         public float Height => OffTheFloor ? _wayObject.Way.HeightAt(_along) : 0f;
         /// <summary>In the water or up on its edge, or on the way there or back.</summary>
         public bool OffTheFloor => _wayObject != null;
+        /// <summary>Over the side and down in the water, not on the ladder or the edge.</summary>
+        public bool InTheWater => OffTheFloor && _wayObject.Way.OverTheTop(_along);
         /// <summary>Unit direction the agent faces (y is down the screen).</summary>
         public Vector2 Facing { get; private set; } = Vector2.up;
         public AgentState State { get; private set; } = AgentState.Idle;

@@ -521,6 +521,16 @@
     },
     {
       "id": "pool",
+      "left_out": [
+        "I really need to buckle down and get some work done.",
+        "I should be working right now but my brain won't cooperate.",
+        "You know, working with you makes the tough days easier, {listener}.",
+        "You've been doing great work lately, {listener}. Seriously impressive.",
+        "Can I be honest? I'm glad you're on this team, {listener}.",
+        "Some of us have actual work to do.",
+        "Back to work, I guess.",
+        "Is it just me or do weeks go faster the longer you work here?"
+      ],
       "lines": {
         "tired": [
           "The water makes me so sleepy, {listener}.",

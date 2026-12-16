@@ -413,11 +413,11 @@ These groups are independent of VisualLibrary and agent IDs. Press Play
 and all five personalities start in the Studio. The test office still starts
 Alice, Bob and Clara. The Studio walk mask, seats, use points and camera
 are `Resources/Data/sets/studio.json`. Velvet, the piano bar, is
-`velvet.json` next to it, and the Arcade is `arcade.json`. Pool and the Story
-room stay gallery-only until each gets a data file of the same shape; that does
-not need new code. The confession booth is a station in that file: someone sits
+`velvet.json` next to it, the Arcade is `arcade.json` and the Pool is
+`pool.json`. The Story room stays gallery-only until it gets a data file of the
+same shape; that does not need new code. The confession booth is a station in that file: someone sits
 in the red chair, facing the room, and confesses. O, or the set button, goes
-Studio, Velvet, Arcade, Office and round again: every playable set that has
+Studio, Velvet, Arcade, Pool, Office and round again: every playable set that has
 data, by its `order`, then the test office. Each set keeps the look last picked
 for it, Night or Paper.
 
@@ -433,7 +433,16 @@ not set off for the floor while more than one other is near it. Its photo booth
 and snack bar are plain boxes for now, and players use the poses the other sets
 already had.
 
-A set that names a `place` in its data, like Velvet and the Arcade, is not an
+At the Pool people float in the two swim rings, dip their feet from the edge,
+lie on the loungers, drink at the little table or the bar and confess in the
+changing cabin. `Core/RoomActivities.Pool.cs` runs that. Two in the rings chat,
+and now and then one splashes the other: funny from a friend, annoying from a
+rival, and more likely from somebody who is cross with them. The way into the
+water is the ladder, one person at a time. Mona never goes in, whatever the
+producer asks. Nobody can stay in the water with nothing to do there, and no
+head goes under.
+
+A set that names a `place` in its data, like Velvet, the Arcade and the Pool, is not an
 office, so no reason there mentions work. `OffDutyReasons` in `Core/Reasons.cs`
 puts those reasons another way and changes nothing else.
 
@@ -466,7 +475,17 @@ A set's data can also use these:
 - `place`: the kind of place this is, from `Resources/Data/places.json`. That
   file marks the lines and secrets that only make sense in an office, and
   gives a place lines and secrets of its own, shared and per person. A set
-  with no `place` says everything, as the Studio does.
+  with no `place` says everything, as the Studio does. `left_out` on a place
+  lists shared lines only that place leaves out.
+- `way` on a station: the points and heights from the floor to a place that is
+  not on it, such as a swim ring. The floor's own paths never cross one.
+- `wayThrough` on a station: what its way goes through. One person at a time
+  moves on ways that share a name, and whoever comes out goes first.
+- `notFor` on a station: ids of people who never use it. The producer can't send
+  them there either.
+- `walkways`: parts of the floor where nobody stops to stand while there is
+  room anywhere else.
+- `walkRoundPeople`: true makes paths go round whoever is standing still.
 
 ### Rebuild and verify gallery models
 

@@ -200,9 +200,8 @@ Settings > Confession camera says when:
   the last one often finishes over the normal view. If someone else sits
   down before it has been read, "Always cut" waits so that nobody's face is
   shown over another person's words, and both admissions get their time.
-  Someone who is out of the booth and talks in the room keeps their bubble:
-  what is left of their caption goes at once, read or not. Other people's
-  captions stay. During a close-up no bubble shows, so it waits until then.
+  Someone who talks in the room before theirs has been read has a bubble as
+  well, and the caption keeps their name on it.
 - **When it waits.** "Always cut" does not cut in while the player is moving
   the camera or dragging furniture. Someone already talking when the set
   comes on screen is only offered.

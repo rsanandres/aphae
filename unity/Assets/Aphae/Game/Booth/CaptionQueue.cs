@@ -54,9 +54,6 @@ namespace Aphae.Game
                     line.Spoken = 0f;
         }
 
-        /// <summary>Take everything of theirs away, read or not.</summary>
-        public void Drop(object owner) => _lines.RemoveAll(line => line.Owner == owner);
-
         public void Clear() => _lines.Clear();
 
         public void Tick(float realDelta, float gameDelta)

@@ -976,49 +976,51 @@ namespace Aphae.Tests
         bool HasBubble(string id) => _root.Bubbles.FrameFor(_root.ViewOf(Agent(id))).gameObject.activeInHierarchy;
 
         [UnityTest]
-        public IEnumerator SomeoneWhoTalksInTheRoomKeepsTheirBubbleAndTheirCaptionGoes()
+        public IEnumerator SomeoneWhoTalksInTheRoomHasABubbleWhileTheirCaptionIsStillBeingRead()
         {
             yield return Play(ConfessionCamera.Always);
             yield return OutWithTheCaptionUp("alice");
-            yield return Talk("bob", "clara");
-            Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "it went for what someone else said");
-            Assert.IsTrue(CloseUp.Overlay.CaptionVisible);
-            Assert.IsTrue(HasBubble("bob"));
-
+            string caption = CloseUp.Overlay.LineText;
             yield return Talk("alice", "emma");
             Assert.IsTrue(HasBubble("alice"), "what they say in the room cannot be read");
-            Assert.IsFalse(CloseUp.Overlay.CaptionVisible, "their caption is still up");
+            Assert.IsTrue(CloseUp.Overlay.CaptionVisible, "what they said in the booth was cut off");
+            Assert.AreEqual(caption, CloseUp.Overlay.LineText);
+            Assert.AreNotEqual(caption, _root.Bubbles.TextFor("Alice"), "the line is on screen twice");
         }
 
         [UnityTest]
-        public IEnumerator WhenTheirCaptionGoesTheNextPersonsComesUp()
+        public IEnumerator TheCaptionKeepsTheNameOfWhoSaidItWhileOthersTalkInTheRoom()
+        {
+            yield return Play(ConfessionCamera.Always);
+            yield return OutWithTheCaptionUp("alice");
+            string caption = CloseUp.Overlay.LineText;
+            yield return Talk("bob", "clara");
+            yield return Talk("emma", "alice");
+            int frames = 0;
+            for (; CloseUp.Overlay.CaptionVisible && frames < 60 * 60; frames++)
+            {
+                Assert.AreEqual(caption, CloseUp.Overlay.LineText);
+                Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "someone else's name is on it");
+                yield return null;
+            }
+            Assert.Greater(frames, 10, "it was hardly up");
+            Assert.IsFalse(CloseUp.Overlay.CaptionVisible, "it never went");
+        }
+
+        [UnityTest]
+        public IEnumerator TheNextOneInTheBoothStillHasACaptionInsteadOfABubble()
         {
             yield return Play(ConfessionCamera.Always);
             yield return OutWithTheCaptionUp("alice");
             yield return Confess("bob");
             Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "nobody is waiting");
             yield return Talk("alice", "emma");
+            Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "cut off");
             Assert.IsTrue(HasBubble("alice"));
-            Assert.IsTrue(CloseUp.Overlay.CaptionVisible);
-            Assert.AreEqual("Bob", CloseUp.Overlay.NameText);
-            Assert.IsFalse(HasBubble("bob"), "in the booth the caption is in place of the bubble");
-            yield return Until(() => CloseUp.Active, 1f, "never cut to the next one");
-            Assert.AreSame(Agent("bob"), CloseUp.Subject.Agent);
-        }
-
-        [UnityTest]
-        public IEnumerator DuringACloseUpACaptionIsReadToTheEndBecauseNoBubbleShows()
-        {
-            yield return Play(ConfessionCamera.Ask);
-            yield return OutWithTheCaptionUp("alice");
-            yield return Confess("bob");
-            ClickPrompt();
-            yield return null;
-            Assert.IsTrue(CloseUp.Active);
-            yield return Talk("alice", "emma");
-            Assert.IsTrue(CloseUp.Active);
-            Assert.AreEqual("Alice", CloseUp.Overlay.NameText, "cut off, and the room cannot be seen either");
             yield return Until(() => CloseUp.Overlay.NameText == "Bob", 15f, "Bob's never came up");
+            yield return null;
+            Assert.IsTrue(_sim.Secrets.InBooth.Any(c => c.Agent == Agent("bob")), "Bob is out already");
+            Assert.IsFalse(HasBubble("bob"), "the line is on screen twice");
         }
 
         // --- Any set, any of the cast ---

@@ -83,7 +83,7 @@ namespace Aphae.Tests
         }
 
         [UnityTest]
-        public IEnumerator PlayStartsInTheStudioAndTheSetButtonGoesOnToVelvetTheArcadeAndTheOffice()
+        public IEnumerator PlayStartsInTheStudioAndTheSetButtonGoesOnToVelvetTheArcadeThePoolAndTheOffice()
         {
             _root.Loop.StartRun();
             Assert.AreEqual("studio", _root.Sets.ActiveSetId);
@@ -93,6 +93,10 @@ namespace Aphae.Tests
             yield return null;
             _root.Sets.Toggle();
             Assert.AreEqual("arcade", _root.Sets.ActiveSetId);
+            Assert.AreEqual(5, _root.AgentViews.Count);
+            yield return null;
+            _root.Sets.Toggle();
+            Assert.AreEqual("pool", _root.Sets.ActiveSetId);
             Assert.AreEqual(5, _root.AgentViews.Count);
             yield return null;
             _root.Sets.Toggle();

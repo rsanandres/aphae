@@ -136,7 +136,7 @@ namespace Aphae.Game
         {
             if (_placement != null)
             {
-                position = _placement.ToWorld(Agent.Position, 0f);
+                position = _placement.ToWorld(Agent.Position, Agent.Height);
                 Vector3 facing = _placement.Direction(Agent.Facing);
                 rotation = facing.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(facing, Vector3.up) : transform.rotation;
                 pose = Agent.State == AgentState.Walking ? CharacterPose.Walk

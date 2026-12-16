@@ -42,6 +42,10 @@ namespace Aphae.Core
                 if (obj.Type == OfficeObject.ConfessionBooth)
                     obj.PrivateArea = new PrivateArea(set.WorldXZToSim(station.useWorldX, station.useWorldZ),
                         new Vector2(station.facingX, -station.facingZ), approachSim, set.primitiveCharacterScale * set.grid.pixelsPerUnit);
+                if (station.way != null && station.way.Length > 0)
+                    obj.Way = WayTo(set, station, approachSim);
+                if (station.notFor != null)
+                    obj.NotFor = station.notFor;
                 office.PlaceExisting(obj);
             }
             if (set.seatPairs != null)
@@ -50,6 +54,19 @@ namespace Aphae.Core
                     office.AddSeatNeighbour(pair.a, pair.b);
             }
             return office;
+        }
+
+        // From the approach cell through the points in the data to the place itself.
+        static WayIn WayTo(PlayableSetDefinition set, SetStationData station, Vector2 approach)
+        {
+            var points = new List<Vector2> { approach };
+            var heights = new List<float> { 0f };
+            foreach (var point in station.way)
+            {
+                points.Add(set.WorldXZToSim(point.x, point.z));
+                heights.Add(point.y);
+            }
+            return new WayIn(points, heights, station.wayThrough);
         }
 
         public static Simulation CreateSimulation(PlayableSetDefinition set, int seed)
@@ -61,6 +78,10 @@ namespace Aphae.Core
             if (sim.Producer != null)
                 sim.Producer.Place = place;
             sim.Space.Scale = set.personalSpace > 0f ? set.personalSpace : 1f;
+            sim.Space.WalkRoundPeople = set.walkRoundPeople;
+            if (set.walkways != null)
+                foreach (var way in set.walkways)
+                    sim.Space.KeepClear(set.CellToSim(way.minCol, way.minRow), set.CellToSim(way.maxCol, way.maxRow));
             if (set.seatsPassedOver > 0)
                 SeatTurns.Add(sim, set.seatsPassedOver);
             if (set.boothRestMinutes > 0f)

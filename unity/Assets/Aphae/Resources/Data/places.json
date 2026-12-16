@@ -518,6 +518,297 @@
           }
         }
       ]
+    },
+    {
+      "id": "pool",
+      "left_out": [
+        "I really need to buckle down and get some work done.",
+        "I should be working right now but my brain won't cooperate.",
+        "You know, working with you makes the tough days easier, {listener}.",
+        "You've been doing great work lately, {listener}. Seriously impressive.",
+        "Can I be honest? I'm glad you're on this team, {listener}.",
+        "Some of us have actual work to do.",
+        "Back to work, I guess.",
+        "Is it just me or do weeks go faster the longer you work here?"
+      ],
+      "lines": {
+        "tired": [
+          "The water makes me so sleepy, {listener}.",
+          "I'm one lounger away from a nap."
+        ],
+        "hungry": [
+          "I'm heading for the bar, {listener}. Want anything?",
+          "Is it too early for bar snacks?",
+          "Is it the water that makes everybody hungry, or just me?"
+        ],
+        "stressed": [
+          "Every good spot was taken when I looked.",
+          "I came here to relax, and I'm behind on it.",
+          "Every time I hear a splash I lose my train of thought."
+        ],
+        "positive": [
+          "I saved you a lounger, {listener}.",
+          "Come and sit by the water with me, {listener}."
+        ],
+        "negative": [
+          "I was about to sit there, {listener}.",
+          "That was my lounger, {listener}. I'd only just got up."
+        ],
+        "neutral": [
+          "Is the water cold, or is it just me?",
+          "The lights look good on the water, don't they?",
+          "Which ring do you like, {listener}, the pink or the yellow?",
+          "Somebody has taken the good lounger again.",
+          "The bar does a nice cold drink, {listener}."
+        ],
+        "neutral_late": [
+          "The pool is better once it's dark, {listener}.",
+          "One more drink and then I'm done, {listener}."
+        ]
+      },
+      "characters": [
+        {
+          "id": "alice",
+          "producer": {
+            "rumourRefuses": "That isn't anywhere in my notes. I won't pass it on.",
+            "rumourPass": "I'll tell one person, between swims.",
+            "starRefuses": "No, thank you. I came here for the lounger.",
+            "starLeftOut": "Nobody's saving me a ring. I'll fold the towels.",
+            "starWorks": "Fine. I'll take it. I had a gap before my float.",
+            "starBackfire": "They got the star. I kept the ladder in order."
+          },
+          "lines": [
+            "One at a time on the ladder, please. It's a good system.",
+            "I've written up a list for the rings. Nobody has asked for it yet.",
+            "Two floats, one drink, then a lounger. Sounds like a plan.",
+            "Somebody has to fold the towels, {listener}. I'm somebody.",
+            "There isn't a deep end. I checked, and I've told everyone."
+          ],
+          "secrets": [
+            {
+              "id": "lounger_towel",
+              "text": "I put a towel on the best lounger before anyone else is up. Then I tell people we don't save loungers."
+            },
+            {
+              "id": "drifting_about",
+              "text": "I say I get in to keep an eye on things. I get in because I like drifting about with nobody asking me anything."
+            }
+          ],
+          "activities": {
+            "swim": [
+              "Twenty minutes of nothing at all. Very well run."
+            ],
+            "dip": [
+              "A short sit by the water. I'd recommend it."
+            ],
+            "table": [
+              "Good drink. Good table. No notes."
+            ],
+            "chat": [
+              "Take your time, {other}. Nothing else is on today.",
+              "This is going well, {other}. I'd do this again."
+            ],
+            "splash": [
+              "Sorry, {other}. That was scheduled."
+            ],
+            "splashedFriend": [
+              "Ha. Fine, {other}. I'll allow one."
+            ],
+            "splashedRival": [
+              "That's noted, {other}."
+            ]
+          }
+        },
+        {
+          "id": "bob",
+          "producer": {
+            "starRefuses": "Can someone else have it? It'll only get wet.",
+            "starBackfire": "They got a star. I got the wet lounger. Cool.",
+            "starLeftOut": "So nobody's floating with me now. Okay. Great star."
+          },
+          "lines": [
+            "The hat stays on in the water. It's more of a policy.",
+            "Yeah no totally, I'll get in. Once everyone's gone.",
+            "The ring turns really slowly. Best seat in the place.",
+            "I asked for a quiet drink, {listener}. It came with ice. Loud ice.",
+            "I'm not hiding behind the plants. It's shady back here."
+          ],
+          "secrets": [
+            {
+              "id": "spare_hat",
+              "text": "I keep a spare hat behind the bar in case this one gets wet. It's the same hat. It's always the same hat."
+            },
+            {
+              "id": "late_float",
+              "text": "I come out here when everyone's asleep and float in the pink ring. No dark glasses. Don't tell anyone about the no glasses."
+            }
+          ],
+          "activities": {
+            "swim": [
+              "Okay. That was actually pretty great."
+            ],
+            "dip": [
+              "Yeah no totally, this counts as swimming."
+            ],
+            "table": [
+              "Nice and quiet, that."
+            ],
+            "chat": [
+              "Good spot this, {other}. I might not move.",
+              "Yeah no totally, {other}. This is good. Let's not add anything."
+            ],
+            "splash": [
+              "Oops. The water did that, {other}."
+            ],
+            "splashedFriend": [
+              "Okay, that was a good one, {other}."
+            ],
+            "splashedRival": [
+              "Right on the glasses, {other}. Cool. Great."
+            ],
+            "stayOut": [
+              "Bit busy in there. I'll go in later.",
+              "I'm good here. Somebody has to hold the edge down."
+            ]
+          }
+        },
+        {
+          "id": "clara",
+          "producer": {
+            "rumourRefuses": "They'd never! They held the ring still for me!"
+          },
+          "lines": [
+            "The rings are like lily pads! Somebody finally understands me!",
+            "I could sing out here all night! The water sings back!",
+            "Get in, {listener}! It's lovely! It's only cold for a second!",
+            "Look at the lights on the water! I might cry! In a good way!",
+            "I love the stripes on the loungers! I can't pick one!"
+          ],
+          "secrets": [
+            {
+              "id": "ring_names",
+              "text": "I gave both rings names! I say goodnight to them! The yellow one is Gerald!"
+            },
+            {
+              "id": "cold_water",
+              "text": "Everyone thinks I love cold water because I'm a frog! It's freezing! I gasp every single time!"
+            }
+          ],
+          "activities": {
+            "swim": [
+              "That was the best float of my whole life! Again!"
+            ],
+            "dip": [
+              "It tickles! I love it here!"
+            ],
+            "table": [
+              "That drink had a tune in it! I'm humming it!"
+            ],
+            "chat": [
+              "I'm so happy you're here, {other}! I mean it!",
+              "Tell me everything, {other}! Start in the middle!"
+            ],
+            "splash": [
+              "Surprise, {other}! It's raining!"
+            ],
+            "splashedFriend": [
+              "Oh my gosh, {other}! You got me! Do it again!"
+            ],
+            "splashedRival": [
+              "That was so rude, {other}! I was having a moment!"
+            ]
+          }
+        },
+        {
+          "id": "dave",
+          "producer": {
+            "rumourRefuses": "Well actually, they were in the pool then. I was supervising. Try again."
+          },
+          "lines": [
+            "I don't swim. I supervise the water.",
+            "Well actually, it's colder by the ladder. I asked everyone who came out.",
+            "The left lounger gets more shade, {listener}. I'm telling you this once.",
+            "Statistically, somebody splashes within ten minutes. I sit at the far end.",
+            "The drinks here are fine. That's high praise, {listener}."
+          ],
+          "secrets": [
+            {
+              "id": "yellow_ring",
+              "text": "I say the rings are beneath me. I've watched the yellow one for a week. It looks very comfortable."
+            },
+            {
+              "id": "lounger_test",
+              "text": "I told everyone I was checking the lounger for faults. I was asleep. It has no faults."
+            }
+          ],
+          "activities": {
+            "dip": [
+              "Acceptable temperature. I'm still not getting in."
+            ],
+            "table": [
+              "Adequate drink. I'd have it again."
+            ],
+            "chat": [
+              "You can stay, {other}. I was going to say something nicer.",
+              "I've had worse company, {other}. Recently."
+            ],
+            "stayOut": [
+              "I don't get in. I supervise.",
+              "The pool and I have an agreement. I stay here."
+            ]
+          }
+        },
+        {
+          "id": "emma",
+          "producer": {
+            "seatRefuses": "Is it okay if I don't? Sorry! I'll sit by the ladder!",
+            "rumourWorks": "Really? They did? But they showed me the ladder!",
+            "starLeftOut": "Did everyone get in already? Was there a sign about getting in?",
+            "starBackfire": "I did clap! Is it okay if the rest of us go for a swim?"
+          },
+          "lines": [
+            "Do you go down the ladder forwards or backwards? Asking quickly!",
+            "Is the pink ring anyone's? Is the yellow ring anyone's? Sorry! Is anything anyone's?",
+            "Am I allowed two drinks? What if one is for later?",
+            "I totally love it here! Can we be here all day?",
+            "Sorry, was this your lounger, {listener}? I can totally move!"
+          ],
+          "secrets": [
+            {
+              "id": "ring_circles",
+              "text": "I went round in circles for ten minutes because I didn't know how to steer the ring! I waved so it looked like I meant it!"
+            },
+            {
+              "id": "ladder_plant",
+              "text": "I stood in line for the ladder behind a plant! I said after you to it! Twice!"
+            }
+          ],
+          "activities": {
+            "swim": [
+              "I did it! I floated! Did anyone see?"
+            ],
+            "dip": [
+              "Oh! It's lovely! Why did nobody say?"
+            ],
+            "table": [
+              "I finished my drink! Do I take the cup back?"
+            ],
+            "chat": [
+              "Is this a chat? Are we having a chat, {other}? I love it!",
+              "What's your favourite thing here, {other}? Mine's everything!"
+            ],
+            "splash": [
+              "Sorry, {other}! Was that too much? I practiced!"
+            ],
+            "splashedFriend": [
+              "Eek! Okay, {other}! That was brilliant!"
+            ],
+            "splashedRival": [
+              "Oh! Did I do something, {other}? Was that on purpose?"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

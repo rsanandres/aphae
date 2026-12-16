@@ -5,12 +5,14 @@ using UnityEngine;
 namespace Aphae.Core
 {
     /// <summary>
-    /// Data-driven room activities for sets with arcade stations (solo cabinets
-    /// with bystander remarks, two-player match tables, and a dance floor with
-    /// shy-dancer awareness). Attached only when a set defines those stations or
-    /// match pairs, and uses its own seeded RNG so sets without it stay untouched.
+    /// Data-driven room activities: solo cabinets with bystander remarks,
+    /// two-player match tables, and places people share for a while, such as a
+    /// dance floor or the rings in a pool, with some too shy to join a crowd.
+    /// Attached only when a set defines those stations or match pairs, and uses
+    /// its own seeded RNG so sets without it stay untouched. What people choose
+    /// to do in the Arcade is here, and at the Pool in RoomActivities.Pool.cs.
     /// </summary>
-    public sealed class RoomActivities
+    public sealed partial class RoomActivities
     {
         public const float AirHockeyWaitMinutes = 15f;
         public const float SoloWaitCooldownMinutes = 90f;
@@ -74,13 +76,29 @@ namespace Aphae.Core
             public bool StartedWalk;
         }
 
-        sealed class DanceSession
+        /// <summary>Places of one kind that people are at together: the tiles of the dance floor, or the rings in the pool.</summary>
+        sealed class Circle
         {
-            public AgentSim Dancer;
+            public string Type;
+            /// <summary>What is said on leaving it, by its name in places.json.</summary>
+            public string Line;
+            public readonly List<OfficeObject> Spots = new List<OfficeObject>();
+            public Vector2 Centre;
+            /// <summary>Anybody nearer to the middle than this is watching.</summary>
+            public float WatchRadius;
+            /// <summary>What doing it together does: company, and a little warmth between those who are not rivals.</summary>
+            public float SocialBonus, Warmth;
+            public int Alone, Shared;
+        }
+
+        sealed class Session
+        {
+            public AgentSim Who;
+            public Circle Circle;
             public OfficeObject Spot;
-            /// <summary>Who is on the floor at the same time, and since when.</summary>
+            /// <summary>Who is there at the same time, and since when.</summary>
             public readonly Dictionary<AgentSim, float> Beside = new Dictionary<AgentSim, float>();
-            /// <summary>Who shared enough of this dance to count, in the order they left.</summary>
+            /// <summary>Who shared enough of it to count, in the order they left.</summary>
             public readonly List<AgentSim> Partners = new List<AgentSim>();
 
             public void Part(AgentSim other, float now)
@@ -96,9 +114,8 @@ namespace Aphae.Core
         readonly System.Random _rng;
         readonly List<MatchSlot> _matches = new List<MatchSlot>();
         readonly List<OfficeObject> _cabinets = new List<OfficeObject>();
-        readonly List<OfficeObject> _danceSpots = new List<OfficeObject>();
-        readonly Vector2 _danceCenter;
-        readonly bool _hasDance;
+        readonly List<Circle> _circles = new List<Circle>();
+        readonly Circle _dance;
 
         readonly Dictionary<string, float> _noSoloWaitUntil = new Dictionary<string, float>();
         readonly Dictionary<string, float> _restedAt = new Dictionary<string, float>();
@@ -107,13 +124,13 @@ namespace Aphae.Core
         // Who has already said something about the game someone is playing now. Gone when the game ends.
         readonly Dictionary<AgentSim, HashSet<AgentSim>> _commented = new Dictionary<AgentSim, HashSet<AgentSim>>();
         readonly List<WatchIntent> _watches = new List<WatchIntent>();
-        readonly List<DanceSession> _dancers = new List<DanceSession>();
+        readonly List<Session> _sessions = new List<Session>();
 
         public int MatchesCompleted { get; private set; }
         public int MatchesTimedOut { get; private set; }
         public int CabinetComments { get; private set; }
-        public int SoloDances { get; private set; }
-        public int SharedDances { get; private set; }
+        public int SoloDances => _dance?.Alone ?? 0;
+        public int SharedDances => _dance?.Shared ?? 0;
         public int ShyDanceDeclines { get; private set; }
 
         /// <summary>Short spoken remark outside a full conversation: speaker, line, tone ("hostile" or "").</summary>
@@ -139,7 +156,10 @@ namespace Aphae.Core
             {
                 if (station.kind == OfficeObject.Cabinet ||
                     station.kind == OfficeObject.AirHockey ||
-                    station.kind == OfficeObject.DanceFloor)
+                    station.kind == OfficeObject.DanceFloor ||
+                    station.kind == OfficeObject.SwimRing ||
+                    station.kind == OfficeObject.PoolEdge ||
+                    station.kind == OfficeObject.DrinkTable)
                     return true;
             }
             return false;
@@ -165,18 +185,12 @@ namespace Aphae.Core
                     byId[obj.Id] = obj;
                 if (obj.Type == OfficeObject.Cabinet)
                     _cabinets.Add(obj);
-                else if (obj.Type == OfficeObject.DanceFloor)
-                    _danceSpots.Add(obj);
             }
 
-            if (_danceSpots.Count > 0)
-            {
-                Vector2 sum = Vector2.zero;
-                foreach (var spot in _danceSpots)
-                    sum += spot.UsePoint;
-                _danceCenter = sum / _danceSpots.Count;
-                _hasDance = true;
-            }
+            _dance = AddCircle(OfficeObject.DanceFloor, "dance", DanceWatchRadius, SharedDanceSocialBonus, DanceWarmth);
+            _rings = AddCircle(OfficeObject.SwimRing, "swim", SwimWatchRadius, SharedSwimSocialBonus, SwimWarmth);
+            _edge = AddCircle(OfficeObject.PoolEdge, "dip", SwimWatchRadius, SharedSwimSocialBonus, SwimWarmth);
+            _table = AddCircle(OfficeObject.DrinkTable, "table", SwimWatchRadius, SharedSwimSocialBonus, SwimWarmth);
 
             if (set.matchPairs != null)
             {
@@ -188,6 +202,33 @@ namespace Aphae.Core
             }
         }
 
+        // Null when the set has none of the kind.
+        Circle AddCircle(string type, string line, float watchRadius, float socialBonus, float warmth)
+        {
+            var circle = new Circle { Type = type, Line = line, WatchRadius = watchRadius, SocialBonus = socialBonus, Warmth = warmth };
+            Vector2 sum = Vector2.zero;
+            foreach (var obj in _sim.Office.Objects)
+            {
+                if (obj.Type != type)
+                    continue;
+                circle.Spots.Add(obj);
+                sum += obj.Way != null ? obj.Position : obj.UsePoint;
+            }
+            if (circle.Spots.Count == 0)
+                return null;
+            circle.Centre = sum / circle.Spots.Count;
+            _circles.Add(circle);
+            return circle;
+        }
+
+        Circle CircleOf(OfficeObject obj)
+        {
+            for (int i = 0; i < _circles.Count; i++)
+                if (_circles[i].Type == obj.Type)
+                    return _circles[i];
+            return null;
+        }
+
         void Wire()
         {
             _sim.InteractionStarted += OnInteractionStarted;
@@ -195,7 +236,10 @@ namespace Aphae.Core
             _sim.InteractionCancelled += OnInteractionCancelled;
 
             Func<AgentSim, Decision> inner = _sim.Brain;
-            _sim.Brain = agent => Decide(agent, inner);
+            if (_rings != null || _edge != null || _table != null)
+                _sim.Brain = agent => DecideAtThePool(agent, inner);
+            else
+                _sim.Brain = agent => Decide(agent, inner);
         }
 
         /// <summary>True while this agent is waiting alone at a two-player table for an opponent.</summary>
@@ -208,9 +252,11 @@ namespace Aphae.Core
         }
 
         /// <summary>How many non-confessing others are currently within viewing range of the dance floor.</summary>
-        public int CountDanceWatchers(AgentSim self)
+        public int CountDanceWatchers(AgentSim self) => CountWatchers(self, _dance);
+
+        int CountWatchers(AgentSim self, Circle circle)
         {
-            if (!_hasDance)
+            if (circle == null)
                 return 0;
             int count = 0;
             var agents = _sim.Agents;
@@ -219,7 +265,7 @@ namespace Aphae.Core
                 var other = agents[i];
                 if (other == self || _sim.Privacy.IsConfessing(other))
                     continue;
-                if (Vector2.Distance(other.Position, _danceCenter) <= DanceWatchRadius)
+                if (Vector2.Distance(other.Position, circle.Centre) <= circle.WatchRadius)
                     count++;
             }
             return count;
@@ -327,36 +373,40 @@ namespace Aphae.Core
 
         Decision ResolveDanceDecision(AgentSim agent, Decision decision, float now)
         {
-            if (IsPutOffDancing(agent, now, out int watchers))
+            if (IsPutOff(agent, _dance, now, out int watchers))
                 return TooManyWatching(agent, now, watchers);
 
-            var dancing = FindOtherDancer(agent);
+            var dancing = FindOtherAt(agent, _dance);
             if (dancing != null)
                 return Decision.GoTo(decision.Object).Because($"Joining {CastNames.Of(dancing)} on the dance floor", decision.Memory);
             return Decision.GoTo(decision.Object).Because("In the mood to dance: heading to the dance floor", decision.Memory);
         }
 
         // Asked before they set off, so nobody walks up to the floor and turns round. Once they have set off they dance, whoever turns up.
-        bool IsPutOffDancing(AgentSim agent, float now, out int watchers)
+        bool IsPutOff(AgentSim agent, Circle circle, float now, out int watchers)
         {
             watchers = 0;
             if (!IsShy(agent))
                 return false;
-            watchers = CountDanceWatchers(agent);
+            watchers = CountWatchers(agent, circle);
             return watchers > ShyMaxWatchers || IsShyDanceCooled(agent, now);
+        }
+
+        // Still put off by the last look: not a new one, and it does not put the next try further away.
+        void NoteShy(AgentSim agent, float now, int watchers)
+        {
+            if (IsShyDanceCooled(agent, now))
+                return;
+            ShyDanceDeclines++;
+            _shyDanceCooldownUntil[agent.Id] = now + ShyDanceCooldownMinutes;
+            ShyDeclinedDance?.Invoke(agent, watchers);
         }
 
         Decision TooManyWatching(AgentSim agent, float now, int watchers)
         {
-            // Still put off by the last look: not a new one, and it does not put the next try further away.
-            if (!IsShyDanceCooled(agent, now))
-            {
-                ShyDanceDeclines++;
-                _shyDanceCooldownUntil[agent.Id] = now + ShyDanceCooldownMinutes;
-                ShyDeclinedDance?.Invoke(agent, watchers);
-            }
+            NoteShy(agent, now, watchers);
             string why = watchers > ShyMaxWatchers ? "Too many people watching to dance" : "Still too shy to dance";
-            var cabinet = FindOpenCabinet(agent);
+            var cabinet = FindOpen(agent, _cabinets);
             return cabinet != null ? Decision.GoTo(cabinet).Because(why + ": going to the arcade cabinet") : Decision.Idle.Because(why);
         }
 
@@ -372,9 +422,9 @@ namespace Aphae.Core
 
             OfficeObject spot = null;
             string words = null;
-            if (at.Type == OfficeObject.DanceFloor && !IsPutOffDancing(agent, now, out _))
+            if (at.Type == OfficeObject.DanceFloor && !IsPutOff(agent, _dance, now, out _))
             {
-                spot = FindOpenDanceSpot(agent);
+                spot = FindOpen(agent, _dance?.Spots);
                 words = $"Joining {CastNames.Of(other)} on the dance floor";
             }
             else if (at.Type == OfficeObject.AirHockey && IsWaiting(other) && !IsRestingFromHockey(agent, now))
@@ -404,13 +454,13 @@ namespace Aphae.Core
                 return watchDecision;
 
             // B. Join someone already dancing on the dance floor.
-            if (roll < 0.50f && _hasDance)
+            if (roll < 0.50f && _dance != null)
             {
-                var partner = FindOtherDancer(agent);
-                var openSpot = FindOpenDanceSpot(agent);
+                var partner = FindOtherAt(agent, _dance);
+                var openSpot = FindOpen(agent, _dance?.Spots);
                 if (partner != null && openSpot != null && SocialMemory.KeepsAway(agent, partner, now) == null)
                 {
-                    if (!IsPutOffDancing(agent, now, out _))
+                    if (!IsPutOff(agent, _dance, now, out _))
                         return Decision.GoTo(openSpot).Because($"Joining {CastNames.Of(partner)} on the dance floor");
                 }
             }
@@ -424,12 +474,12 @@ namespace Aphae.Core
             }
 
             // D. Dance solo on the dance floor (respecting shyness). Half of those who found nothing above play a cabinet instead.
-            if (roll < 0.80f && _hasDance && Chance(0.5f))
+            if (roll < 0.80f && _dance != null && Chance(0.5f))
             {
-                var openSpot = FindOpenDanceSpot(agent);
+                var openSpot = FindOpen(agent, _dance?.Spots);
                 if (openSpot != null)
                 {
-                    if (IsPutOffDancing(agent, now, out int watchers))
+                    if (IsPutOff(agent, _dance, now, out int watchers))
                         return IsShyDanceCooled(agent, now) ? (Decision?)null : TooManyWatching(agent, now, watchers);
                     return Decision.GoTo(openSpot).Because("In the mood to dance: heading to the dance floor");
                 }
@@ -438,7 +488,7 @@ namespace Aphae.Core
             // E. Play a cabinet solo.
             if (roll < 0.92f)
             {
-                var cab = FindOpenCabinet(agent);
+                var cab = FindOpen(agent, _cabinets);
                 if (cab != null)
                     return Decision.GoTo(cab).Because("Fancy a round on the arcade cabinet");
             }
@@ -448,11 +498,11 @@ namespace Aphae.Core
 
         Decision FallbackArcadeActivity(AgentSim agent, float now, string reason)
         {
-            var cab = FindOpenCabinet(agent);
+            var cab = FindOpen(agent, _cabinets);
             if (cab != null)
                 return Decision.GoTo(cab).Because(reason + ": going to the arcade cabinet");
-            var dance = FindOpenDanceSpot(agent);
-            if (dance != null && !IsPutOffDancing(agent, now, out _))
+            var dance = FindOpen(agent, _dance?.Spots);
+            if (dance != null && !IsPutOff(agent, _dance, now, out _))
                 return Decision.GoTo(dance).Because(reason + ": heading to the dance floor");
             return Decision.Idle.Because(reason);
         }
@@ -470,15 +520,19 @@ namespace Aphae.Core
                 return;
             }
 
-            if (obj.Type == OfficeObject.DanceFloor)
+            var circle = CircleOf(obj);
+            if (circle != null)
             {
-                var session = new DanceSession { Dancer = agent, Spot = obj };
-                foreach (var other in _dancers)
+                var session = new Session { Who = agent, Circle = circle, Spot = obj };
+                foreach (var other in _sessions)
                 {
+                    if (other.Circle != circle)
+                        continue;
                     other.Beside[agent] = _sim.Clock.GameMinutes;
-                    session.Beside[other.Dancer] = _sim.Clock.GameMinutes;
+                    session.Beside[other.Who] = _sim.Clock.GameMinutes;
                 }
-                _dancers.Add(session);
+                _sessions.Add(session);
+                SettleInAtThePool(agent, circle);
                 return;
             }
 
@@ -512,9 +566,9 @@ namespace Aphae.Core
                 return;
             }
 
-            if (obj.Type == OfficeObject.DanceFloor)
+            if (CircleOf(obj) != null)
             {
-                FinishDance(agent);
+                FinishTogether(agent);
                 return;
             }
 
@@ -542,9 +596,9 @@ namespace Aphae.Core
                 return;
             }
 
-            if (obj.Type == OfficeObject.DanceFloor)
+            if (CircleOf(obj) != null)
             {
-                LeaveFloor(agent);
+                Leave(agent);
                 return;
             }
 
@@ -571,6 +625,7 @@ namespace Aphae.Core
         {
             TickMatchWaits(simDelta);
             TickCabinetWatches();
+            TickPoolTalk();
         }
 
         void TickMatchWaits(float simDelta)
@@ -676,38 +731,39 @@ namespace Aphae.Core
             CabinetWatched?.Invoke(watcher, player, cabinet);
         }
 
-        // Off the floor, finished or not. Only those who were there for some of it danced together.
-        DanceSession LeaveFloor(AgentSim agent)
+        // Gone, finished or not. Only those who were there for some of it did it together.
+        Session Leave(AgentSim agent)
         {
             float now = _sim.Clock.GameMinutes;
-            var session = _dancers.Find(d => d.Dancer == agent);
+            var session = _sessions.Find(d => d.Who == agent);
             if (session == null)
                 return null;
-            _dancers.Remove(session);
-            foreach (var other in _dancers)
+            _sessions.Remove(session);
+            foreach (var other in _sessions)
             {
-                session.Part(other.Dancer, now);
+                session.Part(other.Who, now);
                 other.Part(agent, now);
             }
             return session;
         }
 
-        void FinishDance(AgentSim agent)
+        void FinishTogether(AgentSim agent)
         {
-            var session = LeaveFloor(agent);
+            var session = Leave(agent);
             if (session == null)
                 return;
+            var circle = session.Circle;
 
             if (session.Partners.Count == 0)
             {
-                SoloDances++;
+                circle.Alone++;
                 if (Chance(0.25f))
-                    Say(agent, "dance", "", "");
+                    Say(agent, circle.Line, "", "");
                 return;
             }
 
-            SharedDances++;
-            agent.Needs.Restore(NeedType.Social, SharedDanceSocialBonus);
+            circle.Shared++;
+            agent.Needs.Restore(NeedType.Social, circle.SocialBonus);
             float now = _sim.Clock.GameMinutes;
             AgentSim firstPartner = null;
             foreach (var partner in session.Partners)
@@ -719,11 +775,13 @@ namespace Aphae.Core
                 rel.Familiarity = Mathf.Clamp(rel.Familiarity + 1.5f, 0f, 100f);
                 // A nicer evening than standing about, but it is talking that makes friends. A rival on the next tile changes nothing.
                 if (rel.Affinity >= RivalAffinity)
-                    rel.Affinity = Mathf.Clamp(rel.Affinity + DanceWarmth, -100f, 100f);
-                DancedTogether?.Invoke(agent, partner);
+                    rel.Affinity = Mathf.Clamp(rel.Affinity + circle.Warmth, -100f, 100f);
+                if (circle == _dance)
+                    DancedTogether?.Invoke(agent, partner);
             }
-            if (firstPartner != null && Chance(0.45f))
-                Say(agent, "dance", CastNames.Of(firstPartner), "");
+            // At the pool they have been talking all along.
+            if (circle == _dance && firstPartner != null && Chance(0.45f))
+                Say(agent, circle.Line, CastNames.Of(firstPartner), "");
         }
 
         void ResolveMatch(AgentSim a, AgentSim b, OfficeObject station)
@@ -779,7 +837,7 @@ namespace Aphae.Core
             MatchFinished?.Invoke(winner, loser, station);
         }
 
-        // The score if it is remembered, or null when there is no room for it. Everything else about the match happens either way.
+        // The score, or the splash, if it is remembered, or null when there is no room for it. Everything else about it happens either way.
         Memory KeepScore(AgentSim agent, Memory score)
         {
             if (!agent.Memories.KeepScore(score))
@@ -809,6 +867,14 @@ namespace Aphae.Core
                 case "airHockeyLossFriend": return "Good game, you got me.";
                 case "airHockeyNoShow": return "Guess nobody wants a game.";
                 case "dance": return "Good beat.";
+                case "swim": return "That was a good float.";
+                case "dip": return "The water's nice.";
+                case "table": return "Good drink.";
+                case "chat": return "Nice out here.";
+                case "splash": return "Incoming.";
+                case "splashedFriend": return "Ha! You got me.";
+                case "splashedRival": return "Do you mind?";
+                case "stayOut": return "I'm fine out here.";
                 default: return "...";
             }
         }
@@ -918,35 +984,23 @@ namespace Aphae.Core
             return null;
         }
 
-        OfficeObject FindOpenCabinet(AgentSim self)
+        OfficeObject FindOpen(AgentSim self, IReadOnlyList<OfficeObject> spots)
         {
             var open = new List<OfficeObject>();
-            for (int i = 0; i < _cabinets.Count; i++)
+            for (int i = 0; i < (spots?.Count ?? 0); i++)
             {
-                var cab = _cabinets[i];
-                if (cab.IsAvailable && !_sim.Privacy.IsOffLimits(self, cab.UsePoint) && !IsEndClaimed(cab, self, out _))
-                    open.Add(cab);
-            }
-            return open.Count > 0 ? open[_rng.Next(open.Count)] : null;
-        }
-
-        OfficeObject FindOpenDanceSpot(AgentSim self)
-        {
-            var open = new List<OfficeObject>();
-            for (int i = 0; i < _danceSpots.Count; i++)
-            {
-                var spot = _danceSpots[i];
-                if (spot.IsAvailable && !_sim.Privacy.IsOffLimits(self, spot.UsePoint) && !IsEndClaimed(spot, self, out _))
+                var spot = spots[i];
+                if (spot.IsAvailable && spot.Suits(self) && !_sim.Privacy.IsOffLimits(self, spot.UsePoint) && !IsEndClaimed(spot, self, out _))
                     open.Add(spot);
             }
             return open.Count > 0 ? open[_rng.Next(open.Count)] : null;
         }
 
-        AgentSim FindOtherDancer(AgentSim self)
+        AgentSim FindOtherAt(AgentSim self, Circle circle)
         {
-            for (int i = 0; i < _dancers.Count; i++)
-                if (_dancers[i].Dancer != self && _dancers[i].Dancer.UsingObject == _dancers[i].Spot)
-                    return _dancers[i].Dancer;
+            for (int i = 0; i < _sessions.Count; i++)
+                if (_sessions[i].Circle == circle && _sessions[i].Who != self && _sessions[i].Who.UsingObject == _sessions[i].Spot)
+                    return _sessions[i].Who;
             return null;
         }
 

@@ -77,6 +77,12 @@ namespace Aphae.Core
                     return badly ? "Itching for a match: heading to the air hockey table" : "Up for a match at the air hockey table";
                 case OfficeObject.DanceFloor:
                     return badly ? "Need to move around: heading to the dance floor" : "In the mood to dance: heading to the dance floor";
+                case OfficeObject.SwimRing:
+                    return badly ? "Bored stiff: going to get a ring" : "Looking for something to do: going to get a ring";
+                case OfficeObject.PoolEdge:
+                    return badly ? "Bored stiff: sitting by the water" : "Looking for something to do: sitting by the water";
+                case OfficeObject.DrinkTable:
+                    return badly ? "Bored stiff: a drink at the table" : "Looking for something to do: a drink at the table";
             }
             switch (decision.Object.Id)
             {

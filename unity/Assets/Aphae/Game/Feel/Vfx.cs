@@ -118,6 +118,45 @@ namespace Aphae.Game
             }
         }
 
+        /// <summary>Drops thrown up from the water, and a ring running outward on top of it.</summary>
+        public void Splash(Vector3 at, float strength = 1f)
+        {
+            int drops = Mathf.RoundToInt(24 * strength);
+            for (int i = 0; i < drops; i++)
+            {
+                float angle = Random.Range(0f, Mathf.PI * 2f), outward = Random.Range(0.4f, 1.6f) * strength;
+                var emit = new ParticleSystem.EmitParams
+                {
+                    position = at,
+                    velocity = new Vector3(Mathf.Cos(angle) * outward, Random.Range(1.8f, 3.4f) * strength, Mathf.Sin(angle) * outward),
+                    startColor = Palette.Spray,
+                    startSize = Random.Range(0.08f, 0.2f),
+                };
+                _burst.Emit(emit, 1);
+            }
+            Ripple(at);
+        }
+
+        /// <summary>A ring of flecks spreading on the water.</summary>
+        public void Ripple(Vector3 at)
+        {
+            const int flecks = 20;
+            for (int i = 0; i < flecks; i++)
+            {
+                float angle = i * Mathf.PI * 2f / flecks;
+                var away = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                var emit = new ParticleSystem.EmitParams
+                {
+                    position = at + away * 0.5f + Vector3.up * 0.04f,
+                    velocity = away * 1.3f,
+                    startColor = Palette.Spray,
+                    startSize = 0.09f,
+                    startLifetime = 0.8f,
+                };
+                _puff.Emit(emit, 1);
+            }
+        }
+
         /// <summary>A few floor-coloured specks kicked up by a footstep.</summary>
         public void Puff(Vector3 at, Color color)
         {

@@ -80,6 +80,8 @@ namespace Aphae.Core
         WonMatch,
         /// <summary>They beat me in a two-player match.</summary>
         LostMatch,
+        /// <summary>They splashed me in the pool. Above zero it was funny.</summary>
+        Splashed,
     }
 
     /// <summary>Who did what, how it felt and when.</summary>
@@ -161,16 +163,16 @@ namespace Aphae.Core
         }
 
         /// <summary>
-        /// Remember the score of a match, in place of the last one against the
-        /// same person. With no room left it takes the place of the faintest
-        /// memory that did not come out of a secret, and only if that one is
-        /// fainter than the score. Otherwise the score is not kept: false.
+        /// Remember the score of a match, or a splash in the pool, in place of
+        /// the last one with the same person. With no room left it takes the
+        /// place of the faintest memory that did not come out of a secret, and
+        /// only if that one is fainter. Otherwise it is not kept: false.
         /// </summary>
         public bool KeepScore(Memory score)
         {
             if (score == null)
                 throw new ArgumentNullException(nameof(score));
-            _all.RemoveAll(memory => memory.Who == score.Who && (memory.Kind == MemoryKind.WonMatch || memory.Kind == MemoryKind.LostMatch));
+            _all.RemoveAll(memory => memory.Who == score.Who && (memory.Kind == score.Kind || (IsMatch(memory) && IsMatch(score))));
             if (_all.Count >= Cap)
             {
                 int weakest = -1;
@@ -190,6 +192,8 @@ namespace Aphae.Core
             _all.Add(score);
             return true;
         }
+
+        static bool IsMatch(Memory memory) => memory.Kind == MemoryKind.WonMatch || memory.Kind == MemoryKind.LostMatch;
 
         /// <summary>Let go of everything that has faded away.</summary>
         public void Fade(float now) => _all.RemoveAll(memory => Mathf.Abs(memory.StrengthAt(now)) < Faintest);

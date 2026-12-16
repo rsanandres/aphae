@@ -41,6 +41,10 @@ namespace Aphae.Core
         public SetLookConfig paperLook = new SetLookConfig();
         public SetFloorZone[] floorZones = Array.Empty<SetFloorZone>();
         public SetBlockedRect[] blockedRects = Array.Empty<SetBlockedRect>();
+        /// <summary>Floor that is the way through: nobody stops on it while there is room anywhere else.</summary>
+        public SetBlockedRect[] walkways = Array.Empty<SetBlockedRect>();
+        /// <summary>People walk round whoever is standing, where there is room for it. Off: they brush past.</summary>
+        public bool walkRoundPeople;
         public string[] blockedRows = Array.Empty<string>();
         public SetSpawnPoint[] spawns = Array.Empty<SetSpawnPoint>();
         public SetStationData[] stations = Array.Empty<SetStationData>();
@@ -337,6 +341,18 @@ namespace Aphae.Core
         public float facingZ = -1f;
         public float durationMinutes;
         public int maxOccupants = 1;
+        /// <summary>For a place that is not on the floor: the points between the approach cell and the place itself, in the same space as it.</summary>
+        public SetWayPoint[] way = Array.Empty<SetWayPoint>();
+        /// <summary>What that way goes through, such as a ladder. One person at a time is on the move on ways through the same thing.</summary>
+        public string wayThrough = "";
+        /// <summary>Ids of people who never use it.</summary>
+        public string[] notFor = Array.Empty<string>();
+    }
+
+    [Serializable]
+    public sealed class SetWayPoint
+    {
+        public float x, y, z;
     }
 
     /// <summary>Two stations a producer may ask people to share. The ids are station ids.</summary>

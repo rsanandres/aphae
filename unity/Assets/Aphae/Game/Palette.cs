@@ -39,6 +39,7 @@ namespace Aphae.Game
         public static readonly Color Plinth = DarkGray;
         public static readonly Color WindowFrame = White;
         public static readonly Color Glass = new Color(Blue.r, Blue.g, Blue.b, 0.22f);
+        public static readonly Color Spray = Lightened(Blue, 0.6f);
         public static readonly Color SkyDay = Lightened(Blue, 0.45f);
         public static readonly Color SkyNight = Darkened(DarkGray, 0.35f);
 

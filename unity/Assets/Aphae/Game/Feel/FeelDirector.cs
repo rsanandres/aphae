@@ -19,6 +19,8 @@ namespace Aphae.Game
         public float PopSeconds = 0.18f;
         public float StepSeconds = 0.42f;
 
+        const float WaterLevel = 1.1f; // of the Pool, the only set with water
+
         GameRoot _root;
         Vfx _vfx;
         AudioDirector _audio;
@@ -76,6 +78,8 @@ namespace Aphae.Game
             sim.Conversations.Started += OnConversationStarted;
             sim.Conversations.Ended += OnConversationEnded;
             sim.Clock.SpeedChanged += OnSpeedChanged;
+            if (sim.Activities != null)
+                sim.Activities.Splashed += OnSplashed;
         }
 
         void Unlisten()
@@ -86,6 +90,8 @@ namespace Aphae.Game
             _listened.Conversations.Started -= OnConversationStarted;
             _listened.Conversations.Ended -= OnConversationEnded;
             _listened.Clock.SpeedChanged -= OnSpeedChanged;
+            if (_listened.Activities != null)
+                _listened.Activities.Splashed -= OnSplashed;
             _listened = null;
         }
 
@@ -103,6 +109,23 @@ namespace Aphae.Game
             _vfx.Burst((a.FocusPoint + b.FocusPoint) * 0.5f + Vector3.up * 0.5f, Palette.Affection, 8);
             _audio.PlayBlip();
         }
+
+        // In front of whoever gets it, on the side it came from.
+        void OnSplashed(AgentSim from, AgentSim to, bool funny)
+        {
+            var wet = _root.ViewOf(to);
+            var dry = _root.ViewOf(from);
+            if (wet == null || dry == null)
+                return;
+            Vector3 towards = dry.transform.position - wet.transform.position;
+            towards.y = 0f;
+            towards.Normalize();
+            _vfx.Splash(OnTheWater(wet) + towards * 0.8f);
+            _vfx.Ripple(OnTheWater(dry) - towards * 0.8f);
+            if (funny) _audio.PlayBlip(); else _audio.PlayThud();
+        }
+
+        static Vector3 OnTheWater(AgentView view) => new Vector3(view.transform.position.x, WaterLevel, view.transform.position.z);
 
         void OnSpeedChanged(int _) => _audio.PlayClick();
 
@@ -187,7 +210,11 @@ namespace Aphae.Game
                 if (timer >= StepSeconds)
                 {
                     timer -= StepSeconds;
-                    _vfx.Puff(view.transform.position, Palette.FloorAlt);
+                    // Walking along the bottom of the pool, with the head above the water.
+                    if (view.Agent.InTheWater)
+                        _vfx.Ripple(OnTheWater(view));
+                    else if (view.Agent.Height <= 0f)
+                        _vfx.Puff(view.transform.position, Palette.FloorAlt);
                 }
                 _stepTimers[view] = timer;
             }

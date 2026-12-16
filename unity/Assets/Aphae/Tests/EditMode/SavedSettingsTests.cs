@@ -15,7 +15,7 @@ namespace Aphae.Tests
         static readonly string[] Keys =
         {
             "aphae.look", "aphae.confession_camera", "aphae.volume.music", "aphae.volume.sfx",
-            "aphae.look.studio", "aphae.look.velvet", "aphae.look.arcade",
+            "aphae.look.studio", "aphae.look.velvet", "aphae.look.arcade", "aphae.look.pool",
         };
 
         [Test]

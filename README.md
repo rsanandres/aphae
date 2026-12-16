@@ -1,7 +1,7 @@
 # Aphae
 
 [![tests](https://github.com/rsanandres/aphae/actions/workflows/ci.yml/badge.svg)](https://github.com/rsanandres/aphae/actions/workflows/ci.yml)
-[![release](https://img.shields.io/github/v/release/rsanandres/aphae?include_prereleases&label=download)](https://github.com/rsanandres/aphae/releases/latest)
+[![release](https://img.shields.io/github/v/release/rsanandres/aphae?include_prereleases&label=download)](https://github.com/rsanandres/aphae/releases)
 [![godot](https://img.shields.io/badge/godot-4.6-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
 [![play](https://img.shields.io/badge/%E2%96%B6%20PLAY%20IN%20BROWSER-no%20install-2ea043?style=for-the-badge)](https://rsanandres.github.io/aphae/)
 
@@ -11,8 +11,8 @@ Aphae is a small reality show set in an office. The characters decide what to do
 
 ## Play it
 
-- [Play in your browser](https://rsanandres.github.io/aphae/). This is the newest build.
-- [Download for Windows or Linux](https://github.com/rsanandres/aphae/releases/latest). Unzip and run. On a Mac, use the browser.
+- [Play in your browser](https://rsanandres.github.io/aphae/). This is the newest 2D build.
+- [Download for Windows or Linux](https://github.com/rsanandres/aphae/releases/tag/v0.2.0). Unzip and run. On a Mac, use the browser.
 
 Both are the 2D version, made in Godot. I'm also [rebuilding it in 3D in Unity](#the-unity-version).
 
@@ -50,13 +50,13 @@ Characters also have goals, date, hold grudges, get old and die.
 
 ## The Unity version
 
-This one is early and has no download yet.
+This one is early. [Download it for Mac](https://github.com/rsanandres/aphae/releases/tag/v0.3.0) and play one episode, about 17 minutes. The app isn't signed, so macOS will block it the first time. Open System Settings > Privacy & Security and click Open Anyway. Windows is upcoming.
 
 ![The Studio: five characters, two desks, a blue couch, a coffee counter and a red confession booth](unity/docs/screenshots/studio.jpg)
 
 ![Close-up of Alice confessing in the red booth chair, with a caption](unity/docs/screenshots/confession.jpg)
 
-Five characters live in the Studio. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and switch the set between Night and Paper. Press O for Velvet, a piano bar where the same five sing, play the piano and drink at the bar, and O again for an older test office where you can move the furniture.
+Five characters live in the Studio. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and switch the set between Night and Paper. After the episode, press O for Velvet, a piano bar where the same five sing, play the piano and drink at the bar, and O again for an older test office where you can move the furniture.
 
 | The panel you get by clicking Dave | The Studio in Paper |
 |:--:|:--:|
@@ -72,7 +72,7 @@ G takes you around the sets as they were first drawn, with a Story room too. Nob
 |:--:|:--:|:--:|
 | ![A bar with a frog singing on stage, a cat, a bird, a ghost and a banana](unity/docs/screenshots/velvet.jpg) | ![Arcade cabinets, an air hockey table and a dance floor, with no characters](unity/docs/screenshots/arcade.jpg) | ![A pool with swim rings, sun loungers and an umbrella, with no characters](unity/docs/screenshots/pool.jpg) |
 
-To try it, open `unity/` in Unity 6000.3.29f1, load `Assets/Scenes/Office.unity` and press Play. Controls are in [unity/README.md](unity/README.md).
+To run it from the source, open `unity/` in Unity 6000.3.29f1, load `Assets/Scenes/Office.unity` and press Play. Controls are in [unity/README.md](unity/README.md).
 
 ## Run the Godot version from source
 

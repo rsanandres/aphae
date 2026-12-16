@@ -33,7 +33,8 @@ namespace Aphae.Core
         public const string TestOffice = "office";
 
         // No save of a game comes near this. It is there for a file that is not one.
-        const int MostBytes = 64 * 1024 * 1024, MostPlaces = 100;
+        internal const int MostBytes = 64 * 1024 * 1024;
+        const int MostPlaces = 100;
         static readonly byte[] Magic = { (byte)'A', (byte)'p', (byte)'h', (byte)'a', (byte)'e', (byte)'S', (byte)'a', (byte)'v' };
         const int FrontBytes = 16, HashBytes = 32;
 

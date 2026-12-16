@@ -13,7 +13,7 @@ with a start, a choice and an ending, about a quarter of an hour long.
 **Free play** just lets it run. See [The episode](#the-episode).
 
 Still only in Godot: two of the producer tools (nudge and interview), goals,
-life events, seasons, saves and the LLM brain.
+life events, seasons and the LLM brain.
 [Not ported yet](#not-ported-yet) has more.
 
 - Unity **6000.3 LTS** (6000.3.29f1), URP (forward renderer), desktop
@@ -27,6 +27,7 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | Input | Does |
 |---|---|
 | Enter on the title | Play the episode (Space or a letter: free play) |
+| With a save, on the title | Enter: continue. E: a new episode. F: new free play. No other key does anything |
 | Enter or Space on a card | Next. Neither one makes a choice |
 | 1, 2 or 3 on the choice | Pick that one |
 | X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |
@@ -375,10 +376,10 @@ moment first, and sleeps on it.
 
 ## Saves
 
-A whole game can be turned into bytes and back (`Core/Save/`): the place the
-player is in, its episode if one is running, and every other place they have
-been to. Nothing in the game calls it yet. Writing the file, saving by
-itself and the title screen come next.
+The game saves by itself, and the title offers Continue. A save is the whole
+game: the place the player is in, its episode if one is running, and every
+other place they have been to. The rules and the file are in `Core/Save/`,
+and when to save is in `Game/Save/SaveKeeper.cs`.
 
 **The rule: saving and loading changes nothing.** A game that was saved,
 closed and loaded at any minute goes on exactly like one that never was.
@@ -411,6 +412,44 @@ How it works:
 - A save is read as if a stranger had written it. Counts are checked before
   anything is made, and only the classes in `SaveMap.cs` can be.
 - Nothing about the player is in it: no names, no folders. A test looks.
+
+When it saves:
+
+- Every 30 seconds, when a card changes, after a choice, a change to the cut,
+  a move or a change of place, when the window loses focus, on the way to the
+  title or a new day, and on quitting. A crash costs 30 seconds at most.
+- The bytes are put together between two frames' steps. Another thread takes
+  them to the disk.
+- A new game leaves the old save alone until its first card is closed, or
+  until it has had a minute of free play. So a wrong click costs nothing.
+- After an error in the simulation nothing is saved any more until the game
+  is started again or goes back to the title. A broken game must not take the
+  place of a good save. The player is not told yet.
+- If the disk is full or the folder is locked, the old save stays, a line
+  says so once, and it tries again.
+
+The files, in `~/Library/Application Support/rsanandres/Aphae` on a Mac and
+`AppData\LocalLow\rsanandres\Aphae` on Windows:
+
+- `game.save`, and `game.before.save` with the one before it. If the first is
+  damaged, the title goes on from the second and says so.
+- `game.new.save` is the next one while it is being written. It is put on the
+  disk before it takes the place of the last one.
+- `game 2026-12-16 14-05-33 damaged.save`, or `older` or `newer`: a save that
+  could not be read. It gets that name right before another one would have
+  replaced it. Nothing here is ever deleted.
+
+Only a game the player started uses that folder. The Editor saves in
+`Library/aphae-saves`. `--play-episode`, `--build-check`, `--smoke-test` and
+`--save-check` save in the folder they are given, and `--skip-title` and
+`--episode` in a temporary one. Tests save nothing unless they name a folder
+(`SaveFolder.ForTests`). `--save-folder /some/folder` puts the save where you
+want it.
+
+To see a build quit and go on for real, start it twice:
+`Aphae.app/Contents/MacOS/Aphae --save-check /some/folder`. The first time
+it goes to every place, plays into an episode, measures the frames and quits.
+The second time it presses Continue and compares what it loaded with the file.
 
 When you change something in Core:
 
@@ -514,7 +553,7 @@ conversation script. After editing the pools there, run
 
 ## Not ported yet
 
-Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events, save files and the title's Continue (see [Saves](#saves) for what is there) and the rest of
+Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events and the rest of
 the Godot roadmap systems; agent-to-agent avoidance while walking
 (nobody settles on anyone, see `Core/PersonalSpace.cs`); a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.

@@ -280,49 +280,5 @@ namespace Aphae.Tests
             }
         }
 
-        // The room and every canvas over it, as a window of that size shows them.
-        IEnumerator Take(string path, Vector2Int size)
-        {
-            var camera = _root.CameraRig.Camera;
-            var target = new RenderTexture(size.x, size.y, 24);
-            var before = camera.targetTexture;
-            var canvases = UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(c => c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay).ToList();
-            try
-            {
-                camera.targetTexture = target;
-                foreach (var canvas in canvases)
-                {
-                    canvas.renderMode = RenderMode.ScreenSpaceCamera;
-                    canvas.worldCamera = camera;
-                    canvas.planeDistance = 2f;
-                }
-                for (int i = 0; i < 4; i++)
-                    yield return null;
-                Canvas.ForceUpdateCanvases();
-                if (!target.IsCreated())
-                    target.Create();
-                RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = target });
-                var active = RenderTexture.active;
-                RenderTexture.active = target;
-                var picture = new Texture2D(size.x, size.y, TextureFormat.RGB24, false);
-                picture.ReadPixels(new Rect(0, 0, size.x, size.y), 0, 0);
-                picture.Apply();
-                RenderTexture.active = active;
-                File.WriteAllBytes(path, picture.EncodeToPNG());
-                UnityEngine.Object.Destroy(picture);
-            }
-            finally
-            {
-                foreach (var canvas in canvases.Where(c => c != null))
-                {
-                    canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                    canvas.worldCamera = null;
-                }
-                camera.targetTexture = before;
-                target.Release();
-            }
-            yield return null;
-            yield return null; // the cards are laid out for the window again
-        }
     }
 }

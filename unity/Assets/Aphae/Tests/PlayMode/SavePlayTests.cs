@@ -1,0 +1,577 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using Aphae.Core;
+using Aphae.Game;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace Aphae.Tests
+{
+    /// <summary>Saving and going on in the real game. Every test has a folder of its own.</summary>
+    [KeepsSavedSettings]
+    public class SavePlayTests : EpisodeInPlay
+    {
+        static readonly string[] Places = { "studio", "velvet", "arcade", "pool", "story_room", "office" };
+
+        string _folder;
+        string[] _players;
+
+        string At(string name) => Path.Combine(_folder, name);
+        byte[] Main => File.ReadAllBytes(At(SaveFile.Name));
+        SaveKeeper Saves => _root.Saves;
+        Simulation Sim => _root.ActiveSim;
+
+        // What is in the player's own folder: a test that changes any of it fails.
+        static string[] Players() => !Directory.Exists(Application.persistentDataPath) ? new string[0] :
+            Directory.GetFiles(Application.persistentDataPath, "game*").Select(f => $"{f} {new FileInfo(f).Length} {File.GetLastWriteTimeUtc(f):O}").OrderBy(f => f, StringComparer.Ordinal).ToArray();
+
+        [SetUp]
+        public void Folder()
+        {
+            _players = Players();
+            _folder = Path.Combine(Application.temporaryCachePath, "save-tests", Guid.NewGuid().ToString("N"));
+            SaveFolder.ForTests = _folder;
+        }
+
+        [TearDown]
+        public void NobodysGameWasTouched()
+        {
+            SaveFolder.ForTests = "";
+            CollectionAssert.AreEqual(_players, Players());
+        }
+
+        void Put(string name, byte[] bytes)
+        {
+            Directory.CreateDirectory(_folder);
+            File.WriteAllBytes(At(name), bytes);
+        }
+
+        byte[] Now() => SavedGame.Write(_root.Sets.ActiveSetId, _root.RunSeed, _root.Sets.Visited(), _root.Episode.Episode);
+
+        // Closed and started again: the title finds the file.
+        IEnumerator StartAgain()
+        {
+            yield return Scene();
+            Assert.AreEqual(_folder, Saves.File.Folder);
+        }
+
+        IEnumerator Continue()
+        {
+            var title = _root;
+            Assert.IsNotNull(_root.Shell.ContinueButton, "no Continue on the title");
+            Press(_root.Shell.ContinueButton);
+            yield return NextScene(title);
+            Assert.AreEqual(RunState.Playing, _root.Loop.State);
+        }
+
+        IEnumerator NextScene(GameRoot last)
+        {
+            for (int i = 0; i < 600 && (_root == null || _root == last); i++)
+            {
+                yield return null;
+                _root = Object.FindObjectsByType<GameRoot>(FindObjectsSortMode.None).FirstOrDefault(r => r != last);
+            }
+            Assert.IsNotNull(_root, "no new scene");
+        }
+
+        // The title's game, going as free play, as if no save had been there.
+        IEnumerator FreePlay(string place = "studio")
+        {
+            _root.Loop.StartRun();
+            _root.Sets.Activate(place);
+            for (int i = 0; i < 1500; i++)
+                Sim.Tick(1f / 60f);
+            yield return null;
+        }
+
+        static string Title(GameRoot root) => string.Join("|", root.Shell.GetComponentsInChildren<TMP_Text>().Select(t => Regex.Replace(t.text, "<[^>]+>", "")));
+
+        // --- Going on ---
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ItGoesOnInEveryPlaceExactlyWhereItWas([ValueSource(nameof(Places))] string place)
+        {
+            yield return StartAgain();
+            yield return FreePlay(place);
+            Sim.Clock.SetSpeed(0); // it stands still, so that what is loaded can be compared
+            Saves.SaveNow();
+            byte[] left = Now();
+            CollectionAssert.AreEqual(left, Main);
+            var people = _root.AgentViews.ToDictionary(v => v.Agent.Id, v => v.Agent.Position);
+            string where = SaveLines.Left(SavedGame.Read(left));
+
+            yield return StartAgain();
+            StringAssert.Contains(where, Title(_root));
+            yield return Continue();
+            Assert.AreEqual(place, _root.Sets.ActiveSetId);
+            Assert.IsTrue(left.SequenceEqual(Now()), "it is not the game that was left");
+            Assert.AreEqual(people.Count, _root.AgentViews.Count);
+            foreach (var view in _root.AgentViews)
+                Assert.AreEqual(people[view.Agent.Id], view.Agent.Position);
+            Sim.Clock.SetSpeed(1);
+            float from = Sim.Clock.GameMinutes;
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.Greater(Sim.Clock.GameMinutes, from);
+            Assert.IsFalse(Saves.Broken);
+        }
+
+        // What is on screen has to listen before the first step, or a line is not drawn and the day becomes another one.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator OnScreenItGoesOnLikeOneThatWasNeverSaved([Values("story_room", "studio")] string place)
+        {
+            yield return StartAgain();
+            yield return FreePlay(place);
+            Sim.Clock.SetSpeed(0);
+            Saves.SaveNow();
+            byte[] left = Main;
+            yield return StartAgain();
+            yield return Continue();
+
+            var twin = SavedGame.Read(left).Sim;
+            twin.Secrets.BoothLine += (_, __, ___) => { };
+            twin.Secrets.Whispered += (_, __, ___) => { };
+            twin.Activities.Remarked += (_, __, ___) => { };
+            float step = 1f / 60f;
+            Time.captureDeltaTime = step;
+            yield return null;
+            yield return null;
+            Sim.Clock.SetSpeed(3);
+            twin.Clock.SetSpeed(3);
+            for (int i = 0; i < 6000; i++)
+                yield return null;
+            Sim.Clock.SetSpeed(0);
+            // The twin takes the steps that the game took, until it is at the same minute.
+            for (int i = 0; twin.Clock.GameMinutes < Sim.Clock.GameMinutes; i++)
+            {
+                Assert.Less(i, 10000);
+                twin.Tick(Time.deltaTime);
+            }
+            Assert.AreEqual(Sim.Clock.GameMinutes, twin.Clock.GameMinutes);
+            twin.Clock.SetSpeed(0);
+            byte[] expected = SavedGame.Write(place, _root.RunSeed, new[] { new SavedGame.PlayedPlace(place, twin) });
+            byte[] actual = SavedGame.Write(place, _root.RunSeed, new[] { new SavedGame.PlayedPlace(place, Sim) });
+            Assert.IsTrue(expected.SequenceEqual(actual), "it became another day");
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator AnEpisodeGoesOnAtEveryCard()
+        {
+            yield return StartAgain();
+            Press(_root.Shell.EpisodeButton);
+            yield return Ready();
+            foreach (var kind in new[] { EpisodeCardKind.Intro, EpisodeCardKind.Choice, EpisodeCardKind.Exchange, EpisodeCardKind.Wrap })
+            {
+                RunTo(() => Episode.Card?.Kind == kind);
+                yield return SaveAndGoOn(kind);
+            }
+            Episode.StartCut();
+            Episode.PickMoment(Episode.Card.Moments[1].Id);
+            yield return SaveAndGoOn(EpisodeCardKind.Cut);
+            Assert.AreEqual(1, Episode.Cut.picks.Count(id => id >= 0), "the half made cut");
+            Episode.PickMoment(Episode.Card.Moments[0].Id);
+            Episode.PickMoment(Episode.Card.Moments[2].Id);
+            Episode.ShowCut();
+            string letters = string.Join("", Episode.Card.Audiences.Select(a => a.Letter));
+            yield return SaveAndGoOn(EpisodeCardKind.Grades);
+            Assert.AreEqual(letters, string.Join("", Episode.Card.Audiences.Select(a => a.Letter)));
+
+            // And in the middle of the night, which then goes on to the morning.
+            yield return Ready();
+            Press(Cards.Buttons[2]);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.AreEqual(EpisodePhase.Night, Episode.Phase);
+            Saves.SaveNow();
+            float at = SavedGame.Read(Main).Sim.Clock.GameMinutes;
+            yield return StartAgain();
+            yield return Continue();
+            Assert.AreEqual(EpisodePhase.Night, Episode.Phase);
+            Assert.GreaterOrEqual(Sim.Clock.GameMinutes, at);
+            Assert.IsTrue(_root.Hushed, "the night can be heard");
+            float until = Time.realtimeSinceStartup + 60f;
+            while (_root.Episode.Running && Time.realtimeSinceStartup < until)
+                yield return null;
+            Assert.IsFalse(_root.Episode.Running);
+            Assert.IsFalse(_root.Hushed);
+            Assert.AreEqual(2, Sim.Clock.Day);
+            yield return null;
+            Saves.SaveNow();
+            Assert.IsNull(SavedGame.Read(Main).Episode, "the morning after is free play");
+        }
+
+        IEnumerator SaveAndGoOn(EpisodeCardKind kind)
+        {
+            yield return null;
+            Assert.AreEqual(kind, Episode.Card.Kind);
+            Saves.SaveNow();
+            byte[] left = Now();
+            CollectionAssert.AreEqual(left, Main, kind.ToString());
+            yield return StartAgain();
+            yield return Continue();
+            Assert.IsTrue(left.SequenceEqual(Now()), $"{kind}: it is not the game that was left");
+            Assert.AreEqual(kind, Cards.Shown.Kind);
+            Assert.IsFalse(_root.Shell.TitleVisible);
+            yield return Ready();
+        }
+
+        // --- The title ---
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator WithoutASaveTheTitleIsWhatItWas()
+        {
+            yield return StartAgain();
+            Assert.IsNull(_root.Shell.ContinueButton);
+            Assert.AreEqual("", _root.Shell.SaveText);
+            StringAssert.Contains("ENTER  PLAY THE EPISODE", _root.Shell.PromptText);
+            StringAssert.DoesNotContain("E  Play the episode|", Title(_root));
+            yield return Tap(Key.Space);
+            Assert.AreEqual(RunState.Playing, _root.Loop.State);
+            Assert.IsFalse(_root.Episode.Running);
+        }
+
+        IEnumerator ASave()
+        {
+            yield return FreePlay();
+            Saves.SaveNow();
+            yield return StartAgain();
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator WithASaveOnlyTheKeysOnTheButtonsDoAnything()
+        {
+            yield return StartAgain();
+            yield return ASave();
+            string title = Title(_root);
+            StringAssert.Contains("ENTER  Continue", title);
+            StringAssert.Contains("E  Play the episode", title);
+            StringAssert.Contains("F  Free play", title);
+            StringAssert.Contains(SaveLines.Replaces, title);
+            foreach (var key in new[] { Key.Space, Key.A, Key.C, Key.K, Key.P, Key.X, Key.Digit1, Key.Escape, Key.Tab })
+            {
+                yield return Tap(key);
+                Assert.AreEqual(RunState.Title, _root.Loop.State, key.ToString());
+            }
+            yield return Tap(Key.E);
+            Assert.IsTrue(_root.Episode.Running);
+            yield return StartAgain();
+            yield return Tap(Key.F);
+            Assert.AreEqual(RunState.Playing, _root.Loop.State);
+            Assert.IsFalse(_root.Episode.Running);
+            yield return StartAgain();
+            var last = _root;
+            int seed = Saves.Game.RunSeed;
+            yield return Tap(Key.Enter);
+            yield return NextScene(last);
+            Assert.AreEqual(RunState.Playing, _root.Loop.State);
+            Assert.AreEqual(seed, _root.RunSeed);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TheTitleSaysWhatIsWrongWithASave()
+        {
+            yield return StartAgain();
+            yield return ASave();
+            byte[] good = Main, broken = (byte[])good.Clone(), newer = (byte[])good.Clone();
+            broken[500] ^= 1;
+            newer[8]++;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                Array.Copy(sha.ComputeHash(newer, 0, 12), 0, newer, 12, 4);
+
+            foreach (var (main, before, line, goesOn) in new[]
+            {
+                (broken, good, SaveLines.OneBefore, true),
+                (broken, broken, SaveLines.Damaged, false),
+                (newer, good, SaveLines.Newer, false),
+                (Older(good), Older(good), SaveLines.Older, false),
+            })
+            {
+                Put(SaveFile.Name, main);
+                Put(SaveFile.BackupName, before);
+                yield return StartAgain();
+                Assert.AreEqual(line, _root.Shell.SaveText);
+                Assert.AreEqual(goesOn, _root.Shell.ContinueButton != null, line);
+                CheckTitleFits(line);
+                CollectionAssert.AreEqual(main, Main, "looking changes nothing");
+            }
+            // A new game puts the old one aside and does not lose it.
+            int files = Directory.GetFiles(_folder).Length;
+            yield return Tap(Key.Enter);
+            Assert.IsTrue(_root.Episode.Running, "with nothing to go on from, the title works as without a save");
+            yield return Ready();
+            Press(Cards.Buttons[0]);
+            yield return null;
+            yield return null;
+            Saves.SaveNow();
+            Assert.Greater(Directory.GetFiles(_folder).Length, files);
+            Assert.AreEqual(SaveFound.Good, Again().Found);
+            Assert.IsTrue(Directory.GetFiles(_folder, "game 2*older.save").Any(f => File.ReadAllBytes(f).SequenceEqual(Older(good))));
+        }
+
+        SaveFile Again()
+        {
+            var file = new SaveFile(_folder);
+            file.Look();
+            return file;
+        }
+
+        // Somebody in it whom this version does not know. Same length, and its checks are right.
+        static byte[] Older(byte[] save)
+        {
+            save = (byte[])save.Clone();
+            int front = BitConverter.ToInt32(save, 16), at = 16 + 36 + front, count = BitConverter.ToInt32(save, at);
+            byte[] name = System.Text.Encoding.UTF8.GetBytes("alice");
+            for (int i = at + 36; i < at + 36 + 200; i++)
+                if (name.Select((b, n) => save[i + n] == b).All(same => same))
+                {
+                    save[i] = (byte)'z';
+                    break;
+                }
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                Array.Copy(sha.ComputeHash(save, at + 36, count), 0, save, at + 4, 32);
+            Assert.AreEqual(SaveProblem.Older, Assert.Throws<SaveException>(() => SavedGame.Read(save)).Problem);
+            return save;
+        }
+
+        void CheckTitleFits(string where)
+        {
+            Canvas.ForceUpdateCanvases();
+            var title = _root.Shell.transform.Find("Title");
+            var labels = title.GetComponentsInChildren<TMP_Text>().Where(l => l.name != "Name Shadow").ToList();
+            Rect In(RectTransform rect)
+            {
+                var corners = new Vector3[4];
+                rect.GetWorldCorners(corners);
+                return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+            }
+            var screen = In((RectTransform)_root.Shell.transform);
+            foreach (var label in labels)
+            {
+                label.ForceMeshUpdate();
+                Assert.IsFalse(label.isTextOverflowing, $"{where}: cuts off {label.text}");
+                var rect = In(label.rectTransform);
+                Assert.IsTrue(rect.xMin >= screen.xMin && rect.xMax <= screen.xMax && rect.yMin >= screen.yMin && rect.yMax <= screen.yMax, $"{where}: off the screen: {label.text}");
+                foreach (var other in labels)
+                    Assert.IsTrue(other == label || !In(other.rectTransform).Overlaps(rect), $"{where}: \"{label.text}\" is over \"{other.text}\"");
+            }
+        }
+
+        // --- When it saves ---
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ANewGameLeavesTheOldSaveUntilItsFirstCardIsClosed()
+        {
+            yield return StartAgain();
+            yield return ASave();
+            byte[] old = Main;
+            Press(_root.Shell.EpisodeButton);
+            yield return Ready();
+            Saves.SaveNow();
+            CollectionAssert.AreEqual(old, Main, "a wrong click cost the old game");
+            Press(Cards.Buttons[0]);
+            yield return null;
+            yield return null;
+            Saves.SaveNow();
+            Assert.IsNotNull(SavedGame.Read(Main).Episode);
+            CollectionAssert.AreEqual(old, File.ReadAllBytes(At(SaveFile.BackupName)));
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ANewGameOfFreePlayLeavesTheOldSaveForAMinute()
+        {
+            yield return StartAgain();
+            yield return ASave();
+            byte[] old = Main;
+            Press(_root.Shell.FreePlayButton);
+            yield return null;
+            var played = typeof(SaveKeeper).GetField("_played", BindingFlags.NonPublic | BindingFlags.Instance);
+            played.SetValue(Saves, SaveKeeper.WorthKeepingSeconds - 2f);
+            yield return null;
+            Saves.SaveNow();
+            CollectionAssert.AreEqual(old, Main);
+            yield return new WaitForSecondsRealtime(2.5f);
+            Saves.SaveNow();
+            CollectionAssert.AreNotEqual(old, Main);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ItSavesByItself()
+        {
+            yield return StartAgain();
+            Press(_root.Shell.EpisodeButton);
+            yield return Ready();
+            yield return Saved("a card was closed", () => Press(Cards.Buttons[0]));
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Choice);
+            yield return null;
+            yield return Saved("a choice", () => Episode.Answer(1));
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
+            yield return null;
+            Episode.StartCut();
+            yield return null;
+            yield return Saved("a change to the cut", () => Episode.PickMoment(Episode.Card.Moments[0].Id));
+            Episode.LeaveCut();
+            Episode.KeepWatching();
+            yield return null;
+            yield return Saved("a move", () => Sim.Producer.Issue(ProducerMove.PlantRumour, Sim.Agents[0], Sim.Agents[1]));
+            yield return Saved("another place", () => _root.Sets.Toggle());
+            yield return Saved("the window lost focus", () => Saves.SendMessage("OnApplicationFocus", false));
+            var since = typeof(SaveKeeper).GetField("_since", BindingFlags.NonPublic | BindingFlags.Instance);
+            yield return Saved("half a minute", () => since.SetValue(Saves, SaveKeeper.EverySeconds));
+            var last = _root;
+            float at = Sim.Clock.GameMinutes;
+            _root.ToTitle();
+            yield return NextScene(last);
+            Assert.AreEqual(at, Saves.Game.Sim.Clock.GameMinutes, 0.1f, "on the way to the title");
+        }
+
+        IEnumerator Saved(string when, Action what)
+        {
+            // Whatever was on its way has arrived.
+            yield return new WaitForSecondsRealtime(0.3f);
+            int before = Saves.Written;
+            what();
+            float until = Time.realtimeSinceStartup + 3f;
+            while (Saves.Written == before && Time.realtimeSinceStartup < until)
+                yield return null;
+            Assert.Greater(Saves.Written, before, when);
+        }
+
+        // --- When it cannot ---
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ALockedFolderIsSaidOnceAndTheGameGoesOn()
+        {
+            yield return StartAgain();
+            yield return ASave();
+            yield return Continue();
+            byte[] old = Main;
+            Mode("500");
+            try
+            {
+                yield return Tried();
+                Assert.AreEqual(SaveLines.CannotWrite, _root.Shell.NoticeText);
+                CollectionAssert.AreEqual(old, Main);
+                yield return new WaitForSecondsRealtime(8.5f);
+                Assert.AreEqual("", _root.Shell.NoticeText);
+                yield return Tried();
+                Assert.AreEqual("", _root.Shell.NoticeText, "it said so twice");
+                Assert.IsTrue(_root.Loop.IsPlaying);
+                Assert.IsFalse(Saves.Broken);
+            }
+            finally
+            {
+                Mode("700");
+            }
+            yield return Tried();
+            CollectionAssert.AreNotEqual(old, Main);
+        }
+
+        IEnumerator Tried()
+        {
+            yield return new WaitForSecondsRealtime(0.2f);
+            Saves.SaveNow();
+            yield return null;
+        }
+
+        void Mode(string mode)
+        {
+            using (var chmod = System.Diagnostics.Process.Start("/bin/chmod", $"{mode} \"{_folder}\""))
+                chmod.WaitForExit();
+        }
+
+        // The save says a secret belongs to somebody who does not exist, and its checks are right. That reads, and goes wrong when the secret gets out.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator AfterAnErrorInAStepNothingIsSaved()
+        {
+            yield return StartAgain();
+            yield return FreePlay();
+            foreach (var secret in Sim.Secrets.All)
+                typeof(Secret).GetField("<Owner>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(secret, "nobody");
+            Put(SaveFile.Name, Now());
+            yield return StartAgain();
+            yield return Continue();
+            yield return new WaitForSecondsRealtime(0.3f);
+            Saves.SaveNow();
+            byte[] good = Main;
+            Assert.IsFalse(Saves.Broken);
+
+            var air = typeof(Secrets).GetMethod("Air", BindingFlags.NonPublic | BindingFlags.Instance);
+            bool thrown = false;
+            void Out(float _)
+            {
+                if (thrown)
+                    return;
+                thrown = true;
+                air.Invoke(Sim.Secrets, new object[] { Sim.Secrets.All.First(s => !s.Exposed) });
+            }
+            LogAssert.Expect(LogType.Exception, new Regex("NullReferenceException"));
+            Sim.Clock.TimeTick += Out;
+            float until = Time.realtimeSinceStartup + 5f;
+            while (!thrown && Time.realtimeSinceStartup < until)
+                yield return null;
+            yield return null;
+            Assert.IsTrue(Saves.Broken);
+            Saves.SaveNow();
+            Saves.SendMessage("OnApplicationFocus", false);
+            yield return new WaitForSecondsRealtime(0.5f);
+            var last = _root;
+            _root.ToTitle();
+            yield return NextScene(last);
+            CollectionAssert.AreEqual(good, Main, "a broken game took the place of a good save");
+            Assert.IsNotNull(_root.Shell.ContinueButton);
+        }
+
+        // --- Pictures, by name ---
+
+        [UnityTest, Explicit("Saves pictures of the title and the notice to the folder in APHAE_SAVE_SHOTS."), Timeout(300000)]
+        public IEnumerator TakePictures()
+        {
+            string folder = Environment.GetEnvironmentVariable("APHAE_SAVE_SHOTS");
+            Assert.IsFalse(string.IsNullOrEmpty(folder), "set APHAE_SAVE_SHOTS");
+            Directory.CreateDirectory(folder);
+            IEnumerator Shoot(string name)
+            {
+                foreach (var size in new[] { new Vector2Int(1024, 768), new Vector2Int(1280, 720) })
+                    yield return Take(Path.Combine(folder, $"{name}-{size.x}x{size.y}.png"), size);
+            }
+            yield return StartAgain();
+            yield return Shoot("title-no-save");
+            yield return ASave();
+            yield return Shoot("title-save");
+            byte[] good = Main, broken = (byte[])good.Clone(), newer = (byte[])good.Clone();
+            broken[500] ^= 1;
+            newer[8]++;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                Array.Copy(sha.ComputeHash(newer, 0, 12), 0, newer, 12, 4);
+            var arcade = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("arcade"), 1);
+            byte[] two = SavedGame.Write("studio", 1, new[] { new SavedGame.PlayedPlace("studio", SavedGame.Read(good).Sim), new SavedGame.PlayedPlace("arcade", arcade) });
+            two[two.Length - 50] ^= 1;
+            foreach (var (name, main, before) in new[] { ("one-before", broken, good), ("damaged", broken, broken), ("newer", newer, good), ("older", Older(good), good), ("place-changed", two, good) })
+            {
+                Put(SaveFile.Name, main);
+                Put(SaveFile.BackupName, before);
+                yield return StartAgain();
+                yield return Shoot("title-" + name);
+            }
+            Put(SaveFile.Name, good);
+            yield return StartAgain();
+            yield return Continue();
+            yield return new WaitForSecondsRealtime(1f);
+            _root.Shell.ShowNotice(SaveLines.CannotWrite);
+            yield return Shoot("notice-in-play");
+            _root.ToTitle();
+            yield return StartAgain();
+            Press(_root.Shell.EpisodeButton);
+            yield return Ready();
+            _root.Shell.ShowNotice(SaveLines.CannotWrite);
+            yield return Shoot("notice-over-a-card");
+        }
+    }
+}

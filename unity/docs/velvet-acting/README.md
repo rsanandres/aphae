@@ -77,6 +77,22 @@ Short-legged performers may dangle their feet on tall stools. Instrument reaches
 use bounded cartoon limb stretch while keeping paw size.
 The core's original names remain visible in story logs for compatibility.
 
+## Validation status
+
+Unity 6000.3.29f1 on Mac passed **445/445 EditMode tests** on the feature
+implementation before merging main's ring-following fix (`27a06ab`). The saved
+summary is [editmode-results.json](editmode-results.json). Targeted PlayMode runs
+passed all five playable Velvet station tests, all six private-booth tests, and
+the all-cast Studio face-visibility test. The station tests exercise every actor
+at the microphone, piano, bar and tables.
+
+Main through `6b58c1c` is integrated. The final full PlayMode run and the newly
+merged ring regression tests are **pending**: Unity is closed under the shared
+machine's explicit resource hold. These screenshots precede that final merge;
+the merge did not change the cast's meshes or acting code. No standalone player
+build has been validated for this feature. The .NET core suite also needs CI
+because this Mac has no `dotnet` executable.
+
 ## Reviewed frames
 
 ### Pip

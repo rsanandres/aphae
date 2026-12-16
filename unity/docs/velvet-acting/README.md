@@ -2,12 +2,13 @@
 
 The original Velvet characters now inhabit the live simulation through
 `Assets/Settings/VisualLibrary.asset`. The static gallery and its original
-Blender files are unchanged. The test office, Studio, and playable Velvet all have all five.
+Blender files are unchanged. Studio and playable Velvet have all five; the test
+office keeps its original three agents and seeded simulation.
 
 | Stable ID / simulation name | Performer | Acting and voice |
 | --- | --- | --- |
 | clara / Clara | Pip | Warm, dramatic frog singer; two-foot hops, broad speech gestures, bright two-harmonic chirp |
-| dave / Dave | Mona | Skeptical bar cat; restrained sway, raised paws and brows, low descending rasp |
+| dave / Dave | Mona | Skeptical bar cat on the bartender's side of the bar. The stools in front are for guests. Restrained sway, raised paws and brows, low descending rasp |
 | bob / Bob | Dot | Deadpan bluebird in hat and glasses; slow strut, understated gestures, low short tone |
 | emma / Emma | Peel | Eager nervous banana newcomer; quick steps, tremble and wide eyes, rising high chirp |
 | alice / Alice | Boo | Former employee and ghost manager; floats, airy gestures and tremolo voice |
@@ -24,6 +25,7 @@ and the five GLBs in `Assets/Resources/Characters` with Blender 5.3.1. It keeps
 original meshes and materials, removes scenery and Pip's floating music notes,
 normalizes body height to 1.15 units, and adds independent rigid-part pivots.
 Individual mesh origins are centered so facial scaling cannot detach the eyes.
+Pupils blink with their whites, and both halves of Mona's muzzle speak together.
 No skeleton, Animator, downloaded audio, or recordings are used.
 
 `VelvetCharacter` implements the same `ICharacterVisual` contract as the primitive
@@ -33,7 +35,8 @@ without writing simulation state. Pose transitions ease; gait follows game time,
 while breathing follows real time. The sets' view scale and hip-placement
 contract handle furniture. Each exported hip anchor is measured from its torso
 base. Sit, Type, Perch and Play use the shared IsSeated helper; Sing stays
-standing. Piano and microphone reaches use the actual instrument surfaces; the bubble anchor stays above the full motion envelope so speaking does not
+standing. Piano and microphone reaches blend onto and off the normal arm pose,
+compensating paw size throughout. They use the actual instrument surfaces; the bubble anchor stays above the full motion envelope so speaking does not
 make labels jitter.
 
 The optional ICharacterPortrait contract keeps non-humanoid confession framing
@@ -54,7 +57,7 @@ screenshots. The temporary proof camera and layers are restored afterward.
 show Dot in the real Studio at the normal camera. Movement uses the simulation's
 path to the couch; sitting waits for furniture occupancy. The talk frames use a
 held proof line through the regular bubble and speaking APIs. `office.png` shows
-the five-character office. Proof scripts live outside `Assets` in
+the original three-character office. Proof scripts live outside `Assets` in
 `Tools/acting-proof` and are not included in the game.
 
 To regenerate, enter Play Mode with Office.unity and run via Unity Pipeline:
@@ -63,6 +66,7 @@ To regenerate, enter Play Mode with Office.unity and run via Unity Pipeline:
 script run --file Tools/acting-proof/Capture.cs --entry CaptureVelvet.Sheets
 script run --file Tools/acting-proof/Sequence.cs --entry VelvetSequence.Run
 script run --file Tools/acting-proof/Sequence.cs --entry VelvetSequence.Velvet
+script run --file Tools/acting-proof/ReviewProof.cs --entry VelvetReviewProof.Run
 ```
 
 Always pin CLI calls to this project path. Images initially go to `VelvetProof`
@@ -131,7 +135,7 @@ Happy · annoyed · sad · nervous · smug
 
 ![Dot seated and speaking](talk-1.png)
 
-![Five-character office](office.png)
+![Original three-character office](office.png)
 
 ### Playable Velvet
 

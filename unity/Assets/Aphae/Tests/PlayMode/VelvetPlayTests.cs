@@ -69,7 +69,9 @@ namespace Aphae.Tests
             return HandPoints(view).Min(hand => Mathf.Sqrt(target.SqrDistance(hand)));
         }
 
-        /// <summary>The sole is level with the top of a prop that is under the middle of the shoe.</summary>
+        static bool IsFoot(MeshRenderer renderer) => renderer.name is "Shoe" or "Loafer" or "Loafer.001" or "Boot" or "Boot.001" or "Feet" or "Feet.001";
+
+        /// <summary>The sole is level with the top of a prop that is under the middle of the foot.</summary>
         static bool RestsOnSomething(Bounds shoe) =>
             Stage.transform.Find("Props").GetComponentsInChildren<Renderer>().Select(r => r.bounds).Any(b =>
                 Mathf.Abs(b.max.y - shoe.min.y) < 0.05f &&
@@ -177,6 +179,49 @@ namespace Aphae.Tests
         }
 
         [UnityTest]
+        public IEnumerator InstrumentContactsEaseInAndOutWithoutSwellingPaws()
+        {
+            Open();
+            // Hold the simulation while sampling the rendered performer at a real station.
+            _root.ActiveSim.Clock.SetSpeed(0);
+            foreach(var view in _root.AgentViews)
+            {
+                view.enabled=false;
+                var actor=(VelvetCharacter)view.Visual;
+                var arm=actor.GetComponentsInChildren<Transform>().Single(t=>t.name=="ArmRight");
+                foreach(string stationId in new[]{"piano","microphone"})
+                {
+                    var station=_root.ActiveSim.Office.Objects.Single(o=>o.Id==stationId);
+                    Assert.IsTrue(Stage.TryGetUsePose(station,out var at,out var forward,out var pose));
+                    view.transform.rotation=Quaternion.LookRotation(forward);
+                    view.transform.position=at-Vector3.up*(pose.IsSeated()?actor.HipHeight*view.transform.lossyScale.y:0);
+                    actor.SetPose(CharacterPose.Idle); actor.SetLocomotion(0);
+                    for(int i=0;i<120;i++) actor.Tick(1f/60,1f/60);
+                    var hands=Hands(view).Select(r=>r.transform).ToArray();
+                    var sizes=hands.Select(t=>t.lossyScale).ToArray();
+                    foreach(var next in new[]{pose,CharacterPose.Idle})
+                    {
+                        actor.SetPose(next);
+                        var before=arm.localRotation;
+                        for(int i=0;i<90;i++)
+                        {
+                            actor.Tick(1f/60,1f/60);
+                            Assert.Less(Quaternion.Angle(before,arm.localRotation),40,view.Agent.Id+" snaps at "+next);
+                            before=arm.localRotation;
+                            if(view.Agent.Id!="bob") // A wing is the entire stretched limb, not a separate paw.
+                                for(int h=0;h<hands.Length;h++)
+                                    Assert.Less(Vector3.Distance(sizes[h],hands[h].lossyScale),.001f,view.Agent.Id+" paw size at "+next);
+                        }
+                        if(next==CharacterPose.Sing) Assert.Less(Nearest(view,"Microphone stand"),.1f);
+                        if(next==CharacterPose.Play) Assert.IsTrue(HandIsOver(view,"Keyboard"));
+                    }
+                }
+                view.enabled=true;
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EverybodyFitsEverySeatWithTheirFeetOnSomething()
         {
             Open();
@@ -210,11 +255,19 @@ namespace Aphae.Tests
                     Assert.Greater(low, floor - 0.12f, what + ": feet through the floor");
                     Assert.Greater(high, at.y + 1f, what + " has sunk into the seat");
                     if (pose.IsSeated())
-                        foreach (var shoe in view.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Shoe"))
+                    {
+                        var feet = view.GetComponentsInChildren<MeshRenderer>().Where(IsFoot).ToArray();
+                        bool separateFeet = view.Agent.Id is "bob" or "clara" or "emma";
+                        if (separateFeet)
+                            Assert.IsNotEmpty(feet, what + ": no foot part, so a floating seat cannot fail this check");
+                        foreach (var foot in feet)
                         {
-                            Assert.IsTrue(RestsOnSomething(shoe.bounds), $"{what}: a shoe at {shoe.bounds.min.y:0.00} rests on nothing");
-                            Assert.Less(shoe.bounds.size.y, 0.2f, what + ": a shoe is tipped, not flat");
+                            Assert.IsTrue(RestsOnSomething(foot.bounds), $"{what}: a foot at {foot.bounds.min.y:0.00} rests on nothing");
+                            // A smug lean of the whole body makes the tallest boot's box about 0.28 tall.
+                            // A knee bent up off the rest is about twice that, so this still fails.
+                            Assert.Less(foot.bounds.size.y, 0.34f, what + ": a foot is tipped, not flat");
                         }
+                    }
                     if (pose == CharacterPose.Play)
                         Assert.IsTrue(HandIsOver(view, "Keyboard"), what + ": hands off the keys");
                     if (pose == CharacterPose.Sing)

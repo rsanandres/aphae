@@ -19,7 +19,7 @@ public static class CaptureVelvet
         camera.backgroundColor = new Color(.09f,.07f,.13f);
         camera.enabled = false;
         root.Loop.StartRun();
-        root.Sets.Activate("office");
+        root.Sets.Activate("studio");
         root.ActiveSim.Brain = _ => Decision.Idle;
         root.ActiveSim.EarlySocialHook = false;
         root.ActiveSim.Clock.SetSpeed(0);

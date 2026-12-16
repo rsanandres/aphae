@@ -12,7 +12,7 @@ CAST = {'Pip': 'clara', 'Mona': 'dave', 'Dot': 'bob', 'Peel': 'emma', 'Boo': 'al
 # Explicit memberships preserve all authored face/accessory meshes, without a skeleton.
 GROUPS = {
  'Pip': {'ArmLeft':['Tube.006','Dot'], 'ArmRight':['Tube.008','Dot.001'], 'LegLeft':['Tube.005','Loafer'], 'LegRight':['Tube.007','Loafer.001'], 'Head':['Cheeks','Blush','Blush.001','Eye','Eye.001','Dot.003','Dot.004','Dot.005','Dot.006','Tongue','Big note']},
- 'Mona': {'ArmLeft':['Tube.013','Paw'], 'ArmRight':['Tube.014','Paw.001'], 'Head':['Head','Ear','Ear.001','Eye.002','Eye.003','Pupil','Pupil.001','Frown','Frown.001','Muzzle','Muzzle.001','Dot.007']},
+ 'Mona': {'ArmLeft':['Tube.013','Paw'], 'ArmRight':['Tube.014','Paw.001'], 'Head':['Skull','Ear','Ear.001','Eye.002','Eye.003','Pupil','Pupil.001','Frown','Frown.001','Muzzle','Muzzle.001','Dot.007']},
  'Dot': {'ArmLeft':['Wing'], 'ArmRight':['Wing.001'], 'LegLeft':['Feet'], 'LegRight':['Feet.001'], 'Head':['Head.001','Beak','Bridge','Crown','Hat','Ribbon','Shades','Shades.001','Tube.015','Tube.016']},
  'Peel': {'ArmLeft':['Tube.017','Dot.009'], 'ArmRight':['Tube.018','Dot.010'], 'LegLeft':['Boot'], 'LegRight':['Boot.001'], 'Head':['Eye.004','Eye.005','Pupil.002','Pupil.003','Gasp','Tube.019']},
  'Boo': {'ArmLeft':['Hand'], 'ArmRight':['Hand.001'], 'Head':['Dot.011','Eye.006','Eye.007','Mouth']},
@@ -50,6 +50,12 @@ for name, agent in CAST.items():
  body=empty('Body',root)
  def bounds(objects):
   return [o.matrix_world @ v.co for o in objects for v in o.data.vertices]
+ # Mona's skull mesh is already named Head. Rename it before the pivot, or glTF
+ # keeps the mesh as Head and exports the pivot as Head.001. A look then turns
+ # the skull and leaves the eyes, ears and brows behind.
+ for o in parts:
+  if o.name == 'Head':
+   o.name = 'Skull'
  for group, members in GROUPS[name].items():
   selected=[o for o in parts if o.name in members]
   points=bounds(selected)

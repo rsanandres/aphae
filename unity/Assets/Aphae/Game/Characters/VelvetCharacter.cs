@@ -22,6 +22,7 @@ namespace Aphae.Game
         Transform _anchor;
         float _hipHeight;
         VelvetContacts _contacts;
+        string[] _eyes;
         CharacterPose _pose;
         Vector3? _look;
         float _clock, _phase, _speed, _gait, _yaw, _speechClock, _ease = 1;
@@ -49,6 +50,13 @@ namespace Aphae.Game
             var go = Instantiate(prefab, parent, false);
             var actor = go.AddComponent<VelvetCharacter>();
             actor.AgentId = id;
+            actor._eyes = id switch
+            {
+                "clara" => new[]{"Eye","Eye.001","Dot.004","Dot.006"},
+                "dave" => new[]{"Eye.002","Eye.003","Pupil","Pupil.001"},
+                "emma" => new[]{"Eye.004","Eye.005","Pupil.002","Pupil.003"},
+                "alice" => new[]{"Eye.006","Eye.007"}, _ => Array.Empty<string>()
+            };
             foreach (var t in go.GetComponentsInChildren<Transform>())
                 if (!actor._parts.ContainsKey(t.name)) actor._parts.Add(t.name, new Part(t));
             actor._hipHeight = go.transform.InverseTransformPoint(actor._parts["HipAnchor"].Transform.position).y;
@@ -90,21 +98,29 @@ namespace Aphae.Game
             _speaking = speaking;
             if (!speaking && _voice != null) _voice.Stop();
         }
-        void Move(string name, Vector3 angles, Vector3 offset = default, Vector3 scale = default)
+        void Move(string name, Vector3 angles, Vector3 offset = default, Vector3 scale = default, float ease = -1f)
         {
             if (!_parts.TryGetValue(name, out var p)) return;
-            p.Transform.localRotation = Quaternion.Slerp(p.Transform.localRotation, p.Rotation * Quaternion.Euler(angles), _ease);
-            p.Transform.localPosition = Vector3.Lerp(p.Transform.localPosition, p.Position + offset, _ease);
-            p.Transform.localScale = Vector3.Lerp(p.Transform.localScale, Vector3.Scale(p.Scale, scale == default ? Vector3.one : scale), _ease);
+            float k = ease >= 0f ? ease : _ease;
+            p.Transform.localRotation = Quaternion.Slerp(p.Transform.localRotation, p.Rotation * Quaternion.Euler(angles), k);
+            p.Transform.localPosition = Vector3.Lerp(p.Transform.localPosition, p.Position + offset, k);
+            p.Transform.localScale = Vector3.Lerp(p.Transform.localScale, Vector3.Scale(p.Scale, scale == default ? Vector3.one : scale), k);
         }
         public void Tick(float gameDelta, float realDelta)
         {
             realDelta = Mathf.Max(0, realDelta);
             _clock += realDelta;
             _ease = 1 - Mathf.Exp(-12 * realDelta);
-            _gait = Mathf.MoveTowards(_gait, _pose == CharacterPose.Walk ? _speed : 0, realDelta * 4);
+            // Gait is eased on wall time. At 2x and 3x that low-pass eats the stride,
+            // so the limbs follow the faster game clock instead of freezing in place.
+            if (realDelta > 0f && gameDelta > realDelta)
+                _ease = 1f - Mathf.Exp(-12f * gameDelta);
+            _contacts.BeginFrame();
+            _gait = _pose == CharacterPose.Walk
+                ? Mathf.MoveTowards(_gait, _speed, realDelta * 4)
+                : 0f;
             float frequency = AgentId == "emma" ? 4.2f : AgentId == "bob" ? 1.7f : AgentId == "alice" ? 1 : 2.6f;
-            _phase += Mathf.Max(0, gameDelta) * frequency * Mathf.PI * 2;
+            _phase += Mathf.Max(0, gameDelta) * frequency * Mathf.PI;
             float wave = Mathf.Sin(_phase), breath = Mathf.Sin(_clock * 2.3f);
             bool seated = _pose.IsSeated();
             float sad = Mood == VelvetMood.Sad ? 1 : 0, nervous = Mood == VelvetMood.Nervous ? 1 : 0;
@@ -119,7 +135,7 @@ namespace Aphae.Game
             if (seated) { bob *= .1f; roll *= .1f; }
             float jitter = nervous * Mathf.Sin(_clock * 17) * (AgentId == "emma" ? 2.5f : 1.3f);
             Move("Body", new Vector3(sad * 12 - smug * 5 + _gait * 4, 0, roll + jitter + performance * Mathf.Sin(_clock * 1.6f) * 5),
-                new Vector3(0, bob + breath * .007f - sad * .025f, 0));
+                new Vector3(0, bob + breath * .007f - sad * .025f, 0), ease: seated ? 1f : -1f);
             float arm = (AgentId == "bob" ? 18 : 32) * wave * _gait;
             float gesture = speech * (AgentId == "clara" ? 30 : AgentId == "bob" ? 6 : 18);
             float lift = _speaking ? -25 : -happy * 8 + sad * 12;
@@ -130,12 +146,53 @@ namespace Aphae.Game
             if (_pose == CharacterPose.Perch) right -= 30 + 30 * Mathf.Max(0, Mathf.Sin(_clock * .8f));
             if (piano > 0) { left = -76 + Mathf.Sin(_clock * 5) * 8; right = -78 + Mathf.Sin(_clock * 7.5f + 1.3f) * 9; }
             if (performance > 0) { right = -88; left = -32 + Mathf.Sin(_clock * 1.6f) * 30 * performance; }
-            Move("ArmLeft", new Vector3(left, piano * Mathf.Sin(_clock * 1.2f) * 7, annoyed * -42 + nervous * -27 - happy * 18));
-            Move("ArmRight", new Vector3(right, -performance * 25 - piano * Mathf.Sin(_clock * 1.4f) * 7, annoyed * 42 + nervous * 27 + happy * 18));
-            float seatedLeg = _pose == CharacterPose.Perch || _pose == CharacterPose.Play ? -55 : -75;
-            float legs = wave * _gait * (AgentId == "clara" ? 24 : 35);
-            Move("LegLeft", new Vector3((seated ? seatedLeg : 0) + legs, 0, smug * -5));
-            Move("LegRight", new Vector3((seated ? seatedLeg : 0) + (AgentId == "clara" ? legs : -legs), 0, smug * 5));
+            // Boo's face is only eyes and a mouth, so happy, nervous and smug have to
+            // disagree on both arms or the three read as one pose.
+            if (AgentId == "alice" && piano == 0 && performance == 0 && _pose != CharacterPose.Walk && !_speaking)
+            {
+                if (happy > 0) { left = -150f; right = -150f; }
+                else if (nervous > 0) { left = -6f; right = -6f; }
+                else if (smug > 0) { left = -18f; right = -130f; }
+            }
+            float armZ = annoyed * 42 + nervous * 27 + happy * 18;
+            if (AgentId == "alice")
+            {
+                if (happy > 0) armZ = 8f;
+                else if (nervous > 0) armZ = 55f;
+                else if (smug > 0) armZ = 0f;
+            }
+            Move("ArmLeft", new Vector3(left, piano * Mathf.Sin(_clock * 1.2f) * 7, -armZ));
+            Move("ArmRight", new Vector3(right, -performance * 25 - piano * Mathf.Sin(_clock * 1.4f) * 7, armZ));
+            // A human knee bend lifts these feet off the footrest: the claws, loafers and
+            // boots are authored forward, so perched and piano poses keep them flat and
+            // set them down on the rest instead.
+            bool footrest = _pose == CharacterPose.Perch || _pose == CharacterPose.Play;
+            float seatedLeg = footrest ? 0f : -75f;
+            // Once they are on the seat the stride is over, and the plant does not wait
+            // on wall-clock easing or a fast test frame never puts the sole down.
+            float legs = seated ? 0f : wave * _gait * (AgentId == "clara" ? 24 : 35);
+            float plant = seated ? 1f : -1f;
+            // A smug knee-out reads as a tipped loafer once the cast is at set scale.
+            float knee = footrest ? 0f : smug * 5f;
+            Move("LegLeft", new Vector3((seated ? seatedLeg : 0) + legs, 0, -knee), ease: plant);
+            Move("LegRight", new Vector3((seated ? seatedLeg : 0) + (AgentId == "clara" ? legs : -legs), 0, knee), ease: plant);
+            Vector3 planted = Vector3.zero;
+            if (seated && footrest)
+            {
+                planted = AgentId switch
+                {
+                    "bob" => new Vector3(0f, -0.213f, 0.001f),
+                    "clara" => new Vector3(0f, 0.060f, 0.171f),
+                    "emma" => new Vector3(0f, -0.099f, 0.124f),
+                    _ => Vector3.zero
+                };
+            }
+            Move("Feet", Vector3.zero, planted, ease: plant);
+            Move("Feet.001", Vector3.zero, planted, ease: plant);
+            Move("Loafer", Vector3.zero, planted, ease: plant);
+            Move("Loafer.001", Vector3.zero, planted, ease: plant);
+            Move("Boot", Vector3.zero, planted, ease: plant);
+            Move("Boot.001", Vector3.zero, planted, ease: plant);
             float targetYaw = 0;
             if (_look.HasValue)
             {
@@ -143,16 +200,26 @@ namespace Aphae.Game
                 targetYaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -40, 40);
             }
             _yaw = Mathf.Lerp(_yaw, targetYaw, 1 - Mathf.Exp(-6 * realDelta));
-            float headMotion = AgentId == "alice" || AgentId == "emma" ? .15f : 1f;
+            // Peel's head pivot swings the stem, so her nod stays small. Boo's head is
+            // only the face, and a full nod is what separates her moods.
+            float headMotion = AgentId == "emma" ? .15f : 1f;
             Move("Head", new Vector3(sad * 15 - smug * 9 + speech * 4, _yaw + annoyed * 9, smug * -9 + nervous * 5) * headMotion);
             // Authored eyes, brows and mouths move, rather than replacing the original face.
-            string[] eyes = AgentId switch { "clara" => new[]{"Eye","Eye.001"}, "dave" => new[]{"Eye.002","Eye.003"}, "emma" => new[]{"Eye.004","Eye.005"}, "alice" => new[]{"Eye.006","Eye.007"}, _ => Array.Empty<string>() };
             float blink = Mathf.Repeat(_clock + AgentId.Length * .31f, 4.7f) > 4.56f ? .12f : 1;
-            foreach (string eye in eyes) Move(eye, Vector3.zero, default, new Vector3(1, blink * (1 + nervous * .2f - annoyed * .3f - smug * .2f), 1));
+            foreach (string eye in _eyes) Move(eye, Vector3.zero, default, new Vector3(1, blink * (1 + nervous * .2f - annoyed * .3f - smug * .2f), 1));
             Move("Frown", new Vector3(0,0, sad * -20 - happy * 18 + annoyed * 12));
             Move("Frown.001", new Vector3(0,0, sad * 20 + happy * 18 - annoyed * 12));
             string mouth = AgentId == "emma" ? "Gasp" : AgentId == "alice" ? "Mouth" : AgentId == "bob" ? "Beak" : AgentId == "clara" ? "Big note" : "Muzzle";
-            Move(mouth, Vector3.zero, default, new Vector3(1 + happy * .15f, 1 + Mathf.Abs(speech) * .4f + nervous * .3f - smug * .2f + performance * (.2f + .2f * Mathf.Sin(_clock * 2)), 1));
+            var mouthScale = new Vector3(1 + happy * .15f, 1 + Mathf.Abs(speech) * .4f + nervous * .3f - smug * .2f + performance * (.2f + .2f * Mathf.Sin(_clock * 2)), 1);
+            if (AgentId == "alice")
+            {
+                float talk = Mathf.Abs(speech);
+                if (happy > 0) mouthScale = new Vector3(1.5f, 1.15f + talk * .35f, 1f);
+                else if (nervous > 0) mouthScale = new Vector3(.7f, .5f + talk * .5f, 1f);
+                else if (smug > 0) mouthScale = new Vector3(1.25f, .65f + talk * .15f, 1f);
+            }
+            Move(mouth, Vector3.zero, default, mouthScale);
+            if (AgentId == "dave") Move("Muzzle.001", Vector3.zero, default, mouthScale);
             _contacts?.Tick(_pose, _clock, _ease);
             if (_voice != null)
             {

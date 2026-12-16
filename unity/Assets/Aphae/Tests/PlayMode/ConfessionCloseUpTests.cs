@@ -826,7 +826,9 @@ namespace Aphae.Tests
             var rig = view.GetComponentInChildren<VelvetCharacter>();
             Assert.IsNotNull(rig);
             Transform arm = System.Array.Find(rig.GetComponentsInChildren<Transform>(), t => t.name == "ArmRight");
-            Transform hipAnchor = System.Array.Find(rig.GetComponentsInChildren<Transform>(), t => t.name == "HipAnchor");
+            // HipAnchor is never rotated, so a check on it cannot fail. Body is what a walk turns.
+            Transform body = System.Array.Find(rig.GetComponentsInChildren<Transform>(), t => t.name == "Body");
+            Assert.IsNotNull(body);
             Assert.AreEqual("Alice", CloseUp.Overlay.NameText);
             var bubble = _root.Bubbles.FrameFor(view);
             Assert.IsNotNull(bubble);
@@ -834,13 +836,13 @@ namespace Aphae.Tests
             Assert.AreEqual(_root.Bubbles.TextFor("Alice"), CloseUp.Overlay.LineText);
 
             yield return Frames(60);
-            Quaternion hip = hipAnchor.localRotation;
+            Quaternion planted = body.localRotation;
             Vector3 hips = view.transform.position;
             float swing = 0f, first = Angle(arm);
             for (int i = 0; i < 90; i++)
             {
                 swing = Mathf.Max(swing, Mathf.Abs(Angle(arm) - first));
-                Assert.Less(Quaternion.Angle(hip, hipAnchor.localRotation), 1f);
+                Assert.Less(Quaternion.Angle(planted, body.localRotation), 1f, "the body turned while the caption played");
                 Assert.Less(Vector3.Distance(hips, view.transform.position), 0.01f);
                 yield return null;
             }
@@ -970,8 +972,18 @@ namespace Aphae.Tests
                 Assert.AreSame(Agent(id), CloseUp.Subject.Agent);
                 AssertFaceOn(id);
                 AssertFaceVisible(id);
-                Assert.IsTrue(Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Any(r => r.forceRenderingOff && !r.GetComponentInParent<AgentView>()),
-                    "the camera prop stands in the way here");
+                // The studio camera is in front of the booth. A tall close-up can look over it,
+                // so it is hidden only when this shot actually takes it in.
+                var studioCamera = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+                    .First(r => r.name == "Body" && r.transform.parent != null && r.transform.parent.name == "Studio camera");
+                var shot = CloseUpShot.Of(CloseUp.Subject, 16f / 9f);
+                var corridor = new Plane[6];
+                var box = shot.Corridor(16f / 9f, corridor);
+                bool blocks = shot.Blocks(studioCamera.bounds, corridor, box);
+                if (blocks)
+                    Assert.IsTrue(studioCamera.forceRenderingOff, "the camera prop stands in the way here");
+                else
+                    Assert.IsFalse(studioCamera.forceRenderingOff, "the camera prop was hidden though it is out of the shot");
                 foreach (var dust in Object.FindObjectsByType<ParticleSystemRenderer>(FindObjectsSortMode.None))
                     Assert.IsTrue(dust.forceRenderingOff, "footsteps raise dust in front of the lens");
                 Agent(id).Execute(Decision.Wander);
@@ -1036,7 +1048,7 @@ namespace Aphae.Tests
             string[] faceNames = subject.Agent.Id switch
             {
                 "clara" => new[] { "Cheeks", "Eye", "Eye.001" },
-                "dave" => new[] { "Head", "Eye.002", "Eye.003" },
+                "dave" => new[] { "Skull", "Eye.002", "Eye.003" },
                 "bob" => new[] { "Head.001", "Shades", "Shades.001" },
                 "emma" => new[] { "Gasp", "Eye.004", "Eye.005" },
                 "alice" => new[] { "Dot.011", "Eye.006", "Eye.007" },

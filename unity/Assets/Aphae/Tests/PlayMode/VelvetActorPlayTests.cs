@@ -23,7 +23,8 @@ namespace Aphae.Tests
                 {
                     root.Sets.Activate(set);
                     yield return null;
-                    Assert.AreEqual(5,root.AgentViews.Count);
+                    Assert.AreEqual(set == "office" ? 3 : 5,root.AgentViews.Count);
+                    if (set == "office") CollectionAssert.AreEqual(new[]{"alice","bob","clara"}, root.AgentViews.Select(v=>v.Agent.Id));
                     foreach (var view in root.AgentViews)
                     {
                         Assert.IsInstanceOf<VelvetCharacter>(view.Visual);

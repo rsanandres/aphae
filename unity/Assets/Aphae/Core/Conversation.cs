@@ -39,6 +39,8 @@ namespace Aphae.Core
         public int TotalLines => Script != null ? Script.Count : Config.ConversationTurns * 2;
         /// <summary>What they say, if it was written for them. Set while <see cref="ConversationManager.Started"/> is raised.</summary>
         internal IReadOnlyList<ScriptLine> Script;
+        /// <summary>Somebody came over to say this, and it is not small talk.</summary>
+        public bool IsWritten => Script != null;
         /// <summary>What the talk is for, if it was written: the key of the reason they had to go over.</summary>
         internal string Scene = "";
         public bool Finished { get; private set; }

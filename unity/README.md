@@ -593,10 +593,30 @@ for it.
 A bubble with nothing near it sits above its speaker. When bubbles would
 cover each other they move just far enough apart to be read, in the same
 left to right order as their speakers, and stay on screen and clear of the
-panels. Someone in the booth whose line is in the caption has no bubble, and
+panels. Someone in the booth whose line is in the caption has no bubble for it, and
 pushes nobody. `Game/UI/BubbleLayout.cs` works out the places and keeps to
 the arrangement it has until another is clearly better, so bubbles do not
 jump about.
+
+There is one bubble a person, and at most four in all. Small talk replaces
+small talk. A line that matters is up for all of the time it has at that
+speed:
+
+- what somebody says about the tape, and the morning after about the cut
+- what is said in the booth
+- a talk somebody came over to have: blaming, asking, confiding, owning up
+- a whisper, when a secret is told
+- something that has happened, told in an ordinary talk. That is also how
+  people talk about a producer move. The answer to the move itself is in the
+  Producer panel's line, where no bubble can take it away.
+
+Small talk by the same person in that time is left out, unless it can still
+come up within the half second between two lines of a talk. Another line that
+matters waits for the first, and the lines of one talk keep their order. If
+more than two would be waiting for one person, the one that has waited longest
+goes. With four bubbles up, small talk makes way. All of this is about what is
+shown: the simulation has said the line either way. `Game/UI/BubbleTurns.cs`
+has the rule.
 
 ## Dialogue
 

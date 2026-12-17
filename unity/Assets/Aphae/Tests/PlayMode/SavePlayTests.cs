@@ -340,17 +340,15 @@ namespace Aphae.Tests
         {
             yield return StartAgain();
             yield return ASave();
-            byte[] good = Main, broken = (byte[])good.Clone(), newer = (byte[])good.Clone();
-            broken[500] ^= 1;
-            newer[8]++;
-            using (var sha = System.Security.Cryptography.SHA256.Create())
-                Array.Copy(sha.ComputeHash(newer, 0, 12), 0, newer, 12, 4);
+            byte[] good = Main, broken = Broken(good), newer = Newer(good);
 
             foreach (var (main, before, line, goesOn) in new[]
             {
                 (broken, good, SaveLines.OneBefore, true),
                 (broken, broken, SaveLines.Damaged, false),
-                (newer, good, SaveLines.Newer, false),
+                (newer, good, SaveLines.OneBeforeNewer, true),
+                (Older(good), good, SaveLines.OneBeforeOlder, true),
+                (newer, newer, SaveLines.Newer, false),
                 (Older(good), Older(good), SaveLines.Older, false),
             })
             {
@@ -382,6 +380,24 @@ namespace Aphae.Tests
             file.Look();
             return file;
         }
+
+        static byte[] Broken(byte[] save)
+        {
+            save = (byte[])save.Clone();
+            save[500] ^= 1;
+            return save;
+        }
+
+        static byte[] Newer(byte[] save)
+        {
+            save = (byte[])save.Clone();
+            save[8]++;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                Array.Copy(sha.ComputeHash(save, 0, 12), 0, save, 12, 4);
+            return save;
+        }
+
+        static byte[] Made(string how, byte[] save) => how == "damaged" ? Broken(save) : how == "older" ? Older(save) : how == "newer" ? Newer(save) : save;
 
         // Somebody in it whom this version does not know. Same length, and its checks are right.
         static byte[] Older(byte[] save)
@@ -467,6 +483,70 @@ namespace Aphae.Tests
             yield return new WaitForSecondsRealtime(2.5f);
             Saves.SaveNow();
             CollectionAssert.AreNotEqual(old, Main);
+        }
+
+        // Going on from the one before gives the last one another name, so a look at it must not.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator GoingOnFromTheOneBeforeLeavesBothUntilItHasReallyGoneOn([Values("newer", "older", "damaged")] string how)
+        {
+            yield return StartAgain();
+            yield return ASave();
+            byte[] good = Main, last = Made(how, good);
+            Put(SaveFile.Name, last);
+            Put(SaveFile.BackupName, good);
+            void Same(string when)
+            {
+                CollectionAssert.AreEqual(last, Main, when);
+                CollectionAssert.AreEqual(good, File.ReadAllBytes(At(SaveFile.BackupName)), when);
+                Assert.AreEqual(2, Directory.GetFiles(_folder).Length, when);
+            }
+            yield return StartAgain();
+            yield return Continue();
+            Saves.SendMessage("OnApplicationFocus", false);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Same("the window lost focus");
+            Saves.SendMessage("OnApplicationQuit");
+            Same("on quitting");
+            var title = _root;
+            _root.ToTitle();
+            yield return NextScene(title);
+            Same("on the way to the title");
+
+            yield return Continue();
+            var played = typeof(SaveKeeper).GetField("_played", BindingFlags.NonPublic | BindingFlags.Instance);
+            played.SetValue(Saves, SaveKeeper.WorthKeepingSeconds - 2f);
+            yield return null;
+            Saves.SaveNow();
+            Same("before the minute is over");
+            yield return new WaitForSecondsRealtime(2.5f);
+            Saves.SaveNow();
+            CollectionAssert.AreEqual(good, File.ReadAllBytes(At(SaveFile.BackupName)));
+            CollectionAssert.AreEqual(last, File.ReadAllBytes(Directory.GetFiles(_folder, $"game 2*{how}.save").Single()));
+            Assert.AreEqual(SaveFound.Good, Again().Found);
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator GoingOnFromTheOneBeforeIsSavedWithTheFirstChoice()
+        {
+            yield return StartAgain();
+            Press(_root.Shell.EpisodeButton);
+            yield return Ready();
+            Press(Cards.Buttons[0]);
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Choice);
+            yield return null;
+            Saves.SaveNow();
+            byte[] good = Main;
+            Put(SaveFile.Name, Newer(good));
+            Put(SaveFile.BackupName, good);
+            yield return StartAgain();
+            yield return Continue();
+            yield return Ready();
+            Saves.SaveNow();
+            CollectionAssert.AreEqual(Newer(good), Main);
+            yield return Saved("the choice", () => Episode.Answer(1));
+            Assert.AreEqual(SaveFound.Good, Again().Found);
+            CollectionAssert.AreEqual(good, File.ReadAllBytes(At(SaveFile.BackupName)));
+            CollectionAssert.AreEqual(Newer(good), File.ReadAllBytes(Directory.GetFiles(_folder, "game 2*newer.save").Single()));
         }
 
         [UnityTest, Timeout(120000)]
@@ -772,11 +852,7 @@ namespace Aphae.Tests
             yield return Shoot("title-no-save");
             yield return ASave();
             yield return Shoot("title-save");
-            byte[] good = Main, broken = (byte[])good.Clone(), newer = (byte[])good.Clone();
-            broken[500] ^= 1;
-            newer[8]++;
-            using (var sha = System.Security.Cryptography.SHA256.Create())
-                Array.Copy(sha.ComputeHash(newer, 0, 12), 0, newer, 12, 4);
+            byte[] good = Main, broken = Broken(good), newer = Newer(good);
             var arcade = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("arcade"), 1);
             byte[] two = SavedGame.Write("studio", 1, new[] { new SavedGame.PlayedPlace("studio", SavedGame.Read(good).Sim), new SavedGame.PlayedPlace("arcade", arcade) });
             two[two.Length - 50] ^= 1;

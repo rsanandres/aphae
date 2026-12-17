@@ -11,6 +11,8 @@ namespace Aphae.Core
         public const string Continue = "Continue";
         public const string Replaces = "A new game replaces the one you left.";
         public const string OneBefore = "The last save was damaged. This is the one before it.";
+        public const string OneBeforeOlder = "Your last save is from an older version. The file is kept, and this is the one before it.";
+        public const string OneBeforeNewer = "Your last save is from a newer version. The file is kept, and this is the one before it.";
         public const string Damaged = "Your save can't be read. The file is kept, and you can start a new game.";
         public const string Older = "Your save is from an older version and won't open in this one. The file is kept.";
         public const string Newer = "Your save is from a newer version. Update the game to go on with it.";
@@ -29,6 +31,8 @@ namespace Aphae.Core
             switch (found)
             {
                 case SaveFound.OneBefore: lines.Add(OneBefore); break;
+                case SaveFound.OneBeforeOlder: lines.Add(OneBeforeOlder); break;
+                case SaveFound.OneBeforeNewer: lines.Add(OneBeforeNewer); break;
                 case SaveFound.Damaged: lines.Add(Damaged); break;
                 case SaveFound.Older: lines.Add(Older); break;
                 case SaveFound.Newer: lines.Add(Newer); break;

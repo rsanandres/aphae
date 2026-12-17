@@ -63,6 +63,19 @@ namespace Aphae.Tests
             return save;
         }
 
+        // With somebody in it whom this version does not know. Its checks are right.
+        static byte[] FromEarlier(byte[] save)
+        {
+            save = (byte[])save.Clone();
+            int at = 16 + 36 + BitConverter.ToInt32(save, 16) + 36;
+            save[save.AsSpan(at).IndexOf(System.Text.Encoding.UTF8.GetBytes("alice")) + at] = (byte)'z';
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                Array.Copy(sha.ComputeHash(save, at, BitConverter.ToInt32(save, at - 36)), 0, save, at - 32, 32);
+            return save;
+        }
+
+        static byte[] Made(string how, byte[] save) => how switch { "damaged" => Broken(save), "older" => FromEarlier(save), "newer" => FromLater(save), _ => save };
+
         static float Time(SaveFile file) => file.Game.Sim.Clock.GameMinutes;
         static float TimeOf(byte[] save) => SavedGame.Read(save).Sim.Clock.GameMinutes;
 
@@ -135,6 +148,56 @@ namespace Aphae.Tests
             file.Write(_one);
             CollectionAssert.AreEqual(later, Aside("newer"));
             CollectionAssert.AreEqual(_one, Bytes(SaveFile.Name));
+        }
+
+        [TestCase("damaged", SaveFound.OneBefore, SaveLines.OneBefore)]
+        [TestCase("older", SaveFound.OneBeforeOlder, "Your last save is from an older version. The file is kept, and this is the one before it.")]
+        [TestCase("newer", SaveFound.OneBeforeNewer, "Your last save is from a newer version. The file is kept, and this is the one before it.")]
+        public void AGoodOneBeforeIsGoneOnFromAndOnlyTheLastIsPutAside(string how, SaveFound found, string line)
+        {
+            byte[] last = Made(how, _two);
+            Put(SaveFile.Name, last);
+            Put(SaveFile.BackupName, _one);
+            var file = Look();
+            Assert.AreEqual(found, file.Found);
+            Assert.AreEqual(TimeOf(_one), Time(file));
+            CollectionAssert.AreEqual(new[] { line }, SaveLines.About(file.Found, file.Game));
+            Assert.IsTrue(file.PutsAside);
+            CollectionAssert.AreEqual(last, Bytes(SaveFile.Name), "looking changes nothing");
+            CollectionAssert.AreEqual(_one, Bytes(SaveFile.BackupName), "looking changes nothing");
+
+            file.Write(_places);
+            Assert.IsFalse(file.PutsAside);
+            CollectionAssert.AreEqual(last, Aside(how));
+            CollectionAssert.AreEqual(_one, Bytes(SaveFile.BackupName));
+            CollectionAssert.AreEqual(_places, Bytes(SaveFile.Name));
+            Assert.AreEqual(3, Files().Length);
+        }
+
+        [Test]
+        public void EachOfTwoUnreadableSavesIsPutAsideUnderTheWordThatFitsIt(
+            [Values("damaged", "older", "newer")] string last, [Values("damaged", "older", "newer")] string before)
+        {
+            Put(SaveFile.Name, Made(last, _two));
+            Put(SaveFile.BackupName, Made(before, _one));
+            var file = Look();
+            Assert.IsNull(file.Game);
+            Assert.AreEqual(last == "damaged" ? before : last, file.Found.ToString().ToLowerInvariant());
+            file.Write(_places);
+            Assert.AreEqual(3, Files().Length);
+            foreach (var (how, save) in new[] { (last, _two), (before, _one) })
+                Assert.IsTrue(Files().Any(n => n.StartsWith("game 2") && n.Contains(how) && Bytes(n).SequenceEqual(Made(how, save))), how);
+        }
+
+        [Test]
+        public void WhatIsLeftOfAPlaceInTheOneBeforeIsKeptToo()
+        {
+            Put(SaveFile.Name, Broken(_two));
+            Put(SaveFile.BackupName, Broken(_places, _places.Length - 50));
+            var file = Look();
+            CollectionAssert.AreEqual(new[] { "arcade" }, file.Game.StartFresh);
+            file.Write(_one);
+            Assert.AreEqual(2, Files().Count(n => n.Contains("damaged")));
         }
 
         [Test]

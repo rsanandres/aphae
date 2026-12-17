@@ -12,6 +12,10 @@ namespace Aphae.Core
         Good,
         /// <summary>The last save was damaged or gone, and the one before it is good.</summary>
         OneBefore,
+        /// <summary>An older version wrote the last save, and the one before it is good.</summary>
+        OneBeforeOlder,
+        /// <summary>A newer version wrote the last save, and the one before it is good.</summary>
+        OneBeforeNewer,
         Damaged,
         Older,
         Newer,
@@ -33,6 +37,12 @@ namespace Aphae.Core
         public SaveFound Found { get; private set; }
         /// <summary>The game that was found, ready to go on, or null.</summary>
         public SavedGame Game { get; private set; }
+
+        /// <summary>
+        /// The next <see cref="Write"/> gives a file the player may still want another name.
+        /// So a game is not written before the player has really gone on with it.
+        /// </summary>
+        public bool PutsAside => _setAside.Exists(one => one.file == Name || Found != SaveFound.Good);
 
         readonly Func<string, PlayableSetDefinition> _load;
         // What must not be written over, and what its new name says is wrong with it.
@@ -58,37 +68,29 @@ namespace Aphae.Core
                 Found = SaveFound.Good;
                 game = written;
             }
-            if (Found == SaveFound.None || Found == SaveFound.Damaged)
+            if (Found == SaveFound.Good)
             {
+                if (game.StartFresh.Count > 0)
+                    _setAside.Add((Name, WordForPlaces(game))); // what is left of that place is in there
+            }
+            else
+            {
+                if (Found != SaveFound.None)
+                    _setAside.Add((Name, Word(Found)));
                 var before = TryRead(BackupName, out var backup);
                 if (before == SaveFound.Good)
                 {
-                    if (Found == SaveFound.Damaged)
-                        _setAside.Add((Name, "damaged"));
-                    Found = SaveFound.OneBefore;
+                    Found = Found == SaveFound.Newer ? SaveFound.OneBeforeNewer : Found == SaveFound.Older ? SaveFound.OneBeforeOlder : SaveFound.OneBefore;
                     game = backup;
+                    if (game.StartFresh.Count > 0)
+                        _setAside.Add((BackupName, WordForPlaces(game)));
                 }
                 else if (before != SaveFound.None)
                 {
-                    if (Found == SaveFound.Damaged)
-                        _setAside.Add((Name, "damaged"));
                     _setAside.Add((BackupName, Word(before)));
-                    if (Found == SaveFound.None || before != SaveFound.Damaged)
+                    if (Found == SaveFound.None || Found == SaveFound.Damaged)
                         Found = before;
                 }
-                else if (Found == SaveFound.Damaged)
-                {
-                    _setAside.Add((Name, "damaged"));
-                }
-            }
-            else if (Found != SaveFound.Good)
-            {
-                _setAside.Add((Name, Word(Found)));
-                _setAside.Add((BackupName, Word(Found)));
-            }
-            else if (game.StartFresh.Count > 0)
-            {
-                _setAside.Add((Name, WordForPlaces(game))); // what is left of that place is in there
             }
             Game = game;
         }

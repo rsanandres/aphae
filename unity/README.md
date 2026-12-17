@@ -423,6 +423,10 @@ When it saves:
   them to the disk.
 - A new game leaves the old save alone until its first card is closed, or
   until it has had a minute of free play. So a wrong click costs nothing.
+  A game that goes on from the save before the last one follows the same
+  rule, with its first card, its first choice or a minute with no card up.
+  Until then both files stay as they are, also when the window loses focus or
+  the game quits.
 - After an error in the simulation nothing is saved any more until the game
   is started again or goes back to the title. A broken game must not take the
   place of a good save. A line says so once. Continue on the title then opens
@@ -435,7 +439,8 @@ The files, in `~/Library/Application Support/rsanandres/Aphae` on a Mac and
 `AppData\LocalLow\rsanandres\Aphae` on Windows:
 
 - `game.save`, and `game.before.save` with the one before it. If the first is
-  damaged, the title goes on from the second and says so.
+  damaged, or from an older or a newer version, the title goes on from the
+  second and says so.
 - `game.new.save` is the next one while it is being written. It is put on the
   disk before it takes the place of the last one.
 - `game 2026-12-16 14-05-33 damaged.save`, or `older` or `newer`: a save that

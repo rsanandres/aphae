@@ -12,7 +12,9 @@ namespace Aphae.Game
     /// between two frames' steps, and another thread takes them to the disk.
     ///
     /// A new game leaves the old save alone until it is worth keeping: its
-    /// first card is closed, or it has run for a minute of free play. After an
+    /// first card is closed, or it has run for a minute with no card up. So does
+    /// one that goes on from the save before the last one, because the first
+    /// time it is saved the last one gets another name. After an
     /// error in the simulation nothing is saved any more, so that a broken game
     /// never takes the place of a good save.
     /// </summary>
@@ -50,7 +52,7 @@ namespace Aphae.Game
             keeper._file = file;
             if (file != null)
             {
-                keeper._worthKeeping = true;
+                keeper._worthKeeping = !file.PutsAside;
             }
             else if (SaveFolder.Path != null)
             {
@@ -116,10 +118,10 @@ namespace Aphae.Game
             _looked = true;
             if (!_worthKeeping)
             {
-                // The first card is up from the start, so another one or none means that it was closed.
-                if (_root.Episode.Episode != null)
-                    _worthKeeping = changed && _mark.card != null;
-                else if (_root.Loop.IsPlaying && !sim.Clock.IsPaused)
+                // Another card than the one that was up, or none, means that it was closed or answered.
+                if (_mark.card != null && mark.Card != _mark.card)
+                    _worthKeeping = true;
+                else if (mark.Card == null && _root.Loop.IsPlaying && !sim.Clock.IsPaused)
                     _worthKeeping = (_played += Time.unscaledDeltaTime) >= WorthKeepingSeconds;
             }
             _mark = mark;

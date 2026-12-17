@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Aphae.Core;
+
+namespace Aphae.SmallTalkTool
+{
+    /// <summary>See README.md beside this file.</summary>
+    static class Program
+    {
+        static async Task<int> Main(string[] args)
+        {
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
+            {
+                Console.Error.WriteLine("CI is set. This script calls a model, so it does not run there.");
+                return 2;
+            }
+            try
+            {
+                var options = Options(args);
+                switch (args.Length > 0 ? args[0] : "")
+                {
+                    case "count": Count(options); return 0;
+                    case "measure": await Measure(options); return 0;
+                    case "report": Report.Print(options["in"].Split(',').SelectMany(Row.Read).ToList()); return 0;
+                    case "load": await Load(options); return 0;
+                    case "drop": await Dropped(options); return 0;
+                    case "unload": using (var ollama = await Ollama.Open(options["model"])) await ollama.Unload(); return 0;
+                    case "blind": Blind.Make(options); return 0;
+                    case "blind-check": return Blind.Verify(options) ? 0 : 1;
+                    default:
+                        Console.Error.WriteLine("count, measure, report, load, drop, unload, blind or blind-check. See README.md.");
+                        return 2;
+                }
+            }
+            catch (Exception e) when (e is InvalidOperationException || e is KeyNotFoundException || e is System.Net.Http.HttpRequestException)
+            {
+                Console.Error.WriteLine(e.Message);
+                return 1;
+            }
+        }
+
+        static Dictionary<string, string> Options(string[] args)
+        {
+            var options = new Dictionary<string, string>();
+            for (int i = 1; i + 1 < args.Length; i += 2)
+                options[args[i].TrimStart('-')] = args[i + 1];
+            return options;
+        }
+
+        // "5000-5002,5010"
+        static IEnumerable<int> Seeds(Dictionary<string, string> options, string name)
+        {
+            if (!options.TryGetValue(name, out string text) || text == "")
+                yield break;
+            foreach (string part in text.Split(','))
+            {
+                string[] ends = part.Split('-');
+                for (int seed = int.Parse(ends[0]); seed <= int.Parse(ends[^1]); seed++)
+                    yield return seed;
+            }
+        }
+
+        static IEnumerable<(string place, bool episode, int seed)> Days(Dictionary<string, string> options)
+        {
+            foreach (int seed in Seeds(options, "free"))
+                foreach (string place in Day.Places)
+                    yield return (place, false, seed);
+            foreach (int seed in Seeds(options, "episodes"))
+                yield return ("studio", true, seed);
+        }
+
+        static void Count(Dictionary<string, string> options)
+        {
+            foreach (var group in Days(options).GroupBy(d => d.episode ? "episode" : d.place))
+            {
+                var rows = group.SelectMany(d => new Day(null, "", d.place, d.episode, d.seed, 1).Play()).ToList();
+                var asked = rows.Where(r => r.Asked).ToList();
+                Console.WriteLine($"{group.Key}: {group.Count()} days, {rows.Count} lines, {asked.Count} asked, {asked.Count(r => r.Together)} with two talks at once, {asked.Count(r => r.Fits)} that fit, {rows.Where(r => r.Turn == 0 && r.TalkDone && !r.Written).Count()} whole talks");
+            }
+        }
+
+        static async Task Measure(Dictionary<string, string> options)
+        {
+            string model = options["model"];
+            int speed = int.Parse(options["speed"]);
+            using var ollama = await Ollama.Open(model);
+            bool wait = options.ContainsKey("wait");
+            await ollama.Unload(); // every run starts cold, so that memory is counted from the same point
+            double swap = wait ? 0 : Memory.Swap();
+            await ollama.Ask("Answer in one word.", "Are you there?", 1, CancellationToken.None); // so that loading does not make a line late
+            using var memory = wait ? null : new Memory(ollama, Path.ChangeExtension(options["out"], ".memory.csv"));
+            var rows = new List<Row>();
+            foreach (var (place, episode, seed) in Days(options))
+            {
+                var clock = Stopwatch.StartNew();
+                var day = new Day(ollama, model, place, episode, seed, speed, wait, () => { if (memory != null) memory.Asked++; }).Play();
+                rows.AddRange(day);
+                Row.Write(options["out"], rows);
+                Console.WriteLine($"{(episode ? "episode" : place)} {seed}: {day.Count(r => r.Asked)} asked, {day.Count(r => r.OnTime)} on time, {day.Count(r => r.Used)} used, {clock.Elapsed.TotalSeconds:0} s");
+            }
+            if (memory != null)
+                await memory.Finish(swap);
+            await ollama.Unload();
+            if (!options.ContainsKey("quiet"))
+                Report.Print(rows);
+        }
+
+        static async Task Load(Dictionary<string, string> options)
+        {
+            using var ollama = await Ollama.Open(options["model"]);
+            for (int i = 0; i < 3; i++)
+            {
+                await ollama.Unload();
+                var first = await ollama.Ask("Answer in one word.", "Are you there?", 1, CancellationToken.None);
+                Console.WriteLine($"cold start {i + 1}: {first.LoadMs / 1000:0.0} s to load, {first.Ms / 1000:0.0} s until the first answer {first.Error}");
+            }
+            foreach (var running in (await ollama.Get("/api/ps"))["models"].AsArray())
+                Console.WriteLine($"{running["name"]}: {(double)running["size"] / 1e9:0.0} GB, {(double)running["size_vram"] / 1e9:0.0} GB of it for the graphics chip, context {running["context_length"]}");
+        }
+
+        // Ask for something very long, drop it, and see how soon a short question gets its answer.
+        static async Task Dropped(Dictionary<string, string> options)
+        {
+            using var ollama = await Ollama.Open(options["model"]);
+            const string system = "You tell long stories and never stop early.", user = "Tell a story of two thousand words about a harbour.";
+            const int tokens = 1200;
+            Task<Answer> Short() => ollama.Ask("Answer in one word.", "Are you there?", 1, CancellationToken.None);
+            await Short();
+            for (int i = 0; i < 3; i++)
+            {
+                var alone = await Short();
+                var whole = ollama.Ask(system, user, i, CancellationToken.None, tokens, stopAtLine: false);
+                await Task.Delay(1000);
+                var behind = await Short();
+                var all = await whole;
+                var drop = new CancellationTokenSource();
+                var dropped = ollama.Ask(system, user, 100 + i, drop.Token, tokens, stopAtLine: false);
+                await Task.Delay(1000);
+                drop.Cancel();
+                var after = await Short();
+                await dropped;
+                Console.WriteLine($"short question alone {alone.Ms / 1000:0.00} s; one second into a long answer of {all.Ms / 1000:0.0} s ({all.Tokens} tokens) {behind.Ms / 1000:0.00} s; right after dropping a long one {after.Ms / 1000:0.00} s");
+            }
+        }
+    }
+}

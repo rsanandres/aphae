@@ -9,12 +9,13 @@ namespace Aphae.Game
     /// Speech bubbles on the overlay canvas: one per speaker, sitting above
     /// their head, clamped to the screen, at most four at once. Screen
     /// space keeps them the same size at any zoom and crisp in every look.
+    /// Whose turn it is, and which lines small talk cannot take away, is in <see cref="BubbleTurns"/>.
     /// Where they would cover each other, <see cref="BubbleLayout"/> moves them.
     /// Port of scenes/ui/speech_bubble_layer.gd.
     /// </summary>
     public sealed class SpeechBubbleLayer : MonoBehaviour
     {
-        public const int MaxBubbles = 4;
+        public const int MaxBubbles = BubbleTurns.Most;
         const float BubbleWidth = 150f, Padding = 5f, TopMargin = 24f, BottomMargin = 34f, SideMargin = 6f, Lift = 8f;
 
         sealed class Bubble
@@ -23,8 +24,7 @@ namespace Aphae.Game
             public RectTransform Frame, Fill;
             public UnityEngine.UI.Image FillImage;
             public TMP_Text Label;
-            public float Remaining; // game-scaled seconds
-            public int Order;
+            public BubbleLine Line;
             public readonly BubbleLayout.Item Spot = new BubbleLayout.Item();
         }
 
@@ -34,14 +34,17 @@ namespace Aphae.Game
         Camera _camera;
         RectTransform _rect;
         readonly List<Bubble> _bubbles = new List<Bubble>();
+        readonly BubbleTurns _turns = new BubbleTurns();
         readonly BubbleLayout _layout = new BubbleLayout();
         readonly List<BubbleLayout.Item> _spots = new List<BubbleLayout.Item>();
         readonly List<Rect> _panels = new List<Rect>();
         readonly Vector3[] _corners = new Vector3[4], _bubbleCorners = new Vector3[4];
-        int _order;
 
         public int VisibleCount => _bubbles.Count;
-        /// <summary>Someone whose line is shown elsewhere. Their bubble keeps its time but is not drawn.</summary>
+        /// <summary>
+        /// Someone whose line is shown elsewhere. Their bubble keeps its time but is not drawn,
+        /// unless it is a line that matters and not one from the booth.
+        /// </summary>
         public AgentView Muted;
 
         public string TextFor(string agentName)
@@ -117,51 +120,74 @@ namespace Aphae.Game
         /// <summary>Clear bubbles and follow the simulation that is on screen.</summary>
         public void Rebind(Simulation sim)
         {
-            for (int i = _bubbles.Count - 1; i >= 0; i--)
-                Drop(_bubbles[i]);
+            _turns.Clear();
+            ShowWhatIsUp();
             _sim = sim;
         }
 
-        /// <summary>Show a line over a speaker for a number of game-scaled seconds.</summary>
-        public void Show(AgentView speaker, string text, float duration, string tone = "")
+        /// <summary>Show small talk over a speaker for a number of game-scaled seconds. It is left out if they are saying something that matters.</summary>
+        public void Show(AgentView speaker, string text, float duration, string tone = "") =>
+            Say(new BubbleLine { Speaker = speaker, Text = text, Seconds = duration, Tone = tone });
+
+        /// <summary>Show a line that matters: it has all of its time, after the one before it if need be.</summary>
+        /// <param name="part">The talk or the confession it belongs to, if any.</param>
+        public void ShowInFull(AgentView speaker, string text, float duration, string tone = "", object part = null) =>
+            Say(new BubbleLine { Speaker = speaker, Text = text, Seconds = duration, Tone = tone, Matters = true, Part = part });
+
+        void Say(BubbleLine line)
         {
             // Hidden with the HUD on the title screen, where a bubble would not count down and
             // TextMeshPro throws when asked to measure a label that has never been active.
             if (!gameObject.activeInHierarchy)
                 return;
-            Bubble bubble = _bubbles.Find(b => b.Speaker == speaker);
-            if (bubble == null)
-            {
-                bubble = Make(speaker);
-                _bubbles.Add(bubble);
-            }
-            bubble.Order = ++_order;
-            bubble.Remaining = duration;
-            bubble.FillImage.color = tone == "hostile" ? Palette.BubbleHostile : Palette.Bubble;
-            bubble.Label.text = text;
-
-            // Size the bubble to its wrapped text.
-            Vector2 size = bubble.Label.GetPreferredValues(text, BubbleWidth - Padding * 2f, 0f);
-            float width = Mathf.Min(size.x, BubbleWidth - Padding * 2f) + Padding * 2f;
-            bubble.Frame.sizeDelta = new Vector2(width + 2f, size.y + Padding * 2f + 2f);
-
-            // Never more than four: the oldest makes way.
-            while (_bubbles.Count > MaxBubbles)
-            {
-                Bubble oldest = _bubbles[0];
-                foreach (var b in _bubbles)
-                    if (b.Order < oldest.Order)
-                        oldest = b;
-                Drop(oldest);
-            }
+            _turns.Say(line);
+            ShowWhatIsUp();
             Relayout();
+        }
+
+        /// <summary>A confession is over, and what was not said of it stays unsaid.</summary>
+        public void End(object part, bool saidToTheEnd)
+        {
+            _turns.End(part, saidToTheEnd);
+            ShowWhatIsUp();
         }
 
         public void Hide(AgentView speaker)
         {
-            Bubble bubble = _bubbles.Find(b => b.Speaker == speaker);
-            if (bubble != null)
-                Drop(bubble);
+            _turns.Drop(speaker);
+            ShowWhatIsUp();
+        }
+
+        // A bubble for every line that is up, and for no other.
+        void ShowWhatIsUp()
+        {
+            for (int i = _bubbles.Count - 1; i >= 0; i--)
+                if (_turns.UpFor(_bubbles[i].Speaker) == null)
+                    Drop(_bubbles[i]);
+            foreach (var line in _turns.Up)
+            {
+                var speaker = (AgentView)line.Speaker;
+                Bubble bubble = _bubbles.Find(b => b.Speaker == speaker);
+                if (bubble == null)
+                {
+                    bubble = Make(speaker);
+                    _bubbles.Add(bubble);
+                }
+                if (bubble.Line != line)
+                    Write(bubble, line);
+            }
+        }
+
+        static void Write(Bubble bubble, BubbleLine line)
+        {
+            bubble.Line = line;
+            bubble.FillImage.color = line.Tone == "hostile" ? Palette.BubbleHostile : Palette.Bubble;
+            bubble.Label.text = line.Text;
+
+            // Size the bubble to its wrapped text.
+            Vector2 size = bubble.Label.GetPreferredValues(line.Text, BubbleWidth - Padding * 2f, 0f);
+            float width = Mathf.Min(size.x, BubbleWidth - Padding * 2f) + Padding * 2f;
+            bubble.Frame.sizeDelta = new Vector2(width + 2f, size.y + Padding * 2f + 2f);
         }
 
         Bubble Make(AgentView speaker)
@@ -191,21 +217,20 @@ namespace Aphae.Game
 
         void LateUpdate()
         {
-            float simDelta = Time.deltaTime * _sim.Clock.CurrentSpeed;
-            for (int i = _bubbles.Count - 1; i >= 0; i--)
-            {
-                var bubble = _bubbles[i];
-                bubble.Remaining -= simDelta;
-                if (bubble.Remaining <= 0f || bubble.Speaker == null)
-                    Drop(bubble);
-            }
+            // Views go with their set. Nobody is left to say what they had to say.
+            for (int i = _turns.Up.Count - 1; i >= 0; i--)
+                if (i < _turns.Up.Count && (AgentView)_turns.Up[i].Speaker == null)
+                    _turns.Drop(_turns.Up[i].Speaker);
+            _turns.Tick(Time.deltaTime * _sim.Clock.CurrentSpeed);
+            ShowWhatIsUp();
             Relayout();
         }
 
         void Position(Bubble bubble)
         {
             Vector3 screen = _camera.WorldToScreenPoint(bubble.Speaker.Visual.BubbleAnchor.position);
-            bool visible = screen.z > 0f && bubble.Speaker != Muted;
+            bool elsewhere = bubble.Speaker == Muted && (!bubble.Line.Matters || bubble.Line.Part is Confession);
+            bool visible = screen.z > 0f && !elsewhere;
             if (bubble.Frame.gameObject.activeSelf != visible)
                 bubble.Frame.gameObject.SetActive(visible);
             if (!visible)

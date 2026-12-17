@@ -248,7 +248,14 @@ namespace Aphae.Game
             ViewOf(speaker)?.SetSpeaking(true);
             ViewOf(listener)?.SetSpeaking(false);
             var view = ViewOf(speaker);
-            if (view != null)
+            if (view == null)
+                return;
+            // A talk written for them, or something that has happened. The rest is small talk.
+            if (conversation.IsWritten)
+                Bubbles.ShowInFull(view, line, Config.ConversationLineDuration, tone, conversation);
+            else if (ActiveSim.Secrets.IsNews(speaker, line))
+                Bubbles.ShowInFull(view, line, Config.ConversationLineDuration, tone);
+            else
                 Bubbles.Show(view, line, Config.ConversationLineDuration, tone);
         }
 
@@ -276,7 +283,7 @@ namespace Aphae.Game
                 return;
             var view = ViewOf(speaker);
             if (view != null)
-                Bubbles.Show(view, line, Config.ConversationLineDuration);
+                Bubbles.ShowInFull(view, line, Config.ConversationLineDuration);
         }
 
         // In the booth, what is said is for the player, over whoever is speaking.
@@ -288,7 +295,7 @@ namespace Aphae.Game
             if (view == null)
                 return;
             view.SetSpeaking(true);
-            Bubbles.Show(view, line, seconds);
+            Bubbles.ShowInFull(view, line, seconds, part: confession);
         }
 
         void OnConfessionEnded(Confession confession)
@@ -299,7 +306,7 @@ namespace Aphae.Game
             if (view == null)
                 return;
             view.SetSpeaking(false);
-            Bubbles.Hide(view); // pulled away: the rest stays unsaid
+            Bubbles.End(confession, confession.Said); // pulled away: the rest stays unsaid
         }
 
         static Simulation OfficeOf(SavedGame saved)
@@ -322,7 +329,12 @@ namespace Aphae.Game
                 if (view == null)
                     continue;
                 view.SetSpeaking(true);
-                Bubbles.Show(view, talk.History[talk.History.Count - 1].line, Config.ConversationLineDuration);
+                // It comes up again for all of its time, and the next one of the talk is not to wait for that.
+                string line = talk.History[talk.History.Count - 1].line;
+                if (talk.IsWritten || ActiveSim.Secrets.IsNews(talk.CurrentSpeaker, line))
+                    Bubbles.ShowInFull(view, line, Config.ConversationLineDuration);
+                else
+                    Bubbles.Show(view, line, Config.ConversationLineDuration);
             }
             foreach (var confession in ActiveSim.Secrets.InBooth)
                 if (confession.Speaking && !confession.Said)

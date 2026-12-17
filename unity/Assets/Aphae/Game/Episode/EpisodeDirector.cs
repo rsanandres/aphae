@@ -259,11 +259,12 @@ namespace Aphae.Game
                 _root.Selection.InputEnabled = playing;
         }
 
+        // About the tape, or about the cut.
         void OnSaid(AgentSim agent, string line, float seconds)
         {
             var view = _root.ViewOf(agent);
             if (view != null)
-                _root.Bubbles.Show(view, line, seconds);
+                _root.Bubbles.ShowInFull(view, line, seconds);
         }
 
         // Two people lean in, and a line in the corner says who told whom.

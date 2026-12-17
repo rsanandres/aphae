@@ -448,14 +448,42 @@ The files, in `~/Library/Application Support/rsanandres/Aphae` on a Mac and
 - `game.save`, and `game.before.save` with the one before it. If the first is
   damaged, or from an older or a newer version, the title goes on from the
   second and says so.
-- `game.new.0123456789ab.save` is the next one while it is being written, with
-  another number in every run. It is put on the disk before it takes the place
-  of the last one. If a game is killed in between, the title finishes the
-  swap. If the old save is still there, the new one is left behind, and the
-  next save of any run removes it once it is a minute old.
+- `game.new.0123456789ab.1.5e0c7a92d114.none.save` is the next one while it is
+  being written. It is put on the disk before it takes the place of the last
+  one. The name says which run writes it, a number higher than any other such
+  file there, and the first digits of the SHA-256 of `game.save` and
+  `game.before.save` as they were then (`none` if there was none).
 - `game 2026-12-16 14-05-33 damaged.save`, or `older` or `newer`: a save that
   could not be read. It gets that name right before another one would have
-  replaced it. No save is ever deleted.
+  replaced it.
+
+What is kept, and what is not:
+
+- **Kept:** the last save, the one before it, and every file the game finds in
+  place of one of those two and cannot open, or not all of. Those get a dated
+  name, and the game never touches them again.
+- **Replaced:** the one before the one before. Each save takes the place of
+  `game.before.save` with the last one.
+- **Removed:** unfinished files (`game.new...`) of a game that was killed. Each
+  run removes only what it has itself seen lying there unchanged for a minute,
+  and looks when it saves. It leaves one from a newer version alone, and any
+  that is too long for a save. A run whose own new save could not take its
+  place removes that one itself.
+
+If a game is killed in the middle of the swap, there is no `game.save`, and
+the title finishes it. The times of the files say nothing here, because the
+clock can be set. The names do:
+
+- A new one that was written to take the place of what is `game.before.save`
+  now, or that names it as the one before, is later than it. The title goes on
+  from that one. Of several, the one with the highest number.
+- One that names neither is left from some earlier day. `game.before.save` is
+  better.
+- If the name does not say, `game.before.save` is opened if it is good, and the
+  new one is kept as `game 2026-12-16 14-05-33 unfinished.save`. If there is no
+  good one before, the new one is opened.
+- A whole new one next to a last save that cannot be opened is kept under such
+  a name too, unless it is from some earlier day.
 
 Only a game the player started uses that folder. The Editor saves in
 `Library/aphae-saves`. `--play-episode`, `--build-check`, `--smoke-test` and
@@ -465,8 +493,8 @@ Only a game the player started uses that folder. The Editor saves in
 want it.
 
 The first three of those checks start as if nothing was saved there, so that
-a second run in the same folder goes like the first. The old save is not
-deleted. It becomes the one before.
+a second run in the same folder goes like the first. The first save of that
+run makes the old one the one before, and the next replaces it.
 
 To see a build quit and go on for real, start it twice:
 `Aphae.app/Contents/MacOS/Aphae --save-check /some/folder`. The first time
@@ -593,10 +621,30 @@ for it.
 A bubble with nothing near it sits above its speaker. When bubbles would
 cover each other they move just far enough apart to be read, in the same
 left to right order as their speakers, and stay on screen and clear of the
-panels. Someone in the booth whose line is in the caption has no bubble, and
+panels. Someone in the booth whose line is in the caption has no bubble for it, and
 pushes nobody. `Game/UI/BubbleLayout.cs` works out the places and keeps to
 the arrangement it has until another is clearly better, so bubbles do not
 jump about.
+
+There is one bubble a person, and at most four in all. Small talk replaces
+small talk. A line that matters is up for all of the time it has at that
+speed:
+
+- what somebody says about the tape, and the morning after about the cut
+- what is said in the booth
+- a talk somebody came over to have: blaming, asking, confiding, owning up
+- a whisper, when a secret is told
+- something that has happened, told in an ordinary talk. That is also how
+  people talk about a producer move. The answer to the move itself is in the
+  Producer panel's line, where no bubble can take it away.
+
+Small talk by the same person in that time is left out, unless it can still
+come up within the half second between two lines of a talk. Another line that
+matters waits for the first, and the lines of one talk keep their order. If
+more than two would be waiting for one person, the one that has waited longest
+goes. With four bubbles up, small talk makes way. All of this is about what is
+shown: the simulation has said the line either way. `Game/UI/BubbleTurns.cs`
+has the rule.
 
 ## Dialogue
 

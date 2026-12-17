@@ -169,6 +169,15 @@ namespace Aphae.Core
             return words == null || AgentOf(memory.Who) == null ? null : Fill(words.text, memory);
         }
 
+        /// <summary>Whether a line is something they remember, in the words they have for it, and not small talk. Draws nothing.</summary>
+        public bool IsNews(AgentSim speaker, string line)
+        {
+            foreach (var memory in speaker.Memories.All)
+                if (Retell(memory) == line)
+                    return true;
+            return false;
+        }
+
         /// <summary>Whether whoever a memory is about would be glad to hear how it is put.</summary>
         internal bool IsFond(Memory memory) => _pool.For(memory.Kind)?.warm ?? memory.Strength > 0f;
 

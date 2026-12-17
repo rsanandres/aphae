@@ -15,6 +15,7 @@ namespace Aphae.Tests
         [SetUp]
         public void Folder()
         {
+            _now = 0;
             _folder = Path.Combine(Path.GetTempPath(), "aphae-save-tests", Guid.NewGuid().ToString("N"));
             if (_one != null)
                 return;
@@ -28,8 +29,33 @@ namespace Aphae.Tests
             _places = SavedGame.Write("studio", 3, new[] { new SavedGame.PlayedPlace("studio", sim), new SavedGame.PlayedPlace("arcade", SaveStage.Open("arcade", 3)) });
         }
 
-        const string New = "game.new.0123456789ab.save"; // of a run that is over
+        const string New = "game.new.0123456789ab.save"; // of a run of an earlier version, whose names do not say what it comes after
+
+        // Every time a file could have with the clock set forward or back. None of them may make a difference.
+        static readonly double[] SetClocks = { -400 * 86400.0, -30, 120, 400 * 86400.0 };
         void WrittenAgo(string name, double seconds) => File.SetLastWriteTimeUtc(At(name), DateTime.UtcNow.AddSeconds(-seconds));
+
+        // As a run names it that finds these two files there.
+        static string NewAfter(byte[] last, byte[] before, int number = 1, string run = "0123456789ab")
+        {
+            string Short(byte[] save)
+            {
+                if (save == null)
+                    return "none";
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                    return string.Concat(sha.ComputeHash(save).Take(6).Select(b => b.ToString("x2")));
+            }
+            return $"game.new.{run}.{number}.{Short(last)}.{Short(before)}.save";
+        }
+
+        // A run with a clock that the test moves.
+        long _now;
+        SaveFile LookWithAClock()
+        {
+            var file = new SaveFile(_folder, null, () => _now);
+            file.Look();
+            return file;
+        }
 
         string At(string name) => Path.Combine(_folder, name);
         string[] Files() => Directory.GetFiles(_folder).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToArray();
@@ -100,7 +126,7 @@ namespace Aphae.Tests
             file.Write(_two);
             CollectionAssert.AreEqual(_two, Bytes(SaveFile.Name));
             CollectionAssert.AreEqual(_one, Bytes(SaveFile.BackupName));
-            Assert.AreEqual(2, Files().Length);
+            Assert.AreEqual(2, Files().Length, string.Join(", ", Files()));
             file = Look();
             Assert.AreEqual(SaveFound.Good, file.Found);
             Assert.AreEqual(TimeOf(_two), Time(file));
@@ -253,27 +279,205 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void AGameKilledBetweenTheOldOneAndTheNewOneLosesNothing()
+        public void AGameKilledBetweenTheOldOneAndTheNewOneLosesNothing([ValueSource(nameof(SetClocks))] double ago, [Values(-3600, 3600)] double backupAgo)
         {
+            string left = NewAfter(_one, _places);
             Put(SaveFile.BackupName, _one);
-            Put(New, _two);
+            Put(left, _two);
+            WrittenAgo(left, ago);
+            WrittenAgo(SaveFile.BackupName, backupAgo);
             var file = Look();
             Assert.AreEqual(SaveFound.Good, file.Found);
             Assert.AreEqual(TimeOf(_two), Time(file));
             CollectionAssert.AreEqual(_two, Bytes(SaveFile.Name));
+            CollectionAssert.AreEqual(_one, Bytes(SaveFile.BackupName));
+            Assert.AreEqual(2, Files().Length, string.Join(", ", Files()));
+        }
+
+        // Every way a swap can have been cut short. Each time there is a later one to go on from.
+        [TestCase("the first save of all")]
+        [TestCase("a bad last one was put aside, and the one before is good")]
+        [TestCase("two bad ones were put aside")]
+        [TestCase("the one before is damaged")]
+        public void ASwapThatWasCutShortIsFinished(string how)
+        {
+            string left = New;
+            byte[] bad = Broken(_one);
+            switch (how)
+            {
+                case "the first save of all":
+                    left = NewAfter(null, null);
+                    break;
+                case "a bad last one was put aside, and the one before is good":
+                    left = NewAfter(bad, _one);
+                    Put("game 2026-12-16 14-05-33 damaged.save", bad);
+                    Put(SaveFile.BackupName, _one);
+                    break;
+                case "two bad ones were put aside":
+                    left = NewAfter(bad, Broken(_places));
+                    break;
+                case "the one before is damaged":
+                    left = NewAfter(_places, _places);
+                    Put(SaveFile.BackupName, bad);
+                    break;
+            }
+            Put(left, _two);
+            WrittenAgo(left, 3600);
+            var file = Look();
+            Assert.AreEqual(SaveFound.Good, file.Found);
+            CollectionAssert.AreEqual(_two, Bytes(SaveFile.Name));
         }
 
         [Test]
-        public void AHalfWrittenNewOneIsNotUsed()
+        public void AnOldLeftoverDoesNotComeBackWhenThereIsABetterOne([ValueSource(nameof(SetClocks))] double ago)
+        {
+            // From when neither of them was there yet.
+            string old = NewAfter(Broken(_one), _places, 7);
+            Put(SaveFile.BackupName, _two);
+            Put(old, _one);
+            WrittenAgo(old, ago);
+            var file = Look();
+            Assert.AreEqual(SaveFound.OneBefore, file.Found);
+            Assert.AreEqual(TimeOf(_two), Time(file));
+            Assert.IsFalse(File.Exists(At(SaveFile.Name)));
+        }
+
+        [Test]
+        public void OfTwoLeftoversTheLaterOneIsGoneOnFrom([ValueSource(nameof(SetClocks))] double ago, [Values] bool sameSave)
+        {
+            // Two games in a row were killed. The second saw what the first had left. Or it was one save later.
+            string first = NewAfter(_places, Broken(_places), 1, "ffffffffffff"), second = sameSave ? NewAfter(_places, Broken(_places), 2) : NewAfter(_one, _places);
+            Put(SaveFile.BackupName, _places);
+            Put(first, _one);
+            Put(second, _two);
+            WrittenAgo(first, ago);
+            var file = Look();
+            Assert.AreEqual(SaveFound.Good, file.Found);
+            CollectionAssert.AreEqual(_two, Bytes(SaveFile.Name));
+        }
+
+        [Test]
+        public void WhenItCannotBeToldTheGoodOneIsOpenedAndTheOtherIsKept([ValueSource(nameof(SetClocks))] double ago)
+        {
+            Put(SaveFile.BackupName, _one);
+            Put(New, _two);
+            WrittenAgo(New, ago);
+            var file = LookWithAClock();
+            Assert.AreEqual(SaveFound.OneBefore, file.Found);
+            Assert.AreEqual(TimeOf(_one), Time(file));
+            Assert.IsTrue(File.Exists(At(New)), "looking changes nothing");
+            foreach (byte[] save in new[] { _places, _one, _places })
+            {
+                file.Write(save);
+                _now += 61000;
+            }
+            CollectionAssert.AreEqual(_two, Aside("unfinished"));
+        }
+
+        [Test]
+        public void AloneAnyWholeOneIsGoneOnFrom()
+        {
+            Put(New, _two);
+            Put("game.new.ba9876543210.save", _one);
+            WrittenAgo(New, 3600);
+            var file = Look();
+            Assert.AreEqual(SaveFound.Good, file.Found);
+            Assert.AreEqual(TimeOf(_two), Time(file), "the one that got further");
+            file.Write(_places);
+            CollectionAssert.AreEqual(_one, Aside("unfinished"));
+        }
+
+        [Test]
+        public void NextToABadLastOneAWholeNewOneIsKept()
+        {
+            byte[] bad = Broken(_one);
+            string later = NewAfter(_places, _one), old = NewAfter(_places, _places);
+            Put(SaveFile.Name, bad);
+            Put(SaveFile.BackupName, _one);
+            Put(later, _two);
+            Put(old, _places);
+            Assert.AreEqual(4, Files().Length);
+            var file = Look();
+            Assert.AreEqual(SaveFound.OneBefore, file.Found);
+            file.Write(_places);
+            CollectionAssert.AreEqual(bad, Aside("damaged"));
+            CollectionAssert.AreEqual(_two, Aside("unfinished"));
+            Assert.IsTrue(File.Exists(At(old)), "that one has had its day, and goes with the others");
+        }
+
+        [Test]
+        public void AHalfWrittenNewOneIsNotUsed([Values] bool thereIsALastOne, [ValueSource(nameof(SetClocks))] double ago)
+        {
+            string left = NewAfter(_one, null);
+            Put(thereIsALastOne ? SaveFile.Name : SaveFile.BackupName, _one);
+            Put(left, _two.Take(900).ToArray());
+            WrittenAgo(left, ago);
+            Assert.AreEqual(TimeOf(_one), Time(Look()));
+            var file = LookWithAClock();
+            file.Write(_two);
+            _now = 61000;
+            file.Write(_places);
+            CollectionAssert.AreEqual(_places, Bytes(SaveFile.Name));
+            Assert.AreEqual(2, Files().Length, string.Join(", ", Files()));
+        }
+
+        [Test]
+        public void ANewOneSaysWhatItComesAfter()
         {
             Put(SaveFile.Name, _one);
-            Put(New, _two.Take(900).ToArray());
-            WrittenAgo(New, 120);
-            Assert.AreEqual(TimeOf(_one), Time(Look()));
+            Put(SaveFile.BackupName, _places);
+            Put(NewAfter(null, null, 4), _one.Take(100).ToArray());
             var file = Look();
+            Assert.IsNull(file.NewName);
             file.Write(_two);
-            CollectionAssert.AreEqual(_two, Bytes(SaveFile.Name));
-            Assert.AreEqual(2, Files().Length);
+            string run = file.NewName.Split('.')[2];
+            Assert.AreEqual(NewAfter(_one, _places, 5, run), file.NewName);
+            StringAssert.IsMatch("^[0-9a-f]{12}$", run);
+            Assert.AreNotEqual(run, Other());
+
+            string Other()
+            {
+                var other = Look();
+                other.Write(_one);
+                return other.NewName.Split('.')[2];
+            }
+        }
+
+        // --- A file that is too long for a save ---
+
+        [Test]
+        public void AFileThatIsTooLongIsNotReadAndStillPutAside([Values] bool anotherCopySaves)
+        {
+            const long length = 3L * 1000 * 1000 * 1000; // a hole: it takes no room on the disk
+            Put(SaveFile.Name, _one);
+            using (var stream = new FileStream(At(SaveFile.Name), FileMode.Open))
+                stream.SetLength(length);
+            try
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var file = Look();
+                Assert.AreEqual(SaveFound.Damaged, file.Found);
+                if (anotherCopySaves)
+                {
+                    Look().Write(_two);
+                    Assert.Throws<SaveTakenException>(() => file.Write(_places));
+                    CollectionAssert.AreEqual(_two, Bytes(SaveFile.Name));
+                }
+                else
+                {
+                    file.Write(_places);
+                    CollectionAssert.AreEqual(_places, Bytes(SaveFile.Name));
+                }
+                Assert.Less(clock.ElapsedMilliseconds, 1000, "it read the file");
+                string aside = Files().Single(n => n.EndsWith("damaged.save"));
+                Assert.AreEqual(length, new FileInfo(At(aside)).Length);
+            }
+            finally
+            {
+                foreach (string name in Files())
+                    if (new FileInfo(At(name)).Length == length)
+                        File.Delete(At(name));
+            }
         }
 
         // --- Two copies of the game ---
@@ -383,14 +587,16 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void ANewOneThatAnotherCopyIsPuttingInPlaceIsLeftToIt()
+        public void ANewOneThatAnotherCopyIsPuttingInPlaceIsLeftToIt([Values] bool named, [Values(-3600, 3600)] double ago)
         {
+            string theirs = named ? NewAfter(_one, null) : New;
             Put(SaveFile.BackupName, _one);
-            Put(New, _two);
+            Put(theirs, _two);
+            WrittenAgo(theirs, ago);
             var other = System.Threading.Tasks.Task.Run(() =>
             {
                 System.Threading.Thread.Sleep(200);
-                File.Move(At(New), At(SaveFile.Name));
+                File.Move(At(theirs), At(SaveFile.Name));
             });
             var file = Look();
             Assert.IsTrue(other.IsCompleted, "it did not wait");
@@ -401,33 +607,52 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void ANewOneFromBeforeTheLastSaveIsNotGoneOnFrom()
+        public void WhatKilledGamesLeftBehindGoesOnceItHasLainThereForAMinuteAndNothingElseDoes([ValueSource(nameof(SetClocks))] double ago)
         {
-            Put(SaveFile.BackupName, _two);
-            Put(New, _one);
-            WrittenAgo(New, 3600);
-            var file = Look();
-            Assert.AreEqual(SaveFound.OneBefore, file.Found);
-            Assert.AreEqual(TimeOf(_two), Time(file));
+            Put(SaveFile.Name, _one);
+            string[] left = Enumerable.Range(0, 5).Select(i => i == 0 ? New : NewAfter(_one, null, i)).ToArray();
+            for (int i = 0; i < left.Length; i++)
+            {
+                Put(left[i], i % 2 == 0 ? _two : _two.Take(700).ToArray());
+                WrittenAgo(left[i], ago);
+            }
+            string kept = "game 2026-12-16 14-05-33 damaged.save", later = NewAfter(_one, null, 9);
+            Put(kept, _two);
+            WrittenAgo(kept, 3600);
+            Put(later, FromLater(_two));
+            var file = LookWithAClock();
+            Assert.AreEqual(8, Files().Length, "looking removes nothing");
+            file.Write(_places);
+            _now += 59000;
+            file.Write(_one);
+            Assert.AreEqual(9, Files().Length, "that was no minute");
+            // Another copy starts on one now, and goes on with another.
+            string fresh = NewAfter(_places, _one, 20);
+            Put(fresh, _two.Take(700).ToArray());
+            WrittenAgo(fresh, ago);
+            Put(left[1], _two.Take(800).ToArray());
+            WrittenAgo(left[1], ago);
+            _now += 2000;
+            file.Write(_places);
+            CollectionAssert.AreEquivalent(new[] { SaveFile.Name, SaveFile.BackupName, kept, later, fresh, left[1] }, Files());
+            _now += 61000;
+            file.Write(_one);
+            CollectionAssert.AreEquivalent(new[] { SaveFile.Name, SaveFile.BackupName, kept, later }, Files(), "only what a later version has written is left");
         }
 
         [Test]
-        public void WhatKilledGamesLeftBehindGoesWithTheNextSaveAndNothingElseDoes()
+        public void ARunThatHasJustStartedRemovesNothing([ValueSource(nameof(SetClocks))] double ago)
         {
             Put(SaveFile.Name, _one);
-            for (int i = 0; i < 5; i++)
+            Put(New, _two);
+            WrittenAgo(New, ago);
+            for (int run = 0; run < 3; run++)
             {
-                Put($"game.new.{i}.save", i % 2 == 0 ? _two : _two.Take(700).ToArray());
-                WrittenAgo($"game.new.{i}.save", 120);
+                var file = Look();
+                file.Write(run % 2 == 0 ? _two : _one);
+                file.Write(_places);
             }
-            string kept = "game 2026-12-16 14-05-33 damaged.save";
-            Put(kept, _two);
-            WrittenAgo(kept, 3600);
-            Put(New, _two.Take(700).ToArray()); // another copy is at it
-            var file = Look();
-            Assert.AreEqual(8, Files().Length, "looking removes nothing");
-            file.Write(_places);
-            CollectionAssert.AreEquivalent(new[] { SaveFile.Name, SaveFile.BackupName, kept, New }, Files());
+            CollectionAssert.AreEqual(_two, Bytes(New));
         }
 
         [Test]
@@ -435,9 +660,10 @@ namespace Aphae.Tests
         {
             Put(SaveFile.Name, _one);
             var file = Look();
-            Directory.CreateDirectory(At(file.NewName)); // something is in the way
-            Assert.Catch<Exception>(() => file.Write(_two));
+            CannotWrite(file);
             CollectionAssert.AreEqual(_one, Bytes(SaveFile.Name));
+            file.Write(_two);
+            CollectionAssert.AreEqual(_one, Bytes(SaveFile.BackupName));
         }
 
         [Test]
@@ -445,9 +671,50 @@ namespace Aphae.Tests
         {
             Put(SaveFile.Name, Broken(_one));
             var file = Look();
-            Directory.CreateDirectory(At(file.NewName));
-            Assert.Catch<Exception>(() => file.Write(_two));
+            CannotWrite(file);
             CollectionAssert.AreEqual(new[] { SaveFile.Name }, Files());
+        }
+
+        // The folder can be read, and nothing can be put in it.
+        void CannotWrite(SaveFile file)
+        {
+            Mode("500");
+            try
+            {
+                if (CanStillBeWritten())
+                    Assert.Ignore("nothing is locked for this user");
+                for (int i = 0; i < 2; i++)
+                    Assert.IsNotInstanceOf<SaveTakenException>(Assert.Catch<Exception>(() => file.Write(_two)));
+            }
+            finally
+            {
+                Mode("700");
+            }
+        }
+
+        bool CanStillBeWritten()
+        {
+            try
+            {
+                File.WriteAllBytes(At("try"), new byte[1]);
+                File.Delete(At("try"));
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        [Test]
+        public void ASwapThatKeepsFailingLeavesOneNewOneAndNotOneForEachTry()
+        {
+            Put(SaveFile.Name, _one);
+            var file = Look();
+            Directory.CreateDirectory(At(SaveFile.BackupName + "/in the way"));
+            for (int i = 0; i < 4; i++)
+                Assert.Catch<Exception>(() => file.Write(i % 2 == 0 ? _two : _places));
+            CollectionAssert.AreEqual(_places, Bytes(Files().Single(n => n.StartsWith("game.new"))));
         }
 
         [Test]

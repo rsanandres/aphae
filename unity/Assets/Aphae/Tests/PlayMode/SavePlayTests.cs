@@ -785,31 +785,50 @@ namespace Aphae.Tests
             Assert.IsFalse(File.Exists(At(SaveFile.Name)));
         }
 
+        // Whatever the line says has to be there when the game starts again.
         [UnityTest, Timeout(60000)]
-        public IEnumerator TheLineAboutAnErrorSaysWhetherThereIsASaveToGoBackTo()
+        public IEnumerator WhatTheLineAboutAnErrorPromisesIsTrueAfterARestart(
+            [Values("good", "newer", "older", "damaged")] string last, [Values("good", "damaged", "none")] string before)
         {
             yield return StartAgain();
             yield return ASave();
-            byte[] good = Main, broken = (byte[])good.Clone();
-            broken[500] ^= 1;
-            foreach (var (main, before, line) in new[]
+            byte[] good = Main;
+            Put(SaveFile.Name, Made(last, good));
+            if (before != "none")
+                Put(SaveFile.BackupName, Made(before, good));
+            bool goesOn = last == "good" || before == "good";
+            foreach (bool continues in goesOn ? new[] { false, true } : new[] { false })
             {
-                (good, good, SaveLines.Stopped), // from an earlier game: this one has not saved yet
-                (broken, good, SaveLines.Stopped),
-                (broken, broken, SaveLines.StoppedWithNone),
-                (Older(good), Older(good), SaveLines.StoppedWithNone),
-            })
-            {
-                Put(SaveFile.Name, main);
-                Put(SaveFile.BackupName, before);
                 yield return StartAgain();
-                Press(_root.Shell.FreePlayButton);
-                yield return null;
+                if (continues)
+                {
+                    yield return Continue();
+                }
+                else
+                {
+                    Press(_root.Shell.FreePlayButton); // another game, which has not saved yet
+                    yield return null;
+                }
                 Saves.Broke();
                 yield return null;
                 yield return null;
                 Assert.AreEqual(0, Saves.Written);
-                Assert.AreEqual(line, _root.Shell.NoticeText, Saves.File.Found.ToString());
+                Assert.AreEqual(goesOn ? SaveLines.Stopped : SaveLines.StoppedWithNone, _root.Shell.NoticeText);
+                Saves.SendMessage("OnApplicationQuit");
+
+                yield return StartAgain();
+                Assert.AreEqual(goesOn, _root.Shell.ContinueButton != null);
+                if (goesOn)
+                {
+                    yield return Continue();
+                }
+                else
+                {
+                    yield return Tap(Key.Enter);
+                    Assert.IsTrue(_root.Episode.Running, "it does not start over");
+                }
+                Assert.IsFalse(Saves.Broken);
+                Assert.AreEqual("", _root.Shell.NoticeText);
             }
         }
 

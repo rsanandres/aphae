@@ -286,6 +286,7 @@ namespace Aphae.Tests
                 Assert.AreEqual(_root.Sets.ActiveSetId, SavedGame.Read(Main).Place);
             }
             while (_root.Sets.ActiveSetId != "studio");
+            Assert.AreEqual("", _root.Shell.NoticeText, "a file it did not look at is no second copy's");
             Assert.AreEqual(Places.Length, SavedGame.Read(Main).Places.Count);
 
             // And back on the title it finds its own, like any game.
@@ -400,10 +401,13 @@ namespace Aphae.Tests
         static byte[] Made(string how, byte[] save) => how == "damaged" ? Broken(save) : how == "older" ? Older(save) : how == "newer" ? Newer(save) : save;
 
         // Somebody in it whom this version does not know. Same length, and its checks are right.
-        static byte[] Older(byte[] save)
+        static byte[] Older(byte[] save, int place = 0)
         {
             save = (byte[])save.Clone();
-            int front = BitConverter.ToInt32(save, 16), at = 16 + 36 + front, count = BitConverter.ToInt32(save, at);
+            int at = 16 + 36 + BitConverter.ToInt32(save, 16);
+            for (int i = 0; i < place; i++)
+                at += 36 + BitConverter.ToInt32(save, at);
+            int count = BitConverter.ToInt32(save, at);
             byte[] name = System.Text.Encoding.UTF8.GetBytes("alice");
             for (int i = at + 36; i < at + 36 + 200; i++)
                 if (name.Select((b, n) => save[i + n] == b).All(same => same))
@@ -413,7 +417,10 @@ namespace Aphae.Tests
                 }
             using (var sha = System.Security.Cryptography.SHA256.Create())
                 Array.Copy(sha.ComputeHash(save, at + 36, count), 0, save, at + 4, 32);
-            Assert.AreEqual(SaveProblem.Older, Assert.Throws<SaveException>(() => SavedGame.Read(save)).Problem);
+            if (place == 0)
+                Assert.AreEqual(SaveProblem.Older, Assert.Throws<SaveException>(() => SavedGame.Read(save)).Problem);
+            else
+                Assert.AreEqual(1, SavedGame.Read(save).StartFresh.Count - SavedGame.Read(save).DamagedPlaces.Count);
             return save;
         }
 
@@ -632,6 +639,44 @@ namespace Aphae.Tests
         {
             using (var chmod = System.Diagnostics.Process.Start("/bin/chmod", $"{mode} \"{_folder}\""))
                 chmod.WaitForExit();
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ASecondCopyStopsSavingAndSaysSoOnce([Values] bool continues)
+        {
+            yield return StartAgain();
+            if (continues)
+            {
+                yield return ASave();
+                yield return Continue();
+            }
+            else
+            {
+                Press(_root.Shell.FreePlayButton); // neither of the two has ever saved
+                yield return null;
+            }
+            yield return Tried();
+            Assert.AreEqual("", _root.Shell.NoticeText);
+            Assert.AreEqual(1, Saves.Written);
+
+            byte[] theirs = SavedGame.Write("arcade", 5, new[] { new SavedGame.PlayedPlace("arcade", PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("arcade"), 5)) });
+            Again().Write(theirs);
+            yield return new WaitForSecondsRealtime(0.2f);
+            yield return Tried();
+            Assert.AreEqual(SaveLines.OpenTwice, _root.Shell.NoticeText);
+            Assert.AreEqual("Aphae is open twice, so this one has stopped saving.", SaveLines.OpenTwice);
+            CheckNoticeFits();
+            CollectionAssert.AreEqual(theirs, Main);
+            yield return new WaitForSecondsRealtime(9f);
+            Assert.AreEqual("", _root.Shell.NoticeText);
+            yield return Tried();
+            Saves.Broke(); // it has already said that it stopped saving
+            yield return null;
+            yield return null;
+            Assert.AreEqual("", _root.Shell.NoticeText, "it said so twice");
+            Assert.IsTrue(_root.Loop.IsPlaying);
+            Assert.AreEqual(1, Saves.Written);
+            CollectionAssert.AreEqual(theirs, Main);
         }
 
         // The save says a secret belongs to somebody who does not exist, and its checks are right. That reads, and goes wrong when the secret gets out.
@@ -873,9 +918,14 @@ namespace Aphae.Tests
             yield return Shoot("title-save");
             byte[] good = Main, broken = Broken(good), newer = Newer(good);
             var arcade = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("arcade"), 1);
-            byte[] two = SavedGame.Write("studio", 1, new[] { new SavedGame.PlayedPlace("studio", SavedGame.Read(good).Sim), new SavedGame.PlayedPlace("arcade", arcade) });
-            two[two.Length - 50] ^= 1;
-            foreach (var (name, main, before) in new[] { ("one-before", broken, good), ("damaged", broken, broken), ("newer", newer, good), ("older", Older(good), good), ("place-changed", two, good) })
+            byte[] two = SavedGame.Write("studio", 1, new[] { new SavedGame.PlayedPlace("studio", SavedGame.Read(good).Sim), new SavedGame.PlayedPlace("arcade", arcade) }), torn = (byte[])two.Clone();
+            torn[torn.Length - 50] ^= 1;
+            foreach (var (name, main, before) in new[]
+            {
+                ("one-before", broken, good), ("one-before-newer", newer, good), ("one-before-older", Older(good), good),
+                ("damaged", broken, broken), ("newer", newer, newer), ("older", Older(good), Older(good)),
+                ("place-changed", Older(two, 1), good), ("place-damaged", torn, good),
+            })
             {
                 Put(SaveFile.Name, main);
                 Put(SaveFile.BackupName, before);
@@ -892,6 +942,8 @@ namespace Aphae.Tests
             yield return Shoot("notice-stopped");
             _root.Shell.ShowNotice(SaveLines.StoppedWithNone);
             yield return Shoot("notice-stopped-with-none");
+            _root.Shell.ShowNotice(SaveLines.OpenTwice);
+            yield return Shoot("notice-open-twice");
             _root.ToTitle();
             yield return StartAgain();
             Press(_root.Shell.EpisodeButton);

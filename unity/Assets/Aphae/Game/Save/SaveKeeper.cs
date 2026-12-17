@@ -16,7 +16,8 @@ namespace Aphae.Game
     /// one that goes on from the save before the last one, because the first
     /// time it is saved the last one gets another name. After an
     /// error in the simulation nothing is saved any more, so that a broken game
-    /// never takes the place of a good save.
+    /// never takes the place of a good save. Nor is it after another copy of the
+    /// game has saved in the same folder.
     /// </summary>
     [DefaultExecutionOrder(1000)] // after everything that can change the game this frame
     public sealed class SaveKeeper : MonoBehaviour
@@ -28,7 +29,7 @@ namespace Aphae.Game
         Task _writing;
         byte[] _last;        // what is in the file, or on its way there
         float _since, _played;
-        bool _worthKeeping, _failing, _looked, _told;
+        bool _worthKeeping, _failing, _looked, _told, _taken;
         (string set, EpisodeCard card, int moves, int waiting) _mark;
 
         /// <summary>The save that was there when the title came up, or null when nothing is saved.</summary>
@@ -59,6 +60,8 @@ namespace Aphae.Game
                 keeper._file = new SaveFile(SaveFolder.Path);
                 if (look)
                     keeper._file.Look();
+                else
+                    keeper._file.LookPast();
                 if (keeper._file.Found != SaveFound.None)
                     Debug.Log($"[save] found: {keeper._file.Found}");
                 keeper._worthKeeping = keeper._file.Found == SaveFound.None;
@@ -103,7 +106,7 @@ namespace Aphae.Game
             _root.Shell.ShowNotice(Written > 0 || Game != null ? SaveLines.Stopped : SaveLines.StoppedWithNone);
         }
 
-        bool MaySave => _file != null && !Broken && _worthKeeping && _root.Loop.State != RunState.Title;
+        bool MaySave => _file != null && !Broken && !_taken && _worthKeeping && _root.Loop.State != RunState.Title;
 
         void LateUpdate()
         {
@@ -226,6 +229,15 @@ namespace Aphae.Game
         // The old save is still there. Said once, and tried again in half a minute.
         void Failed(Exception error)
         {
+            if (error is SaveTakenException)
+            {
+                // The other copy has the save now. This one does not try again, and has no more to say about saves.
+                _taken = _told = true;
+                Debug.LogWarning("[save] another copy of the game has saved here, so nothing is saved from here on");
+                if (_root.Shell != null)
+                    _root.Shell.ShowNotice(SaveLines.OpenTwice);
+                return;
+            }
             _last = null;
             _since = 0f;
             if (_failing || Broken) // and then there is nothing to try again

@@ -435,17 +435,27 @@ When it saves:
 - If the disk is full or the folder is locked, the old save stays, a line
   says so once, and it tries again.
 
+- If Aphae is open twice, the first one to save goes on saving. The other
+  finds a save that it has neither read nor written, leaves it alone, says so
+  once and stops saving. It compares the content, right before it would put
+  its own there. If both save within the same few milliseconds, one may not
+  see the other: the later save then stays, it is a whole one, and the copy
+  that lost finds out with its next save.
+
 The files, in `~/Library/Application Support/rsanandres/Aphae` on a Mac and
 `AppData\LocalLow\rsanandres\Aphae` on Windows:
 
 - `game.save`, and `game.before.save` with the one before it. If the first is
   damaged, or from an older or a newer version, the title goes on from the
   second and says so.
-- `game.new.save` is the next one while it is being written. It is put on the
-  disk before it takes the place of the last one.
+- `game.new.0123456789ab.save` is the next one while it is being written, with
+  another number in every run. It is put on the disk before it takes the place
+  of the last one. If a game is killed in between, the title finishes the
+  swap. If the old save is still there, the new one is left behind, and the
+  next save of any run removes it once it is a minute old.
 - `game 2026-12-16 14-05-33 damaged.save`, or `older` or `newer`: a save that
   could not be read. It gets that name right before another one would have
-  replaced it. Nothing here is ever deleted.
+  replaced it. No save is ever deleted.
 
 Only a game the player started uses that folder. The Editor saves in
 `Library/aphae-saves`. `--play-episode`, `--build-check`, `--smoke-test` and

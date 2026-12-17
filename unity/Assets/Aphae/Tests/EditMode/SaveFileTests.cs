@@ -28,6 +28,9 @@ namespace Aphae.Tests
             _places = SavedGame.Write("studio", 3, new[] { new SavedGame.PlayedPlace("studio", sim), new SavedGame.PlayedPlace("arcade", SaveStage.Open("arcade", 3)) });
         }
 
+        const string New = "game.new.0123456789ab.save"; // of a run that is over
+        void WrittenAgo(string name, double seconds) => File.SetLastWriteTimeUtc(At(name), DateTime.UtcNow.AddSeconds(-seconds));
+
         string At(string name) => Path.Combine(_folder, name);
         string[] Files() => Directory.GetFiles(_folder).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToArray();
         byte[] Bytes(string name) => File.ReadAllBytes(At(name));
@@ -253,7 +256,7 @@ namespace Aphae.Tests
         public void AGameKilledBetweenTheOldOneAndTheNewOneLosesNothing()
         {
             Put(SaveFile.BackupName, _one);
-            Put(SaveFile.NewName, _two);
+            Put(New, _two);
             var file = Look();
             Assert.AreEqual(SaveFound.Good, file.Found);
             Assert.AreEqual(TimeOf(_two), Time(file));
@@ -264,7 +267,8 @@ namespace Aphae.Tests
         public void AHalfWrittenNewOneIsNotUsed()
         {
             Put(SaveFile.Name, _one);
-            Put(SaveFile.NewName, _two.Take(900).ToArray());
+            Put(New, _two.Take(900).ToArray());
+            WrittenAgo(New, 120);
             Assert.AreEqual(TimeOf(_one), Time(Look()));
             var file = Look();
             file.Write(_two);
@@ -272,12 +276,166 @@ namespace Aphae.Tests
             Assert.AreEqual(2, Files().Length);
         }
 
+        // --- Two copies of the game ---
+
+        [Test]
+        public void TheSecondOfTwoCopiesLeavesTheFirstOnesSaveAlone([Values] bool thereWasOne)
+        {
+            if (thereWasOne)
+                Put(SaveFile.Name, _one);
+            SaveFile first = Look(), second = Look();
+            first.Write(_two);
+            string[] files = Files();
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.Throws<SaveTakenException>(() => second.Write(_places));
+                CollectionAssert.AreEqual(_two, Bytes(SaveFile.Name));
+                CollectionAssert.AreEqual(files, Files(), "it left something behind, or took something away");
+            }
+            first.Write(_one);
+            CollectionAssert.AreEqual(_one, Bytes(SaveFile.Name));
+        }
+
+        [Test]
+        public void AFileThatWasNotLookedAtIsNotAnotherCopys()
+        {
+            Put(SaveFile.Name, _one);
+            var file = new SaveFile(_folder);
+            file.LookPast();
+            Assert.AreEqual(SaveFound.None, file.Found);
+            file.Write(_two);
+            CollectionAssert.AreEqual(_one, Bytes(SaveFile.BackupName));
+
+            file = new SaveFile(_folder);
+            file.LookPast();
+            Look().Write(_one);
+            Assert.Throws<SaveTakenException>(() => file.Write(_places));
+        }
+
+        [Test]
+        public void ItsOwnSaveIsNeverAnotherCopys()
+        {
+            var file = Look();
+            file.Write(_one);
+            // The swap goes wrong.
+            Directory.CreateDirectory(At(SaveFile.BackupName + "/in the way"));
+            for (int i = 0; i < 2; i++)
+                Assert.IsNotInstanceOf<SaveTakenException>(Assert.Catch<Exception>(() => file.Write(_two)));
+            Directory.Delete(At(SaveFile.BackupName), true);
+            if (!File.Exists(At(SaveFile.Name)))
+                File.WriteAllBytes(At(SaveFile.Name), _one);
+            // The old one has gone, and the new one gets there by somebody else's hand.
+            File.Move(At(SaveFile.Name), At(SaveFile.BackupName));
+            Assert.AreEqual(TimeOf(_two), Time(Look()));
+            CollectionAssert.AreEqual(_two, Bytes(SaveFile.Name));
+            file.Write(_places);
+            file.Write(_one);
+            CollectionAssert.AreEqual(_places, Bytes(SaveFile.BackupName));
+            // The player clears the folder.
+            File.Delete(At(SaveFile.Name));
+            file.Write(_two);
+            CollectionAssert.AreEqual(_two, Bytes(SaveFile.Name));
+        }
+
+        [Test]
+        public void AFolderThatCannotBeReadIsNotAnotherCopy([Values] bool fromTheStart)
+        {
+            Put(SaveFile.Name, _one);
+            Put(SaveFile.BackupName, _two);
+            var file = fromTheStart ? null : Look();
+            Mode("000");
+            try
+            {
+                if (CanStillBeRead())
+                    Assert.Ignore("nothing is locked for this user");
+                file ??= Look();
+                Assert.IsNotInstanceOf<SaveTakenException>(Assert.Catch<Exception>(() => file.Write(_places)));
+            }
+            finally
+            {
+                Mode("700");
+            }
+            file.Write(_places);
+            CollectionAssert.AreEqual(_places, Bytes(SaveFile.Name));
+            Assert.IsTrue(Files().Any(n => Bytes(n).SequenceEqual(_one)), "the last one is lost");
+            if (fromTheStart)
+                Assert.IsTrue(Files().Any(n => Bytes(n).SequenceEqual(_two)), "nobody could see whether it was any good, and it is lost");
+        }
+
+        bool CanStillBeRead()
+        {
+            try
+            {
+                return Bytes(SaveFile.Name) != null;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        void Mode(string mode)
+        {
+            if (Path.DirectorySeparatorChar != '/')
+                return;
+            using (var chmod = System.Diagnostics.Process.Start("/bin/chmod", $"{mode} \"{_folder}\""))
+                chmod.WaitForExit();
+        }
+
+        [Test]
+        public void ANewOneThatAnotherCopyIsPuttingInPlaceIsLeftToIt()
+        {
+            Put(SaveFile.BackupName, _one);
+            Put(New, _two);
+            var other = System.Threading.Tasks.Task.Run(() =>
+            {
+                System.Threading.Thread.Sleep(200);
+                File.Move(At(New), At(SaveFile.Name));
+            });
+            var file = Look();
+            Assert.IsTrue(other.IsCompleted, "it did not wait");
+            other.Wait(); // it would throw if its file had been taken from it
+            Assert.AreEqual(SaveFound.Good, file.Found);
+            Assert.AreEqual(TimeOf(_two), Time(file));
+            file.Write(_places);
+        }
+
+        [Test]
+        public void ANewOneFromBeforeTheLastSaveIsNotGoneOnFrom()
+        {
+            Put(SaveFile.BackupName, _two);
+            Put(New, _one);
+            WrittenAgo(New, 3600);
+            var file = Look();
+            Assert.AreEqual(SaveFound.OneBefore, file.Found);
+            Assert.AreEqual(TimeOf(_two), Time(file));
+        }
+
+        [Test]
+        public void WhatKilledGamesLeftBehindGoesWithTheNextSaveAndNothingElseDoes()
+        {
+            Put(SaveFile.Name, _one);
+            for (int i = 0; i < 5; i++)
+            {
+                Put($"game.new.{i}.save", i % 2 == 0 ? _two : _two.Take(700).ToArray());
+                WrittenAgo($"game.new.{i}.save", 120);
+            }
+            string kept = "game 2026-12-16 14-05-33 damaged.save";
+            Put(kept, _two);
+            WrittenAgo(kept, 3600);
+            Put(New, _two.Take(700).ToArray()); // another copy is at it
+            var file = Look();
+            Assert.AreEqual(8, Files().Length, "looking removes nothing");
+            file.Write(_places);
+            CollectionAssert.AreEquivalent(new[] { SaveFile.Name, SaveFile.BackupName, kept, New }, Files());
+        }
+
         [Test]
         public void WhenItCannotBeWrittenTheOldOneStays()
         {
             Put(SaveFile.Name, _one);
             var file = Look();
-            Directory.CreateDirectory(At(SaveFile.NewName)); // something is in the way
+            Directory.CreateDirectory(At(file.NewName)); // something is in the way
             Assert.Catch<Exception>(() => file.Write(_two));
             CollectionAssert.AreEqual(_one, Bytes(SaveFile.Name));
         }
@@ -287,7 +445,7 @@ namespace Aphae.Tests
         {
             Put(SaveFile.Name, Broken(_one));
             var file = Look();
-            Directory.CreateDirectory(At(SaveFile.NewName));
+            Directory.CreateDirectory(At(file.NewName));
             Assert.Catch<Exception>(() => file.Write(_two));
             CollectionAssert.AreEqual(new[] { SaveFile.Name }, Files());
         }

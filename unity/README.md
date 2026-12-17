@@ -459,8 +459,8 @@ The files, in `~/Library/Application Support/rsanandres/Aphae` on a Mac and
 
 Only a game the player started uses that folder. The Editor saves in
 `Library/aphae-saves`. `--play-episode`, `--build-check`, `--smoke-test` and
-`--save-check` save in the folder they are given, and `--skip-title` and
-`--episode` in a temporary one. Tests save nothing unless they name a folder
+`--save-check` save in `aphae-saves` inside the folder they are given, and
+`--skip-title` and `--episode` in a temporary one. Tests save nothing unless they name a folder
 (`SaveFolder.ForTests`). `--save-folder /some/folder` puts the save where you
 want it.
 

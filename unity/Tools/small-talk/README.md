@@ -25,6 +25,20 @@ While anybody talks, the script runs in real time, so two talks at once
 really do ask at once. A line is 3.5 seconds at 1x, 1.75 at 2x and 1.17 at 3x.
 An answer that is late is dropped.
 
+## What was tested
+
+Only on a Mac with an Apple chip (M3 Pro, 18 GB), so the numbers only
+count for such Macs. Two builds were tried:
+
+- `ministral-3:3b`, id `f04aa1c738f6`, 2.95 GB. This is the one picked.
+- `qwen3.5:4b`, the Apple build (MLX, nvfp4), id `7f3251fa6878`, 3.97 GB.
+  The normal build was not tested.
+
+Qwen runs in Ollama's MLX runner, which answers two requests side by side.
+Ministral runs in `llama-server`, which takes one at a time. Ministral maps
+its weights from the file, so `ollama ps` shows only about 0.7 GB for it.
+The script reads the real process instead, and adds the mapped part.
+
 ## Run it
 
 It needs a Mac, the .NET 10 SDK and Ollama running with the model already

@@ -652,6 +652,24 @@ has the rule.
 conversation script. After editing the pools there, run
 `python3 unity/Tools/extract_dialogue.py`.
 
+## Small talk from a model (not used yet)
+
+`Core/SmallTalk` holds a prompt and checks for small talk written by a
+language model on the player's computer. Nothing in the game calls them
+yet. The same seed still gives the same day and the same save, and the
+core tests never call a model.
+
+`Tools/small-talk` is a script that tries them with Ollama: it plays days,
+asks for lines as the game would, and counts how many come on time and
+pass. `Tools/small-talk/README.md` says how to run it.
+
+The results only count for Macs with Apple chips. They were measured on
+one Mac (M3 Pro, 18 GB) with these builds:
+
+- `ministral-3:3b`, id `f04aa1c738f6`, 2.95 GB. This is the one picked.
+- `qwen3.5:4b`, the Apple build (MLX, nvfp4), id `7f3251fa6878`, 3.97 GB.
+  The normal build of qwen3.5:4b was not tested.
+
 ## Not ported yet
 
 Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events and the rest of

@@ -178,10 +178,14 @@ namespace Aphae.Core
             }
         }
 
+        // Tells one content from another. One that is too long for a save goes by its length: the game
+        // never writes one, so it only has to be told from a save, and reading it would take long.
         static string Mark(Stream stream)
         {
+            if (stream.Length > SavedGame.MostBytes)
+                return "long" + stream.Length.ToString(CultureInfo.InvariantCulture);
             using (var sha = SHA256.Create())
-                return Convert.ToBase64String(sha.ComputeHash(stream));
+                return string.Concat(sha.ComputeHash(stream).Select(b => b.ToString("x2", CultureInfo.InvariantCulture)));
         }
 
         string MarkOf(string name)

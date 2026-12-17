@@ -276,6 +276,43 @@ namespace Aphae.Tests
             Assert.AreEqual(2, Files().Length);
         }
 
+        // --- A file that is too long for a save ---
+
+        [Test]
+        public void AFileThatIsTooLongIsNotReadAndStillPutAside([Values] bool anotherCopySaves)
+        {
+            const long length = 3L * 1000 * 1000 * 1000; // a hole: it takes no room on the disk
+            Put(SaveFile.Name, _one);
+            using (var stream = new FileStream(At(SaveFile.Name), FileMode.Open))
+                stream.SetLength(length);
+            try
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var file = Look();
+                Assert.AreEqual(SaveFound.Damaged, file.Found);
+                if (anotherCopySaves)
+                {
+                    Look().Write(_two);
+                    Assert.Throws<SaveTakenException>(() => file.Write(_places));
+                    CollectionAssert.AreEqual(_two, Bytes(SaveFile.Name));
+                }
+                else
+                {
+                    file.Write(_places);
+                    CollectionAssert.AreEqual(_places, Bytes(SaveFile.Name));
+                }
+                Assert.Less(clock.ElapsedMilliseconds, 1000, "it read the file");
+                string aside = Files().Single(n => n.EndsWith("damaged.save"));
+                Assert.AreEqual(length, new FileInfo(At(aside)).Length);
+            }
+            finally
+            {
+                foreach (string name in Files())
+                    if (new FileInfo(At(name)).Length == length)
+                        File.Delete(At(name));
+            }
+        }
+
         // --- Two copies of the game ---
 
         [Test]

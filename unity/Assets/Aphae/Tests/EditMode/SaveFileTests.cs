@@ -160,6 +160,18 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void APlaceThatIsDamagedIsNotSaidToHaveChanged()
+        {
+            byte[] save = Broken(_places, _places.Length - 50);
+            Put(SaveFile.Name, save);
+            var file = Look();
+            Assert.AreEqual(SaveFound.Good, file.Found);
+            CollectionAssert.AreEqual(new[] { "The Arcade couldn't be read from your save, so it starts fresh." }, SaveLines.About(file.Found, file.Game));
+            file.Write(_one);
+            CollectionAssert.AreEqual(save, Aside("damaged"));
+        }
+
+        [Test]
         public void AGameKilledBetweenTheOldOneAndTheNewOneLosesNothing()
         {
             Put(SaveFile.BackupName, _one);

@@ -88,10 +88,12 @@ namespace Aphae.Core
             }
             else if (game.StartFresh.Count > 0)
             {
-                _setAside.Add((Name, "older")); // what is left of that place is in there
+                _setAside.Add((Name, WordForPlaces(game))); // what is left of that place is in there
             }
             Game = game;
         }
+
+        static string WordForPlaces(SavedGame game) => game.DamagedPlaces.Count > 0 ? "damaged" : "older";
 
         static string Word(SaveFound found) => found.ToString().ToLowerInvariant();
 

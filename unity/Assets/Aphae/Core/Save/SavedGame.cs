@@ -60,6 +60,8 @@ namespace Aphae.Core
         public Episode Episode { get; private set; }
         /// <summary>Places that could not be read. They start fresh, and the player is told.</summary>
         public IReadOnlyList<string> StartFresh { get; private set; }
+        /// <summary>Those of <see cref="StartFresh"/> that were damaged. The others have changed since the save.</summary>
+        public IReadOnlyList<string> DamagedPlaces { get; private set; }
 
         public Simulation Sim => Places[0].Sim;
 
@@ -170,6 +172,7 @@ namespace Aphae.Core
             var header = Guarded(() => ReadHeader(save));
             var places = new List<PlayedPlace>();
             var fresh = new List<string>();
+            var damaged = new List<string>();
             Episode episode = null;
             bool ends = false; // where the last one ends is known, whether or not it could be read
             for (int i = 0; i < header.Places.Count; i++)
@@ -186,14 +189,16 @@ namespace Aphae.Core
                     if (i == 0)
                         episode = running;
                 }
-                catch (SaveException) when (i > 0)
+                catch (SaveException error) when (i > 0)
                 {
                     fresh.Add(id); // not where the player is: it costs that place, and not the game
+                    if (error.Problem == SaveProblem.Damaged)
+                        damaged.Add(id);
                 }
             }
             if (ends && header.Input.Left > 0)
                 throw SaveInput.Damaged("there is more after the last place");
-            return new SavedGame { Place = header.Places[0], RunSeed = header.RunSeed, Places = places, Episode = episode, StartFresh = fresh };
+            return new SavedGame { Place = header.Places[0], RunSeed = header.RunSeed, Places = places, Episode = episode, StartFresh = fresh, DamagedPlaces = damaged };
         }
 
         // Whatever goes wrong in there, the file was not right.

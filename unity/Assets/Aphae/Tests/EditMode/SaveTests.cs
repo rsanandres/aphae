@@ -354,6 +354,7 @@ namespace Aphae.Tests
             save[Blocks(save)[2].at + 300] ^= 4;
             SavedGame game = SavedGame.Read(save), good = SavedGame.Read(whole);
             CollectionAssert.AreEqual(new[] { "arcade" }, game.StartFresh);
+            CollectionAssert.AreEqual(new[] { "arcade" }, game.DamagedPlaces);
             CollectionAssert.AreEqual(new[] { "studio" }, game.Places.Select(p => p.Id));
             StateOf.AreSame(good.Episode, game.Episode, "the place they are in");
         }
@@ -439,6 +440,7 @@ namespace Aphae.Tests
                 Assert.AreEqual(SaveProblem.Older, Assert.Throws<SaveException>(() => SavedGame.Read(save, With("studio", change))).Problem, change.Method.Name);
                 var game = SavedGame.Read(save, With("arcade", change));
                 CollectionAssert.AreEqual(new[] { "arcade" }, game.StartFresh, change.Method.Name);
+                CollectionAssert.IsEmpty(game.DamagedPlaces, change.Method.Name);
                 Assert.AreEqual("studio", game.Place);
                 Assert.IsNotNull(game.Episode);
             }

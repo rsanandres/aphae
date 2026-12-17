@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace Aphae.Core
@@ -34,7 +35,7 @@ namespace Aphae.Core
             }
             if (game != null)
                 foreach (string place in game.StartFresh)
-                    lines.Add($"{Sentence(Place(place))} has changed since your save, so it starts fresh.");
+                    lines.Add(Sentence(Place(place)) + (game.DamagedPlaces.Contains(place) ? " couldn't be read from your save, so it starts fresh." : " has changed since your save, so it starts fresh."));
             return lines;
         }
 

@@ -164,22 +164,23 @@ namespace Aphae.Core
         /// drawn when there is somebody to hear them.
         /// </summary>
         /// <param name="load">Where set data comes from. Null: the game's own.</param>
-        public static SavedGame Read(byte[] bytes, Func<string, PlayableSetDefinition> load = null)
+        public static SavedGame Read(byte[] save, Func<string, PlayableSetDefinition> load = null)
         {
             load ??= PlayableSetDefinition.Load;
-            var header = Guarded(() => ReadHeader(bytes));
+            var header = Guarded(() => ReadHeader(save));
             var places = new List<PlayedPlace>();
             var fresh = new List<string>();
             Episode episode = null;
-            bool whole = false; // the last one read: then where it ends is certain
+            bool ends = false; // where the last one ends is known, whether or not it could be read
             for (int i = 0; i < header.Places.Count; i++)
             {
                 string id = header.Places[i];
-                whole = false;
+                ends = false;
                 try
                 {
-                    var block = Guarded(() => ReadBlock(header.Input, id));
-                    whole = true;
+                    var (bytes, hash) = Guarded(() => ReadBytes(header.Input));
+                    ends = true;
+                    var block = Guarded(() => Checked(bytes, hash, id));
                     Episode running = null;
                     places.Add(new PlayedPlace(id, Guarded(() => ReadPlace(block, id, load, i == 0 && header.HasEpisode, out running))));
                     if (i == 0)
@@ -190,7 +191,7 @@ namespace Aphae.Core
                     fresh.Add(id); // not where the player is: it costs that place, and not the game
                 }
             }
-            if (whole && header.Input.Left > 0)
+            if (ends && header.Input.Left > 0)
                 throw SaveInput.Damaged("there is more after the last place");
             return new SavedGame { Place = header.Places[0], RunSeed = header.RunSeed, Places = places, Episode = episode, StartFresh = fresh };
         }
@@ -258,8 +259,19 @@ namespace Aphae.Core
 
         static SaveInput ReadBlock(SaveInput input, string what)
         {
+            var (bytes, hash) = ReadBytes(input);
+            return Checked(bytes, hash, what);
+        }
+
+        static (byte[] bytes, byte[] hash) ReadBytes(SaveInput input)
+        {
             int count = input.Int();
-            byte[] hash = input.Bytes(HashBytes), bytes = input.Bytes(count);
+            byte[] hash = input.Bytes(HashBytes);
+            return (input.Bytes(count), hash);
+        }
+
+        static SaveInput Checked(byte[] bytes, byte[] hash, string what)
+        {
             byte[] now = Hash(bytes, 0, bytes.Length);
             for (int i = 0; i < HashBytes; i++)
                 if (hash[i] != now[i])

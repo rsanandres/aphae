@@ -296,7 +296,10 @@ namespace Aphae.Tests
                 else
                 {
                     CollectionAssert.AreEqual(new[] { "arcade" }, SavedGame.Read(cut).StartFresh, $"cut off at {length}");
-                    CollectionAssert.AreEqual(new[] { "arcade" }, SavedGame.Read(emptied).StartFresh, $"empty from {length}");
+                    if (length < arcade.at - 32)
+                        Assert.AreEqual(SaveProblem.Damaged, ProblemWith(emptied), $"empty from {length}: a length of less than there is");
+                    else
+                        CollectionAssert.AreEqual(new[] { "arcade" }, SavedGame.Read(emptied).StartFresh, $"empty from {length}");
                 }
             }
         }
@@ -312,7 +315,9 @@ namespace Aphae.Tests
                 int at = i < 60 ? i : random.Next(whole.Length);
                 byte[] save = (byte[])whole.Clone();
                 save[at] ^= (byte)(1 << random.Next(8));
-                if (at < arcade.at - 36)
+                // A shorter length leaves something after the last place. A longer one is more than there is.
+                bool shorter = at >= arcade.at - 36 && at < arcade.at - 32 && save[at] < whole[at];
+                if (at < arcade.at - 36 || shorter)
                     Assert.AreEqual(SaveProblem.Damaged, ProblemWith(save), $"byte {at}");
                 else
                     CollectionAssert.AreEqual(new[] { "arcade" }, SavedGame.Read(save).StartFresh, $"byte {at}");
@@ -334,6 +339,12 @@ namespace Aphae.Tests
             Assert.AreEqual(SaveProblem.Damaged, ProblemWith(inFront));
             Assert.AreEqual(SaveProblem.Damaged, Assert.Throws<SaveException>(() => SavedGame.Peek(inFront)).Problem);
             Assert.AreEqual(SaveProblem.Damaged, ProblemWith(atTheEnd));
+
+            // And when the last place cannot be read: it is damaged, or somebody in it is gone.
+            byte[] badPlace = (byte[])atTheEnd.Clone();
+            badPlace[Blocks(good)[2].at + 300] ^= 4;
+            Assert.AreEqual(SaveProblem.Damaged, ProblemWith(badPlace));
+            Assert.AreEqual(SaveProblem.Damaged, Assert.Throws<SaveException>(() => SavedGame.Read(atTheEnd, With("arcade", NobodyCalledBob))).Problem);
         }
 
         [Test]

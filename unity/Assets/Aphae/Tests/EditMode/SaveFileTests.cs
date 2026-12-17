@@ -190,6 +190,21 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void AnUnreadableOneBeforeIsPutAsideWhenTheLastIsGood([Values("damaged", "older", "newer")] string how)
+        {
+            Put(SaveFile.Name, _one);
+            Put(SaveFile.BackupName, Made(how, _two));
+            var file = Look();
+            Assert.AreEqual(SaveFound.Good, file.Found);
+            CollectionAssert.IsEmpty(SaveLines.About(file.Found, file.Game));
+            Assert.IsFalse(file.PutsAside, "nothing the player goes on from moves, so it need not wait");
+            file.Write(_places);
+            CollectionAssert.AreEqual(Made(how, _two), Aside(how));
+            CollectionAssert.AreEqual(_one, Bytes(SaveFile.BackupName));
+            CollectionAssert.AreEqual(_places, Bytes(SaveFile.Name));
+        }
+
+        [Test]
         public void WhatIsLeftOfAPlaceInTheOneBeforeIsKeptToo()
         {
             Put(SaveFile.Name, Broken(_two));

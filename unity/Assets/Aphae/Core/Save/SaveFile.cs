@@ -72,6 +72,10 @@ namespace Aphae.Core
             {
                 if (game.StartFresh.Count > 0)
                     _setAside.Add((Name, WordForPlaces(game))); // what is left of that place is in there
+                // Nothing goes on from this one, but the next save would take its place.
+                var before = TryRead(BackupName, out _);
+                if (before != SaveFound.Good && before != SaveFound.None)
+                    _setAside.Add((BackupName, Word(before)));
             }
             else
             {

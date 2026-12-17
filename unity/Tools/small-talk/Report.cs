@@ -30,7 +30,7 @@ namespace Aphae.SmallTalkTool
             Line("Time, median", r => Time(r, 0.5));
             Line("Time, 95th percentile", r => Time(r, 0.95));
             Line("Deadline as it was, mean", r => $"{Asked(r).Average(x => x.WindowMs) / 1000:0.00} s");
-            Line("Errors", r => Asked(r).Count(x => x.OnTime && x.Error != "").ToString());
+            Line("Errors", r => Asked(r).Count(x => x.Error != "" && x.Error != "dropped").ToString());
             foreach (var check in Checks)
                 Line("Turned down: " + check, r => Share(Asked(r).Where(x => x.OnTime), x => ((SmallTalkFault)x.Faults & check) != 0));
             Line("Turned down, any check", r => Share(Asked(r).Where(x => x.OnTime), x => x.Faults != 0));

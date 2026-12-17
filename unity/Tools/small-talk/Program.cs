@@ -14,7 +14,7 @@ namespace Aphae.SmallTalkTool
     {
         static async Task<int> Main(string[] args)
         {
-            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
+            if (Environment.GetEnvironmentVariable("CI") != null)
             {
                 Console.Error.WriteLine("CI is set. This script calls a model, so it does not run there.");
                 return 2;
@@ -27,13 +27,14 @@ namespace Aphae.SmallTalkTool
                     case "count": Count(options); return 0;
                     case "measure": await Measure(options); return 0;
                     case "report": Report.Print(options["in"].Split(',').SelectMany(Row.Read).ToList()); return 0;
+                    case "recheck": Recheck(options); return 0;
                     case "load": await Load(options); return 0;
                     case "drop": await Dropped(options); return 0;
                     case "unload": using (var ollama = await Ollama.Open(options["model"])) await ollama.Unload(); return 0;
                     case "blind": Blind.Make(options); return 0;
                     case "blind-check": return Blind.Verify(options) ? 0 : 1;
                     default:
-                        Console.Error.WriteLine("count, measure, report, load, drop, unload, blind or blind-check. See README.md.");
+                        Console.Error.WriteLine("count, measure, report, recheck, load, drop, unload, blind or blind-check. See README.md.");
                         return 2;
                 }
             }
@@ -108,6 +109,44 @@ namespace Aphae.SmallTalkTool
             await ollama.Unload();
             if (!options.ContainsKey("quiet"))
                 Report.Print(rows);
+        }
+
+        /// <summary>
+        /// Judges the answers of a saved run again, with the checks as they are now,
+        /// on the same days. Prints counts only, and writes the new rows to out.
+        /// </summary>
+        static void Recheck(Dictionary<string, string> options)
+        {
+            var old = Row.Read(options["in"]);
+            var rows = new List<Row>();
+            foreach (var day in old.GroupBy(r => (r.Place, r.Episode, r.Seed)))
+            {
+                var replay = day.Where(r => r.Asked).ToDictionary(r => (r.Talk, r.Turn));
+                var first = day.First();
+                rows.AddRange(new Day(null, first.Model, first.Episode ? "studio" : first.Place, first.Episode, first.Seed, first.Speed, replay: replay).Play());
+            }
+            if (rows.Count != old.Count)
+                throw new InvalidOperationException($"the days came out with {rows.Count} lines, not {old.Count}");
+            int lost = 0, gained = 0;
+            var why = new Dictionary<SmallTalkFault, int>();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].Ours != old[i].Ours || rows[i].Talk != old[i].Talk || rows[i].Turn != old[i].Turn)
+                    throw new InvalidOperationException($"line {i} is not the same line as in the saved run");
+                if (old[i].Used && !rows[i].Used)
+                {
+                    lost++;
+                    foreach (SmallTalkFault fault in Enum.GetValues(typeof(SmallTalkFault)))
+                        if (fault != SmallTalkFault.None && (rows[i].Faults & (int)fault) != 0 && (old[i].Faults & (int)fault) == 0)
+                            why[fault] = why.GetValueOrDefault(fault) + 1;
+                }
+                if (!old[i].Used && rows[i].Used)
+                    gained++;
+            }
+            Console.WriteLine($"{options["in"]}: {old.Count(r => r.Used)} used before, {rows.Count(r => r.Used)} now; {lost} shown lines would now be turned down"
+                + (why.Count > 0 ? " (" + string.Join(", ", why.Select(w => $"{w.Key} {w.Value}")) + ")" : "") + $", {gained} would now be shown");
+            if (options.TryGetValue("out", out string path))
+                Row.Write(path, rows);
         }
 
         static async Task Load(Dictionary<string, string> options)

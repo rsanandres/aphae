@@ -38,6 +38,7 @@ namespace Aphae.SmallTalkTool
         }
 
         readonly Ollama _ollama; // null: nothing is asked, only counted
+        readonly IReadOnlyDictionary<(int talk, int turn), Row> _replay; // answers from a saved run, judged again
         readonly string _model, _place;
         readonly int _speed, _seed;
         readonly bool _isEpisode, _wait;
@@ -50,9 +51,11 @@ namespace Aphae.SmallTalkTool
         readonly List<Row> _rows = new List<Row>();
         int _count;
 
-        public Day(Ollama ollama, string model, string place, bool episode, int seed, int speed, bool wait = false, Action onAsk = null)
+        public Day(Ollama ollama, string model, string place, bool episode, int seed, int speed, bool wait = false, Action onAsk = null,
+            IReadOnlyDictionary<(int talk, int turn), Row> replay = null)
         {
             _ollama = ollama;
+            _replay = replay;
             _model = model;
             _isEpisode = episode;
             _seed = seed;
@@ -157,12 +160,18 @@ namespace Aphae.SmallTalkTool
             row.Together = open.Together;
             row.WindowMs = open.Clock.Elapsed.TotalMilliseconds;
             row.Fits = _small.Fits(_sim, open.Request, line, kind);
-            if (_ollama == null)
+            Answer answer;
+            if (_replay != null)
+                answer = Again(row);
+            else if (_ollama == null)
                 return;
-            if (_wait)
-                open.Task.Wait();
-            Answer answer = open.Task.IsCompleted ? open.Task.Result : null;
-            row.OnTime = answer != null;
+            else
+            {
+                if (_wait)
+                    open.Task.Wait();
+                answer = open.Task.IsCompleted ? open.Task.Result : null;
+            }
+            row.OnTime = answer != null && answer.Error == "";
             row.Ms = answer?.Ms ?? row.WindowMs;
             row.Raw = answer?.Text ?? "";
             row.Error = answer?.Error ?? "";
@@ -176,6 +185,21 @@ namespace Aphae.SmallTalkTool
                 row.Shown = theirs;
             if (answer == null)
                 open.Drop.Cancel();
+        }
+
+        // What came back for this line in the saved run, or null if it was late there.
+        // An answer that was cut off was turned down as rubbish, so one that was not is taken as whole.
+        Answer Again(Row row)
+        {
+            if (!_replay.TryGetValue((row.Talk, row.Turn), out var was) || !was.Asked)
+                throw new InvalidOperationException($"{_place} {_seed}: talk {row.Talk} line {row.Turn} was not asked for in the saved run.");
+            if (!was.OnTime && was.Error == "")
+                return null;
+            return new Answer
+            {
+                Text = was.Raw, Error = was.Error, Ms = was.Ms, PromptTokens = was.PromptTokens, Tokens = was.Tokens,
+                Complete = (was.Faults & (int)SmallTalkFault.Rubbish) == 0,
+            };
         }
 
         void OnEnded(Conversation talk, float affinity, bool completed)

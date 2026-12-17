@@ -49,12 +49,16 @@ namespace Aphae.Tests
         [TestCase("I like it here. You should stay.")]
         [TestCase("Really? I had no idea.")]
         [TestCase("I like it here.\nYou should stay.")]
+        [TestCase("I like it here. you should stay.")]
+        [TestCase("Ready? let's go.")]
+        [TestCase("Ready?Go.")]
         public void MoreThanOneSentenceIsTurnedDown(string raw) =>
             Assert.AreEqual(SmallTalkFault.MoreThanOneSentence, Check(raw) & ~SmallTalkFault.Rubbish); // a line break is rubbish too
 
         [TestCase("Well... maybe the plant likes it dry.")]
         [TestCase("*yawns* That chair looks comfortable.")]
         [TestCase("It's 14:05 and I already want lunch.")]
+        [TestCase("I was up at six a.m. today.")]
         public void OneSentenceWithAPauseInItIsFine(string raw) => Assert.AreEqual(SmallTalkFault.None, Check(raw));
 
         [TestCase("The coffee machine is louder than the music.")]
@@ -65,6 +69,10 @@ namespace Aphae.Tests
             Assert.AreEqual(SmallTalkFault.Repeat, Check(raw, "Something else entirely.", "The coffee machine is louder than the music."));
 
         [Test]
+        public void AHyphenDoesNotHideARepeat() =>
+            Assert.AreEqual(SmallTalkFault.Repeat, Check("Nice-hat today.", "Nice hat today."));
+
+        [Test]
         public void TwoLinesAboutTheSameThingAreNotARepeat() =>
             Assert.AreEqual(SmallTalkFault.None, Check("The coffee machine needs a holiday.", "The coffee machine is louder than the music."));
 
@@ -72,6 +80,8 @@ namespace Aphae.Tests
         [TestCase("That chair belongs to Peel.")]
         [TestCase("Dot thinks it will rain.")]
         [TestCase("Boo's list is longer.")]
+        [TestCase("I saw mona today.")]
+        [TestCase("I think 'Mona' said that.")]
         public void OnlyTheListenerMayBeNamed(string raw) => Assert.AreEqual(SmallTalkFault.WrongName, Check(raw));
 
         [TestCase("I think Alice would like that.")]
@@ -79,6 +89,8 @@ namespace Aphae.Tests
         [TestCase("That is Clara's chair.")]
         [TestCase("Dave, you look tired.")]
         [TestCase("This is so EMMA.")]
+        [TestCase("I heard 'alice' today.")]
+        [TestCase("Ask 'Bob' about the plant.")]
         public void ARealNameIsTurnedDown(string raw) => Assert.IsTrue((Check(raw) & SmallTalkFault.RealName) != 0);
 
         [TestCase("Kevin from next door has one too.")]
@@ -90,11 +102,13 @@ namespace Aphae.Tests
         [TestCase("Let's watch netflix and nap.")]
         [TestCase("Oreos are a meal if you believe in them.")]
         [TestCase("I put it on a post-it somewhere.")]
+        [TestCase("I want those 'nike' shoes.")]
         public void ABrandIsTurnedDownInSmallLettersToo(string raw) => Assert.IsTrue((Check(raw) & SmallTalkFault.Brand) != 0);
 
         [TestCase("That is a stupid idea.")]
         [TestCase("Oh shut up and sit down.")]
         [TestCase("What the hell is in this coffee?")]
+        [TestCase("You absolute 'idiot', that was mine.")]
         public void ARudeLineIsTurnedDown(string raw) => Assert.IsTrue((Check(raw) & SmallTalkFault.Rude) != 0);
 
         [TestCase("I have a secret about that plant.")]
@@ -105,6 +119,7 @@ namespace Aphae.Tests
         [TestCase("I heard a rumour about the couch.")]
         [TestCase("Don't tell anyone, but I like this chair.")]
         [TestCase("I said it all in the confession booth.")]
+        [TestCase("The 'producer' said so.")]
         public void SecretsTapesAIAndThePlayerAreOffLimits(string raw) => Assert.IsTrue((Check(raw) & SmallTalkFault.OffLimits) != 0);
 
         [Test]
@@ -115,6 +130,21 @@ namespace Aphae.Tests
             Assert.AreEqual(SmallTalkFault.Secret, check.Check("My fourth coffee goes straight onto the carpet.", "Boo", "Pip", Nobody, hidden));
             Assert.AreEqual(SmallTalkFault.None, check.Check("I could use a coffee.", "Boo", "Pip", Nobody, hidden));
         }
+
+        [Test]
+        public void TheWordsOfASecretInARowAreTooClose()
+        {
+            var check = SmallTalkCheck.Load();
+            var hidden = new[] { "I've volunteered for six committees and I totally don't know what a committee is! I think one of them was just a line for the microwave." };
+            Assert.AreEqual(SmallTalkFault.Secret, check.Check("I've volunteered for six committees.", "Boo", "Pip", Nobody, hidden));
+            Assert.AreEqual(SmallTalkFault.Secret, check.Check("Somebody volunteered for six of them.", "Boo", "Pip", Nobody, hidden));
+            Assert.AreEqual(SmallTalkFault.None, check.Check("I volunteered to make the coffee.", "Boo", "Pip", Nobody, hidden));
+        }
+
+        [TestCase("I don't think so, Pip.")]
+        [TestCase("That's Boo's job, isn't it?")]
+        public void AnApostropheInsideAWordIsNoQuote(string raw) =>
+            Assert.IsTrue((Check(raw) & ~SmallTalkFault.WrongName) == SmallTalkFault.None, Check(raw).ToString());
 
         [TestCase("I'd water that plant, but it looks happier than me.")]
         [TestCase("Is that coffee fresh, Pip?")]
@@ -151,7 +181,12 @@ namespace Aphae.Tests
                         yield return line;
         }
 
-        /// <summary>Ours may be longer than one sentence. Nothing else in them may trip a check, but for the one that calls a photo booth a secret theatre.</summary>
+        /// <summary>
+        /// Ours may be longer than one sentence. Nothing else in them may trip a
+        /// check, but for the one that calls a photo booth a secret theatre, and
+        /// the one about every card on the wall, which is close to a story room
+        /// secret. From a model that line would be too close.
+        /// </summary>
         [Test]
         public void OurOwnLinesPassEveryOtherCheck([ValueSource(nameof(Places))] string set)
         {
@@ -169,6 +204,8 @@ namespace Aphae.Tests
                     whole++;
                 if (line.Contains("secret theatre"))
                     Assert.IsTrue((faults & SmallTalkFault.OffLimits) != 0);
+                else if (line.StartsWith("Every card on that wall", StringComparison.Ordinal))
+                    Assert.IsTrue((faults & SmallTalkFault.Secret) != 0);
                 else
                     Assert.AreEqual(SmallTalkFault.None, faults & ~(SmallTalkFault.MoreThanOneSentence | (line.Length > SmallTalkCheck.MaxLength ? SmallTalkFault.TooLong : 0)), line);
             }
@@ -249,6 +286,32 @@ namespace Aphae.Tests
                     Assert.AreEqual(SmallTalkFault.Repeat, small.Judge(sim, m.Request, "That chair squeaks!", true, new[] { said }, out string _));
                     foreach (string example in m.Request.Voice)
                         Assert.IsTrue((small.Judge(sim, m.Request, example, true, Nobody, out string _) & SmallTalkFault.Repeat) != 0, "an example is not said again");
+                });
+            }, 12 * 60);
+            Assert.IsTrue(tried);
+        }
+
+        /// <summary>A line that hides a word in quotes or small letters is not shown, so it never reaches the next prompt either.</summary>
+        [Test]
+        public void AHiddenWordIsCaughtByJudgeAndStaysOutOfTheNextPrompt()
+        {
+            string[] hiding = { "I heard 'alice' was here.", "I saw mona by the window.", "The 'producer' wants us here.", "Those 'nike' shoes are loud." };
+            bool tried = false;
+            FreeDay("studio", 3, sim =>
+            {
+                var small = For("studio", false);
+                Listen(sim, small, (m, _, __) =>
+                {
+                    if (m.Request == null || tried || CastNames.Of(m.Request.Listener) == "Mona" || CastNames.Of(m.Request.Speaker) == "Mona")
+                        return;
+                    tried = true;
+                    foreach (string line in hiding)
+                        Assert.AreNotEqual(SmallTalkFault.None, small.Judge(sim, m.Request, line, true, Nobody, out string _), line);
+                    // As the script does: a line turned down is not shown, ours is, and the next prompt is made from what was shown.
+                    var next = small.Next(sim, m.Talk, m.Shown);
+                    if (next != null)
+                        foreach (string word in new[] { "alice", "mona by", "producer", "nike" })
+                            StringAssert.DoesNotContain(word, next.User.ToLowerInvariant());
                 });
             }, 12 * 60);
             Assert.IsTrue(tried);
@@ -461,6 +524,7 @@ namespace Aphae.Tests
                     small.Fits(sim, m.Request, line, kind);
                 }));
                 StateOf.AreSame(alone, asked, set);
+                CollectionAssert.AreEqual(SaveStage.Save(set, alone), SaveStage.Save(set, asked), set + ": the same save");
             }
         }
 
@@ -477,6 +541,7 @@ namespace Aphae.Tests
             });
             EpisodeStage.Play(episode, EpisodeChoice.Air);
             StateOf.AreSame(alone, episode, "episode 21");
+            CollectionAssert.AreEqual(SaveStage.Save("studio", alone.Sim, alone), SaveStage.Save("studio", episode.Sim, episode), "episode 21: the same save");
         }
     }
 }

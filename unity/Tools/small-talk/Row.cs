@@ -42,6 +42,8 @@ namespace Aphae.SmallTalkTool
 
         public static void Write(string path, IEnumerable<Row> rows)
         {
+            string folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            Directory.CreateDirectory(folder);
             using var file = new StreamWriter(path);
             foreach (var row in rows)
                 file.WriteLine(JsonSerializer.Serialize(row));

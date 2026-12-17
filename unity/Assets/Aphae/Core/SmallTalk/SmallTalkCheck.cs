@@ -35,8 +35,10 @@ namespace Aphae.Core
 
     /// <summary>
     /// The checks on a line a language model wrote. The words they look for are
-    /// in Resources/Data/small_talk_words.json. They cannot catch everything: a
-    /// brand that is not on the list gets through in lower case.
+    /// in Resources/Data/small_talk_words.json. A word on a list is caught in
+    /// any case and inside quotes. They cannot catch everything: a brand, a
+    /// rude word or a name that is not on a list gets through, and so does a
+    /// secret or a repeat said in other words.
     /// </summary>
     public sealed class SmallTalkCheck
     {
@@ -55,8 +57,10 @@ namespace Aphae.Core
         const int SameRun = 6;
         /// <summary>Words of a real secret in one line, from which it is too close.</summary>
         const int SecretWords = 3;
+        /// <summary>This many words of a secret in a row, in the same order, are too close as well.</summary>
+        const int SecretRun = 3;
 
-        static readonly Regex SentenceEnd = new Regex(@"[.!?]+(?=\s+(\S))", RegexOptions.CultureInvariant);
+        static readonly Regex SentenceEnd = new Regex(@"[.!?]+(?=\s+(\S))|[!?]+(?=([A-Za-z]))", RegexOptions.CultureInvariant);
         static readonly Regex Word = new Regex(@"[A-Za-z0-9]+(?:['&.-][A-Za-z0-9]+)*", RegexOptions.CultureInvariant);
         static readonly Regex Action = new Regex(@"^\*[a-z]+(?: [a-z]+){0,2}\* ", RegexOptions.CultureInvariant);
         // What our own lines are typed with.
@@ -66,6 +70,11 @@ namespace Aphae.Core
 
         // "that was *fine*": a word leaned on, not something somebody does.
         static readonly Regex Emphasis = new Regex(@"(?<=[A-Za-z,'] )\*([^*\n]+)\*", RegexOptions.CultureInvariant);
+        // "a.m. tomorrow": the dot of a short word, not the end of a sentence.
+        static readonly Regex Shortened = new Regex(@"(?:^|[\s.])[A-Za-z]\.$", RegexOptions.CultureInvariant);
+        // Names of the cast that are no ordinary word, so they are a name in small letters too.
+        static readonly Regex CastInSmallLetters = new Regex(@"(?<![A-Za-z0-9]|[A-Za-z0-9]')mona(?![A-Za-z0-9]|'(?!s\b)[A-Za-z0-9])", RegexOptions.CultureInvariant);
+
         // ", boo." is somebody's name at the end of a line.
         static readonly Regex CalledSoftly = new Regex(@", (?:boo|dot|pip|mona|peel)(?=[,.!?]|$)", RegexOptions.CultureInvariant);
 
@@ -106,9 +115,10 @@ namespace Aphae.Core
             return new SmallTalkCheck(words);
         }
 
-        // A whole word or words, also with 's behind it.
+        // A whole word or words, also with 's behind it or in quotes. An apostrophe
+        // inside a word, as in don't, keeps it one word.
         static Regex AnyOf(string[] words, bool ignoreCase) => new Regex(
-            @"(?<![A-Za-z0-9'])(?:" + string.Join("|", Array.ConvertAll(words, Regex.Escape)) + @")(?![A-Za-z0-9]|'(?!s\b))",
+            @"(?<![A-Za-z0-9]|[A-Za-z0-9]')(?:" + string.Join("|", Array.ConvertAll(words, Regex.Escape)) + @")(?![A-Za-z0-9]|'(?!s\b)[A-Za-z0-9])",
             RegexOptions.CultureInvariant | (ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None));
 
         /// <summary>Whether a line is about secrets, tapes, AI or the player.</summary>
@@ -186,21 +196,32 @@ namespace Aphae.Core
             return faults;
         }
 
-        /// <summary>How many sentences there are. Dots that trail off into a small letter do not end one, nor does an action in front such as *yawns*.</summary>
+        /// <summary>How many sentences there are. Three dots that trail off into a small letter do not end one, nor does the dot of a.m. or an action in front such as *yawns*.</summary>
         static int Sentences(string line)
         {
             int count = 1;
-            foreach (Match end in SentenceEnd.Matches(Action.Replace(line, "")))
-                if (!char.IsLower(end.Groups[1].Value[0]))
+            string bare = Action.Replace(line, "");
+            foreach (Match end in SentenceEnd.Matches(bare))
+                if (Ends(bare, end))
                     count++;
             return count;
+        }
+
+        static bool Ends(string line, Match end)
+        {
+            string next = end.Groups[1].Success ? end.Groups[1].Value : end.Groups[2].Value;
+            if (!char.IsLower(next[0]))
+                return true;
+            if (end.Value.StartsWith("..", StringComparison.Ordinal))
+                return false;
+            return !(end.Value == "." && Shortened.IsMatch(line.Substring(0, end.Index + 1)));
         }
 
         /// <summary>A line up to where its first sentence ends.</summary>
         internal static string FirstSentence(string line)
         {
             foreach (Match end in SentenceEnd.Matches(line))
-                if (!char.IsLower(end.Groups[1].Value[0]))
+                if (Ends(line, end))
                     return line.Substring(0, end.Index + end.Length);
             return line;
         }
@@ -212,6 +233,8 @@ namespace Aphae.Core
                 faults |= SmallTalkFault.RealName;
             if (_otherNames.IsMatch(line))
                 faults |= SmallTalkFault.UnknownName;
+            if (CastInSmallLetters.IsMatch(line))
+                faults |= SmallTalkFault.WrongName;
             bool starts = true;
             int at = 0;
             foreach (Match match in Word.Matches(line))
@@ -274,7 +297,7 @@ namespace Aphae.Core
         static List<string> Plain(string line)
         {
             var words = new List<string>();
-            foreach (Match word in Word.Matches(line))
+            foreach (Match word in Word.Matches(line.Replace('-', ' ')))
                 words.Add(word.Value.ToLowerInvariant());
             return words;
         }
@@ -285,13 +308,36 @@ namespace Aphae.Core
             foreach (string word in Plain(line))
                 if (word.Length >= 4 && !Small.Contains(word))
                     said.Add(Stem(word));
+            var plain = Plain(line);
             foreach (string secret in secrets)
             {
+                var hidden = Plain(secret);
+                var telling = new HashSet<string>();
                 var both = new HashSet<string>();
-                foreach (string word in Plain(secret))
-                    if (word.Length >= 4 && said.Contains(Stem(word)))
-                        both.Add(Stem(word));
-                if (both.Count >= SecretWords)
+                foreach (string word in hidden)
+                    if (word.Length >= 4 && !Small.Contains(word))
+                    {
+                        telling.Add(Stem(word));
+                        if (said.Contains(Stem(word)))
+                            both.Add(Stem(word));
+                    }
+                // A short secret has fewer words to give it away, so all of them will do, if there are two.
+                if (both.Count >= Math.Max(2, Math.Min(SecretWords, telling.Count)))
+                    return true;
+                if (SharesASecretRun(plain, hidden))
+                    return true;
+            }
+            return false;
+        }
+
+        // The same words in a row as the secret, one of them more than a small word.
+        static bool SharesASecretRun(List<string> line, List<string> secret)
+        {
+            string all = " " + string.Join(" ", line) + " ";
+            for (int i = 0; i + SecretRun <= secret.Count; i++)
+            {
+                var run = secret.GetRange(i, SecretRun);
+                if (run.Exists(w => w.Length >= 4 && !Small.Contains(w)) && all.Contains(" " + string.Join(" ", run) + " "))
                     return true;
             }
             return false;

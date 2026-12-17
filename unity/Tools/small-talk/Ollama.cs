@@ -44,7 +44,7 @@ namespace Aphae.SmallTalkTool
 
         public static async Task<Ollama> Open(string model)
         {
-            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
+            if (Environment.GetEnvironmentVariable("CI") != null)
                 throw new InvalidOperationException("CI is set. No model may be called there.");
             var ollama = new Ollama(model);
             var tags = await ollama.Get("/api/tags");

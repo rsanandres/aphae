@@ -55,6 +55,10 @@ there. Keep what it writes outside the repo: it holds the model's lines.
   answer, to try out words in the prompt; its times mean nothing. It also
   writes how much memory was used, every five seconds, next to the lines.
 - `report` prints the counts. It never prints a line.
+- `recheck --in run.jsonl --out again.jsonl` plays the same days again with the
+  answers of a saved run and judges them with the checks as they are now. It
+  prints how many shown lines would now be turned down. If any are, the run
+  is not exact any more, because those lines were in later prompts.
 - `load` times a cold start, `drop` finds out whether Ollama stops working on
   a request that is dropped, `unload` frees the memory.
 - `blind` draws the pairs for a blind read and writes the key to another file.

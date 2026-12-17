@@ -559,14 +559,25 @@ namespace Aphae.Tests
         {
             yield return StartAgain();
             yield return FreePlay();
-            foreach (var secret in Sim.Secrets.All)
-                typeof(Secret).GetField("<Owner>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(secret, "nobody");
+            SecretsOfNobody();
             Put(SaveFile.Name, Now());
             yield return StartAgain();
             yield return Continue();
             yield return new WaitForSecondsRealtime(0.3f);
             Saves.SaveNow();
             Assert.IsFalse(Saves.Broken);
+        }
+
+        void SecretsOfNobody()
+        {
+            foreach (var secret in Sim.Secrets.All)
+                typeof(Secret).GetField("<Owner>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(secret, "nobody");
+        }
+
+        void CheckNoticeFits()
+        {
+            var notice = (RectTransform)_root.Shell.transform.Find("Notice");
+            Assert.Less(notice.rect.width / 2f, Shapes[1].x / 2f - 84f, "it is over the Producer button");
         }
 
         // Half of a step, and then an error. As often as asked, and every time in another frame.
@@ -647,8 +658,7 @@ namespace Aphae.Tests
             yield return Break(1);
             yield return null;
             Assert.AreEqual(SaveLines.Stopped, _root.Shell.NoticeText);
-            var notice = (RectTransform)_root.Shell.transform.Find("Notice");
-            Assert.Less(notice.rect.width / 2f, Shapes[1].x / 2f - 84f, "it is over the Producer button");
+            CheckNoticeFits();
             yield return new WaitForSecondsRealtime(SaveLines.Stopped.Length * 0.1f + 1f);
             Assert.AreEqual("", _root.Shell.NoticeText);
             yield return Break(2);
@@ -673,17 +683,76 @@ namespace Aphae.Tests
         }
 
         [UnityTest, Timeout(60000)]
-        public IEnumerator AGameWithNoSaveIsNotToldThatItHasOne()
+        public IEnumerator AnErrorBeforeTheFirstSaveIsSaidOnceAndSaysToStartOver()
         {
             yield return StartAgain();
             Press(_root.Shell.FreePlayButton);
             yield return null;
+            SecretsOfNobody();
+            yield return Break(1);
             yield return null;
-            Saves.Broke();
-            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.AreEqual(SaveLines.StoppedWithNone, _root.Shell.NoticeText);
+            CheckNoticeFits();
+            yield return new WaitForSecondsRealtime(SaveLines.StoppedWithNone.Length * 0.1f + 1f);
             Assert.AreEqual("", _root.Shell.NoticeText);
+            yield return Break(2);
+            for (int i = 0; i < 30; i++)
+            {
+                Assert.AreEqual("", _root.Shell.NoticeText, "it said so again");
+                yield return null;
+            }
             Saves.SaveNow();
             Assert.IsFalse(File.Exists(At(SaveFile.Name)));
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator TheLineAboutAnErrorSaysWhetherThereIsASaveToGoBackTo()
+        {
+            yield return StartAgain();
+            yield return ASave();
+            byte[] good = Main, broken = (byte[])good.Clone();
+            broken[500] ^= 1;
+            foreach (var (main, before, line) in new[]
+            {
+                (good, good, SaveLines.Stopped), // from an earlier game: this one has not saved yet
+                (broken, good, SaveLines.Stopped),
+                (broken, broken, SaveLines.StoppedWithNone),
+                (Older(good), Older(good), SaveLines.StoppedWithNone),
+            })
+            {
+                Put(SaveFile.Name, main);
+                Put(SaveFile.BackupName, before);
+                yield return StartAgain();
+                Press(_root.Shell.FreePlayButton);
+                yield return null;
+                Saves.Broke();
+                yield return null;
+                yield return null;
+                Assert.AreEqual(0, Saves.Written);
+                Assert.AreEqual(line, _root.Shell.NoticeText, Saves.File.Found.ToString());
+            }
+        }
+
+        // The error comes while the very first save is on its way: what is true is known when it has arrived, or has not.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator AnErrorDuringTheFirstSaveWaitsForTheDisk([Values] bool arrives)
+        {
+            yield return StartAgain();
+            Press(_root.Shell.FreePlayButton);
+            yield return null;
+            var disk = new System.Threading.Tasks.TaskCompletionSource<bool>();
+            typeof(SaveKeeper).GetField("_writing", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(Saves, disk.Task);
+            Saves.Broke();
+            yield return null;
+            yield return null;
+            Assert.AreEqual("", _root.Shell.NoticeText);
+            if (arrives)
+                disk.SetResult(true);
+            else
+                disk.SetException(new IOException());
+            yield return null;
+            yield return null;
+            Assert.AreEqual(arrives ? SaveLines.Stopped : SaveLines.StoppedWithNone, _root.Shell.NoticeText);
         }
 
         // --- Pictures, by name ---
@@ -726,6 +795,8 @@ namespace Aphae.Tests
             yield return Shoot("notice-in-play");
             _root.Shell.ShowNotice(SaveLines.Stopped);
             yield return Shoot("notice-stopped");
+            _root.Shell.ShowNotice(SaveLines.StoppedWithNone);
+            yield return Shoot("notice-stopped-with-none");
             _root.ToTitle();
             yield return StartAgain();
             Press(_root.Shell.EpisodeButton);

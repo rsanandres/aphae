@@ -91,14 +91,14 @@ namespace Aphae.Game
             }
         }
 
-        // Once, and only if it is true: a game that had no save yet has none to carry on from.
+        // Once, and only what is true: a save that could not be read is none to carry on from,
+        // and one that is on its way to the disk may be the first.
         void SayItStopped()
         {
-            if (_told || !Broken)
+            if (_told || !Broken || _writing != null)
                 return;
             _told = true;
-            if (Written > 0 || _file.Found != SaveFound.None)
-                _root.Shell.ShowNotice(SaveLines.Stopped);
+            _root.Shell.ShowNotice(Written > 0 || Game != null ? SaveLines.Stopped : SaveLines.StoppedWithNone);
         }
 
         bool MaySave => _file != null && !Broken && _worthKeeping && _root.Loop.State != RunState.Title;

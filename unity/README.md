@@ -448,14 +448,29 @@ The files, in `~/Library/Application Support/rsanandres/Aphae` on a Mac and
 - `game.save`, and `game.before.save` with the one before it. If the first is
   damaged, or from an older or a newer version, the title goes on from the
   second and says so.
-- `game.new.0123456789ab.save` is the next one while it is being written, with
-  another number in every run. It is put on the disk before it takes the place
-  of the last one. If a game is killed in between, the title finishes the
-  swap. If the old save is still there, the new one is left behind, and the
-  next save of any run removes it once it is a minute old.
+- `game.new.0123456789ab.1.5e0c7a92d114.none.save` is the next one while it is
+  being written. It is put on the disk before it takes the place of the last
+  one. The name says which run writes it, a number higher than any other such
+  file there, and the first digits of the SHA-256 of `game.save` and
+  `game.before.save` as they were then (`none` if there was none).
 - `game 2026-12-16 14-05-33 damaged.save`, or `older` or `newer`: a save that
   could not be read. It gets that name right before another one would have
   replaced it. No save is ever deleted.
+
+If a game is killed in the middle of the swap, there is no `game.save`, and
+the title finishes it. The times of the files say nothing here, because the
+clock can be set. The names do:
+
+- A new one that was written to take the place of what is `game.before.save`
+  now, or that names it as the one before, is later than it. The title goes on
+  from that one. Of several, the one with the highest number.
+- One that names neither is left from some earlier day. `game.before.save` is
+  better.
+- If the name does not say, `game.before.save` is opened if it is good, and the
+  new one is kept as `game 2026-12-16 14-05-33 unfinished.save`. If there is no
+  good one before, the new one is opened.
+- A whole new one next to a last save that cannot be opened is kept under such
+  a name too, unless it is from some earlier day.
 
 Only a game the player started uses that folder. The Editor saves in
 `Library/aphae-saves`. `--play-episode`, `--build-check`, `--smoke-test` and

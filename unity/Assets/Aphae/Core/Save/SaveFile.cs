@@ -35,6 +35,10 @@ namespace Aphae.Core
     /// Two copies of the game may be open. Each writes its new save under a name
     /// of its own, and looks, right before it puts it in place, whether the last
     /// one is still the one it knows. If it is not, the other copy's save stays.
+    ///
+    /// The times of the files are never asked: the player may set the clock. The
+    /// name of a new save says which two files were there when it was written,
+    /// and that is enough to tell whether it is later than the one that is left.
     /// </summary>
     public sealed class SaveFile
     {
@@ -42,11 +46,12 @@ namespace Aphae.Core
         const string NewNames = "game.new*.save";
         // Putting a save in place takes far less than this. A new one that has been lying there longer was left behind.
         const int SwapMilliseconds = 1000;
-        static readonly TimeSpan LeftBehind = TimeSpan.FromMinutes(1);
+        const long LeftBehindMilliseconds = 60 * 1000;
+        const string NoFile = "none", NotKnown = "unknown";
 
         public string Folder { get; }
-        /// <summary>What the next save is called until it takes its place. No other copy of the game uses it.</summary>
-        public string NewName { get; } = $"game.new.{Guid.NewGuid().ToString("N").Substring(0, 12)}.save";
+        /// <summary>What the latest save was called until it took its place, or null before the first. No other copy of the game uses it.</summary>
+        public string NewName { get; private set; }
         public SaveFound Found { get; private set; }
         /// <summary>The game that was found, ready to go on, or null.</summary>
         public SavedGame Game { get; private set; }
@@ -64,13 +69,21 @@ namespace Aphae.Core
         // trusted when it could not be read.
         string _mark;
         bool _marked;
+        bool _isNewLeft; // the latest one did not get to its place
+        readonly string _run = Guid.NewGuid().ToString("N").Substring(0, 12);
+        readonly Func<long> _milliseconds;
+        // New ones that are not this run's, what was in them and since when.
+        readonly Dictionary<string, (string mark, long since)> _seen = new Dictionary<string, (string, long)>();
         string _tried; // what a write that threw may have put there all the same
 
         /// <param name="load">Where set data comes from. Null: the game's own.</param>
-        public SaveFile(string folder, Func<string, PlayableSetDefinition> load = null)
+        /// <param name="milliseconds">A clock that only goes forward and that nobody can set. Null: the machine's own.</param>
+        public SaveFile(string folder, Func<string, PlayableSetDefinition> load = null, Func<long> milliseconds = null)
         {
             Folder = folder;
             _load = load;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            _milliseconds = milliseconds ?? (() => clock.ElapsedMilliseconds);
         }
 
         string At(string name) => Path.Combine(Folder, name);
@@ -94,7 +107,13 @@ namespace Aphae.Core
             else
             {
                 if (Found != SaveFound.None)
+                {
                     _setAside.Add((Name, Word(Found)));
+                    // The last one is of no use, and one of these may be later than the one before it.
+                    foreach (var one in NewOnes())
+                        if (one.Standing != Standing.Earlier)
+                            _setAside.Add((one.File, Unfinished));
+                }
                 var before = TryRead(BackupName, out var backup);
                 if (before == SaveFound.Good)
                 {
@@ -127,9 +146,61 @@ namespace Aphae.Core
             }
         }
 
+        const string Unfinished = "unfinished";
+
         static string WordForPlaces(SavedGame game) => game.DamagedPlaces.Count > 0 ? "damaged" : "older";
 
         static string Word(SaveFound found) => found.ToString().ToLowerInvariant();
+
+        // What a new save is to the one that is game.before.save now, going by its name.
+        enum Standing
+        {
+            /// <summary>The last save has been another one since it was written.</summary>
+            Earlier,
+            /// <summary>It cannot be told: there is no such save, or an earlier version wrote the new one, or the files could not be read then.</summary>
+            NotKnown,
+            /// <summary>It was written to take the place of the one that is game.before.save now.</summary>
+            Next,
+            /// <summary>It was written when that one was the one before already, so it comes after the one that is gone too.</summary>
+            AfterNext,
+        }
+
+        sealed class NewOne
+        {
+            public string File;
+            public Standing Standing;
+            public int Number;
+            public float GameMinutes;
+        }
+
+        // The whole ones, the latest first.
+        List<NewOne> NewOnes()
+        {
+            var found = new List<NewOne>();
+            try
+            {
+                string before = Short(MarkOrNotKnown(BackupName));
+                foreach (var file in new DirectoryInfo(Folder).GetFiles(NewNames))
+                {
+                    if (TryRead(file.Name, out var game) != SaveFound.Good)
+                        continue;
+                    // game.new.(run).(number).(game.save then).(game.before.save then).save
+                    string[] parts = file.Name.Split('.');
+                    var one = new NewOne { File = file.Name, Standing = Standing.NotKnown, GameMinutes = game.Sim.Clock.GameMinutes };
+                    if (parts.Length == 7 && int.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out one.Number) && before != NotKnown && before != NoFile)
+                        one.Standing = parts[5] == before ? Standing.AfterNext : parts[4] == before ? Standing.Next
+                            : parts[4] == NotKnown || parts[5] == NotKnown ? Standing.NotKnown : Standing.Earlier;
+                    found.Add(one);
+                }
+            }
+            catch (Exception)
+            {
+                // there is no folder, or it cannot be looked at
+            }
+            // Each one has a higher number than any that lay there when it was written.
+            return found.OrderByDescending(one => one.Standing).ThenByDescending(one => one.Number).ThenByDescending(one => one.GameMinutes)
+                .ThenBy(one => one.File, StringComparer.Ordinal).ToList();
+        }
 
         // The old one is gone and the new one has not come: a game was killed between the two, whichever
         // it was, or another copy is between them right now. True when there is something to read again.
@@ -137,22 +208,25 @@ namespace Aphae.Core
         {
             try
             {
-                string left = new DirectoryInfo(Folder).GetFiles(NewNames).OrderByDescending(file => file.LastWriteTimeUtc)
-                    .Where(file => !File.Exists(At(BackupName)) || file.LastWriteTimeUtc >= File.GetLastWriteTimeUtc(At(BackupName))) // or it is from some earlier day
-                    .Select(file => file.Name).FirstOrDefault(name => TryRead(name, out _) == SaveFound.Good);
-                if (left == null)
+                if (NewOnes().Count == 0)
                     return false;
-                var age = DateTime.UtcNow - File.GetLastWriteTimeUtc(At(left));
-                if (age < TimeSpan.FromMilliseconds(SwapMilliseconds))
-                    for (int waited = 0; waited < SwapMilliseconds; waited += 50)
-                    {
-                        Thread.Sleep(50);
-                        if (File.Exists(At(Name)))
-                            return true;
-                    }
-                if (TryRead(left, out _) != SaveFound.Good)
+                for (int waited = 0; waited < SwapMilliseconds; waited += 50)
+                {
+                    Thread.Sleep(50);
+                    if (File.Exists(At(Name)))
+                        return true;
+                }
+                var all = NewOnes();
+                var best = all.FirstOrDefault();
+                // Not one that may be from some earlier day, as long as the one before is good.
+                if (best != null && best.Standing < Standing.Next && TryRead(BackupName, out _) == SaveFound.Good)
+                    best = null;
+                foreach (var one in all)
+                    if (one != best && one.Standing == Standing.NotKnown && (best == null || one.Number == 0))
+                        _setAside.Add((one.File, Unfinished));
+                if (best == null)
                     return File.Exists(At(Name));
-                File.Move(At(left), At(Name));
+                File.Move(At(best.File), At(Name));
                 return true;
             }
             catch (Exception)
@@ -186,6 +260,20 @@ namespace Aphae.Core
                 return "long" + stream.Length.ToString(CultureInfo.InvariantCulture);
             using (var sha = SHA256.Create())
                 return string.Concat(sha.ComputeHash(stream).Select(b => b.ToString("x2", CultureInfo.InvariantCulture)));
+        }
+
+        static string Short(string mark) => mark == null ? NoFile : mark.StartsWith("long", StringComparison.Ordinal) || mark.Length <= 12 ? mark : mark.Substring(0, 12);
+
+        string MarkOrNotKnown(string name)
+        {
+            try
+            {
+                return MarkOf(name);
+            }
+            catch (Exception)
+            {
+                return NotKnown;
+            }
         }
 
         string MarkOf(string name)
@@ -243,6 +331,8 @@ namespace Aphae.Core
         public void Write(byte[] save)
         {
             Directory.CreateDirectory(Folder);
+            string left = _isNewLeft ? NewName : null;
+            NewName = NameForNew();
             try
             {
                 using (var stream = new FileStream(At(NewName), FileMode.Create, FileAccess.Write))
@@ -254,13 +344,18 @@ namespace Aphae.Core
             catch (Exception)
             {
                 Remove(NewName); // half a save is of no use, and the disk may be full
+                NewName = left;
                 throw;
             }
+            if (left != null && left != NewName)
+                Remove(left); // this one is later
+            _isNewLeft = true;
             string mark = Mark(new MemoryStream(save));
             // From here to the swap as little as possible: what another copy writes in between is not seen.
             if (IsTaken())
             {
                 Remove(NewName);
+                _isNewLeft = false;
                 throw new SaveTakenException();
             }
             _tried = mark;
@@ -286,11 +381,13 @@ namespace Aphae.Core
                 if (!IsTaken())
                     throw;
                 Remove(NewName);
+                _isNewLeft = false;
                 throw new SaveTakenException();
             }
             _mark = mark;
             _marked = true;
             _tried = null;
+            _isNewLeft = false;
             RemoveWhatWasLeftBehind();
         }
 
@@ -326,19 +423,67 @@ namespace Aphae.Core
             }
         }
 
-        // New ones of games that were killed. They never became a save, and there is a later one now.
+        // New ones of games that were killed. They never became a save, and there is a later one now. But one of
+        // them may be another copy's that is at it right now. So each goes only when this run itself has seen it
+        // lie there for a minute and nothing has been done to it.
         void RemoveWhatWasLeftBehind()
         {
             try
             {
-                foreach (var file in new DirectoryInfo(Folder).GetFiles(NewNames))
-                    if (DateTime.UtcNow - file.LastWriteTimeUtc > LeftBehind)
+                var files = new DirectoryInfo(Folder).GetFiles(NewNames);
+                foreach (string gone in _seen.Keys.Where(name => !files.Any(file => file.Name == name)).ToList())
+                    _seen.Remove(gone);
+                foreach (var file in files)
+                {
+                    string mark = MarkOrNotKnown(file.Name);
+                    if (mark == null || mark == NotKnown)
+                        continue;
+                    if (!_seen.TryGetValue(file.Name, out var seen) || seen.mark != mark)
+                        _seen[file.Name] = (mark, _milliseconds());
+                    else if (_milliseconds() - seen.since > LeftBehindMilliseconds && !MayBeOfUse(file))
                         Remove(file.Name);
+                }
             }
             catch (Exception)
             {
                 // the save is written, and that is what counts
             }
+        }
+
+        // Nobody here can tell what a later version has in there, or what a file that the game never writes is for.
+        static bool MayBeOfUse(FileInfo file)
+        {
+            if (file.Length > SavedGame.MostBytes)
+                return true;
+            try
+            {
+                SavedGame.Peek(File.ReadAllBytes(file.FullName));
+                return false;
+            }
+            catch (SaveException error)
+            {
+                return error.Problem == SaveProblem.Newer;
+            }
+        }
+
+        // With a number that is higher than any other there, and with what it is to come after.
+        string NameForNew()
+        {
+            int number = 0;
+            try
+            {
+                foreach (var file in new DirectoryInfo(Folder).GetFiles(NewNames))
+                {
+                    string[] parts = file.Name.Split('.');
+                    if (parts.Length == 7 && int.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out int other) && other < int.MaxValue)
+                        number = Math.Max(number, other);
+                }
+            }
+            catch (Exception)
+            {
+                // then it cannot be written either
+            }
+            return $"game.new.{_run}.{(number + 1).ToString(CultureInfo.InvariantCulture)}.{Short(MarkOrNotKnown(Name))}.{Short(MarkOrNotKnown(BackupName))}.save";
         }
 
         // "game 2026-12-16 14-05-33 damaged.save", and a number if there is one of that name.

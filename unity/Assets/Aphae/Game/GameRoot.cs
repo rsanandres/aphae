@@ -49,6 +49,7 @@ namespace Aphae.Game
         public ConfessionCloseUp CloseUp { get; private set; }
         public EpisodeDirector Episode { get; private set; }
         public ProducerPanel Producer { get; private set; }
+        public SaveKeeper Saves { get; private set; }
         public Transform AgentsRoot { get; private set; }
         public bool AllowFurnitureDrag => Sets == null || Sets.AllowFurnitureDrag;
 
@@ -57,9 +58,14 @@ namespace Aphae.Game
         static bool s_skipTitle;
         static bool s_playEpisode; // and that day is another episode
         static bool s_restarted; // the command line had its say when the game started
+        static SaveFile s_continue; // the save that the next scene goes on from
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => s_skipTitle = s_playEpisode = s_restarted = false;
+        static void ResetStatics()
+        {
+            s_skipTitle = s_playEpisode = s_restarted = false;
+            s_continue = null;
+        }
 
         readonly List<AgentView> _agentViews = new List<AgentView>();
         bool _fixedStep;
@@ -70,8 +76,14 @@ namespace Aphae.Game
             // --seed=N replays a run. A new day always takes a fresh seed.
             int requested = s_restarted ? 0 : SeedArgument();
             RunSeed = requested != 0 ? requested : seed != 0 ? seed : System.Environment.TickCount;
+            // A saved game is whole before anything here is built, so that every view finds it as it was left.
+            var file = s_continue;
+            var saved = file?.Game;
+            s_continue = null;
+            if (saved != null)
+                RunSeed = saved.RunSeed;
             _fixedStep = fixedStep || HasArgument("--fixed-step");
-            Sim = new Simulation(RunSeed);
+            Sim = OfficeOf(saved) ?? new Simulation(RunSeed);
             ActiveSim = Sim;
             Debug.Log($"[seed] {RunSeed}");
             Loop = new GameLoop(RunState.Title);
@@ -92,6 +104,9 @@ namespace Aphae.Game
             Sim.InteractionFinished += (_, obj) => Office.ViewOf(obj)?.SetInUse(false);
             // Left early for something else: the screen goes dark too, with none of the effects of finishing.
             Sim.InteractionCancelled += (_, obj) => Office.ViewOf(obj)?.SetInUse(false);
+            foreach (var agent in Sim.Agents)
+                if (agent.State == AgentState.Interacting && agent.TargetObject != null)
+                    Office.ViewOf(agent.TargetObject)?.SetInUse(true);
             Selection = AgentSelection.Create(transform, Camera.main, CameraRig, _agentViews);
 
             Hud = Hud.Create(transform, Sim);
@@ -114,7 +129,7 @@ namespace Aphae.Game
                 if (from == RunState.Title)
                     _titleDismissedFrame = Time.frameCount;
             };
-            if (s_skipTitle && !s_playEpisode)
+            if (s_skipTitle && !s_playEpisode && saved == null)
             {
                 // A new day has just begun.
                 Audio.PlaySting();
@@ -122,10 +137,11 @@ namespace Aphae.Game
             }
 
             Producer = ProducerPanel.Create(Hud.transform, Sim);
+            Saves = SaveKeeper.Create(this, file, look: s_restarted || !SaveFolder.IsCheck);
             Shell = ShellUi.Create(this);
             new GameObject("Set Gallery").AddComponent<SetGallery>().Init(this, assets, keyLight);
             CameraRig.Model.Snap();
-            Sets = PlayableSetController.Create(this, assets, visuals, keyLight, FindFirstObjectByType<Volume>());
+            Sets = PlayableSetController.Create(this, assets, visuals, keyLight, FindFirstObjectByType<Volume>(), saved);
             CloseUp = ConfessionCloseUp.Create(this);
             Episode = EpisodeDirector.Create(this);
             // Create refreshes while this property is still empty, so the title still thinks it is the office.
@@ -140,13 +156,20 @@ namespace Aphae.Game
             if (s_skipTitle || smokeFolder != null || (!s_restarted && HasArgument("--skip-title")))
                 Loop.StartRun();
             s_skipTitle = false;
+            if (saved != null)
+            {
+                if (saved.Episode != null)
+                    Episode.GoOn(saved.Episode);
+                Shell.Refresh(instant: true);
+                ShowWhatIsBeingSaid();
+            }
             if (smokeFolder != null)
                 SmokeTest.Begin(this, smokeFolder);
             else if (checkFolder != null)
                 SmokeTest.BeginBuildCheck(this, checkFolder);
             EpisodeSelfPlay.BeginIfAsked(this);
+            SaveSelfCheck.BeginIfAsked(this);
             Styles.StyleChanged += look => Hud.ShowLook(look.Name, Styles.CurrentIndex, Styles.Presets.Count);
-
         }
 
         public AgentView ViewOf(AgentSim agent) => _agentViews.Find(view => view.Agent == agent);
@@ -279,11 +302,55 @@ namespace Aphae.Game
             Bubbles.Hide(view); // pulled away: the rest stays unsaid
         }
 
+        static Simulation OfficeOf(SavedGame saved)
+        {
+            if (saved != null)
+                foreach (var place in saved.Places)
+                    if (place.Id == SavedGame.TestOffice)
+                        return place.Sim;
+            return null;
+        }
+
+        // A talk or a visit to the booth that was under way: the last line of it once more.
+        void ShowWhatIsBeingSaid()
+        {
+            if (Hushed)
+                return;
+            foreach (var talk in ActiveSim.Conversations.Active)
+            {
+                var view = talk.CurrentSpeaker != null && talk.History.Count > 0 ? ViewOf(talk.CurrentSpeaker) : null;
+                if (view == null)
+                    continue;
+                view.SetSpeaking(true);
+                Bubbles.Show(view, talk.History[talk.History.Count - 1].line, Config.ConversationLineDuration);
+            }
+            foreach (var confession in ActiveSim.Secrets.InBooth)
+                if (confession.Speaking && !confession.Said)
+                    OnBoothLine(confession, confession.Text, Confession.AdmissionSeconds);
+        }
+
+        /// <summary>Go on from the save that the title found.</summary>
+        public void Continue()
+        {
+            if (Loop.State != RunState.Title || Saves.Game == null)
+                return;
+            s_continue = Saves.File;
+            Restart(skipTitle: true, episode: false);
+        }
+
         /// <summary>Start the office over: a fresh seed, 08:00 on day one, everyone rested. Free play, or another episode.</summary>
-        public void NewDay(bool episode = false) => Restart(skipTitle: true, episode);
+        public void NewDay(bool episode = false)
+        {
+            Saves.SaveNow();
+            Restart(skipTitle: true, episode);
+        }
 
         /// <summary>Back to the title, with a fresh seed.</summary>
-        public void ToTitle() => Restart(skipTitle: false, episode: false);
+        public void ToTitle()
+        {
+            Saves.SaveNow();
+            Restart(skipTitle: false, episode: false);
+        }
 
         static void Restart(bool skipTitle, bool episode)
         {
@@ -297,6 +364,19 @@ namespace Aphae.Game
         void Update()
         {
             HandleKeys();
+            try
+            {
+                Step();
+            }
+            catch
+            {
+                Saves.Broke(); // half of the step has happened and half has not
+                throw;
+            }
+        }
+
+        void Step()
+        {
             if (Episode.Advance(Time.deltaTime))
                 return;
             // Frame times differ from machine to machine, and the sim's decisions with them. Fixed

@@ -296,7 +296,10 @@ namespace Aphae.Tests
                 else
                 {
                     CollectionAssert.AreEqual(new[] { "arcade" }, SavedGame.Read(cut).StartFresh, $"cut off at {length}");
-                    CollectionAssert.AreEqual(new[] { "arcade" }, SavedGame.Read(emptied).StartFresh, $"empty from {length}");
+                    if (length < arcade.at - 32)
+                        Assert.AreEqual(SaveProblem.Damaged, ProblemWith(emptied), $"empty from {length}: a length of less than there is");
+                    else
+                        CollectionAssert.AreEqual(new[] { "arcade" }, SavedGame.Read(emptied).StartFresh, $"empty from {length}");
                 }
             }
         }
@@ -312,11 +315,36 @@ namespace Aphae.Tests
                 int at = i < 60 ? i : random.Next(whole.Length);
                 byte[] save = (byte[])whole.Clone();
                 save[at] ^= (byte)(1 << random.Next(8));
-                if (at < arcade.at - 36)
+                // A shorter length leaves something after the last place. A longer one is more than there is.
+                bool shorter = at >= arcade.at - 36 && at < arcade.at - 32 && save[at] < whole[at];
+                if (at < arcade.at - 36 || shorter)
                     Assert.AreEqual(SaveProblem.Damaged, ProblemWith(save), $"byte {at}");
                 else
                     CollectionAssert.AreEqual(new[] { "arcade" }, SavedGame.Read(save).StartFresh, $"byte {at}");
             }
+        }
+
+        // With every check right, so that only what is too much is wrong.
+        [Test]
+        public void MoreThanThereShouldBeIsDamaged([Values(1, 40)] int more)
+        {
+            byte[] good = TwoPlaces();
+            var front = Blocks(good)[0];
+            byte[] inFront = good.Take(front.at + front.count).Concat(new byte[more]).Concat(good.Skip(front.at + front.count)).ToArray();
+            BitConverter.GetBytes(front.count + more).CopyTo(inFront, front.at - 36);
+            Seal(inFront, (front.at, front.count + more));
+            byte[] atTheEnd = good.Concat(new byte[more]).ToArray();
+
+            Assert.AreEqual(2, SavedGame.Read(good).Places.Count);
+            Assert.AreEqual(SaveProblem.Damaged, ProblemWith(inFront));
+            Assert.AreEqual(SaveProblem.Damaged, Assert.Throws<SaveException>(() => SavedGame.Peek(inFront)).Problem);
+            Assert.AreEqual(SaveProblem.Damaged, ProblemWith(atTheEnd));
+
+            // And when the last place cannot be read: it is damaged, or somebody in it is gone.
+            byte[] badPlace = (byte[])atTheEnd.Clone();
+            badPlace[Blocks(good)[2].at + 300] ^= 4;
+            Assert.AreEqual(SaveProblem.Damaged, ProblemWith(badPlace));
+            Assert.AreEqual(SaveProblem.Damaged, Assert.Throws<SaveException>(() => SavedGame.Read(atTheEnd, With("arcade", NobodyCalledBob))).Problem);
         }
 
         [Test]
@@ -326,6 +354,7 @@ namespace Aphae.Tests
             save[Blocks(save)[2].at + 300] ^= 4;
             SavedGame game = SavedGame.Read(save), good = SavedGame.Read(whole);
             CollectionAssert.AreEqual(new[] { "arcade" }, game.StartFresh);
+            CollectionAssert.AreEqual(new[] { "arcade" }, game.DamagedPlaces);
             CollectionAssert.AreEqual(new[] { "studio" }, game.Places.Select(p => p.Id));
             StateOf.AreSame(good.Episode, game.Episode, "the place they are in");
         }
@@ -411,6 +440,7 @@ namespace Aphae.Tests
                 Assert.AreEqual(SaveProblem.Older, Assert.Throws<SaveException>(() => SavedGame.Read(save, With("studio", change))).Problem, change.Method.Name);
                 var game = SavedGame.Read(save, With("arcade", change));
                 CollectionAssert.AreEqual(new[] { "arcade" }, game.StartFresh, change.Method.Name);
+                CollectionAssert.IsEmpty(game.DamagedPlaces, change.Method.Name);
                 Assert.AreEqual("studio", game.Place);
                 Assert.IsNotNull(game.Episode);
             }
@@ -612,7 +642,7 @@ namespace Aphae.Tests
                 times.Sort();
                 return times[30];
             }
-            return $"{bytes.Length / 1024} KB, write {Best(() => save()):0.0} ms, read {Best(() => SavedGame.Read(bytes)):0.0} ms";
+            return $"{bytes.Length / 1000.0:0} KB, write {Best(() => save()):0.0} ms, read {Best(() => SavedGame.Read(bytes)):0.0} ms";
         }
     }
 }

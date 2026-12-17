@@ -13,7 +13,7 @@ with a start, a choice and an ending, about a quarter of an hour long.
 **Free play** just lets it run. See [The episode](#the-episode).
 
 Still only in Godot: two of the producer tools (nudge and interview), goals,
-life events, seasons, saves and the LLM brain.
+life events, seasons and the LLM brain.
 [Not ported yet](#not-ported-yet) has more.
 
 - Unity **6000.3 LTS** (6000.3.29f1), URP (forward renderer), desktop
@@ -27,6 +27,7 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | Input | Does |
 |---|---|
 | Enter on the title | Play the episode (Space or a letter: free play) |
+| With a save, on the title | Enter: continue. E: a new episode. F: new free play. No other key does anything |
 | Enter or Space on a card | Next. Neither one makes a choice |
 | 1, 2 or 3 on the choice | Pick that one |
 | X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |
@@ -375,10 +376,10 @@ moment first, and sleeps on it.
 
 ## Saves
 
-A whole game can be turned into bytes and back (`Core/Save/`): the place the
-player is in, its episode if one is running, and every other place they have
-been to. Nothing in the game calls it yet. Writing the file, saving by
-itself and the title screen come next.
+The game saves by itself, and the title offers Continue. A save is the whole
+game: the place the player is in, its episode if one is running, and every
+other place they have been to. The rules and the file are in `Core/Save/`,
+and when to save is in `Game/Save/SaveKeeper.cs`.
 
 **The rule: saving and loading changes nothing.** A game that was saved,
 closed and loaded at any minute goes on exactly like one that never was.
@@ -405,12 +406,88 @@ How it works:
   `Remarked`, `Told`, `Whispered`), and picking takes a random number.
 - Each place has a part of the file to itself. One that cannot be read is
   named in `StartFresh`, and only that place starts again. If it is the one
-  the player is in, the whole save cannot be read.
+  the player is in, the whole save cannot be read. Nor can one with bytes left
+  over in its front part or after its last place.
 - If a set's layout has changed since the save, everybody stands up where
   they are, or next to it if something is in the way now.
 - A save is read as if a stranger had written it. Counts are checked before
   anything is made, and only the classes in `SaveMap.cs` can be.
 - Nothing about the player is in it: no names, no folders. A test looks.
+
+When it saves:
+
+- Every 30 seconds, when a card changes, after a choice, a change to the cut,
+  a move or a change of place, when the window loses focus, on the way to the
+  title or a new day, and on quitting. A crash costs 30 seconds at most.
+- The bytes are put together between two frames' steps. Another thread takes
+  them to the disk.
+- A new game leaves the old save alone until its first card is closed, or
+  until it has had a minute of free play. So a wrong click costs nothing.
+  A game that goes on from the save before the last one follows the same
+  rule, with its first card, its first choice or a minute with no card up.
+  Until then both files stay as they are, also when the window loses focus or
+  the game quits.
+- After an error in the simulation nothing is saved any more until the game
+  is started again or goes back to the title. A broken game must not take the
+  place of a good save. A line says so once. Continue on the title then opens
+  the last save from before the error, and saving works again in it. If there
+  is no save to go back to, the line says to start over instead.
+- If the disk is full or the folder is locked, the old save stays, a line
+  says so once, and it tries again.
+
+- If Aphae is open twice, the first one to save goes on saving. The other
+  finds a save that it has neither read nor written, leaves it alone, says so
+  once and stops saving. It compares the content, right before it would put
+  its own there. If both save within the same few milliseconds, one may not
+  see the other: the later save then stays, it is a whole one, and the copy
+  that lost finds out with its next save.
+
+The files, in `~/Library/Application Support/rsanandres/Aphae` on a Mac and
+`AppData\LocalLow\rsanandres\Aphae` on Windows:
+
+- `game.save`, and `game.before.save` with the one before it. If the first is
+  damaged, or from an older or a newer version, the title goes on from the
+  second and says so.
+- `game.new.0123456789ab.save` is the next one while it is being written, with
+  another number in every run. It is put on the disk before it takes the place
+  of the last one. If a game is killed in between, the title finishes the
+  swap. If the old save is still there, the new one is left behind, and the
+  next save of any run removes it once it is a minute old.
+- `game 2026-12-16 14-05-33 damaged.save`, or `older` or `newer`: a save that
+  could not be read. It gets that name right before another one would have
+  replaced it. No save is ever deleted.
+
+Only a game the player started uses that folder. The Editor saves in
+`Library/aphae-saves`. `--play-episode`, `--build-check`, `--smoke-test` and
+`--save-check` save in `aphae-saves` inside the folder they are given, and
+`--skip-title` and `--episode` in a temporary one. Tests save nothing unless they name a folder
+(`SaveFolder.ForTests`). `--save-folder /some/folder` puts the save where you
+want it.
+
+The first three of those checks start as if nothing was saved there, so that
+a second run in the same folder goes like the first. The old save is not
+deleted. It becomes the one before.
+
+To see a build quit and go on for real, start it twice:
+`Aphae.app/Contents/MacOS/Aphae --save-check /some/folder`. The first time
+it goes to every place, plays into an episode, measures the frames and quits.
+The second time it presses Continue and compares what it loaded with the file.
+
+What it costs, on Unity's runtime on an M3 Pro, the middle of 60 tries in
+the Editor (`PrintSizesAndTimes`, run by name; a KB is 1000 bytes):
+
+| | Size | Write | Read |
+|---|---|---|---|
+| One place, day 1 | 6 to 14 KB | up to 0.7 ms | up to 1.8 ms |
+| One place, day 7 | 8 to 22 KB | up to 1.1 ms | up to 2.5 ms |
+| One place, day 30 | 11 to 43 KB | up to 2.7 ms | up to 10.6 ms |
+| An episode, at night | 19 to 26 KB | up to 1.2 ms | up to 3.3 ms |
+
+A build saves only now and then, and then it takes longer. With all six places
+visited and an episode running (43 KB), `--save-check` took 7 ms to put a save
+together, and 10 ms at most. The longest frame was 33.5 ms with a save in it
+and 31.3 ms without, and in a second run 31.9 and 27.7 ms. Another copy of
+Aphae was open during all of these.
 
 When you change something in Core:
 
@@ -529,7 +606,7 @@ conversation script. After editing the pools there, run
 
 ## Not ported yet
 
-Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events, save files and the title's Continue (see [Saves](#saves) for what is there) and the rest of
+Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events and the rest of
 the Godot roadmap systems; agent-to-agent avoidance while walking
 (nobody settles on anyone, see `Core/PersonalSpace.cs`); a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.

@@ -24,7 +24,7 @@ namespace Aphae.Game
         PlayableSetStage _stage;
         PlayableSetDefinition _definition;
         Simulation _activitiesSim;
-        bool _paper;
+        bool _paper, _officeVisited;
         readonly Dictionary<string, Simulation> _sims = new Dictionary<string, Simulation>();
 
         public string ActiveSetId { get; private set; } = OfficeSetId;
@@ -33,7 +33,7 @@ namespace Aphae.Game
         public PlayableSetDefinition ActiveDefinition => _definition;
         public string CurrentLookName => _paper ? "Paper" : "Night";
 
-        public static PlayableSetController Create(GameRoot root, StyleAssets assets, VisualLibrary visuals, Light sun, Volume volume)
+        public static PlayableSetController Create(GameRoot root, StyleAssets assets, VisualLibrary visuals, Light sun, Volume volume, SavedGame saved = null)
         {
             var go = new GameObject("Playable Sets");
             go.transform.SetParent(root.transform, false);
@@ -45,8 +45,25 @@ namespace Aphae.Game
             controller._volume = volume;
             if (root.Hud != null)
                 root.Hud.SetToggleRequested += controller.Toggle;
-            controller.Activate(DefaultSetId);
+            if (saved != null)
+                foreach (var place in saved.Places)
+                    if (place.Id == OfficeSetId)
+                        controller._officeVisited = true; // the root has that one
+                    else
+                        controller._sims[place.Id] = place.Sim;
+            controller.Activate(saved != null ? saved.Place : DefaultSetId);
             return controller;
+        }
+
+        /// <summary>Every place the player has been to, as it is now.</summary>
+        public List<SavedGame.PlayedPlace> Visited()
+        {
+            var places = new List<SavedGame.PlayedPlace>(_sims.Count + 1);
+            foreach (var one in _sims)
+                places.Add(new SavedGame.PlayedPlace(one.Key, one.Value));
+            if (_officeVisited)
+                places.Add(new SavedGame.PlayedPlace(OfficeSetId, _root.Sim));
+            return places;
         }
 
         public void Toggle()
@@ -180,6 +197,7 @@ namespace Aphae.Game
         void ActivateOffice(bool snapCamera)
         {
             ActiveSetId = OfficeSetId;
+            _officeVisited = true;
             _definition = null;
             if (_stage != null)
                 _stage.gameObject.SetActive(false);

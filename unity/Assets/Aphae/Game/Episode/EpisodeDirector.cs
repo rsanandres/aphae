@@ -71,17 +71,32 @@ namespace Aphae.Game
                 return;
             }
             var sim = Episode.Stage(set, _root.RunSeed);
-            Episode = new Episode(sim, data);
-            Episode.CardChanged += ShowCard;
-            Episode.Said += OnSaid;
-            Episode.Told += OnTold;
-            Episode.Morning += OnMorning;
+            Follow(new Episode(sim, data));
             ShowCard(); // first, so that nobody is seen changing places
             _root.Sets.Show(data.set, sim);
             _root.Hud.ShowSetButton(false);
             _root.Loop.StartRun();
             _root.Shell.Refresh(instant: true); // the card is up already, so the title does not fade out over it
             _bar.Show(Episode.Status());
+        }
+
+        void Follow(Episode episode)
+        {
+            Episode = episode;
+            Episode.CardChanged += ShowCard;
+            Episode.Said += OnSaid;
+            Episode.Told += OnTold;
+            Episode.Morning += OnMorning;
+        }
+
+        /// <summary>Go on with an episode from a save. Its set is on screen already, and the title is gone.</summary>
+        public void GoOn(Episode episode)
+        {
+            Follow(episode);
+            ShowCard();
+            _root.Hud.ShowSetButton(false);
+            if (Episode.Phase == EpisodePhase.Night)
+                FallAsleep();
         }
 
         /// <summary>Step the episode. False when there is none, and the simulation is the game's to step.</summary>
@@ -161,7 +176,11 @@ namespace Aphae.Game
                 _root.Hud.ShowSetButton(true);
                 return;
             }
-            // There was a cut, so it is night now.
+            FallAsleep(); // there was a cut
+        }
+
+        void FallAsleep()
+        {
             _nightFrom = Episode.Sim.Clock.GameMinutes;
             _nightAt = Time.unscaledTime;
             _root.Hush(true);

@@ -15,19 +15,23 @@ namespace Aphae.Game
     /// </summary>
     public sealed class ShellUi : MonoBehaviour
     {
-        const float FadeSeconds = 0.3f, PromptPulseSeconds = 1.6f, DimAlpha = 0.62f;
+        const float FadeSeconds = 0.3f, PromptPulseSeconds = 1.6f, DimAlpha = 0.62f, NoticeSeconds = 8f, ReadingSeconds = 0.1f;
 
         GameRoot _root;
         GameLoop _loop;
         CanvasGroup _title, _pause, _settings, _dim;
         RectTransform _settingsBody;
-        TMP_Text _prompt, _seedLabel;
+        TMP_Text _prompt, _seedLabel, _notice;
+        RectTransform _noticePanel;
+        float _noticeLeft;
         readonly List<UnityEngine.UI.Image> _lookButtons = new List<UnityEngine.UI.Image>();
         readonly List<UnityEngine.UI.Image> _confessionButtons = new List<UnityEngine.UI.Image>(); // in ConfessionCamera order
         string _lookKey = "";
         Coroutine _fade;
         bool _settingsOpen;
 
+        /// <summary>Only there when the title found a save to go on from.</summary>
+        public UnityEngine.UI.Button ContinueButton { get; private set; }
         public UnityEngine.UI.Button EpisodeButton { get; private set; }
         public UnityEngine.UI.Button FreePlayButton { get; private set; }
         public UnityEngine.UI.Button ResumeButton { get; private set; }
@@ -46,6 +50,10 @@ namespace Aphae.Game
         public bool MenuUp => _pause.gameObject.activeSelf || _settings.gameObject.activeSelf;
         public string TitleText { get; private set; }
         public string PromptText => _prompt.text;
+        /// <summary>What the title says about the save it found, or "".</summary>
+        public string SaveText { get; private set; } = "";
+        /// <summary>The line over the game, or "" when there is none.</summary>
+        public string NoticeText => _noticePanel.gameObject.activeSelf ? _notice.text : "";
 
         public static ShellUi Create(GameRoot root)
         {
@@ -86,6 +94,7 @@ namespace Aphae.Game
             BuildTitle();
             BuildPause();
             BuildSettings();
+            BuildNotice();
         }
 
         void BuildTitle()
@@ -108,20 +117,80 @@ namespace Aphae.Game
             tagline.characterSpacing = 8f;
 
             var words = EpisodeWords.Load(_root.RunSeed);
-            EpisodeButton = MakeTitleButton(root, words.Say("button_play"), -70f, () => _root.Episode.Begin());
-            FreePlayButton = MakeTitleButton(root, words.Say("button_free"), 70f, () => _loop.StartRun());
+            var saves = _root.Saves;
+            var left = saves.Game;
+            float newGames = left != null ? SavedNewGamesAt : NewGamesAt;
+            EpisodeButton = MakeTitleButton(root, WithKey(left, "E", words.Say("button_play")), -70f, newGames, () => _root.Episode.Begin());
+            FreePlayButton = MakeTitleButton(root, WithKey(left, "F", words.Say("button_free")), 70f, newGames, () => _loop.StartRun());
+            if (left != null)
+            {
+                ContinueButton = MakeTitleButton(root, WithKey(left, "ENTER", SaveLines.Continue), 0f, ContinueAt, () => _root.Continue());
+                ((RectTransform)ContinueButton.transform).sizeDelta = new Vector2(200f, 38f);
+                ContinueButton.GetComponent<UnityEngine.UI.Image>().color = Palette.Teal; // the one that Enter presses
+                UiKit.Stretch(ContinueButton.GetComponentInChildren<TMP_Text>().rectTransform, 4f, 4f, 4f, 16f);
+                var where = UiKit.MakeText("Where", ContinueButton.transform, SaveLines.Left(left), 9f, Palette.UiText, TextAlignmentOptions.Center);
+                UiKit.Stretch(where.rectTransform, 4f, 20f, 4f, 4f);
+            }
+            SaveText = saves.File != null ? string.Join("\n", SaveLines.About(saves.File.Found, left)) : "";
+            if (SaveText.Length > 0)
+                MakeSaveText(root);
 
-            _prompt = UiKit.MakeText("Prompt", root, words.Say("title_keys"), 10f, Palette.WithAlpha(Palette.White, 0.7f), TextAlignmentOptions.Center);
-            PlaceCentred(_prompt.rectTransform, 0.25f, Vector2.zero, new Vector2(420f, 16f));
+            _prompt = UiKit.MakeText("Prompt", root, left != null ? SaveLines.Replaces : words.Say("title_keys"), 10f, Palette.WithAlpha(Palette.White, 0.7f), TextAlignmentOptions.Center);
+            PlaceCentred(_prompt.rectTransform, left != null ? SavedPromptAt : PromptAt, Vector2.zero, new Vector2(420f, 16f));
             _prompt.characterSpacing = 4f;
             _prompt.fontStyle = FontStyles.Bold;
         }
 
-        UnityEngine.UI.Button MakeTitleButton(RectTransform root, string label, float x, UnityEngine.Events.UnityAction onClick)
+        // Where things are on the title, as parts of its height: without a save, and with one.
+        const float NewGamesAt = 0.33f, PromptAt = 0.25f;
+        const float ContinueAt = 0.38f, SavedNewGamesAt = 0.26f, SavedPromptAt = 0.195f;
+        const float SaveTextAt = 0.14f, SaveTextWidth = 500f;
+        const float NoticeWidth = 350f; // at 1024x768 it ends before the Producer button
+
+        // As on the cards. With no save the line below the buttons has the keys.
+        static string WithKey(SavedGame left, string key, string label) =>
+            left == null ? label : $"<color=#{ColorUtility.ToHtmlStringRGB(Palette.UiTextDim)}>{key}</color>  {label}";
+
+        // What became of the last save. It hangs from its place, so that one line or four all fit below the rest.
+        void MakeSaveText(RectTransform root)
+        {
+            var panel = UiKit.MakePanel("Save Text", root, Palette.WithAlpha(Palette.Outline, 0.85f));
+            var text = UiKit.MakeText("Label", panel, SaveText, 10f, Palette.WarmYellow, TextAlignmentOptions.Center);
+            text.textWrappingMode = TextWrappingModes.Normal;
+            var size = text.GetPreferredValues(SaveText, SaveTextWidth, 0f);
+            PlaceCentred(panel, SaveTextAt, Vector2.zero, new Vector2(Mathf.Min(size.x, SaveTextWidth) + 16f, size.y + 8f));
+            panel.pivot = new Vector2(0.5f, 1f);
+            UiKit.Stretch(text.rectTransform, 8f, 4f, 8f, 4f);
+        }
+
+        // One line over everything, for something the player should know while they play.
+        void BuildNotice()
+        {
+            _noticePanel = UiKit.MakePanel("Notice", transform, Palette.WithAlpha(Palette.Outline, 0.95f));
+            UiKit.Anchor(_noticePanel, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
+            _noticePanel.anchoredPosition = new Vector2(0f, 6f);
+            _notice = UiKit.MakeText("Label", _noticePanel, "", 10f, Palette.WarmYellow, TextAlignmentOptions.Center);
+            _notice.textWrappingMode = TextWrappingModes.Normal;
+            UiKit.Stretch(_notice.rectTransform, 8f, 3f, 8f, 3f);
+            _noticePanel.gameObject.SetActive(false);
+        }
+
+        /// <summary>Show a line for a while, over whatever is on screen.</summary>
+        public void ShowNotice(string line)
+        {
+            _noticePanel.gameObject.SetActive(true); // text that has never been on cannot be measured
+            _notice.text = line;
+            var size = _notice.GetPreferredValues(line, NoticeWidth, 0f);
+            _noticePanel.sizeDelta = new Vector2(Mathf.Min(size.x, NoticeWidth) + 17f, size.y + 6f);
+            _noticeLeft = Mathf.Max(NoticeSeconds, line.Length * ReadingSeconds);
+        }
+
+        UnityEngine.UI.Button MakeTitleButton(RectTransform root, string label, float x, float height, UnityEngine.Events.UnityAction onClick)
         {
             var button = MakeSmallButton(root, label, Vector2.zero, Vector2.zero, onClick);
+            button.name = "Button " + label.Substring(label.LastIndexOf('>') + 1).Trim();
             button.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None }; // Enter is read below
-            PlaceCentred((RectTransform)button.transform, 0.33f, new Vector2(x, 0f), new Vector2(130f, 24f));
+            PlaceCentred((RectTransform)button.transform, height, new Vector2(x, 0f), new Vector2(130f, 24f));
             return button;
         }
 
@@ -479,6 +548,8 @@ namespace Aphae.Game
 
         void Update()
         {
+            if (_noticeLeft > 0f && (_noticeLeft -= Time.unscaledDeltaTime) <= 0f)
+                _noticePanel.gameObject.SetActive(false);
             if (_loop.State == RunState.Title)
             {
                 // The pulsing prompt is what marks the screen as waiting for you.
@@ -488,7 +559,18 @@ namespace Aphae.Game
                 var keys = Keyboard.current;
                 if (keys == null || UiKit.HasModifier(keys))
                     return;
-                if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)
+                bool enter = keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame;
+                if (ContinueButton != null)
+                {
+                    // Nothing else does anything, so that no key replaces a save by mistake.
+                    if (enter)
+                        _root.Continue();
+                    else if (keys.eKey.wasPressedThisFrame)
+                        _root.Episode.Begin();
+                    else if (keys.fKey.wasPressedThisFrame)
+                        _loop.StartRun();
+                }
+                else if (enter)
                     _root.Episode.Begin();
                 else if (keys.spaceKey.wasPressedThisFrame || LetterPressed(keys))
                     _loop.StartRun();

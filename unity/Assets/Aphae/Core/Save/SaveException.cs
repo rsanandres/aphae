@@ -20,4 +20,12 @@ namespace Aphae.Core
 
         public SaveException(SaveProblem problem, string message, Exception inner = null) : base(message, inner) => Problem = problem;
     }
+
+    /// <summary>Another copy of the game has saved in the same folder, and that save is left alone.</summary>
+    public sealed class SaveTakenException : Exception
+    {
+        public SaveTakenException() : base("another copy of the game has written the last save")
+        {
+        }
+    }
 }

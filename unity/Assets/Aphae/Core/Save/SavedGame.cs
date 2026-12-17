@@ -33,7 +33,8 @@ namespace Aphae.Core
         public const string TestOffice = "office";
 
         // No save of a game comes near this. It is there for a file that is not one.
-        const int MostBytes = 64 * 1024 * 1024, MostPlaces = 100;
+        internal const int MostBytes = 64 * 1000 * 1000;
+        const int MostPlaces = 100;
         static readonly byte[] Magic = { (byte)'A', (byte)'p', (byte)'h', (byte)'a', (byte)'e', (byte)'S', (byte)'a', (byte)'v' };
         const int FrontBytes = 16, HashBytes = 32;
 
@@ -59,6 +60,8 @@ namespace Aphae.Core
         public Episode Episode { get; private set; }
         /// <summary>Places that could not be read. They start fresh, and the player is told.</summary>
         public IReadOnlyList<string> StartFresh { get; private set; }
+        /// <summary>Those of <see cref="StartFresh"/> that were damaged. The others have changed since the save.</summary>
+        public IReadOnlyList<string> DamagedPlaces { get; private set; }
 
         public Simulation Sim => Places[0].Sim;
 
@@ -144,7 +147,7 @@ namespace Aphae.Core
 
         // --- Reading ---
 
-        /// <summary>What to say about a save, without building anything. Throws what <see cref="Read"/> throws, except for what is wrong inside a place.</summary>
+        /// <summary>What to say about a save, without building anything. Throws what <see cref="Read"/> throws, except for what is wrong in a place or after the last one.</summary>
         public static SavedInfo Peek(byte[] bytes)
         {
             var header = Guarded(() => ReadHeader(bytes));
@@ -163,30 +166,39 @@ namespace Aphae.Core
         /// drawn when there is somebody to hear them.
         /// </summary>
         /// <param name="load">Where set data comes from. Null: the game's own.</param>
-        public static SavedGame Read(byte[] bytes, Func<string, PlayableSetDefinition> load = null)
+        public static SavedGame Read(byte[] save, Func<string, PlayableSetDefinition> load = null)
         {
             load ??= PlayableSetDefinition.Load;
-            var header = Guarded(() => ReadHeader(bytes));
+            var header = Guarded(() => ReadHeader(save));
             var places = new List<PlayedPlace>();
             var fresh = new List<string>();
+            var damaged = new List<string>();
             Episode episode = null;
+            bool ends = false; // where the last one ends is known, whether or not it could be read
             for (int i = 0; i < header.Places.Count; i++)
             {
                 string id = header.Places[i];
+                ends = false;
                 try
                 {
-                    var block = Guarded(() => ReadBlock(header.Input, id));
+                    var (bytes, hash) = Guarded(() => ReadBytes(header.Input));
+                    ends = true;
+                    var block = Guarded(() => Checked(bytes, hash, id));
                     Episode running = null;
                     places.Add(new PlayedPlace(id, Guarded(() => ReadPlace(block, id, load, i == 0 && header.HasEpisode, out running))));
                     if (i == 0)
                         episode = running;
                 }
-                catch (SaveException) when (i > 0)
+                catch (SaveException error) when (i > 0)
                 {
                     fresh.Add(id); // not where the player is: it costs that place, and not the game
+                    if (error.Problem == SaveProblem.Damaged)
+                        damaged.Add(id);
                 }
             }
-            return new SavedGame { Place = header.Places[0], RunSeed = header.RunSeed, Places = places, Episode = episode, StartFresh = fresh };
+            if (ends && header.Input.Left > 0)
+                throw SaveInput.Damaged("there is more after the last place");
+            return new SavedGame { Place = header.Places[0], RunSeed = header.RunSeed, Places = places, Episode = episode, StartFresh = fresh, DamagedPlaces = damaged };
         }
 
         // Whatever goes wrong in there, the file was not right.
@@ -245,13 +257,26 @@ namespace Aphae.Core
             }
             if (header.Places[0] != place)
                 throw SaveInput.Damaged("its front cannot be right");
+            if (block.Left > 0)
+                throw SaveInput.Damaged("there is more in its front than there should be");
             return header;
         }
 
         static SaveInput ReadBlock(SaveInput input, string what)
         {
+            var (bytes, hash) = ReadBytes(input);
+            return Checked(bytes, hash, what);
+        }
+
+        static (byte[] bytes, byte[] hash) ReadBytes(SaveInput input)
+        {
             int count = input.Int();
-            byte[] hash = input.Bytes(HashBytes), bytes = input.Bytes(count);
+            byte[] hash = input.Bytes(HashBytes);
+            return (input.Bytes(count), hash);
+        }
+
+        static SaveInput Checked(byte[] bytes, byte[] hash, string what)
+        {
             byte[] now = Hash(bytes, 0, bytes.Length);
             for (int i = 0; i < HashBytes; i++)
                 if (hash[i] != now[i])

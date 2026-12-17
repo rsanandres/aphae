@@ -455,7 +455,20 @@ The files, in `~/Library/Application Support/rsanandres/Aphae` on a Mac and
   `game.before.save` as they were then (`none` if there was none).
 - `game 2026-12-16 14-05-33 damaged.save`, or `older` or `newer`: a save that
   could not be read. It gets that name right before another one would have
-  replaced it. No save is ever deleted.
+  replaced it.
+
+What is kept, and what is not:
+
+- **Kept:** the last save, the one before it, and every file the game finds in
+  place of one of those two and cannot open, or not all of. Those get a dated
+  name, and the game never touches them again.
+- **Replaced:** the one before the one before. Each save takes the place of
+  `game.before.save` with the last one.
+- **Removed:** unfinished files (`game.new...`) of a game that was killed. Each
+  run removes only what it has itself seen lying there unchanged for a minute,
+  and looks when it saves. It leaves one from a newer version alone, and any
+  that is too long for a save. A run whose own new save could not take its
+  place removes that one itself.
 
 If a game is killed in the middle of the swap, there is no `game.save`, and
 the title finishes it. The times of the files say nothing here, because the
@@ -480,8 +493,8 @@ Only a game the player started uses that folder. The Editor saves in
 want it.
 
 The first three of those checks start as if nothing was saved there, so that
-a second run in the same folder goes like the first. The old save is not
-deleted. It becomes the one before.
+a second run in the same folder goes like the first. The first save of that
+run makes the old one the one before, and the next replaces it.
 
 To see a build quit and go on for real, start it twice:
 `Aphae.app/Contents/MacOS/Aphae --save-check /some/folder`. The first time

@@ -28,13 +28,14 @@ namespace Aphae.SmallTalkTool
                     case "measure": await Measure(options); return 0;
                     case "report": Report.Print(options["in"].Split(',').SelectMany(Row.Read).ToList()); return 0;
                     case "recheck": Recheck(options); return 0;
+                    case "selftest": return SelfTest() ? 0 : 1;
                     case "load": await Load(options); return 0;
                     case "drop": await Dropped(options); return 0;
                     case "unload": using (var ollama = await Ollama.Open(options["model"])) await ollama.Unload(); return 0;
                     case "blind": Blind.Make(options); return 0;
                     case "blind-check": return Blind.Verify(options) ? 0 : 1;
                     default:
-                        Console.Error.WriteLine("count, measure, report, recheck, load, drop, unload, blind or blind-check. See README.md.");
+                        Console.Error.WriteLine("count, measure, report, recheck, selftest, load, drop, unload, blind or blind-check. See README.md.");
                         return 2;
                 }
             }
@@ -147,6 +148,36 @@ namespace Aphae.SmallTalkTool
                 + (why.Count > 0 ? " (" + string.Join(", ", why.Select(w => $"{w.Key} {w.Value}")) + ")" : "") + $", {gained} would now be shown");
             if (options.TryGetValue("out", out string path))
                 Row.Write(path, rows);
+        }
+
+        /// <summary>Checks without a model that an answer with an error is never used, whatever text came with it.</summary>
+        static bool SelfTest()
+        {
+            bool ok = true;
+            void Expect(bool what, string name)
+            {
+                Console.WriteLine((what ? "ok    " : "FAIL  ") + name);
+                ok &= what;
+            }
+            const string good = "{\"message\":{\"content\":\"That chair squeaks.\"},\"done_reason\":\"stop\"}";
+            var failed = Ollama.Read(500, good);
+            Expect(failed.Error != "" && failed.Text != "" && failed.Complete, "a 500 with good text and done_reason stop is an error");
+            Expect(Ollama.Read(200, good).Error == "", "a 200 with the same text is not");
+            Expect(Ollama.Read(200, "{\"error\":\"model not found\"}").Error != "", "an error field is an error");
+
+            var asked = new Day(null, "", "studio", false, 1, 1).Play().Where(r => r.Asked).ToList();
+            Row As(Row r, bool error) => new Row
+            {
+                Talk = r.Talk, Turn = r.Turn, Asked = true, Raw = "That chair squeaks.", Complete = true,
+                OnTime = !error, Error = error ? "HTTP 500" : "", Ms = 500, WindowMs = 3500,
+            };
+            var withErrors = new Day(null, "", "studio", false, 1, 1, replay: asked.ToDictionary(r => (r.Talk, r.Turn), r => As(r, true))).Play();
+            var withoutErrors = new Day(null, "", "studio", false, 1, 1, replay: asked.ToDictionary(r => (r.Talk, r.Turn), r => As(r, false))).Play();
+            Expect(asked.Count > 0, "lines are asked for on studio seed 1");
+            Expect(withErrors.All(r => !r.Used && !r.OnTime), "with an error no line is on time or used");
+            Expect(withErrors.Where(r => r.Asked).All(r => r.Shown == r.Ours), "with an error ours is shown, so the next prompt has ours");
+            Expect(withoutErrors.Any(r => r.Used), "the same answers without the error are used");
+            return ok;
         }
 
         static async Task Load(Dictionary<string, string> options)

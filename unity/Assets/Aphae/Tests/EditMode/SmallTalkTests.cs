@@ -52,6 +52,8 @@ namespace Aphae.Tests
         [TestCase("I like it here. you should stay.")]
         [TestCase("Ready? let's go.")]
         [TestCase("Ready?Go.")]
+        [TestCase("Ready.Go now.")]
+        [TestCase("I like it.. you should stay.")]
         public void MoreThanOneSentenceIsTurnedDown(string raw) =>
             Assert.AreEqual(SmallTalkFault.MoreThanOneSentence, Check(raw) & ~SmallTalkFault.Rubbish); // a line break is rubbish too
 
@@ -82,6 +84,8 @@ namespace Aphae.Tests
         [TestCase("Boo's list is longer.")]
         [TestCase("I saw mona today.")]
         [TestCase("I think 'Mona' said that.")]
+        [TestCase("Mona'll be late again.")]
+        [TestCase("Boo'd know where it is.")]
         public void OnlyTheListenerMayBeNamed(string raw) => Assert.AreEqual(SmallTalkFault.WrongName, Check(raw));
 
         [TestCase("I think Alice would like that.")]
@@ -91,11 +95,15 @@ namespace Aphae.Tests
         [TestCase("This is so EMMA.")]
         [TestCase("I heard 'alice' today.")]
         [TestCase("Ask 'Bob' about the plant.")]
+        [TestCase("Bob'll bring the coffee.")]
+        [TestCase("I think alice's right, and emma'd agree.")]
+        [TestCase("Dave're you coming?")]
         public void ARealNameIsTurnedDown(string raw) => Assert.IsTrue((Check(raw) & SmallTalkFault.RealName) != 0);
 
         [TestCase("Kevin from next door has one too.")]
         [TestCase("I once saw that in Paris.")]
         [TestCase("We should ask the Zorblax about it.")]
+        [TestCase("Kevin'll bring the cups.")]
         public void AnUnknownNameIsTurnedDown(string raw) => Assert.AreEqual(SmallTalkFault.UnknownName, Check(raw));
 
         [TestCase("I could go for some starbucks.")]
@@ -295,7 +303,7 @@ namespace Aphae.Tests
         [Test]
         public void AHiddenWordIsCaughtByJudgeAndStaysOutOfTheNextPrompt()
         {
-            string[] hiding = { "I heard 'alice' was here.", "I saw mona by the window.", "The 'producer' wants us here.", "Those 'nike' shoes are loud." };
+            string[] hiding = { "I heard 'alice' was here.", "I saw mona by the window.", "The 'producer' wants us here.", "Those 'nike' shoes are loud.", "Bob'll bring the coffee." };
             bool tried = false;
             FreeDay("studio", 3, sim =>
             {
@@ -310,7 +318,7 @@ namespace Aphae.Tests
                     // As the script does: a line turned down is not shown, ours is, and the next prompt is made from what was shown.
                     var next = small.Next(sim, m.Talk, m.Shown);
                     if (next != null)
-                        foreach (string word in new[] { "alice", "mona by", "producer", "nike" })
+                        foreach (string word in new[] { "alice", "mona by", "producer", "nike", "bob'll" })
                             StringAssert.DoesNotContain(word, next.User.ToLowerInvariant());
                 });
             }, 12 * 60);

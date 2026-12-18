@@ -103,13 +103,7 @@ namespace Aphae.SmallTalkTool
             {
                 using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
                 using var reply = await _http.PostAsync("/api/chat", content, drop);
-                var said = JsonNode.Parse(await reply.Content.ReadAsStringAsync(drop));
-                answer.Error = (string)said["error"] ?? "";
-                answer.Text = (string)said["message"]?["content"] ?? "";
-                answer.Complete = (string)said["done_reason"] == "stop";
-                answer.LoadMs = ((double?)said["load_duration"] ?? 0) / 1e6;
-                answer.PromptTokens = (int?)said["prompt_eval_count"] ?? 0;
-                answer.Tokens = (int?)said["eval_count"] ?? 0;
+                answer = Read((int)reply.StatusCode, await reply.Content.ReadAsStringAsync(drop));
             }
             catch (OperationCanceledException)
             {
@@ -120,6 +114,25 @@ namespace Aphae.SmallTalkTool
                 answer.Error = e.GetType().Name;
             }
             answer.Ms = clock.Elapsed.TotalMilliseconds;
+            return answer;
+        }
+
+        /// <summary>
+        /// What a reply from /api/chat says. Anything but a 2xx status is an error,
+        /// whatever text came with it, and so is an error field.
+        /// </summary>
+        internal static Answer Read(int status, string json)
+        {
+            var answer = new Answer();
+            var said = JsonNode.Parse(json);
+            answer.Error = (string)said?["error"] ?? "";
+            if (status < 200 || status > 299)
+                answer.Error = $"HTTP {status}" + (answer.Error != "" ? ": " + answer.Error : "");
+            answer.Text = (string)said?["message"]?["content"] ?? "";
+            answer.Complete = (string)said?["done_reason"] == "stop";
+            answer.LoadMs = ((double?)said?["load_duration"] ?? 0) / 1e6;
+            answer.PromptTokens = (int?)said?["prompt_eval_count"] ?? 0;
+            answer.Tokens = (int?)said?["eval_count"] ?? 0;
             return answer;
         }
 

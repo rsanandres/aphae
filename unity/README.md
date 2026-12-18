@@ -673,8 +673,9 @@ one Mac (M3 Pro, 18 GB) with these builds:
 The rule written before measuring looked at 1x only, and it picked
 qwen3.5:4b: both were on time for every line, qwen used 4.6 points more of
 them, and at 1x it used less memory. It was overruled after the measured
-runs, because the game is also played at 2x and 3x, and there ministral is
-ahead on every number:
+runs, because the game is also played at 2x and 3x. There ministral is on
+time and used far more often than qwen. It does use more settled memory at
+every speed:
 
 | | ministral 1x | ministral 2x | ministral 3x | qwen 1x | qwen 2x | qwen 3x |
 |---|---|---|---|---|---|---|
@@ -683,7 +684,8 @@ ahead on every number:
 | Memory, settled | 8.9 GB | 8.9 GB | 8.4 GB | 6.3 GB | 7.1 GB | 7.8 GB |
 | Memory, peak | 9.1 GB | 9.0 GB | 8.6 GB | 8.5 GB | 9.7 GB | 10.6 GB |
 
-Memory is the real Ollama process. For ministral 2.2 GB of it is weights
+Memory is the real Ollama process. Ministral's peak is lower than qwen's at
+2x and 3x, but its settled level is higher at all three speeds. For ministral 2.2 GB of it is weights
 mapped from the file, which macOS can give back. The blind read is still to
 come.
 

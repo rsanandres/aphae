@@ -39,6 +39,8 @@ namespace Aphae.SmallTalkTool
         public int PromptTokens { get; set; }
         public int Tokens { get; set; }
         public string Error { get; set; } = "";
+        /// <summary>The answer ended where the model meant it to. Null in runs from before this was written down.</summary>
+        public bool? Complete { get; set; }
 
         public static void Write(string path, IEnumerable<Row> rows)
         {

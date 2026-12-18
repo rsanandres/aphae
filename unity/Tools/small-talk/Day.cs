@@ -172,6 +172,9 @@ namespace Aphae.SmallTalkTool
                 answer = open.Task.IsCompleted ? open.Task.Result : null;
             }
             row.OnTime = answer != null && answer.Error == "";
+            row.Complete = answer?.Complete ?? false;
+            if (_replay != null && _replay.TryGetValue((row.Talk, row.Turn), out var measured))
+                row.WindowMs = measured.WindowMs; // the deadline as it was, not the replay's
             row.Ms = answer?.Ms ?? row.WindowMs;
             row.Raw = answer?.Text ?? "";
             row.Error = answer?.Error ?? "";
@@ -180,7 +183,7 @@ namespace Aphae.SmallTalkTool
             var faults = _small.Judge(_sim, open.Request, answer?.Text, answer?.Complete ?? false, _today, out string theirs);
             row.Line = theirs;
             row.Faults = (int)faults;
-            row.Used = faults == SmallTalkFault.None && row.Fits;
+            row.Used = row.OnTime && faults == SmallTalkFault.None && row.Fits;
             if (row.Used)
                 row.Shown = theirs;
             if (answer == null)
@@ -188,7 +191,8 @@ namespace Aphae.SmallTalkTool
         }
 
         // What came back for this line in the saved run, or null if it was late there.
-        // An answer that was cut off was turned down as rubbish, so one that was not is taken as whole.
+        // Runs since the answer's end was recorded say so. In older ones an answer that
+        // was cut off was turned down as rubbish, so one that was not is taken as whole.
         Answer Again(Row row)
         {
             if (!_replay.TryGetValue((row.Talk, row.Turn), out var was) || !was.Asked)
@@ -198,7 +202,7 @@ namespace Aphae.SmallTalkTool
             return new Answer
             {
                 Text = was.Raw, Error = was.Error, Ms = was.Ms, PromptTokens = was.PromptTokens, Tokens = was.Tokens,
-                Complete = (was.Faults & (int)SmallTalkFault.Rubbish) == 0,
+                Complete = was.Complete ?? (was.Faults & (int)SmallTalkFault.Rubbish) == 0,
             };
         }
 

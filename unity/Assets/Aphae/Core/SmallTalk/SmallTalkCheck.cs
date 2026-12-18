@@ -60,7 +60,9 @@ namespace Aphae.Core
         /// <summary>This many words of a secret in a row, in the same order, are too close as well.</summary>
         const int SecretRun = 3;
 
-        static readonly Regex SentenceEnd = new Regex(@"[.!?]+(?=\s+(\S))|[!?]+(?=([A-Za-z]))", RegexOptions.CultureInvariant);
+        static readonly Regex SentenceEnd = new Regex(@"[.!?]+(?=\s+(\S))|[!?]+(?=([A-Za-z]))|(?<!\.)\.(?=([A-Z]))", RegexOptions.CultureInvariant);
+        // A contraction behind a word: Bob's, Bob'll, Bob're, Bob've, Bob'd, Bob'm.
+        static readonly Regex Contraction = new Regex(@"'(?:s|ll|re|ve|d|m)$", RegexOptions.CultureInvariant);
         static readonly Regex Word = new Regex(@"[A-Za-z0-9]+(?:['&.-][A-Za-z0-9]+)*", RegexOptions.CultureInvariant);
         static readonly Regex Action = new Regex(@"^\*[a-z]+(?: [a-z]+){0,2}\* ", RegexOptions.CultureInvariant);
         // What our own lines are typed with.
@@ -115,10 +117,10 @@ namespace Aphae.Core
             return new SmallTalkCheck(words);
         }
 
-        // A whole word or words, also with 's behind it or in quotes. An apostrophe
-        // inside a word, as in don't, keeps it one word.
+        // A whole word or words, also with a contraction behind it ('s, 'll, 're,
+        // 've, 'd, 'm) or in quotes. Any other apostrophe inside a word keeps it one word.
         static Regex AnyOf(string[] words, bool ignoreCase) => new Regex(
-            @"(?<![A-Za-z0-9]|[A-Za-z0-9]')(?:" + string.Join("|", Array.ConvertAll(words, Regex.Escape)) + @")(?![A-Za-z0-9]|'(?!s\b)[A-Za-z0-9])",
+            @"(?<![A-Za-z0-9]|[A-Za-z0-9]')(?:" + string.Join("|", Array.ConvertAll(words, Regex.Escape)) + @")(?![A-Za-z0-9]|'(?!(?:s|ll|re|ve|d|m|t)\b)[A-Za-z0-9])",
             RegexOptions.CultureInvariant | (ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None));
 
         /// <summary>Whether a line is about secrets, tapes, AI or the player.</summary>
@@ -209,10 +211,10 @@ namespace Aphae.Core
 
         static bool Ends(string line, Match end)
         {
-            string next = end.Groups[1].Success ? end.Groups[1].Value : end.Groups[2].Value;
+            string next = end.Groups[1].Success ? end.Groups[1].Value : end.Groups[2].Success ? end.Groups[2].Value : end.Groups[3].Value;
             if (!char.IsLower(next[0]))
                 return true;
-            if (end.Value.StartsWith("..", StringComparison.Ordinal))
+            if (end.Value == "...")
                 return false;
             return !(end.Value == "." && Shortened.IsMatch(line.Substring(0, end.Index + 1)));
         }
@@ -244,7 +246,7 @@ namespace Aphae.Core
                 if (gap.IndexOfAny(new[] { '.', '!', '?', '*' }) >= 0)
                     starts = true;
                 string word = match.Value;
-                string bare = word.EndsWith("'s", StringComparison.Ordinal) ? word.Substring(0, word.Length - 2) : word;
+                string bare = Contraction.Replace(word, "");
                 bool first = starts;
                 starts = false;
                 if (!char.IsUpper(bare[0]) || bare == listener)

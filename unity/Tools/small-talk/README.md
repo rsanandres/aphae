@@ -58,7 +58,10 @@ there. Keep what it writes outside the repo: it holds the model's lines.
 - `recheck --in run.jsonl --out again.jsonl` plays the same days again with the
   answers of a saved run and judges them with the checks as they are now. It
   prints how many shown lines would now be turned down. If any are, the run
-  is not exact any more, because those lines were in later prompts.
+  is not exact any more, because those lines were in later prompts. It keeps
+  the deadlines as they were measured.
+- `selftest` checks without a model that an answer with an error, or one that
+  is late, is never shown, whatever text came with it.
 - `load` times a cold start, `drop` finds out whether Ollama stops working on
   a request that is dropped, `unload` frees the memory.
 - `blind` draws the pairs for a blind read and writes the key to another file.

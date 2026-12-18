@@ -671,23 +671,28 @@ one Mac (M3 Pro, 18 GB) with these builds:
   The normal build of qwen3.5:4b was not tested.
 
 The rule written before measuring looked at 1x only, and it picked
-qwen3.5:4b: both were on time for every line, qwen used 4.6 points more of
+qwen3.5:4b: both were on time for every line, qwen used 4.5 points more of
 them, and at 1x it used less memory. It was overruled after the measured
-runs, because the game is also played at 2x and 3x. There ministral is on
-time and used far more often than qwen. It does use more settled memory at
-every speed:
+runs, because the game is also played at 2x and 3x. There ministral leads
+on every timing and use number, and its peak memory is lower. Its settled
+memory is higher at 1x and 3x and about the same at 2x.
+
+These runs were made with the older Aphae build closed and the Unity
+Editor open but idle. macOS background indexing was busy during part of
+the 1x runs:
 
 | | ministral 1x | ministral 2x | ministral 3x | qwen 1x | qwen 2x | qwen 3x |
 |---|---|---|---|---|---|---|
-| On time | 100.0% | 93.4% | 68.2% | 100.0% | 76.6% | 24.4% |
-| Used, of all asked | 82.4% | 76.2% | 54.6% | 87.0% | 66.7% | 20.5% |
-| Memory, settled | 8.9 GB | 8.9 GB | 8.4 GB | 6.3 GB | 7.1 GB | 7.8 GB |
-| Memory, peak | 9.1 GB | 9.0 GB | 8.6 GB | 8.5 GB | 9.7 GB | 10.6 GB |
+| On time | 100.0% | 98.9% | 82.9% | 100.0% | 85.6% | 60.3% |
+| Used, of all asked | 82.4% | 80.9% | 66.1% | 86.9% | 74.3% | 51.5% |
+| Memory, settled | 8.9 GB | 9.0 GB | 8.7 GB | 6.1 GB | 8.8 GB | 7.4 GB |
+| Memory, peak | 9.1 GB | 9.0 GB | 8.8 GB | 8.1 GB | 11.5 GB | 11.5 GB |
 
-Memory is the real Ollama process. Ministral's peak is lower than qwen's at
-2x and 3x, but its settled level is higher at all three speeds. For ministral 2.2 GB of it is weights
-mapped from the file, which macOS can give back. The blind read is still to
-come.
+Memory is the real Ollama process. For ministral 2.2 GB of it is weights
+mapped from the file, which macOS can give back. The first runs, with an
+older Aphae build still running, were slower for both models at 2x and 3x
+(on time: ministral 93.4% and 68.2%, qwen 76.6% and 24.4%). The blind read
+is still to come.
 
 ## Not ported yet
 

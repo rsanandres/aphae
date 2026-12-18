@@ -191,6 +191,7 @@ namespace Aphae.Core
             Not("built with the place and never changed", typeof(WayIn), typeof(PrivateArea), typeof(Office.Decor), typeof(Office.SeatNeighbour));
             Not("made and used up within one step", typeof(Decision), typeof(Producer.Picture), typeof(GridPathfinder.Heap), typeof(EpisodeClosing), typeof(EpisodeForecast));
             Not("only on screen", typeof(ResultStrip));
+            Not("only words for the screen, and the sim never sees them", typeof(SmallTalk), typeof(SmallTalkRequest), typeof(SmallTalkPrompt), typeof(SmallTalkCheck));
             Not("what saves are made with", typeof(SavedType), typeof(SavedType.Field), typeof(SaveWriter), typeof(SaveInput), typeof(SaveReader), typeof(SavedGame), typeof(SavedGame.PlayedPlace),
                 typeof(SavedInfo), typeof(SaveException), typeof(SaveFile), typeof(SaveLines));
         }

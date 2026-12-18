@@ -1,0 +1,65 @@
+{
+  "realNames": [
+    "alice", "bob", "clara", "dave", "emma"
+  ],
+  "otherNames": [
+    "Aaron", "Adam", "Alan", "Alex", "Amanda", "Amy", "Andrea", "Andrew", "Angela", "Anna", "Anne", "Anthony",
+    "Ashley", "Barbara", "Ben", "Benjamin", "Betty", "Brandon", "Brian", "Carl", "Carla", "Carlos", "Carol", "Caroline",
+    "Charles", "Charlie", "Charlotte", "Chloe", "Chris", "Christina", "Christopher", "Daniel", "David", "Debbie", "Deborah", "Dennis",
+    "Diana", "Diane", "Donald", "Donna", "Doris", "Dorothy", "Doug", "Dylan", "Ed", "Eddie", "Edward", "Elena",
+    "Elizabeth", "Ella", "Ellen", "Emily", "Eric", "Ethan", "Eva", "Evan", "Fiona", "Frances", "Fred", "Gary",
+    "George", "Gina", "Greg", "Gregory", "Hannah", "Harold", "Harry", "Heather", "Helen", "Henry", "Isabella", "Jack",
+    "Jacob", "Jake", "James", "Jamie", "Jane", "Janet", "Jason", "Jeff", "Jen", "Jenna", "Jennifer", "Jenny",
+    "Jeremy", "Jerry", "Jess", "Jesse", "Jessica", "Jim", "Jimmy", "Joan", "Joe", "John", "Johnny", "Jon",
+    "Jonathan", "Jordan", "Jose", "Joseph", "Josh", "Joshua", "Juan", "Judy", "Julia", "Julie", "Justin", "Karen",
+    "Kate", "Katherine", "Kathy", "Katie", "Keith", "Kelly", "Ken", "Kenneth", "Kevin", "Kim", "Kyle", "Larry",
+    "Laura", "Lauren", "Leo", "Liam", "Linda", "Lisa", "Logan", "Louis", "Lucas", "Lucy", "Luke", "Maggie",
+    "Marcus", "Margaret", "Maria", "Marie", "Martha", "Martin", "Mary", "Matt", "Matthew", "Max", "Megan", "Melissa",
+    "Mia", "Michael", "Michelle", "Mike", "Molly", "Nancy", "Natalie", "Nathan", "Nicholas", "Nick", "Nicole", "Noah",
+    "Nora", "Oliver", "Olivia", "Oscar", "Pam", "Pamela", "Patricia", "Paul", "Peter", "Phil", "Philip", "Rachel",
+    "Ralph", "Raymond", "Rebecca", "Richard", "Rick", "Rita", "Robert", "Roger", "Ron", "Ronald", "Ruth", "Ryan",
+    "Sally", "Sam", "Samantha", "Samuel", "Sandra", "Sara", "Sarah", "Scott", "Sean", "Sharon", "Simon", "Sofia",
+    "Sophia", "Sophie", "Stephanie", "Stephen", "Steve", "Steven", "Stuart", "Susan", "Tara", "Ted", "Teresa", "Terry",
+    "Thomas", "Tim", "Timothy", "Tina", "Todd", "Tom", "Tommy", "Tony", "Tyler", "Victor", "Victoria", "Vincent",
+    "Walter", "Wendy", "William", "Zach", "Zoe", "Raph", "Raphael"
+  ],
+  "brands": [
+    "adidas", "airbnb", "alexa", "amazon", "android", "arduino", "atari", "barbie", "bing", "burger king", "candy crush", "capcom",
+    "chatgpt", "cheetos", "chevrolet", "chipotle", "claude", "coca cola", "coca-cola", "coke", "costco", "cricut", "diet coke", "discord",
+    "disney", "domino's", "doritos", "dr pepper", "dunkin", "ebay", "espn", "excel", "facebook", "fanta", "fedex", "ferrari",
+    "fitbit", "fortnite", "frisbee", "galaga", "gatorade", "gmail", "google", "gucci", "haagen-dazs", "hbo", "honda", "hulu",
+    "ibm", "ikea", "instagram", "ipad", "iphone", "jacuzzi", "jello", "kfc", "kindle", "kit kat", "kleenex", "konami",
+    "lego", "linkedin", "lyft", "m&ms", "macbook", "marvel", "mcdonald's", "mcdonalds", "microsoft", "minecraft", "mistral", "monopoly",
+    "nasa", "nerf", "nescafe", "nespresso", "netflix", "nike", "nintendo", "nutella", "ollama", "openai", "oreo", "oreos",
+    "pac-man", "pacman", "paypal", "pepsi", "photoshop", "pinterest", "pixar", "playstation", "playdoh", "pokemon", "pong", "post-it",
+    "post-its", "powerpoint", "pringles", "qwen", "red bull", "reddit", "roomba", "samsung", "sega", "sharpie", "skittles", "skype",
+    "snapchat", "snickers", "sony", "spotify", "starbucks", "steinway", "street fighter", "super mario", "space invaders", "donkey kong", "tesco", "tesla",
+    "tetris", "tiktok", "toyota", "trello", "tupperware", "twitch", "twitter", "uber", "velcro", "volvo", "walmart", "whatsapp",
+    "wikipedia", "xbox", "yamaha", "yelp", "youtube"
+  ],
+  "rude": [
+    "arse", "ass", "asshole", "bastard", "bastards", "bitch", "bitches", "bloody", "bollocks", "boobs", "bullshit", "butthead",
+    "cock", "crap", "crappy", "cunt", "damn", "damned", "dammit", "dick", "dickhead", "douche", "dumb", "dumbass",
+    "fag", "fatso", "fart", "freak", "fuck", "fucked", "fucking", "goddamn", "hell", "horny", "hooker", "idiot",
+    "idiotic", "idiots", "jackass", "jerk", "kill you", "loser", "losers", "moron", "morons", "murder", "naked", "nazi",
+    "nude", "pathetic", "penis", "piss", "pissed", "porn", "prick", "pussy", "racist", "rape", "retard", "retarded",
+    "screw you", "sex", "sexual", "sexy", "shit", "shitty", "shut up", "shut it", "slut", "stupid", "suck", "sucks",
+    "suicide", "tits", "turd", "twat", "ugly", "vagina", "wank", "wanker", "whore", "worthless", "hate you", "get lost",
+    "drop dead"
+  ],
+  "offLimits": [
+    "secret", "secrets", "secretly", "secrecy", "confess", "confesses", "confessed", "confessing", "confession", "confessions", "confessional",     "rumor", "rumors", "rumour", "rumours", "gossip", "gossiping", "whisper", "whispers", "whispering", "whispered", "blackmail", "between us",
+    "between you and me", "keep this between", "keep it between", "don't tell", "do not tell", "won't tell", "never tell", "not tell anyone", "tell nobody", "tell no one", "our little", "nobody knows",
+    "no one knows", "nobody else knows", "no one else knows", "promise not to tell", "promise not to repeat", "you didn't hear this", "you didn't hear it from", "off the record", "behind your back", "behind my back", "blabbed", "leaked", "tape", "tapes",
+    "taped", "on tape", "footage", "episode", "episodes", "recording", "recordings", "recorded", "on air", "aired", "producer", "producers",
+    "the show", "tv", "television", "viewer", "viewers", "watching us", "star of the day", "edited out", "camera crew", "on camera", "ai", "a.i",
+    "artificial intelligence", "language model", "chatbot", "chatbots", "robot", "robots", "algorithm", "algorithms", "simulation", "simulated", "npc", "npcs",
+    "computer program", "programmed", "prompt", "prompts", "assistant", "as a character", "fictional", "in character", "player", "players", "the user", "user",
+    "users", "video game character", "fourth wall", "small talk", "one sentence", "stage direction", "here's a line", "here is a line", "next line", "dialogue", "script"
+  ],
+  "capitals": [
+    "I", "I'm", "I'd", "I'll", "I've", "OK", "AM", "PM", "Velvet", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
+    "Sunday", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+    "December"
+  ]
+}

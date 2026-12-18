@@ -652,6 +652,48 @@ has the rule.
 conversation script. After editing the pools there, run
 `python3 unity/Tools/extract_dialogue.py`.
 
+## Small talk from a model (not used yet)
+
+`Core/SmallTalk` holds a prompt and checks for small talk written by a
+language model on the player's computer. Nothing in the game calls them
+yet. The same seed still gives the same day and the same save, and the
+core tests never call a model.
+
+`Tools/small-talk` is a script that tries them with Ollama: it plays days,
+asks for lines as the game would, and counts how many come on time and
+pass. `Tools/small-talk/README.md` says how to run it.
+
+The results only count for Macs with Apple chips. They were measured on
+one Mac (M3 Pro, 18 GB) with these builds:
+
+- `ministral-3:3b`, id `f04aa1c738f6`, 2.95 GB. This is the one picked.
+- `qwen3.5:4b`, the Apple build (MLX, nvfp4), id `7f3251fa6878`, 3.97 GB.
+  The normal build of qwen3.5:4b was not tested.
+
+The rule written before measuring looked at 1x only, and it picked
+qwen3.5:4b: both were on time for every line, qwen used 4.5 points more of
+them, and at 1x it used less memory. It was overruled after the measured
+runs, because the game is also played at 2x and 3x. There ministral leads
+on every timing and use number, and its peak memory is lower. Its settled
+memory is higher at 1x and 3x and about the same at 2x.
+
+These runs were made with the older Aphae build closed and the Unity
+Editor open but idle. macOS background indexing was busy during part of
+the 1x runs:
+
+| | ministral 1x | ministral 2x | ministral 3x | qwen 1x | qwen 2x | qwen 3x |
+|---|---|---|---|---|---|---|
+| On time | 100.0% | 98.9% | 82.9% | 100.0% | 85.6% | 60.3% |
+| Used, of all asked | 82.4% | 80.9% | 66.1% | 86.9% | 74.3% | 51.5% |
+| Memory, settled | 8.9 GB | 9.0 GB | 8.7 GB | 6.1 GB | 8.8 GB | 7.4 GB |
+| Memory, peak | 9.1 GB | 9.0 GB | 8.8 GB | 8.1 GB | 11.5 GB | 11.5 GB |
+
+Memory is the real Ollama process. For ministral 2.2 GB of it is weights
+mapped from the file, which macOS can give back. The first runs, with an
+older Aphae build still running, were slower for both models at 2x and 3x
+(on time: ministral 93.4% and 68.2%, qwen 76.6% and 24.4%). The blind read
+is still to come.
+
 ## Not ported yet
 
 Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events and the rest of

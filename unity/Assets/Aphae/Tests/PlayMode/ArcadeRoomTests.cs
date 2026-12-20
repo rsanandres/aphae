@@ -97,7 +97,40 @@ namespace Aphae.Tests
         public IEnumerator EverybodyStandsOrSitsProperlyAtEveryStation()
         {
             // What somebody playing or buying a snack could stand in. Hands may reach over it.
-            yield return EverybodyAtEveryStation(5 + 2 + 1 + 1 + 1, "Joystick panel", "Bumper", "Low return", "Cap", "Snack bar body");
+            yield return EverybodyAtEveryStation(5 + 2 + 1 + 1 + 1, "Joystick panel", "Bumper", "Low return", "Cap", "Snack lower panel", "Snack side left", "Snack side right", "Snack pane");
+        }
+
+        [UnityTest]
+        public IEnumerator ArcadeModelsFaceTheRoomAndLeaveBooEnoughSpace()
+        {
+            Open();
+            yield return null;
+            var props = Stage.transform.Find("Props");
+            Assert.AreEqual(2, props.childCount);
+            var parts = props.GetComponentsInChildren<Renderer>();
+            Bounds Part(string name) => parts.Single(r => r.name == name).bounds;
+            var seat = Part("Photo booth stool seat");
+            Assert.IsTrue(Stage.TryGetUsePose(At("confession_booth"), out var at, out _, out _));
+            Assert.AreEqual(at.x, seat.center.x, 0.001f);
+            Assert.AreEqual(at.z, seat.center.z, 0.001f);
+            Assert.AreEqual(at.y - 0.06f, seat.max.y, 0.001f);
+            float scale = _root.Sets.ActiveDefinition.primitiveCharacterScale;
+            // The widest gesture is Boo's nervous reach. The sheet extends 0.456 from the centre.
+            foreach (string side in new[] { "left", "right" })
+            {
+                var wall = Part("Photo booth " + side + " wall");
+                var curtain = Part("Photo booth curtain " + side);
+                Assert.Less(curtain.max.z, wall.min.z);
+                foreach (var b in new[] { wall, curtain, Part("Photo booth drape tie " + side) })
+                    Assert.Greater(Mathf.Abs(b.center.x - at.x) - b.extents.x, 0.614f * scale + 0.03f);
+            }
+            Assert.Greater(Part("Photo booth star print").min.z - at.z, 0.456f * scale + 0.03f);
+            var pane = parts.Single(r => r.name == "Snack pane");
+            Assert.GreaterOrEqual(pane.sharedMaterial.renderQueue, (int)RenderQueue.Transparent);
+            foreach (string food in new[] { "Bag 0", "Cookie 0", "Bottle 0 body" })
+                Assert.Greater(Part(food).min.z, pane.bounds.max.z);
+            foreach (var renderer in parts)
+                Assert.IsNotNull(renderer.sharedMaterial, renderer.name);
         }
 
         // --- The photo booth ---

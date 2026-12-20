@@ -1,10 +1,11 @@
 """Build the closed Arcade photo booth and the snack machine.
 
-Blender 5.3, Z up. The opening faces -Y, which lands on Unity -Z after glTF
-export. A drop-in at (8.25, 0, 3.6) matches the photo-booth floor in arcade.json
-(commit 8500c26): 2.04 wide, 1.48 deep, seat at local z 3.5. The shell stays
-about 2.95 tall with the roof underside near 2.83, taller than the placeholder
-boxes. Cast glbs are read from the directory after --, not from reference/.
+From the repository root, run
+blender -b --factory-startup --python-exit-code 1 -P unity/Tools/arcade-props/build_props.py
+
+Blender 5.3, Z up. The front faces -Y. Like Arcade.glb it needs the room's
+180 degree yaw after glTFast import. The floor origin is (8.25, 0, 3.6)
+in set coordinates and the seat is 0.10 m forward of it.
 """
 import math
 import sys
@@ -15,7 +16,8 @@ import bpy
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parent
-EXPORT = ROOT / "export"
+RESOURCES = ROOT.parents[1] / "Assets" / "Resources"
+EXPORT = RESOURCES / "Props"
 PREVIEWS = ROOT / "previews"
 
 # Colours taken from unity/Tools/design-tests/Arcade.blend.
@@ -46,7 +48,9 @@ HALF_D = FOOT_D * 0.5
 INNER_W = FOOT_W - 2 * WALL_T
 SEAT_TOP = 0.92
 SEAT_Y = -0.10
-OPENING = 1.73
+# Leave room for Boo's widest gesture (0.614 * 1.45 on each side).
+OPENING = 1.85
+WALL_FRONT = -0.626
 ROD_Z = 2.72
 ROD_Y = -0.68
 FIGURE_W = 1.64
@@ -57,7 +61,7 @@ CAST_SCALE = 1.45
 def cast_dir():
     if "--" in sys.argv:
         return Path(sys.argv[sys.argv.index("--") + 1])
-    return Path("/tmp/arcade-cast")
+    return RESOURCES / "Characters"
 
 
 def fresh():
@@ -69,10 +73,11 @@ def fresh():
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
+    scene.render.dither_intensity = 0
     scene.render.film_transparent = False
     scene.render.image_settings.file_format = "PNG"
     if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
-        scene.eevee.taa_render_samples = 16
+        scene.eevee.taa_render_samples = 8
     world = bpy.data.worlds.new("Night")
     scene.world = world
     world.use_nodes = True
@@ -221,30 +226,27 @@ def gathered_curtain(name, side, mat, collection):
     """Folded cloth bunched to one side, hung from the rod, hem on the floor."""
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
-    folds = 3
-    cols = folds * 12
-    rows = 42
-    x_inner = OPENING * 0.5
-    x_outer = HALF_W - 0.015
-    span = x_outer - x_inner
-    z_top = ROD_Z
+    cols, rows = 32, 56
     grid = []
+    # The pleats fan out from a low tie. All of the fabric lives in a
+    # dedicated recess in front of the jambs, including the outer folds.
     for iv in range(rows + 1):
         v = iv / rows
-        gather = 0.34 + 0.66 * (v ** 0.7)
+        spread = abs(v - 0.59) / (0.59 if v < 0.59 else 0.41)
+        flare = math.sin(spread * math.pi / 2) ** 0.75
+        inner = OPENING / 2 + 0.043 * (1 - flare)
+        outer = 1.008 - 0.008 * (1 - flare)
         row = []
         for iu in range(cols + 1):
             u = iu / cols
-            u_g = 1.0 - (1.0 - u) * gather
-            phase = u * folds * math.tau
-            x = x_inner + span * u_g
-            # Scallop outward only, so the clear opening stays put.
-            if u < 0.22:
-                x += 0.04 * (0.5 + 0.5 * math.sin(v * math.pi * 4.0)) * (1.0 - u / 0.22)
-            x = max(x_inner, min(x_outer, x))
-            depth = 0.078 * (0.42 + 0.58 * v)
-            y = ROD_Y + math.sin(phase) * depth
-            z = z_top * (1.0 - v)
+            phase = math.tau * (2 * u + 0.07 * math.sin(math.pi * v) * math.sin(math.pi * u))
+            # A wandering selvage keeps the folds from reading as rigid rails.
+            sway = 0.006 * math.sin(spread * 2 * math.pi) * math.sin(spread * math.pi)
+            x = inner + u * (outer - inner) + sway
+            billow = math.sin(math.pi * spread)
+            y = ROD_Y + (0.012 + 0.023 * flare) * math.sin(phase) - 0.019 * billow
+            # Slightly scalloped hem; each fold still touches the floor.
+            z = (ROD_Z - 0.03) * (1 - v) + 0.008 * v ** 5 * (1 - math.cos(phase))
             row.append(bm.verts.new((side * x, y, z)))
         grid.append(row)
     for iv in range(rows):
@@ -260,7 +262,7 @@ def gathered_curtain(name, side, mat, collection):
     obj.data.materials.append(mat)
     activate(obj)
     mod = obj.modifiers.new("Solidify", "SOLIDIFY")
-    mod.thickness = 0.008
+    mod.thickness = 0.001
     mod.offset = 0
     bpy.ops.object.modifier_apply(modifier=mod.name)
     bm = bmesh.new()
@@ -294,70 +296,82 @@ def ring(name, loc, mat, collection):
 
 def build_booth(collection):
     navy = material("Enclosure", NAVY)
-    plum = material("Back cloth", PLUM, roughness=0.8)
     pink = material("Curtain", PINK, roughness=0.82)
     bsdf_of(pink).inputs["Specular IOR Level"].default_value = 0.15
     peach = material("Seat", PEACH, roughness=0.55)
     deck = material("Sofa frame", DECK)
-    cream = material("Backdrop", CREAM, roughness=0.7)
+    field = material("Dusk", (0.19, 0.085, 0.31), emission=0.38, roughness=0.95)
     warm = material("Warm lamp", WARM, emission=5, roughness=0.35)
     sign_mat = material("Header", PINK)
     letters_mat = material("Hush letters", CREAM, emission=2.5)
     gold = material("Rod", GOLD, roughness=0.35)
-    plum_disc = material("Backdrop plum", PLUM, roughness=0.65)
-    pink_dot = material("Backdrop pink", PINK, roughness=0.6)
+    glint = material("Twinkle", (0.34, 0.17, 0.45), emission=0.38, roughness=0.95)
 
     back_y = HALF_D - WALL_T * 0.5
     side_y1 = back_y
-    side_y0 = -HALF_D
+    side_y0 = WALL_FRONT
     side_depth = side_y1 - side_y0
     side_y = (side_y0 + side_y1) * 0.5
     wall_top = ROOF_UNDER + 0.05
     wall_z = wall_top * 0.5
 
-    box("Floor", (FOOT_W, FOOT_D, 0.08), (0, 0, 0.04), deck, collection, 0.01)
+    box("Floor", (FOOT_W, HALF_D - WALL_FRONT, 0.08), (0, (HALF_D + WALL_FRONT) / 2, 0.04), deck, collection, 0.01)
     box("Back", (FOOT_W, WALL_T, wall_top), (0, back_y, wall_z), navy, collection, 0.015)
     box("Side left", (WALL_T, side_depth, wall_top), (HALF_W - WALL_T * 0.5, side_y, wall_z), navy, collection, 0.012)
     box("Side right", (WALL_T, side_depth, wall_top), (-(HALF_W - WALL_T * 0.5), side_y, wall_z), navy, collection, 0.012)
-    box("Roof", (FOOT_W, FOOT_D, ROOF_T), (0, 0, ROOF_UNDER + ROOF_T * 0.5), navy, collection, 0.012)
+    box("Roof", (FOOT_W, FOOT_D - 0.04, ROOF_T), (0, 0.02, ROOF_UNDER + ROOF_T * 0.5), navy, collection, 0.012)
 
     # Outside front, above the curtains. Flush with the front face.
-    box("Sign board", (1.28, 0.045, 0.18), (0, -HALF_D + 0.022, 2.845), sign_mat, collection, 0.008)
-    letters("Hush", "HUSH", 0.11, (0, -HALF_D - 0.012, 2.845), letters_mat, collection)
+    box("Sign board", (1.28, 0.045, 0.18), (0, -HALF_D + 0.034, 2.845), sign_mat, collection, 0.008)
+    letters("Hush", "HUSH", 0.11, (0, -HALF_D + 0.0095, 2.845), letters_mat, collection)
 
-    # Backdrop sits on the inner back wall, a quiet halo behind a face.
-    box("Backdrop field", (1.16, 0.02, 1.35), (0, back_y - WALL_T * 0.5 - 0.012, 1.85), cream, collection, 0.01)
-    disc = cylinder("Backdrop disc", 0.36, 0.012, (0, back_y - 0.07, 2.02), plum_disc, collection, 48)
-    disc.rotation_euler[0] = math.pi / 2
-    smooth(disc)
-    dot = cylinder("Backdrop dot", 0.13, 0.012, (0, back_y - 0.085, 2.05), pink_dot, collection, 40)
-    dot.rotation_euler[0] = math.pi / 2
-    smooth(dot)
+    # Staggered four-point stars on a single lining. One mesh for the
+    # whole print, inset just far enough to avoid fighting the backing.
+    box("Backdrop field", (INNER_W, 0.012, ROOF_UNDER - 0.08),
+        (0, HALF_D - WALL_T - 0.006, (ROOF_UNDER + 0.08) / 2), field, collection, 0)
+    vertices, faces = [], []
+    for row in range(13):
+        for col in range(7 - row % 2):
+            x = (col - 3 + 0.5 * (row % 2)) * 0.28
+            z = 0.19 + row * 0.21
+            r = 0.046 if row % 2 else 0.025
+            start = len(vertices)
+            vertices.append((x, 0.645, z))
+            for k in range(8):
+                a = k * math.pi / 4
+                radius = r if k % 2 == 0 else r * 0.38
+                vertices.append((x + radius * math.cos(a), 0.645, z + 1.45 * radius * math.sin(a)))
+                faces.append((start, start + k + 1, start + (k + 1) % 8 + 1))
+    mesh = bpy.data.meshes.new("Star print")
+    mesh.from_pydata(vertices, [], faces)
+    mesh.materials.append(glint)
+    collection.objects.link(bpy.data.objects.new("Star print", mesh))
 
     # Lamp is a tube on brackets under the roof, not a loose bulb.
-    box("Lamp bracket left", (0.03, 0.05, 0.14), (-0.26, 0.50, 2.74), navy, collection, 0.0)
-    box("Lamp bracket right", (0.03, 0.05, 0.14), (0.26, 0.50, 2.74), navy, collection, 0.0)
+    box("Lamp bracket left", (0.03, 0.05, 0.18), (-0.26, 0.50, 2.74), navy, collection, 0.0)
+    box("Lamp bracket right", (0.03, 0.05, 0.18), (0.26, 0.50, 2.74), navy, collection, 0.0)
     box("Lamp hood", (0.58, 0.07, 0.025), (0, 0.50, 2.79), deck, collection, 0.003)
     tube = cylinder("Lamp tube", 0.018, 0.52, (0, 0.48, 2.755), warm, collection, 24)
     tube.rotation_euler[1] = math.pi / 2
     smooth(tube)
 
     # Stool. Seat top stays at 0.92. Many sides plus smooth shading.
-    cylinder("Stool post", 0.08, 0.66, (0, SEAT_Y, 0.43), navy, collection, 20)
+    cylinder("Stool post", 0.08, 0.68, (0, SEAT_Y, 0.42), navy, collection, 20)
     seat = cylinder("Stool seat", 0.34, 0.16, (0, SEAT_Y, SEAT_TOP - 0.08), peach, collection, 64)
     smooth(seat)
 
-    rod = cylinder("Curtain rod", 0.02, INNER_W + WALL_T, (0, ROD_Y, ROD_Z), gold, collection, 24)
+    rod = cylinder("Curtain rod", 0.02, 2.038, (0, ROD_Y, ROD_Z), gold, collection, 24)
     rod.rotation_euler[1] = math.pi / 2
     smooth(rod)
-    for side_name, x in (("left", 0.90), ("right", -0.90)):
-        box(f"Bracket {side_name}", (0.16, 0.10, 0.07), (x, ROD_Y, ROD_Z), gold, collection, 0.004)
-        box(f"Bracket strap {side_name}", (0.055, 0.07, 0.20), (x, -HALF_D + 0.07, ROD_Z + 0.09), gold, collection, 0.0)
-    for side in (1, -1):
-        gathered_curtain(f"Curtain {'left' if side > 0 else 'right'}", side, pink, collection)
-        for i, u in enumerate((0.70, 0.84, 0.96)):
-            x = side * (OPENING * 0.5 + (HALF_W - 0.015 - OPENING * 0.5) * u)
-            ring(f"Ring {'left' if side > 0 else 'right'} {i}", (x, ROD_Y, ROD_Z), gold, collection)
+    for side, label in ((1, "left"), (-1, "right")):
+        x = side * 0.90
+        box(f"Bracket {label}", (0.04, 0.13, 0.04), (x, -0.67, ROD_Z), gold, collection, 0.004)
+        box(f"Bracket strap {label}", (0.035, 0.07, 0.14), (x, -0.67, ROD_Z + 0.06), gold, collection, 0.0)
+        gathered_curtain(f"Curtain {label}", side, pink, collection)
+        for i, anchor in enumerate((0.926, 0.966, 1.007)):
+            ring(f"Ring {label} {i}", (side * anchor, ROD_Y, ROD_Z), gold, collection)
+        tie = cylinder(f"Tie {label}", 0.027, 0.063, (side * 0.984, ROD_Y, 1.103), gold, collection)
+        smooth(tie)
 
     light_data = bpy.data.lights.new("Warm light", "POINT")
     light_data.color = WARM[:3]
@@ -389,12 +403,12 @@ def build_snack(collection):
     orange = material("Snack orange", ORANGE, roughness=0.4)
     plum = material("Snack plum", PLUM, roughness=0.4)
     pink_food = material("Snack pink food", PINK, roughness=0.45)
-    glass = material("Snack glass", (0.82, 0.93, 0.98), alpha=0.28, roughness=0.04)
+    glass = material("Snack glass", (0.82, 0.93, 0.98), alpha=0.055, roughness=0.04)
     glass_bsdf = bsdf_of(glass)
     glass_bsdf.inputs["Transmission Weight"].default_value = 0.0
-    glass_bsdf.inputs["Coat Weight"].default_value = 0.55
+    glass_bsdf.inputs["Coat Weight"].default_value = 0.05
     glass_bsdf.inputs["Coat Roughness"].default_value = 0.08
-    glass_bsdf.inputs["Specular IOR Level"].default_value = 0.7
+    glass_bsdf.inputs["Specular IOR Level"].default_value = 0.18
 
     # Shell: back, sides, top, bottom. The front is a frame, a pane, and a solid tray panel.
     box("Snack back", (1.60, 0.06, 2.18), (0, 0.47, 1.09), navy, collection, 0.01)
@@ -413,14 +427,9 @@ def build_snack(collection):
     pane(collection, glass)
 
     box("Snack lamp bar", (1.05, 0.04, 0.025), (0, -0.10, 1.90), warm, collection, 0.0)
-    shelves = (1.58, 1.18, 0.78)
-    foods = (
-        ("bags", 1.58),
-        ("mixed", 1.18),
-        ("drinks", 0.78),
-    )
-    for kind, surface in foods:
-        box(f"Snack shelf {kind}", (1.20, 0.28, 0.02), (0, -0.22, surface - 0.01), deck, collection, 0.0)
+    shelves = (1.50, 1.15, 0.78)
+    for kind, surface in zip(("bags", "mixed", "drinks"), shelves):
+        box(f"Snack shelf {kind}", (1.20, 0.35, 0.02), (0, -0.26, surface - 0.01), deck, collection, 0.0)
     place_foods(collection, {
         "pink": pink_food, "gold": gold, "orange": orange, "cyan": cyan,
         "cream": cream, "peach": peach, "plum": plum, "teal": teal,
@@ -439,14 +448,14 @@ def build_snack(collection):
         smooth(button)
 
     light_data = bpy.data.lights.new("Snack case light", "AREA")
-    light_data.energy = 35
+    light_data.energy = 16
     light_data.size = 0.9
     light_data.color = (1.0, 0.96, 0.88)
     light = bpy.data.objects.new("Snack case light", light_data)
     light.location = (0, -0.15, 1.88)
     collection.objects.link(light)
     point = bpy.data.lights.new("Snack front light", "POINT")
-    point.energy = 18
+    point.energy = 3
     point.color = (1.0, 0.97, 0.9)
     point_obj = bpy.data.objects.new("Snack front light", point)
     point_obj.location = (0, -0.42, 1.35)
@@ -468,20 +477,26 @@ def pane(collection, glass):
 
 def place_foods(collection, mats, shelves):
     top, mid, low = shelves
-    y = -0.30
+    y = -0.35
+    # A little self-light keeps the foods legible in the exported case,
+    # which has no preview lights.
+    for mat in mats.values():
+        shader = bsdf_of(mat)
+        shader.inputs["Emission Color"].default_value = shader.inputs["Base Color"].default_value
+        shader.inputs["Emission Strength"].default_value = 0.28
     bag_colors = (mats["pink"], mats["gold"], mats["orange"], mats["cyan"])
     for i, mat in enumerate(bag_colors):
         x = -0.42 + i * 0.28
-        bag(f"Bag {i}", (x, y, top + 0.072), mat, collection)
-    upright_disc("Cookie 0", 0.055, 0.016, (-0.36, y - 0.01, mid + 0.055), mats["cream"], collection, 48)
-    sphere_bit("Cookie chip 0", 0.012, (-0.34, y - 0.025, mid + 0.07), mats["plum"], collection)
-    sphere_bit("Cookie chip 1", 0.01, (-0.38, y - 0.02, mid + 0.045), mats["plum"], collection)
-    upright_disc("Cookie 1", 0.05, 0.016, (-0.12, y - 0.01, mid + 0.05), mats["peach"], collection, 48)
-    sphere_bit("Cookie chip 2", 0.011, (-0.10, y - 0.025, mid + 0.06), mats["pink"], collection)
-    box("Bar 0", (0.11, 0.02, 0.055), (0.16, y, mid + 0.028), mats["plum"], collection, 0.004)
-    box("Bar stripe 0", (0.112, 0.012, 0.012), (0.16, y - 0.008, mid + 0.028), mats["gold"], collection, 0.0)
-    box("Bar 1", (0.10, 0.02, 0.05), (0.40, y, mid + 0.026), mats["gold"], collection, 0.004)
-    box("Bar stripe 1", (0.102, 0.012, 0.01), (0.40, y - 0.008, mid + 0.026), mats["cream"], collection, 0.0)
+        bag(f"Bag {i}", (x, y, top + 0.144), mat, collection)
+    upright_disc("Cookie 0", 0.11, 0.032, (-0.36, y - 0.02, mid + 0.11), mats["cream"], collection, 48)
+    sphere_bit("Cookie chip 0", 0.024, (-0.32, y - 0.05, mid + 0.14), mats["plum"], collection)
+    sphere_bit("Cookie chip 1", 0.02, (-0.40, y - 0.04, mid + 0.09), mats["plum"], collection)
+    upright_disc("Cookie 1", 0.10, 0.032, (-0.12, y - 0.02, mid + 0.10), mats["peach"], collection, 48)
+    sphere_bit("Cookie chip 2", 0.022, (-0.08, y - 0.05, mid + 0.12), mats["pink"], collection)
+    box("Bar 0", (0.22, 0.04, 0.11), (0.16, y, mid + 0.055), mats["plum"], collection, 0.004)
+    box("Bar stripe 0", (0.224, 0.024, 0.024), (0.16, y - 0.016, mid + 0.055), mats["gold"], collection, 0.0)
+    box("Bar 1", (0.20, 0.04, 0.10), (0.40, y, mid + 0.05), mats["gold"], collection, 0.004)
+    box("Bar stripe 1", (0.204, 0.024, 0.02), (0.40, y - 0.016, mid + 0.05), mats["cream"], collection, 0.0)
     bottle("Bottle 0", (-0.38, y, low), mats["teal"], mats["cream"], collection)
     can("Can 0", (-0.12, y, low), mats["orange"], mats["pink"], mats["cream"], collection)
     bottle("Bottle 1", (0.16, y, low), mats["cyan"], mats["gold"], collection)
@@ -493,13 +508,13 @@ def bag(name, loc, mat, collection):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=12, radius=1.0, location=(0, 0, 0))
     obj = bpy.context.active_object
     obj.name = name
-    obj.scale = (0.055, 0.032, 0.072)
+    obj.scale = (0.11, 0.064, 0.144)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     obj.location = loc
     obj.data.materials.append(mat)
     smooth(obj)
     link(obj, collection)
-    box(f"{name} seal", (0.078, 0.02, 0.014), (loc[0], loc[1], loc[2] + 0.074), mat, collection, 0.002)
+    box(f"{name} seal", (0.156, 0.04, 0.028), (loc[0], loc[1], loc[2] + 0.148), mat, collection, 0.002)
 
 
 def sphere_bit(name, radius, loc, mat, collection):
@@ -514,21 +529,21 @@ def sphere_bit(name, radius, loc, mat, collection):
 
 def bottle(name, loc, body_mat, cap_mat, collection):
     x, y, z = loc
-    body = cylinder(f"{name} body", 0.034, 0.10, (x, y, z + 0.05), body_mat, collection, 28)
+    body = cylinder(f"{name} body", 0.068, 0.2, (x, y, z + 0.1), body_mat, collection, 28)
     smooth(body)
-    neck = cylinder(f"{name} neck", 0.014, 0.038, (x, y, z + 0.115), body_mat, collection, 16)
+    neck = cylinder(f"{name} neck", 0.028, 0.076, (x, y, z + 0.23), body_mat, collection, 16)
     smooth(neck)
-    cap = cylinder(f"{name} cap", 0.017, 0.02, (x, y, z + 0.142), cap_mat, collection, 16)
+    cap = cylinder(f"{name} cap", 0.034, 0.04, (x, y, z + 0.284), cap_mat, collection, 16)
     smooth(cap)
 
 
 def can(name, loc, body_mat, band_mat, lid_mat, collection):
     x, y, z = loc
-    body = cylinder(f"{name} body", 0.036, 0.10, (x, y, z + 0.05), body_mat, collection, 32)
+    body = cylinder(f"{name} body", 0.072, 0.2, (x, y, z + 0.1), body_mat, collection, 32)
     smooth(body)
-    band = cylinder(f"{name} band", 0.038, 0.022, (x, y, z + 0.06), band_mat, collection, 32)
+    band = cylinder(f"{name} band", 0.076, 0.044, (x, y, z + 0.12), band_mat, collection, 32)
     smooth(band)
-    lid = cylinder(f"{name} lid", 0.034, 0.012, (x, y, z + 0.104), lid_mat, collection, 32)
+    lid = cylinder(f"{name} lid", 0.068, 0.024, (x, y, z + 0.208), lid_mat, collection, 32)
     smooth(lid)
 
 
@@ -566,7 +581,8 @@ def drop(objects):
 def window_stats(path):
     img = bpy.data.images.load(str(path), check_existing=False)
     w, h = img.size
-    px = img.pixels
+    px = [0.0] * len(img.pixels)
+    img.pixels.foreach_get(px)
     lums = []
     peak = 0.0
     colorful = 0
@@ -620,7 +636,7 @@ def main():
     print(f"SNACK {snack_span.x:.3f} x {snack_span.y:.3f} x {snack_span.z:.3f}")
 
     assert_close(shell_span.x, FOOT_W, 0.03, "booth width")
-    assert_close(shell_span.y, FOOT_D, 0.03, "booth depth")
+    assert_close(booth_span.y, FOOT_D, 0.001, "booth depth")
     assert_close(shell_hi.z, HEIGHT, 0.03, "booth height")
     assert shell_span.z > 2.90
 
@@ -653,9 +669,12 @@ def main():
     opening = min(axis_span(o, 0)[0] for o in pos) - max(axis_span(o, 0)[1] for o in neg)
     hem = min(axis_span(o, 2)[0] for o in curtains)
     print(f"OPENING {opening:.3f} HEM {hem:.4f} INNER {inner:.3f}")
-    assert_close(opening, OPENING, 0.05, "curtain opening")
-    if opening <= FIGURE_W:
-        raise SystemExit(f"opening {opening:.3f} does not fit a {FIGURE_W:.2f} figure")
+    assert_close(opening, OPENING, 0.009, "curtain opening")
+    for curtain in curtains:
+        if axis_span(curtain, 1)[1] >= WALL_FRONT or axis_span(curtain, 1)[0] <= -HALF_D:
+            raise SystemExit("curtain outside the jamb recess")
+    if opening <= 2 * (0.614 * CAST_SCALE + 0.03):
+        raise SystemExit(f"opening {opening:.3f} does not clear Boo’s hands")
     if inner <= FIGURE_W:
         raise SystemExit(f"interior {inner:.3f} does not fit a {FIGURE_W:.2f} figure")
     if hem < -0.005 or hem > 0.015:
@@ -663,7 +682,7 @@ def main():
 
     seat = booth.objects["Stool seat"]
     seat_top = seat.location.z + seat.dimensions.z * 0.5
-    print(f"SEAT TOP {seat_top:.3f} VERBS {len(seat.data.vertices)}")
+    print(f"SEAT TOP {seat_top:.3f} VERTS {len(seat.data.vertices)}")
     assert_close(seat_top, SEAT_TOP, 0.01, "seat top")
     if len(seat.data.vertices) < 60:
         raise SystemExit("stool seat is still faceted")
@@ -690,14 +709,14 @@ def main():
     glass_mat = glass_obj.data.materials[0]
     if glass_mat.surface_render_method != "BLENDED":
         raise SystemExit("snack pane is not blended")
-    if bsdf_of(glass_mat).inputs["Alpha"].default_value >= 0.85:
+    if bsdf_of(glass_mat).inputs["Alpha"].default_value >= 0.08:
         raise SystemExit("snack pane is opaque")
     food_names = ("Bag ", "Cookie ", "Bar ", "Bottle ", "Can ")
     foods = [o for o in snack.objects if o.name.startswith(food_names)]
     if len(foods) < 8:
         raise SystemExit(f"expected several foods, found {len(foods)}")
     for food in foods:
-        if food.location.y <= glass_obj.location.y:
+        if axis_span(food, 1)[0] <= glass_obj.location.y:
             raise SystemExit(f"{food.name} is not behind the pane")
     assert_close(snack_span.x, 1.60, 0.06, "snack width")
     assert_close(snack_span.y, 1.02, 0.10, "snack depth")
@@ -714,6 +733,7 @@ def main():
 
     hide(snack.objects, True)
     front_pitch, _ = shoot(scene, PREVIEWS / "booth-front.png", (0, -6.6, 1.47), (0, 0, 1.47), 32)
+    shoot(scene, PREVIEWS / "booth-close.png", (0.17, -1.43, 1.23), (0.96, -0.68, 1.15), 36)
     game_loc = game_position((0, -0.05, 1.40), 6.4)
     game_pitch, game_fov = shoot(scene, PREVIEWS / "booth-game.png", game_loc, (0, -0.05, 1.40), 30)
     if abs(front_pitch) > 1.5:
@@ -729,8 +749,9 @@ def main():
         raise SystemExit("Boo does not clear the roof")
     if boo_span.x >= opening:
         raise SystemExit("Boo does not fit the opening")
-    boo_pitch, _ = shoot(scene, PREVIEWS / "booth-boo.png", (0.42, -2.05, 1.72), (0, SEAT_Y, 2.22), 26)
+    boo_pitch, _ = shoot(scene, PREVIEWS / "booth-boo.png", (0.24, -3.55, 1.85), (0, SEAT_Y, 1.97), 29)
     print(f"BOO SHOT pitch {boo_pitch:.2f}")
+    shoot(scene, PREVIEWS / "booth-fit.png", (0, -6.6, 1.47), (0, 0, 1.47), 32)
     drop(boo)
 
     dot, dot_root, dot_span, dot_lo, dot_hi = import_cast("Dot", directory)
@@ -739,12 +760,19 @@ def main():
     print(f"DOT SEATED top {dot_top.z:.3f} hat width {dot_span.x:.3f}")
     if dot_top.z >= roof_under - 0.04:
         raise SystemExit("Dot does not clear the roof")
-    shoot(scene, PREVIEWS / "booth-dot.png", (0.48, -2.05, 1.78), (0, SEAT_Y, 2.20), 26)
+    shoot(scene, PREVIEWS / "booth-dot.png", (0.24, -3.55, 1.85), (0, SEAT_Y, 1.97), 29)
     drop(dot)
+
+    for stem in ("Pip", "Mona", "Peel"):
+        cast, root, span, lo, hi = import_cast(stem, directory)
+        if span.x >= opening or SEAT_TOP + span.z >= roof_under:
+            raise SystemExit(f"{stem} does not fit the booth")
+        drop(cast)
 
     hide(booth.objects, True)
     hide(snack.objects, False)
     snack_front_pitch, _ = shoot(scene, PREVIEWS / "snack-front.png", (0, -5.4, 1.15), (0, 0, 1.15), 32)
+    shoot(scene, PREVIEWS / "snack-angle.png", (0.42, -3.3, 1.6), (0, -0.33, 1.29), 28)
     snack_game_loc = game_position((0, -0.05, 1.15), 5.5)
     snack_game_pitch, snack_game_fov = shoot(scene, PREVIEWS / "snack-game.png", snack_game_loc, (0, -0.05, 1.15), 30)
     if abs(snack_front_pitch) > 1.5:
@@ -764,7 +792,6 @@ def main():
     hide(snack.objects, False)
 
     blend = ROOT / "ArcadeProps.blend"
-    bpy.ops.wm.save_as_mainfile(filepath=str(blend))
 
     def export(collection, filename):
         for obj in scene.objects:
@@ -782,11 +809,26 @@ def main():
             export_cameras=False,
         )
 
+    # Keep the renderer names used by the booth visibility and fit tests.
+    for obj in booth.objects:
+        part = obj.name.lower()
+        if part.startswith("side "):
+            part = part.split()[1] + " wall"
+        if part.startswith("tie "):
+            part = "drape " + part
+        obj.name = "Photo booth " + part
     export(booth, "PhotoBooth.glb")
     export(snack, "SnackMachine.glb")
+    # The exported assets each have a floor-centred origin. Open the
+    # editable file with both models visible side by side.
+    for obj in snack.objects:
+        obj.location.x += 2.4
+        obj.select_set(False)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend))
     print("WROTE", blend)
     print(
-        f"SUMMARY shell {shell_span.x:.3f} {shell_span.y:.3f} {shell_hi.z:.3f} "
+        f"SUMMARY booth {booth_span.x:.3f} {booth_span.y:.3f} {booth_hi.z:.3f} "
         f"seat {seat_top:.3f} opening {opening:.3f} hem {hem:.4f} roof {roof_under:.3f} "
         f"boo {boo_span.x:.3f} {boo_span.y:.3f} {boo_span.z:.3f} "
         f"dot {dot_span.x:.3f} {dot_span.y:.3f} {dot_span.z:.3f}"

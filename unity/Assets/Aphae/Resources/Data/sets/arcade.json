@@ -20,26 +20,8 @@
     {"name": "Air hockey", "x": -0.5, "y": 0, "z": 0}
   ],
   "props": [
-    {"name": "Photo booth floor", "shape": "Box", "x": 8.25, "y": 0.06, "z": 3.68, "size": [2.16, 0.12, 1.64], "material": "Sofa frame"},
-    {"name": "Photo booth back", "shape": "Box", "x": 8.25, "y": 1.385, "z": 4.46, "size": [2.16, 2.55, 0.08], "material": "Enclosure"},
-    {"name": "Photo booth left wall", "shape": "Box", "x": 9.29, "y": 1.385, "z": 3.68, "size": [0.08, 2.55, 1.64], "material": "Enclosure"},
-    {"name": "Photo booth right wall", "shape": "Box", "x": 7.21, "y": 1.385, "z": 3.68, "size": [0.08, 2.55, 1.64], "material": "Enclosure"},
-    {"name": "Photo booth roof", "shape": "Box", "x": 8.25, "y": 2.73, "z": 3.68, "size": [2.20, 0.14, 1.70], "material": "Enclosure"},
-    {"name": "Photo booth sign", "shape": "Box", "x": 8.25, "y": 2.92, "z": 2.94, "size": [1.34, 0.24, 0.18], "material": "Header.003"},
-    {"name": "Photo booth flash", "shape": "Box", "x": 8.25, "y": 2.74, "z": 2.80, "size": [0.90, 0.08, 0.06], "material": "Tube.006"},
-    {"name": "Photo booth stool post", "shape": "Cylinder", "x": 8.25, "y": 0.36, "z": 3.50, "size": [0.16, 0.50, 0.16], "material": "Sofa frame"},
-    {"name": "Photo booth stool seat", "shape": "Cylinder", "x": 8.25, "y": 0.68, "z": 3.50, "size": [0.68, 0.16, 0.68], "material": "Seat"},
-    {"name": "Photo booth drape left 1", "shape": "Cylinder", "x": 9.25, "y": 1.385, "z": 2.90, "size": [0.12, 2.55, 0.12], "material": "Back"},
-    {"name": "Photo booth drape left 2", "shape": "Cylinder", "x": 9.24, "y": 1.385, "z": 3.04, "size": [0.10, 2.55, 0.10], "material": "Cushion"},
-    {"name": "Photo booth drape right 1", "shape": "Cylinder", "x": 7.25, "y": 1.385, "z": 2.90, "size": [0.12, 2.55, 0.12], "material": "Back"},
-    {"name": "Photo booth drape right 2", "shape": "Cylinder", "x": 7.26, "y": 1.385, "z": 3.04, "size": [0.10, 2.55, 0.10], "material": "Cushion"},
-    {"name": "Snack bar body", "shape": "Box", "x": 0.0, "y": 1.12, "z": 3.90, "size": [1.60, 2.24, 0.96], "material": "Enclosure"},
-    {"name": "Snack bar trim", "shape": "Box", "x": 0.0, "y": 2.28, "z": 3.88, "size": [1.64, 0.12, 1.00], "material": "Header.001"},
-    {"name": "Snack bar glass", "shape": "Box", "x": 0.0, "y": 1.44, "z": 3.41, "size": [1.24, 1.12, 0.06], "material": "Tube.006"},
-    {"name": "Snack bar row 1", "shape": "Box", "x": 0.0, "y": 1.76, "z": 3.37, "size": [1.06, 0.14, 0.06], "material": "Button.003"},
-    {"name": "Snack bar row 2", "shape": "Box", "x": 0.0, "y": 1.44, "z": 3.37, "size": [1.06, 0.14, 0.06], "material": "Button.004"},
-    {"name": "Snack bar row 3", "shape": "Box", "x": 0.0, "y": 1.12, "z": 3.37, "size": [1.06, 0.14, 0.06], "material": "Button.005"},
-    {"name": "Snack bar chute", "shape": "Box", "x": 0.0, "y": 0.50, "z": 3.40, "size": [1.14, 0.36, 0.08], "material": "Sofa frame"}
+    {"name": "Photo booth", "model": "Props/PhotoBooth", "x": 8.25, "y": 0, "z": 3.60},
+    {"name": "Snack bar", "model": "Props/SnackMachine", "x": 0, "y": 0, "z": 3.90}
   ],
   "grid": {
     "columns": 75,
@@ -153,7 +135,7 @@
     {"id": "pouf_left", "displayName": "Pouf", "kind": "couch", "pose": "Sit", "approachCol": 24, "approachRow": 36, "useWorldX": -3.24, "useWorldY": 1.05, "useWorldZ": -3.03, "facingX": 0, "facingZ": 1},
     {"id": "pouf_right", "displayName": "Pouf", "kind": "couch", "pose": "Sit", "approachCol": 4, "approachRow": 36, "useWorldX": -8.37, "useWorldY": 1.05, "useWorldZ": -3.03, "facingX": 0, "facingZ": 1},
     {"id": "snack_bar", "displayName": "Snack bar", "kind": "coffee_machine", "pose": "Sip", "approachCol": 37, "approachRow": 9, "useWorldX": 0.0, "useWorldY": 0, "useWorldZ": 2.625, "facingX": 0, "facingZ": 1},
-    {"id": "confession_booth", "displayName": "Photo booth", "kind": "confession_booth", "pose": "Sit", "approachCol": 70, "approachRow": 10, "useWorldX": 8.25, "useWorldY": 0.82, "useWorldZ": 3.5, "facingX": 0, "facingZ": -1}
+    {"id": "confession_booth", "displayName": "Photo booth", "kind": "confession_booth", "pose": "Sit", "approachCol": 70, "approachRow": 10, "useWorldX": 8.25, "useWorldY": 0.98, "useWorldZ": 3.5, "facingX": 0, "facingZ": -1}
   ],
   "walkTargets": [],
   "seatPairs": [

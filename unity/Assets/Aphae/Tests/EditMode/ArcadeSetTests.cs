@@ -182,7 +182,7 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void PhotoBoothPrivateAreaTouchesZeroOtherStationsAndBooFitsTheOpening()
+        public void PhotoBoothPrivateAreaTouchesZeroOtherStationsAndTheSeatMatchesTheModel()
         {
             var set = Arcade();
             var booth = set.FindStation("confession_booth");
@@ -192,15 +192,12 @@ namespace Aphae.Tests
             var overlapping = office.Objects.Where(o => o.Type != OfficeObject.ConfessionBooth && area.Contains(o.UsePoint)).Select(o => o.Id).ToArray();
             CollectionAssert.IsEmpty(overlapping, "photo booth private area must not overlap any other station");
 
-            // Boo is the widest of the cast: 0.614 from the middle to the outside of a hand when annoyed or nervous, and 0.456 to the edge of the sheet
-            // in every direction (Boo.glb, and ArcadeRoomTests.EveryMoodFitsInTheBooth in Play Mode).
-            float hands = 0.614f * set.primitiveCharacterScale, sheet = 0.456f * set.primitiveCharacterScale;
-            var sides = set.props.Where(p => p.name.StartsWith("Photo booth drape") || p.name.EndsWith("left wall") || p.name.EndsWith("right wall")).ToList();
-            Assert.AreEqual(6, sides.Count);
-            foreach (var side in sides)
-                Assert.Greater(Mathf.Abs(side.x - booth.useWorldX) - side.size[0] * 0.5f, hands + 0.03f, side.name + " cuts into Boo");
-            var back = set.props.Single(p => p.name == "Photo booth back");
-            Assert.Greater(back.z - back.size[2] * 0.5f - booth.useWorldZ, sheet + 0.03f, "Boo sits through the back");
+            var model = set.props.Single(p => p.model == "Props/PhotoBooth");
+            Assert.AreEqual(8.25f, model.x);
+            Assert.AreEqual(3.6f, model.z);
+            Assert.AreEqual(model.x, booth.useWorldX);
+            Assert.AreEqual(model.y + 0.98f, booth.useWorldY, 0.001f);
+            Assert.AreEqual(model.z - 0.10f, booth.useWorldZ, 0.001f);
         }
 
         /// <summary>No microphone and no piano in here: a player keeps a hand on the controls and does not sing at the screen.</summary>

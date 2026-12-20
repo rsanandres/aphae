@@ -50,7 +50,7 @@ SEAT_TOP = 0.92
 SEAT_Y = -0.10
 # Leave room for Boo's widest gesture (0.614 * 1.45 on each side).
 OPENING = 1.85
-WALL_FRONT = -0.626
+WALL_FRONT = -0.503
 ROD_Z = 2.72
 ROD_Y = -0.68
 FIGURE_W = 1.64
@@ -77,7 +77,7 @@ def fresh():
     scene.render.film_transparent = False
     scene.render.image_settings.file_format = "PNG"
     if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
-        scene.eevee.taa_render_samples = 8
+        scene.eevee.taa_render_samples = 16
     world = bpy.data.worlds.new("Night")
     scene.world = world
     world.use_nodes = True
@@ -226,25 +226,32 @@ def gathered_curtain(name, side, mat, collection):
     """Folded cloth bunched to one side, hung from the rod, hem on the floor."""
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
-    cols, rows = 32, 56
+    cols, rows = 48, 64
     grid = []
     # The pleats fan out from a low tie. All of the fabric lives in a
     # dedicated recess in front of the jambs, including the outer folds.
     for iv in range(rows + 1):
         v = iv / rows
-        spread = abs(v - 0.59) / (0.59 if v < 0.59 else 0.41)
-        flare = math.sin(spread * math.pi / 2) ** 0.75
-        inner = OPENING / 2 + 0.043 * (1 - flare)
-        outer = 1.008 - 0.008 * (1 - flare)
+        # Compress the pleats inside the full height of the tie.
+        half_band = 0.022
+        spread = max(0, abs(v - 0.59) - half_band) / ((0.59 if v < 0.59 else 0.41) - half_band)
+        # Keep the front edge clear of Boo even at full spread. Pack the
+        # cloth in depth, with three accordion folds curling back toward
+        # the jamb. They flatten at the tie and open again at the hem.
+        flare = math.sin(spread * math.pi / 2) ** 0.62
+        bow = math.sin(math.pi * spread)
+        inner = OPENING / 2 + 0.046 * (1 - flare)
+        outer = 1.014 - 0.018 * (1 - flare)
         row = []
         for iu in range(cols + 1):
             u = iu / cols
-            phase = math.tau * (2 * u + 0.07 * math.sin(math.pi * v) * math.sin(math.pi * u))
-            # A wandering selvage keeps the folds from reading as rigid rails.
-            sway = 0.006 * math.sin(spread * 2 * math.pi) * math.sin(spread * math.pi)
-            x = inner + u * (outer - inner) + sway
-            billow = math.sin(math.pi * spread)
-            y = ROD_Y + (0.012 + 0.023 * flare) * math.sin(phase) - 0.019 * billow
+            phase = math.tau * (3 * u + 0.16 * bow * math.sin(math.pi * u))
+            x = inner + (outer - inner) * u + 0.002 * bow * math.sin(phase)
+            # Draw the waist back toward the jamb. Each crest starts
+            # on a ring and sweeps forward again below the tie.
+            front = ROD_Y + 0.124 * (1 - flare) - 0.047 * bow - 0.012 * flare * min(1, 10 * v)
+            depth = 0.014 + 0.145 * flare
+            y = front + depth * (0.5 - 0.5 * math.cos(phase))
             # Slightly scalloped hem; each fold still touches the floor.
             z = (ROD_Z - 0.03) * (1 - v) + 0.008 * v ** 5 * (1 - math.cos(phase))
             row.append(bm.verts.new((side * x, y, z)))
@@ -294,18 +301,28 @@ def ring(name, loc, mat, collection):
     return link(obj, collection)
 
 
+def printed_fabric(name, color):
+    # A low diffuse component keeps the print even behind a face when
+    # the header shades the upper wall. Emission stays within core glTF.
+    mat = material(name, color, emission=0.68, roughness=1)
+    shader = bsdf_of(mat)
+    shader.inputs["Base Color"].default_value = (*[0.026 * c for c in color], 1)
+    shader.inputs["Specular IOR Level"].default_value = 0
+    return mat
+
+
 def build_booth(collection):
     navy = material("Enclosure", NAVY)
     pink = material("Curtain", PINK, roughness=0.82)
     bsdf_of(pink).inputs["Specular IOR Level"].default_value = 0.15
     peach = material("Seat", PEACH, roughness=0.55)
     deck = material("Sofa frame", DECK)
-    field = material("Dusk", (0.19, 0.085, 0.31), emission=0.38, roughness=0.95)
+    field = printed_fabric("Dusk", (0.19, 0.085, 0.31))
     warm = material("Warm lamp", WARM, emission=5, roughness=0.35)
     sign_mat = material("Header", PINK)
     letters_mat = material("Hush letters", CREAM, emission=2.5)
     gold = material("Rod", GOLD, roughness=0.35)
-    glint = material("Twinkle", (0.34, 0.17, 0.45), emission=0.38, roughness=0.95)
+    glint = printed_fabric("Twinkle", (0.34, 0.17, 0.45))
 
     back_y = HALF_D - WALL_T * 0.5
     side_y1 = back_y
@@ -368,18 +385,10 @@ def build_booth(collection):
         box(f"Bracket {label}", (0.04, 0.13, 0.04), (x, -0.67, ROD_Z), gold, collection, 0.004)
         box(f"Bracket strap {label}", (0.035, 0.07, 0.14), (x, -0.67, ROD_Z + 0.06), gold, collection, 0.0)
         gathered_curtain(f"Curtain {label}", side, pink, collection)
-        for i, anchor in enumerate((0.926, 0.966, 1.007)):
+        for i, anchor in enumerate((0.925, 0.955, 0.984, 1.014)):
             ring(f"Ring {label} {i}", (side * anchor, ROD_Y, ROD_Z), gold, collection)
-        tie = cylinder(f"Tie {label}", 0.027, 0.063, (side * 0.984, ROD_Y, 1.103), gold, collection)
+        tie = cylinder(f"Tie {label}", 0.030, 0.068, (side * 0.984, ROD_Y + 0.131, 1.103), gold, collection)
         smooth(tie)
-
-    light_data = bpy.data.lights.new("Warm light", "POINT")
-    light_data.color = WARM[:3]
-    light_data.energy = 40
-    light = bpy.data.objects.new("Warm light", light_data)
-    light.location = (0, 0.36, 2.62)
-    collection.objects.link(light)
-    return light
 
 
 def upright_disc(name, radius, depth, loc, mat, collection, vertices=40):
@@ -414,16 +423,16 @@ def build_snack(collection):
     box("Snack back", (1.60, 0.06, 2.18), (0, 0.47, 1.09), navy, collection, 0.01)
     box("Snack side left", (0.06, 0.96, 2.18), (0.77, 0.02, 1.09), navy, collection, 0.008)
     box("Snack side right", (0.06, 0.96, 2.18), (-0.77, 0.02, 1.09), navy, collection, 0.008)
-    box("Snack top", (1.48, 0.90, 0.08), (0, 0.04, 2.22), navy, collection, 0.008)
+    box("Snack top", (1.60, 0.94, 0.08), (0, 0.03, 2.22), navy, collection, 0.008)
     box("Snack bottom", (1.48, 0.90, 0.08), (0, 0.04, 0.04), navy, collection, 0.008)
     box("Snack header", (1.60, 0.12, 0.24), (0, -0.46, 2.18), pink, collection, 0.01)
     letters("Nib", "NIB", 0.12, (0, -0.535, 2.18), sign, collection)
 
     # Window frame, then a single blended plane in front of the food.
-    box("Snack frame top", (1.36, 0.05, 0.06), (0, -0.48, 1.96), deck, collection, 0.003)
-    box("Snack frame lower", (1.36, 0.05, 0.06), (0, -0.48, 0.62), deck, collection, 0.003)
-    box("Snack frame left", (0.06, 0.05, 1.34), (-0.65, -0.48, 1.29), deck, collection, 0.003)
-    box("Snack frame right", (0.06, 0.05, 1.34), (0.65, -0.48, 1.29), deck, collection, 0.003)
+    box("Snack frame top", (1.50, 0.075, 0.14), (0, -0.47, 2.00), deck, collection, 0.003)
+    box("Snack frame lower", (1.50, 0.075, 0.06), (0, -0.47, 0.62), deck, collection, 0.003)
+    box("Snack frame left", (0.13, 0.075, 1.28), (0.685, -0.47, 1.29), deck, collection, 0.003)
+    box("Snack frame right", (0.13, 0.075, 1.28), (-0.685, -0.47, 1.29), deck, collection, 0.003)
     pane(collection, glass)
 
     box("Snack lamp bar", (1.05, 0.04, 0.025), (0, -0.10, 1.90), warm, collection, 0.0)
@@ -436,7 +445,7 @@ def build_snack(collection):
     }, shelves)
 
     # Solid panel around the tray. The tray itself is a closed bin, not an open hole.
-    box("Snack lower panel", (1.36, 0.05, 0.48), (0, -0.48, 0.36), navy, collection, 0.004)
+    box("Snack lower panel", (1.50, 0.075, 0.59), (0, -0.47, 0.295), navy, collection, 0.004)
     box("Snack tray floor", (1.08, 0.14, 0.035), (0, -0.50, 0.22), cream, collection, 0.004)
     box("Snack tray lip", (1.08, 0.03, 0.07), (0, -0.56, 0.25), peach, collection, 0.003)
     box("Snack tray side left", (0.035, 0.12, 0.07), (-0.52, -0.51, 0.25), navy, collection, 0.0)
@@ -467,7 +476,7 @@ def pane(collection, glass):
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0))
     obj = bpy.context.active_object
     obj.name = "Snack pane"
-    obj.scale = (1.22, 1.28, 1)
+    obj.scale = (1.26, 1.30, 1)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     obj.rotation_euler = (math.pi / 2, 0, 0)
     obj.location = (0, -0.455, 1.29)
@@ -478,8 +487,10 @@ def pane(collection, glass):
 def place_foods(collection, mats, shelves):
     top, mid, low = shelves
     y = -0.35
-    # A little self-light keeps the foods legible in the exported case,
-    # which has no preview lights.
+    # Give food a little emission without lighting up the buttons and tray.
+    for name in ("gold", "cream", "peach", "teal"):
+        mats[name] = mats[name].copy()
+        mats[name].name = "Food " + name
     for mat in mats.values():
         shader = bsdf_of(mat)
         shader.inputs["Emission Color"].default_value = shader.inputs["Base Color"].default_value

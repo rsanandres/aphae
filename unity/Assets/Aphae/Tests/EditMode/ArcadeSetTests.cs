@@ -182,7 +182,7 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void PhotoBoothPrivateAreaTouchesZeroOtherStationsAndTheSeatMatchesTheModel()
+        public void PhotoBoothHasPrivacyAndTheStationKeepsItsSeatOffset()
         {
             var set = Arcade();
             var booth = set.FindStation("confession_booth");

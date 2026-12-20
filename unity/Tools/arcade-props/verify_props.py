@@ -61,6 +61,19 @@ def check():
             assert (span - Vector((1.60, 1.075, 2.30))).length < 0.001
             pane = meshes["Snack pane"]
             assert pane.active_material.diffuse_color[3] < 0.08
+            # The pane must extend under each rail, and the frame and
+            # solid lower panel must both reach the cabinet side walls.
+            for side, sign in (("left", 1), ("right", -1)):
+                rail = meshes["Snack frame " + side]
+                wall = meshes["Snack side " + side]
+                inside = min(sign * x for x in axis_span(rail, 0))
+                assert max(sign * x for x in axis_span(pane, 0)) > inside
+                edge = min(sign * x for x in axis_span(wall, 0))
+                for part in (rail, meshes["Snack lower panel"]):
+                    assert max(sign * x for x in axis_span(part, 0)) > edge
+                    assert axis_span(part, 1)[1] > axis_span(wall, 1)[0]
+            assert axis_span(pane, 2)[0] < axis_span(meshes["Snack frame lower"], 2)[1]
+            assert axis_span(pane, 2)[1] > axis_span(meshes["Snack frame top"], 2)[0]
             foods = [o for n, o in meshes.items() if n.startswith(("Bag ", "Cookie ", "Bar ", "Bottle ", "Can "))]
             assert len(foods) == 29
             assert all(axis_span(o, 1)[0] > pane.location.y for o in foods)

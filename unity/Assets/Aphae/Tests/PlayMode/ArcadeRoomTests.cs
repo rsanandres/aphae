@@ -97,7 +97,8 @@ namespace Aphae.Tests
         public IEnumerator EverybodyStandsOrSitsProperlyAtEveryStation()
         {
             // What somebody playing or buying a snack could stand in. Hands may reach over it.
-            yield return EverybodyAtEveryStation(5 + 2 + 1 + 1 + 1, "Joystick panel", "Bumper", "Low return", "Cap", "Snack lower panel", "Snack side left", "Snack side right", "Snack pane");
+            yield return EverybodyAtEveryStation(5 + 2 + 2 + 2 + 4, "Joystick panel", "Bumper", "Low return", "Cap",
+                "Snack lower panel", "Snack side left", "Snack side right", "Snack pane");
         }
 
         [UnityTest]
@@ -125,6 +126,8 @@ namespace Aphae.Tests
                     Assert.Greater(Mathf.Abs(b.center.x - at.x) - b.extents.x, 0.614f * scale + 0.03f);
             }
             Assert.Greater(Part("Photo booth star print").min.z - at.z, 0.456f * scale + 0.03f);
+            foreach (string name in new[] { "Snack lower panel", "Snack side left", "Snack side right", "Snack pane" })
+                Assert.AreEqual(1, parts.Count(r => r.name == name), name);
             var pane = parts.Single(r => r.name == "Snack pane");
             Assert.GreaterOrEqual(pane.sharedMaterial.renderQueue, (int)RenderQueue.Transparent);
             foreach (string food in new[] { "Bag 0", "Cookie 0", "Bottle 0 body" })

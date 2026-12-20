@@ -755,9 +755,17 @@ A set's data can also use these:
   `scale` resizes a group about its local origin. The Pool parasol stands
   at the foot of the left lounger, inside the same blocked area. It leaves
   just its shadow whenever the camera puts it over the cast or a name.
-- `props`: simple shapes (`Box`, `Cylinder`, `Sphere`) added to the room.
-  Each wears the material of a named part of the model, so it follows Night
-  and Paper. Velvet's booth, stage step and footrests are props.
+- `props` adds scenery in station coordinates. A `Box`, `Cylinder` or
+  `Sphere` uses its centre as the origin and borrows the material of a
+  named room part, so it follows the room's Night and Paper materials.
+  Velvet's booth, stage step and footrests use these shapes.
+  For a model, set `model` to a path relative to Resources without the
+  extension, such as `Props/PhotoBooth`. Place the model's floor origin at
+  `x`, `y`, `z` and author it in the room's orientation. The stage applies
+  `roomRotationY` and mirrors position X for rooms turned 180 degrees.
+  Arcade's booth faces Blender −Y and sits at (8.25, 0, 3.6) in set data.
+  Models keep their own materials under both Night and Paper lighting.
+  Changing to a `paperVisualAsset` only swaps the room's materials.
 - `blockedRows`: the floor as rows of `#` and `.`, for rooms that rectangles
   describe badly. X runs opposite to the picture when the room is turned 180.
 - `personalSpace`: how much more room people keep than in the office. The

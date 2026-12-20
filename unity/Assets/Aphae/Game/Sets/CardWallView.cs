@@ -19,6 +19,7 @@ namespace Aphae.Game
             public Vector3[] At;
             public Vector3 Off;
             public bool Up;
+            public VelvetCharacter Driver;
         }
 
         readonly Sheet[] _sheets = new Sheet[CardWall.Places];
@@ -49,6 +50,13 @@ namespace Aphae.Game
         /// <summary>The middle of one place on the board.</summary>
         public Vector3 PlaceAt(int place) => _sheets[place].At[0];
 
+        public void Carry(VelvetCharacter actor, Card card, bool pin)
+        {
+            var sheet = _sheets[card.Number];
+            sheet.Driver = actor;
+            actor.HandleCard(pin, sheet.Parts[0].position, PlaceAt(card.Place));
+        }
+
         void LateUpdate() => Hang(snap: false);
 
         void Hang(bool snap)
@@ -65,7 +73,13 @@ namespace Aphae.Game
                 if (card != null)
                 {
                     Vector3 off = PlaceAt(card.Place) - sheet.At[0];
-                    sheet.Off = snap || isNew ? off : Vector3.MoveTowards(sheet.Off, off, SlideSpeed * Time.deltaTime);
+                    if (sheet.Driver != null && sheet.Driver.CarryingCard)
+                        sheet.Off = sheet.Driver.CardPoint - sheet.At[0];
+                    else
+                    {
+                        sheet.Driver = null;
+                        sheet.Off = snap || isNew ? off : Vector3.MoveTowards(sheet.Off, off, SlideSpeed * Time.deltaTime);
+                    }
                 }
                 for (int part = 0; part < sheet.Parts.Length; part++)
                 {

@@ -86,9 +86,11 @@ The core's original names remain visible in story logs for compatibility.
 Unity 6000.3.29f1 on Mac, after the whisper hand, the Arcade and Velvet's own reasons:
 Edit Mode 574 passed, 0 failed, 13 skipped (587). Play Mode 108 passed, 0 failed,
 3 skipped (111). The Edit Mode skips are explicit benchmarks. The Play Mode
-skips are picture captures, which run only when APHAE_SHOTS is set. The closest
-whispering hand is Boo's to Dot, 0.033 character units, and every pair clears
-0.02. Name and pronoun checks that need only Core live in
+skips are picture captures, which run only when APHAE_SHOTS is set. The Story room pass moved Boo's whispering hand back and further aside.
+Over the first 90 ticks at 60 Hz the minimum sampled Boo-to-Dot hand and beak
+vertex distance went from 0.028 to 0.102 character units. The final frame
+went from 0.033 to 0.102. Every pair still clears 0.02 at that frame.
+[Compare the pictures](../screenshots/story-acting/whisper.jpg). Name and pronoun checks that need only Core live in
 CastNameCoreTests, so the GitHub core-tests job runs them. The Core tests also
 passed on this Mac with .NET 10: 457 passed, 0 failed. No standalone player build
 has been validated for this feature.

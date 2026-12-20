@@ -158,6 +158,125 @@ namespace Aphae.Tests
             TheWallShowsTheCards();
         }
 
+        [UnityTest, Timeout(600000)]
+        public IEnumerator StoryContactsThroughTheRelease([Values("Night", "Paper")] string look)
+        {
+            Open();
+            _root.Sets.SelectLook(look);
+            Sim.Clock.SetSpeed(0);
+            yield return Frames(3);
+            foreach (var view in _root.AgentViews)
+            {
+                view.enabled = false;
+                var actor = (VelvetCharacter)view.Visual;
+                var id = actor.AgentId;
+                string torso = id switch { "alice" => "Sheet", "bob" => "Coat", "clara" => "Tux", "dave" => "Apron", _ => "Banana" };
+                var mesh = actor.GetComponentsInChildren<MeshFilter>().Single(m => m.name == torso);
+                var vertices = mesh.sharedMesh.vertices;
+                float scale = view.transform.lossyScale.y;
+                bool wings = id == "bob";
+                foreach (string place in new[] { "table_right", "table_back", "wall_left", "wall_right", "writer_desk_1", "writer_desk_2", "pouf_left", "pouf_right", "confession_booth", "coffee_bar" })
+                {
+                    string label = $"{look} {id} {place}";
+                    var station = At(place);
+                    Stage.TryGetUsePose(station, out var at, out var forward, out var pose);
+                    view.transform.SetPositionAndRotation(at - (pose.IsSeated() ? Vector3.up * actor.HipHeight * scale : Vector3.zero), Quaternion.LookRotation(forward));
+                    actor.SetWhispering(false);
+                    actor.SetMood(VelvetMood.Sad);
+                    actor.SetPose(pose);
+                    actor.ReadStory(station.Type, station.Type == "desk");
+                    if (place == "table_right") actor.Pitch();
+                    if (place == "table_back") actor.Answer(PitchAnswer.Builds);
+                    bool wall = station.Type == OfficeObject.CardWall;
+                    if (wall) actor.HandleCard(place == "wall_left", Wall.PlaceAt(10), Wall.PlaceAt(1));
+                    var limbs = new Transform[0];
+                    for (int i = 0; i < 195; i++)
+                    {
+                        if (i == 151)
+                        {
+                            actor.ReadStory(null, false);
+                            actor.SetPose(CharacterPose.Idle);
+                            actor.SetWhispering(true);
+                        }
+                        actor.Tick(1f / 60, 1f / 60);
+                        if (i == 0 && id != "alice")
+                        {
+                            limbs = actor.GetComponentsInChildren<Transform>().Where(t => wings
+                                ? t.name == "ArmLeft" || t.name == "ArmRight" : t.name == "ArmLeft sleeve" || t.name == "ArmRight sleeve").ToArray();
+                            Assert.AreEqual(2, limbs.Length, label);
+                        }
+                        foreach (var limb in limbs)
+                        {
+                            Assert.LessOrEqual(limb.TransformVector(wings ? Vector3.up : Vector3.forward).magnitude, 1.801f * scale, label);
+                            Assert.AreEqual(scale, limb.TransformVector(Vector3.right).magnitude, .002f, label);
+                            Assert.AreEqual(scale, limb.TransformVector(wings ? Vector3.forward : Vector3.up).magnitude, .002f, label);
+                        }
+                        if (i < 35 || i > 150 || i % 5 != 0) continue;
+                        if (pose.IsSeated() || (place == "coffee_bar" && id == "alice"))
+                        {
+                            float bottom = float.PositiveInfinity;
+                            foreach (var vertex in vertices)
+                                bottom = Mathf.Min(bottom, mesh.transform.TransformPoint(vertex).y);
+                            Assert.AreEqual(at.y, bottom, .016f, label + " base");
+                            if (place == "coffee_bar")
+                            {
+                                var hem = vertices.Where(v => mesh.transform.TransformPoint(v).y < bottom + .01f);
+                                Assert.Greater(hem.Max(v => at.z - mesh.transform.TransformPoint(v).z), .48f, "back edge of sheet");
+                            }
+                        }
+                        if (wall && i <= 105)
+                        {
+                            var parts = actor.GetComponentsInChildren<Transform>();
+                            var grip = parts.Single(t => t.name == "Picker grip");
+                            var pad = parts.Single(t => t.name == "Picker pad");
+                            var hand = place == "wall_left" ? actor.LeftHandPoint : actor.RightHandPoint;
+                            Assert.Less(Vector3.Distance(hand, grip.position), .002f, label);
+                            Assert.Less(Vector3.Distance(actor.CardPoint, pad.position), .05f, label);
+                        }
+                        if (station.Type == OfficeObject.DrinkTable)
+                        {
+                            var sleeve = actor.GetComponentsInChildren<Transform>().Single(t => t.name == "Latte sleeve");
+                            Assert.That(Vector3.Distance(actor.RightHandPoint, sleeve.position), Is.InRange(.1f, .25f), label);
+                        }
+                    }
+                    Assert.IsFalse(actor.GetComponentsInChildren<Renderer>().Any(r => r.name.StartsWith("Latte ") || r.name.StartsWith("Picker ")), label);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ThePickerCarriesTheWholeSheet()
+        {
+            Open();
+            yield return Use("clara", "wall_right");
+            yield return Frames(40);
+            var actor = (VelvetCharacter)ViewOf("clara").Visual;
+            var wall = Wall;
+            var sheet = Sim.Activities.Cards.All.First(c => c.Owner != "clara");
+            var start = wall.SheetOf(sheet.Number).position;
+            Sim.Activities.Cards.Move(sheet, "clara", new RunRandom(5));
+            wall.Carry(actor, sheet, false);
+            var end = wall.PlaceAt(sheet.Place);
+            var last = start;
+            bool halfway = false;
+            for (int i = 0; i < 150; i++)
+            {
+                // The coroutine resumes after Update and before the next LateUpdate.
+                Vector3 previousTip = actor.CardPoint;
+                yield return null;
+                Vector3 now = wall.SheetOf(sheet.Number).position;
+                Assert.Less(Vector3.Distance(last, now), .11f, $"jump on frame {i}");
+                if (Vector3.Distance(now, start) > .3f && Vector3.Distance(now, end) > .3f)
+                {
+                    Assert.Less(Vector3.Distance(previousTip, now), .005f);
+                    halfway = true;
+                }
+                last = now;
+            }
+            Assert.IsTrue(halfway);
+            TheWallShowsTheCards();
+        }
+
         // --- The booth ---
 
         [UnityTest, Timeout(600000)]

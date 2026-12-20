@@ -16,10 +16,10 @@ namespace Aphae.Game
             float _weight;
             Transform _sleeve;
             bool _poolContact, _checkedSleeve;
-            Vector3 _poolPoint;
+            Vector3 _poolPoint, _releasePoint;
             readonly Vector3 _restTip, _wingTip;
 
-            public void Hold(Vector3 world, float ease, bool floating, bool wing)
+            public void Hold(Vector3 world, float ease, bool floating, bool wing, bool carried = false)
             {
                 // The source tubes run diagonally in arm space. Align an extra
                 // pivot with the reach to preserve thickness across long strokes.
@@ -36,7 +36,17 @@ namespace Aphae.Game
                     }
                 }
                 if (wing) Tip = _wingTip;
+                // A cup, picker or whispering hand travels with the shoulder.
+                // Pool rails and water contacts stay in world space.
+                if (_poolContact && carried)
+                    _poolPoint = Arm.parent.TransformPoint(_releasePoint);
                 _poolPoint = _poolContact ? Vector3.Lerp(_poolPoint, world, ease) : world;
+                if (carried && !floating && !wing)
+                {
+                    Vector3 from = Arm.position;
+                    float reach = Arm.parent.TransformVector(Vector3.Scale(Tip, ArmScale)).magnitude;
+                    _poolPoint = from + Vector3.ClampMagnitude(_poolPoint - from, reach * 1.8f);
+                }
                 _poolContact = true;
                 Blend(_poolPoint, ease, floating, wing, pool: true);
             }
@@ -72,7 +82,17 @@ namespace Aphae.Game
             {
                 if (_poolContact && world.HasValue && !pool) Release();
                 _baseRotation=Arm.localRotation; _baseScale=Arm.localScale;
-                if(world.HasValue) _target=world.Value;
+                if (world.HasValue)
+                {
+                    _target = world.Value;
+                    _releasePoint = Arm.parent.InverseTransformPoint(_target);
+                }
+                else if (_poolContact)
+                {
+                    // Leave the prop with the character. A world-space point left
+                    // behind the departing shoulder would pull the arm out of shape.
+                    _target = Arm.parent.TransformPoint(_releasePoint);
+                }
                 _weight=Mathf.Lerp(_weight,world.HasValue?1:0,ease);
                 if (_weight < .0001f)
                 {
@@ -124,11 +144,15 @@ namespace Aphae.Game
         public void BeginFrame() { _left.BeginFrame(); _right.BeginFrame(); }
 
         /// <summary>Put the right hand on a world point. A whisper uses this for the hand by the mouth.</summary>
-        public void HoldRight(Vector3 world, float ease) => _right.Blend(world, ease, _floating, _wing);
-        public void HoldBoth(Vector3 left, Vector3 right, float ease)
+        public void Whisper(Vector3 world, float ease)
         {
-            _left.Hold(left, ease, _floating, _wing);
-            _right.Hold(right, ease, _floating, _wing);
+            _left.Blend(null, ease, _floating, _wing);
+            _right.Hold(world, ease, _floating, _wing, carried: true);
+        }
+        public void HoldBoth(Vector3 left, Vector3 right, float ease, bool carried = false)
+        {
+            _left.Hold(left, ease, _floating, _wing, carried);
+            _right.Hold(right, ease, _floating, _wing, carried);
         }
 
         public void Tick(CharacterPose pose,float clock,float ease)

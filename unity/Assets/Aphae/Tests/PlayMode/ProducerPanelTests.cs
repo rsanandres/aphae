@@ -365,50 +365,141 @@ namespace Aphae.Tests
             CollectionAssert.Contains(panels, "Producer/ProducerButton");
         }
 
-        [UnityTest, Timeout(120000)]
+        [UnityTest]
+        public IEnumerator CancelNeverReplaysThePausedWaitOrTheRefund()
+        {
+            _root.Loop.StartRun();
+            _sim.Clock.SetSpeed(0);
+            var panel = _root.Producer;
+            Agent("alice").Needs.Set(NeedType.Hunger, 0f);
+            panel.SetOpen(true);
+            panel.Choose(ProducerMove.PlantRumour);
+            panel.Pick(Agent("alice"));
+            panel.Pick(Agent("bob"));
+            panel.Ask();
+            yield return null;
+            var strip = panel.transform.Find("Result").gameObject;
+            Assert.IsTrue(strip.activeSelf);
+            panel.SetOpen(true);
+            panel.CancelMove();
+            Assert.AreEqual(ProducerOutcome.Returned, _sim.Producer.Notes[1].Outcome);
+            StringAssert.Contains(_sim.Producer.Notes[1].Text, panel.HistoryText);
+            yield return null;
+            panel.SetOpen(false);
+            yield return null;
+            Assert.IsFalse(strip.activeSelf);
+        }
+
+        [UnityTest, Timeout(30000)]
         public IEnumerator ALineFromTheOpenPanelDoesNotAppearWhenItCloses()
         {
             _root.Loop.StartRun();
-            _sim.EarlySocialHook = false;
-            _sim.Brain = _ => Decision.Idle;
-            _sim.Clock.SetSpeed(1);
+            _sim.Clock.SetSpeed(0);
+            var panel = _root.Producer;
+            panel.SetOpen(true);
+            var note = _sim.Producer.Issue(ProducerMove.PickStar, null, null);
+            yield return null;
+            StringAssert.Contains(note.Text, panel.HistoryText);
+            yield return new WaitForSecondsRealtime(6.2f);
+            panel.SetOpen(false);
+            yield return null;
+            Assert.IsFalse(panel.transform.Find("Result").gameObject.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator ANoticeLeavesRoomForAnAnswerThatArrivesLater()
+        {
+            _root.Loop.StartRun();
+            _sim.Clock.SetSpeed(0);
+            _root.Shell.ShowNotice(SaveLines.Stopped);
+            var notice = (RectTransform)_root.Shell.transform.Find("Notice");
+            var panel = _root.Producer;
+            var result = (RectTransform)panel.transform.Find("Result");
+            _sim.Producer.Issue(ProducerMove.PickStar, null, null);
+            foreach (var shape in new[] { new Vector2(554.3f, 415.7f), new Vector2(640f, 360f) })
+            {
+                foreach (var canvas in new[] { _root.Hud.Canvas, _root.Shell.GetComponent<Canvas>() })
+                {
+                    canvas.GetComponent<CanvasScaler>().enabled = false;
+                    canvas.renderMode = RenderMode.WorldSpace;
+                    var rect = (RectTransform)canvas.transform;
+                    rect.localPosition = Vector3.zero;
+                    rect.localScale = Vector3.one;
+                    rect.sizeDelta = shape;
+                }
+                yield return null;
+                yield return null;
+                Assert.IsTrue(notice.gameObject.activeInHierarchy && result.gameObject.activeInHierarchy);
+                Assert.Less(World(notice).xMax, World(result).xMin);
+                Assert.Less(World(notice).xMax, World(panel.ButtonRect).xMin);
+                Assert.Greater(World(notice).xMin, World((RectTransform)_root.Shell.transform).xMin);
+                Assert.IsFalse(notice.GetComponentInChildren<TMP_Text>().isTextOverflowing);
+            }
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator EveryAnswerGetsSixVisibleSecondsAcrossReopensAndLaterNotes()
+        {
+            _root.Loop.StartRun();
+            _sim.Clock.SetSpeed(0);
             var panel = _root.Producer;
             var alice = Agent("alice");
             var bob = Agent("bob");
-            foreach (var agent in _sim.Agents)
-            {
-                agent.Needs.Set(NeedType.Hunger, 100f);
-                agent.Needs.Set(NeedType.Energy, 100f);
-            }
+            alice.Needs.Set(NeedType.Hunger, 0f);
             panel.SetOpen(true);
+            Assert.AreEqual(1f, panel.WindowRect.GetComponent<Image>().color.a);
             panel.Choose(ProducerMove.PlantRumour);
             panel.Pick(alice);
             panel.Pick(bob);
             panel.Ask();
             yield return null;
+
             var strip = (RectTransform)panel.transform.Find("Result");
-            Assert.IsTrue(strip.gameObject.activeInHierarchy, "Ask did not show the result");
-            string lines = strip.GetComponentInChildren<TMP_Text>().text;
-            StringAssert.Contains(lines, panel.HistoryText);
-
+            var line = strip.GetComponentInChildren<TMP_Text>(true);
+            var notes = _sim.Producer.Notes;
+            Assert.AreEqual(1, notes.Count);
+            Assert.AreEqual(ProducerOutcome.Waiting, notes[0].Outcome);
+            float firstTurn = 0f;
+            while (firstTurn < 1f)
+            {
+                Assert.AreEqual(notes[0].Text, line.text);
+                Assert.IsTrue(strip.gameObject.activeSelf);
+                yield return null;
+                firstTurn += Time.unscaledDeltaTime;
+            }
+            panel.SetOpen(true);
+            // A second, identical wait is still queued. Cancelling it cannot
+            // erase the first, paused one. Two other answers arrive together.
+            var cancelled = _sim.Producer.Issue(ProducerMove.PlantRumour, alice, bob);
+            panel.CancelMove();
+            var second = _sim.Producer.Issue(ProducerMove.PickStar, null, null);
+            var third = _sim.Producer.Issue(ProducerMove.SeatRivals, alice, alice);
+            Assert.IsTrue(cancelled.CancelledWait);
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.IsFalse(strip.gameObject.activeSelf);
+            panel.SetOpen(false);
             panel.SetOpen(true);
             yield return null;
-            Assert.IsFalse(strip.gameObject.activeInHierarchy, "the line stayed up over the open panel");
             panel.SetOpen(false);
-            yield return null;
-            Assert.IsFalse(strip.gameObject.activeInHierarchy, "a line already read under Last came back when the panel closed");
-            StringAssert.Contains(lines, panel.HistoryText);
-
+            foreach (var note in new[] { notes[0], second, third })
+            {
+                Assert.IsTrue(strip.gameObject.activeSelf);
+                Assert.AreEqual(note.Text, line.text);
+                line.ForceMeshUpdate();
+                Assert.IsFalse(line.isTextTruncated);
+                float visible = note == notes[0] ? firstTurn : 0f;
+                while (strip.gameObject.activeSelf && line.text == note.Text)
+                {
+                    yield return null;
+                    visible += Time.unscaledDeltaTime;
+                    Assert.Less(visible, 6.3f, "answer never advanced");
+                }
+                Assert.AreEqual(6f, visible, 0.2f, note.Text);
+            }
+            Assert.IsFalse(strip.gameObject.activeSelf);
             panel.SetOpen(true);
-            alice.Needs.Set(NeedType.Hunger, 0f);
-            int before = _sim.Producer.Notes.Count;
-            _sim.Producer.Issue(ProducerMove.PlantRumour, alice, bob);
-            Assert.Greater(_sim.Producer.Notes.Count, before, "the waiting move left no note");
-            Assert.IsTrue(_sim.Producer.Cancel(), "nothing was waiting to cancel");
-            yield return null;
             panel.SetOpen(false);
-            yield return null;
-            Assert.IsFalse(strip.gameObject.activeInHierarchy, "a Cancel made in the panel showed when it closed");
+            Assert.IsFalse(strip.gameObject.activeSelf, "a completed answer replayed");
         }
 
         [UnityTest, Timeout(120000)]

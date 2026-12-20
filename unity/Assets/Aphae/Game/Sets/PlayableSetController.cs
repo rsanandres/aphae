@@ -14,6 +14,8 @@ namespace Aphae.Game
     public sealed class PlayableSetController : MonoBehaviour
     {
         public const string DefaultSetId = "studio";
+        public const string VelvetSetId = "velvet";
+        public const string PoolSetId = "pool";
         public const string OfficeSetId = "office";
 
         GameRoot _root;
@@ -325,7 +327,8 @@ namespace Aphae.Game
                     view.ApplySetPlacement(placement, scale);
                 views.Add(view);
             }
-            _root.RebindPlayableWorld(sim, views);
+            // On Continue the root is still creating this controller. Pass the place directly.
+            _root.RebindPlayableWorld(sim, views, ActiveSetId);
             WireActivities(sim);
         }
 

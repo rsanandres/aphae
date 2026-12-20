@@ -1101,6 +1101,42 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void CancelWithdrawsOnlyTheLastOfTwoIdenticalRequests()
+        {
+            var sim = Quiet(6);
+            var a = Who(sim, "alice");
+            a.Needs.Set(NeedType.Hunger, 10f);
+            var first = sim.Producer.Issue(ProducerMove.PickStar, a, null);
+            var second = sim.Producer.Issue(ProducerMove.PickStar, a, null);
+            Assert.IsTrue(sim.Producer.Cancel());
+            Assert.IsTrue(second.CancelledWait);
+            Assert.IsFalse(first.CancelledWait);
+        }
+
+        [Test]
+        public void CancelWithdrawsBothTheOriginalWaitAndTheWalkToTheSeats()
+        {
+            for (int seed = 30; seed < 70; seed++)
+            {
+                var sim = Pairs(seed, farPair: false, boothOverNear: false);
+                SetTrust(sim, 100f);
+                var a = Who(sim, "alice");
+                a.Needs.Set(NeedType.Hunger, 10f);
+                var wait = sim.Producer.Issue(ProducerMove.SeatRivals, a, Who(sim, "bob"));
+                a.Needs.Set(NeedType.Hunger, 100f);
+                sim.Producer.Tick(0f);
+                if (sim.Producer.WaitingCount == 0)
+                    continue;
+                Assert.AreEqual(2, sim.Producer.Notes.Count);
+                Assert.IsTrue(sim.Producer.Cancel());
+                Assert.IsTrue(wait.CancelledWait);
+                Assert.IsTrue(sim.Producer.Notes[1].CancelledWait);
+                return;
+            }
+            Assert.Fail("nobody set off for the seats");
+        }
+
+        [Test]
         public void EndingASeatMoveEarlyGivesTheSeatsBack()
         {
             Simulation Going(int seed, out AgentSim alice, out OfficeObject seat)

@@ -21,6 +21,7 @@ namespace Aphae.Game
         const float WhisperSeconds = 3f;
         // How close an introduction looks, and how far below the person: the card is under them.
         const float IntroDistance = 11f, IntroDrop = 0.9f;
+        const float StudioDeskEdge = -2.5f, AisleYaw = -32f;
 
         int _minute, _movesLeft, _tookKeyAt = -1;
         bool _introducing;
@@ -244,7 +245,11 @@ namespace Aphae.Game
                 return;
             _introducing = card?.Kind == EpisodeCardKind.Intro;
             var view = _introducing ? _root.ViewOf(card.Who) : null;
-            _root.CameraRig.GoTo(view == null ? home.Value : new CameraBookmark("intro", home.Value.Yaw, home.Value.Pitch, IntroDistance,
+            // The cast swaps places each episode. Look past the Studio monitor
+            // from the aisle for whoever drew the spot behind it.
+            bool behindDesk = view != null && _root.Sets.ActiveSetId == PlayableSetController.DefaultSetId
+                && view.transform.position.x < StudioDeskEdge;
+            _root.CameraRig.GoTo(view == null ? home.Value : new CameraBookmark("intro", behindDesk ? AisleYaw : home.Value.Yaw, home.Value.Pitch, IntroDistance,
                 view.transform.position - Vector3.up * IntroDrop));
         }
 

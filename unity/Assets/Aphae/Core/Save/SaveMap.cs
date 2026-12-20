@@ -110,8 +110,10 @@ namespace Aphae.Core
 
             Part<Producer>("producer").Saves("_trust _queued _notes _sceneSeats _used _quoted").Has("_rng").Built("_sim _data Place");
             Made<Producer.Standing>("standing").Saves("Trust Baseline");
-            Made<Producer.Queued>("move").Saves("Move A B? Day ToSit Agreed SeatA? SeatB? FocusId? Decisive? SeenA SeenB BoothBlocked");
-            Made<ProducerNote>("note").Saves("Outcome Text Minutes Memory? Who? Move A? B? PassedTo? Said");
+            Made<Producer.Queued>("move").Saves("Move A B? Day ToSit Agreed SeatA? SeatB? FocusId? Decisive? SeenA SeenB BoothBlocked")
+                .Without("the result strip starts empty after loading", "Waits");
+            Made<ProducerNote>("note").Saves("Outcome Text Minutes Memory? Who? Move A? B? PassedTo? Said")
+                .Without("only affects waiting lines still on screen", "CancelledWait");
 
             // --- What there is to do ---
 

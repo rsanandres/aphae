@@ -15,7 +15,8 @@ namespace Aphae.Game
     /// </summary>
     public sealed class ShellUi : MonoBehaviour
     {
-        const float FadeSeconds = 0.3f, PromptPulseSeconds = 1.6f, DimAlpha = 0.62f, NoticeSeconds = 8f, ReadingSeconds = 0.1f;
+        const float TitlePitch = 54f;
+        const float FadeSeconds = 0.3f, DimAlpha = 0.62f, NoticeSeconds = 8f, ReadingSeconds = 0.1f;
 
         GameRoot _root;
         GameLoop _loop;
@@ -23,7 +24,7 @@ namespace Aphae.Game
         RectTransform _settingsBody;
         TMP_Text _prompt, _seedLabel, _notice;
         RectTransform _noticePanel;
-        float _noticeLeft;
+        float _noticeLeft, _noticeRoom;
         readonly List<UnityEngine.UI.Image> _lookButtons = new List<UnityEngine.UI.Image>();
         readonly List<UnityEngine.UI.Image> _confessionButtons = new List<UnityEngine.UI.Image>(); // in ConfessionCamera order
         string _lookKey = "";
@@ -103,17 +104,17 @@ namespace Aphae.Game
             UiKit.Stretch(root);
             _title = root.gameObject.AddComponent<CanvasGroup>();
 
-            // The game's name at about 60% of the screen height, with a soft dark shadow behind it.
+            // Keep the middle of the set clear for the cast.
+            const float masthead = 0.84f;
             TitleText = "APHAE";
-            var shadow = UiKit.MakeText("Name Shadow", root, TitleText, 56f, Palette.WithAlpha(Palette.Outline, 0.75f), TextAlignmentOptions.Center);
-            PlaceCentred(shadow.rectTransform, 0.6f, new Vector2(2f, -3f), new Vector2(420f, 70f));
-            StyleHeading(shadow, 14f);
-            var name = UiKit.MakeText("Name", root, TitleText, 56f, Palette.WarmYellow, TextAlignmentOptions.Center);
-            PlaceCentred(name.rectTransform, 0.6f, Vector2.zero, new Vector2(420f, 70f));
+            var band = UiKit.MakePanel("Masthead", root, Palette.Outline);
+            PlaceCentred(band, masthead, new Vector2(0f, -10f), new Vector2(248f, 78f));
+            var name = UiKit.MakeText("Name", band, TitleText, 46f, Palette.WarmYellow, TextAlignmentOptions.Center);
+            UiKit.Stretch(name.rectTransform, 0f, 0f, 0f, 26f);
             StyleHeading(name, 14f);
 
-            var tagline = UiKit.MakeText("Tagline", root, "an office, observed", 10f, Palette.WithAlpha(Palette.Cream, 0.85f), TextAlignmentOptions.Center);
-            PlaceCentred(tagline.rectTransform, 0.6f, new Vector2(0f, -40f), new Vector2(420f, 16f));
+            var tagline = UiKit.MakeText("Tagline", band, "one cast, many sets", 11f, Palette.Cream, TextAlignmentOptions.Center);
+            UiKit.Stretch(tagline.rectTransform, 0f, 56f, 0f, 5f);
             tagline.characterSpacing = 8f;
 
             var words = EpisodeWords.Load(_root.RunSeed);
@@ -135,17 +136,19 @@ namespace Aphae.Game
             if (SaveText.Length > 0)
                 MakeSaveText(root);
 
-            _prompt = UiKit.MakeText("Prompt", root, left != null ? SaveLines.Replaces : words.Say("title_keys"), 10f, Palette.WithAlpha(Palette.White, 0.7f), TextAlignmentOptions.Center);
-            PlaceCentred(_prompt.rectTransform, left != null ? SavedPromptAt : PromptAt, Vector2.zero, new Vector2(420f, 16f));
+            var backing = UiKit.MakePanel("Prompt Band", root, Palette.Outline);
+            _prompt = UiKit.MakeText("Prompt", backing, left != null ? SaveLines.Replaces : words.Say("title_keys"), 10f, Palette.White, TextAlignmentOptions.Center);
             _prompt.characterSpacing = 4f;
             _prompt.fontStyle = FontStyles.Bold;
+            PlaceCentred(backing, left != null ? SavedPromptAt : PromptAt, Vector2.zero, new Vector2(_prompt.preferredWidth + 20f, 18f));
+            UiKit.Stretch(_prompt.rectTransform);
         }
 
         // Where things are on the title, as parts of its height: without a save, and with one.
         const float NewGamesAt = 0.33f, PromptAt = 0.25f;
-        const float ContinueAt = 0.38f, SavedNewGamesAt = 0.26f, SavedPromptAt = 0.195f;
+        const float ContinueAt = 0.365f, SavedNewGamesAt = 0.255f, SavedPromptAt = 0.18f;
         const float SaveTextAt = 0.14f, SaveTextWidth = 500f;
-        const float NoticeWidth = 350f; // at 1024x768 it ends before the Producer button
+        const float NoticeWidth = 350f;
 
         // As on the cards. With no save the line below the buttons has the keys.
         static string WithKey(SavedGame left, string key, string label) =>
@@ -168,7 +171,6 @@ namespace Aphae.Game
         {
             _noticePanel = UiKit.MakePanel("Notice", transform, Palette.WithAlpha(Palette.Outline, 0.95f));
             UiKit.Anchor(_noticePanel, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
-            _noticePanel.anchoredPosition = new Vector2(0f, 6f);
             _notice = UiKit.MakeText("Label", _noticePanel, "", 10f, Palette.WarmYellow, TextAlignmentOptions.Center);
             _notice.textWrappingMode = TextWrappingModes.Normal;
             UiKit.Stretch(_notice.rectTransform, 8f, 3f, 8f, 3f);
@@ -180,9 +182,30 @@ namespace Aphae.Game
         {
             _noticePanel.gameObject.SetActive(true); // text that has never been on cannot be measured
             _notice.text = line;
-            var size = _notice.GetPreferredValues(line, NoticeWidth, 0f);
-            _noticePanel.sizeDelta = new Vector2(Mathf.Min(size.x, NoticeWidth) + 17f, size.y + 6f);
             _noticeLeft = Mathf.Max(NoticeSeconds, line.Length * ReadingSeconds);
+            _noticeRoom = 0f;
+            LayoutNotice();
+        }
+
+        // Centre in the space left by Producer, including a result that arrives mid-notice.
+        void LateUpdate()
+        {
+            if (_noticePanel.gameObject.activeSelf)
+                LayoutNotice();
+        }
+
+        void LayoutNotice()
+        {
+            float reserve = _root.Producer?.NoticeReserve ?? 0f;
+            float room = ((RectTransform)transform).rect.width - reserve;
+            if (Mathf.Approximately(room, _noticeRoom))
+                return;
+            _noticeRoom = room;
+            const float padding = 17f, margins = 12f;
+            float width = Mathf.Clamp(room - margins - padding, 80f, NoticeWidth);
+            var size = _notice.GetPreferredValues(_notice.text, width, 0f);
+            _noticePanel.sizeDelta = new Vector2(Mathf.Min(size.x, width) + padding, size.y + 6f);
+            _noticePanel.anchoredPosition = new Vector2(-reserve / 2f, 6f);
         }
 
         UnityEngine.UI.Button MakeTitleButton(RectTransform root, string label, float x, float height, UnityEngine.Events.UnityAction onClick)
@@ -472,6 +495,9 @@ namespace Aphae.Game
                 // The Studio has no wall cutaway, so the title must not swing around to the back wall.
                 bool officeTitle = _root.Sets == null || _root.Sets.IsOffice;
                 _root.CameraRig.Model.IdleOrbit = state == RunState.Title && officeTitle;
+                // See over the monitor to Peel. Leaving the title restores the set's view.
+                if (state == RunState.Title && _root.Sets?.ActiveSetId == PlayableSetController.DefaultSetId && _root.CameraRig.HomeBookmark is CameraBookmark home)
+                    _root.CameraRig.GoTo(new CameraBookmark("title", home.Yaw, TitlePitch, home.Distance, home.Focus), snap: true);
             }
             SyncLookChoices();
             HighlightConfessionCamera();
@@ -552,9 +578,6 @@ namespace Aphae.Game
                 _noticePanel.gameObject.SetActive(false);
             if (_loop.State == RunState.Title)
             {
-                // The pulsing prompt is what marks the screen as waiting for you.
-                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2f * Mathf.PI / PromptPulseSeconds);
-                _prompt.alpha = Mathf.Lerp(0.5f, 1f, pulse);
                 // A click goes to one of the two buttons.
                 var keys = Keyboard.current;
                 if (keys == null || UiKit.HasModifier(keys))

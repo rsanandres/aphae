@@ -638,6 +638,14 @@ speed:
   people talk about a producer move. The answer to the move itself is in the
   Producer panel's line, where no bubble can take it away.
 
+Producer answers get six visible seconds each, in order. Opening Producer
+pauses the line. A quick look at Last leaves the remaining time intact.
+An answer shown in full under Last for six seconds need not come up again.
+Cancel withdraws that request's waiting lines, even ones still in the queue.
+Its refund is acknowledged under Last. Other requests keep their turns.
+A set change, a load or the episode wrap clears the strip and its queue.
+Returning to a set still shows its three newest notes under Last.
+
 Small talk by the same person in that time is left out, unless it can still
 come up within the half second between two lines of a talk. Another line that
 matters waits for the first, and the lines of one talk keep their order. If
@@ -743,7 +751,10 @@ A set's data can also use these:
   hides the five posed figures, so the people who live there can use the room.
 - `movedGroups`: parts of the model to shift, by name, in the same units
   as the props. The Arcade moves its air hockey table half a unit, so the
-  widest character fits between the table and the low wall.
+  widest character fits between the table and the low wall. An optional
+  `scale` resizes a group about its local origin. The Pool parasol stands
+  at the foot of the left lounger, inside the same blocked area. It leaves
+  just its shadow whenever the camera puts it over the cast or a name.
 - `props`: simple shapes (`Box`, `Cylinder`, `Sphere`) added to the room.
   Each wears the material of a named part of the model, so it follows Night
   and Paper. Velvet's booth, stage step and footrests are props.

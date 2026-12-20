@@ -6,6 +6,8 @@ the sim with plain .NET, so CI can run them on every pull request
 
     dotnet test unity/CoreTests/Aphae.Tests
 
+CI adds `-c Release`, which runs the same tests over three times as fast.
+
 - `UnityEngine/` is a stand-in for the few engine types the sim uses,
   written to behave as Unity does where it matters (rounding, rectangle
   edges, `==` on vectors, JSON fields). If the sim starts using another

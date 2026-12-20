@@ -12,10 +12,11 @@ namespace Aphae.Game
     /// Started with the command-line flag --play-episode air|bury|warn folder:
     /// plays one episode from the title to the last card by pressing the
     /// buttons a player would, as slowly as one would read, and saves a
-    /// picture of every card and one of the room each half hour. Then it goes
-    /// on as free play for a little, and quits. Run against a player build,
-    /// it proves the whole episode works in it. Add --speed 3 to hurry, and
-    /// --moves to make both of the producer's moves on the way.
+    /// picture of every card and one of the room each half hour. Then it cuts
+    /// the episode, sleeps on it, goes on as free play for a little, and
+    /// quits. Run against a player build, it proves the whole episode works in
+    /// it. Add --speed 3 to hurry, and --moves to make both of the producer's
+    /// moves on the way.
     /// </summary>
     public sealed class EpisodeSelfPlay : MonoBehaviour
     {
@@ -106,11 +107,50 @@ namespace Aphae.Game
             foreach (var note in root.ActiveSim.Producer.Notes)
                 Log($"note {EpisodeData.Time(note.Minutes)} {note.Move} {note.Outcome}: {note.Text}");
             Log($"over: {director.Episode.Ending}, {director.Episode.Steps} steps, {frames} frames, longest {longest * 1000f:0} ms");
-            director.Cards.Buttons[1].onClick.Invoke();
+            yield return Cut(director, Log);
             yield return new WaitForSecondsRealtime(10f);
             yield return Picture("kept-watching");
             Log($"still going: running {director.Running}, card {director.CardUp}");
             Application.Quit(0);
+        }
+
+        // A booth secret first if there is one, as that has the most to say afterwards.
+        IEnumerator Cut(EpisodeDirector director, Action<string> log)
+        {
+            IEnumerator Press(Button button)
+            {
+                while (!director.Cards.Ready)
+                    yield return null;
+                button.onClick.Invoke();
+                yield return null;
+            }
+            yield return Press(director.Cards.Buttons[0]);
+            foreach (var moment in director.Episode.Card.Moments)
+                log($"on the desk: {moment.TagWord} {moment.Time} {moment.Caption}: {moment.Line}");
+            yield return Picture("desk");
+            var ids = director.Episode.Card.Moments.OrderBy(m => m.Tag == "secret" ? 0 : 1).Take(3).Select(m => m.Id).ToList();
+            foreach (int id in ids)
+                yield return Press(director.Cards.Moments[director.Episode.Cut.footage.FindIndex(c => c.id == id)]);
+            yield return Press(director.Cards.Swaps[1]);
+            yield return Picture("desk-full");
+            yield return Press(director.Cards.Buttons[0]);
+            foreach (var audience in director.Episode.Card.Audiences)
+                log($"{audience.Name}: {audience.Letter} {audience.Summary} / {string.Join(" / ", audience.Comments)}");
+            foreach (var line in director.Episode.Card.Lines.Concat(director.Episode.Card.Warnings))
+                log(line.Text);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Picture("grades");
+            yield return Press(director.Cards.Buttons[2]);
+            float from = Time.realtimeSinceStartup, longest = 0f;
+            yield return Picture("night");
+            while (director.Running)
+            {
+                longest = Mathf.Max(longest, Time.unscaledDeltaTime);
+                yield return null;
+            }
+            log($"the night took {Time.realtimeSinceStartup - from:0.0} s, longest frame {longest * 1000f:0} ms");
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Picture("morning");
         }
 
         IEnumerator Picture(string what)

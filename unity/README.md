@@ -13,7 +13,7 @@ with a start, a choice and an ending, about a quarter of an hour long.
 **Free play** just lets it run. See [The episode](#the-episode).
 
 Still only in Godot: two of the producer tools (nudge and interview), goals,
-life events, seasons, saves and the LLM brain.
+life events, seasons and the LLM brain.
 [Not ported yet](#not-ported-yet) has more.
 
 - Unity **6000.3 LTS** (6000.3.29f1), URP (forward renderer), desktop
@@ -27,9 +27,13 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | Input | Does |
 |---|---|
 | Enter on the title | Play the episode (Space or a letter: free play) |
+| With a save, on the title | Enter: continue. E: a new episode. F: new free play. No other key does anything |
 | Enter or Space on a card | Next. Neither one makes a choice |
 | 1, 2 or 3 on the choice | Pick that one |
 | X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |
+| Enter or Space on the closing card | Cut the episode |
+| At the edit desk | 1 to 9: put a moment in, or take it out. N, M: swap the first two, or the last two. Backspace: take the last one out. Enter: show it. B: back. All of it works with the mouse too |
+| C on the grades | Go back and change the cut |
 | O | Switch between the Studio and the test office. Not during an episode |
 | G during free play | Step through the five gallery sets, then back to the game |
 | Tab / Escape in gallery | Toggle Night and Paper / return immediately |
@@ -248,8 +252,8 @@ One day, 08:00 to 22:00, on top of an ordinary simulation. The rules are in
    - It stayed in, and nobody fell out with the owner over it.
    - It stayed in, and somebody did.
 
-Then **Play again** (a new seed) or **Keep watching**, which goes on as free
-play in the same simulation.
+Then **Cut the episode** (below), **Play again** (a new seed) or **Keep
+watching**, which goes on as free play in the same simulation.
 
 - The producer's two moves a day work as they do in free play, before and
   after the choice, and their backfires cost the same trust the choice does.
@@ -315,10 +319,250 @@ play in the same simulation.
 
 [EPISODE_PACING.md](EPISODE_PACING.md) has how a hundred seeds end.
 
+### Cutting the episode
+
+![The edit desk with a full cut](docs/screenshots/cut-desk-full.jpg)
+
+Three moments out of the day, in order: an opening, a middle and an ending.
+Two audiences watch the same cut and each gives it a letter. The rules are in
+`Core/Episode/Cut`, the numbers in `Resources/Data/cut.json`, and the words in
+`episode_lines.json`, under `cut_`.
+
+- **The footage** (`EpisodeFootage.cs`) is written down while the day runs, as
+  ids, times and the line that was said. It only listens. It takes no random
+  numbers and changes nothing, so the day is the one it would have been
+  without it.
+- Nothing is footage that the player could not have seen or heard. The booth
+  is, as they heard it. A secret whispered to somebody is not, except the one
+  on the tape, because only that one gets a line by the clock.
+- The desk offers six to nine moments. Another one from the same person, of the
+  same kind or with the same tag is worth less, so they get mixed. No rule
+  stops one from being more than half of them, but over the 1,200 days that
+  were measured none ever was.
+- **The grades** (`CutScreening.cs`) come from the cut alone. The same footage
+  and the same cut always get the same two letters. The Blankets like kindness
+  and count the ending twice. The Keyholes like secrets and trouble and count
+  the opening twice. Both like it when the same person keeps turning up, and
+  neither likes the same thing twice. The comments are the biggest reasons for
+  the grade, the biggest first. Only the wording depends on what was said
+  about the cut before.
+- A secret that is still in gets out if a moment in the cut gives it away. The
+  grades name each one, and the player can go back and change the cut. Keep
+  watching settles the list. If one of them gets out by itself in the night,
+  whoever has not heard it still does at 08:00.
+- **The night** runs after Keep watching, and only after a cut: the same
+  simulation from 22:00 to 08:00, in the steps the day is made of, a few
+  milliseconds a frame behind a card. Nothing of it is shown or heard
+  (`GameRoot.Hush`). Without a cut, free play goes on at 22:00.
+- **The morning** (`CutMorning.cs`): everyone watches it at 08:00. Somebody
+  whose booth words were used trusts the producer less, and so does somebody
+  shown at their worst. Who talked about whom is remembered by the one it was
+  about. None of this pushes out a memory that came of a secret: if there is
+  no room it is not kept, and the trust goes down all the same. A secret gets
+  out by the rule for a tape (`Secrets.Air`). They say so
+  in bubbles, and the booth and the inspector know about it afterwards.
+- How the screens look is all in `Game/Episode/EpisodeCutCards.cs`, in four
+  pieces that can each be given a picture: `FilmFrame`, `PlaceBox`, `Stamp`
+  and `Night`.
+
+[CUT_PACING.md](CUT_PACING.md) has the spread of the grades, what a secret
+costs, and how long a night takes.
+
 A build can play one by itself and save a picture of every card:
 `Aphae.app/Contents/MacOS/Aphae --play-episode warn /some/folder`, with
 `air` or `bury` for the other choices, `--speed 3` to hurry and `--moves` to
-make both moves on the way.
+make both moves on the way. At the end it cuts the episode, with a booth
+moment first, and sleeps on it.
+
+## Saves
+
+The game saves by itself, and the title offers Continue. A save is the whole
+game: the place the player is in, its episode if one is running, and every
+other place they have been to. The rules and the file are in `Core/Save/`,
+and when to save is in `Game/Save/SaveKeeper.cs`.
+
+**The rule: saving and loading changes nothing.** A game that was saved,
+closed and loaded at any minute goes on exactly like one that never was.
+Saving takes no random numbers.
+
+"Exactly" is for equal steps. An episode always takes equal steps. Free play
+follows the frame rate, and one frame that comes a millisecond later can
+already make it another day, with or without a save. So after a load free
+play goes on from exactly the same state, but nobody can play the same
+evening twice by loading it twice, unless the game runs with `--fixed-step`.
+
+How it works:
+
+- `SavedGame.Write` and `SavedGame.Read` are all there is to call, and
+  `SavedGame.Peek` says what the title needs to know. Reading throws a
+  `SaveException` and nothing else. Its `Problem` is `Damaged`, `Older` or
+  `Newer`.
+- Never in the middle of a step: `SavedGame.MayWrite` is false then.
+- `SaveMap.cs` names every field of every class in Core. Loading builds the
+  place from its data, as if it had just opened, and then fills in what was
+  saved.
+- Whatever shows the game has to listen before the first step after a load.
+  Some lines are only picked when somebody hears them (`BoothLine`,
+  `Remarked`, `Told`, `Whispered`), and picking takes a random number.
+- Each place has a part of the file to itself. One that cannot be read is
+  named in `StartFresh`, and only that place starts again. If it is the one
+  the player is in, the whole save cannot be read. Nor can one with bytes left
+  over in its front part or after its last place.
+- If a set's layout has changed since the save, everybody stands up where
+  they are, or next to it if something is in the way now.
+- A save is read as if a stranger had written it. Counts are checked before
+  anything is made, and only the classes in `SaveMap.cs` can be.
+- Nothing about the player is in it: no names, no folders. A test looks.
+
+When it saves:
+
+- Every 30 seconds, when a card changes, after a choice, a change to the cut,
+  a move or a change of place, when the window loses focus, on the way to the
+  title or a new day, and on quitting. A crash costs 30 seconds at most.
+- The bytes are put together between two frames' steps. Another thread takes
+  them to the disk.
+- A new game leaves the old save alone until its first card is closed, or
+  until it has had a minute of free play. So a wrong click costs nothing.
+  A game that goes on from the save before the last one follows the same
+  rule, with its first card, its first choice or a minute with no card up.
+  Until then both files stay as they are, also when the window loses focus or
+  the game quits.
+- After an error in the simulation nothing is saved any more until the game
+  is started again or goes back to the title. A broken game must not take the
+  place of a good save. A line says so once. Continue on the title then opens
+  the last save from before the error, and saving works again in it. If there
+  is no save to go back to, the line says to start over instead.
+- If the disk is full or the folder is locked, the old save stays, a line
+  says so once, and it tries again.
+
+- If Aphae is open twice, the first one to save goes on saving. The other
+  finds a save that it has neither read nor written, leaves it alone, says so
+  once and stops saving. It compares the content, right before it would put
+  its own there. If both save within the same few milliseconds, one may not
+  see the other: the later save then stays, it is a whole one, and the copy
+  that lost finds out with its next save.
+
+The files, in `~/Library/Application Support/rsanandres/Aphae` on a Mac and
+`AppData\LocalLow\rsanandres\Aphae` on Windows:
+
+- `game.save`, and `game.before.save` with the one before it. If the first is
+  damaged, or from an older or a newer version, the title goes on from the
+  second and says so.
+- `game.new.0123456789ab.1.5e0c7a92d114.none.save` is the next one while it is
+  being written. It is put on the disk before it takes the place of the last
+  one. The name says which run writes it, a number higher than any other such
+  file there, and the first digits of the SHA-256 of `game.save` and
+  `game.before.save` as they were then (`none` if there was none).
+- `game 2026-12-16 14-05-33 damaged.save`, or `older` or `newer`: a save that
+  could not be read. It gets that name right before another one would have
+  replaced it.
+
+What is kept, and what is not:
+
+- **Kept:** the last save, the one before it, and every file the game finds in
+  place of one of those two and cannot open, or not all of. Those get a dated
+  name, and the game never touches them again.
+- **Replaced:** the one before the one before. Each save takes the place of
+  `game.before.save` with the last one.
+- **Removed:** unfinished files (`game.new...`) of a game that was killed. Each
+  run removes only what it has itself seen lying there unchanged for a minute,
+  and looks when it saves. It leaves one from a newer version alone, and any
+  that is too long for a save. A run whose own new save could not take its
+  place removes that one itself.
+
+If a game is killed in the middle of the swap, there is no `game.save`, and
+the title finishes it. The times of the files say nothing here, because the
+clock can be set. The names do:
+
+- A new one that was written to take the place of what is `game.before.save`
+  now, or that names it as the one before, is later than it. The title goes on
+  from that one. Of several, the one with the highest number.
+- One that names neither is left from some earlier day. `game.before.save` is
+  better.
+- If the name does not say, `game.before.save` is opened if it is good, and the
+  new one is kept as `game 2026-12-16 14-05-33 unfinished.save`. If there is no
+  good one before, the new one is opened.
+- A whole new one next to a last save that cannot be opened is kept under such
+  a name too, unless it is from some earlier day.
+
+Only a game the player started uses that folder. The Editor saves in
+`Library/aphae-saves`. `--play-episode`, `--build-check`, `--smoke-test` and
+`--save-check` save in `aphae-saves` inside the folder they are given, and
+`--skip-title` and `--episode` in a temporary one. Tests save nothing unless they name a folder
+(`SaveFolder.ForTests`). `--save-folder /some/folder` puts the save where you
+want it.
+
+The first three of those checks start as if nothing was saved there, so that
+a second run in the same folder goes like the first. The first save of that
+run makes the old one the one before, and the next replaces it.
+
+To see a build quit and go on for real, start it twice:
+`Aphae.app/Contents/MacOS/Aphae --save-check /some/folder`. The first time
+it goes to every place, plays into an episode, measures the frames and quits.
+The second time it presses Continue and compares what it loaded with the file.
+
+What it costs, on Unity's runtime on an M3 Pro, the middle of 60 tries in
+the Editor (`PrintSizesAndTimes`, run by name; a KB is 1000 bytes):
+
+| | Size | Write | Read |
+|---|---|---|---|
+| One place, day 1 | 6 to 14 KB | up to 0.7 ms | up to 1.8 ms |
+| One place, day 7 | 8 to 22 KB | up to 1.1 ms | up to 2.5 ms |
+| One place, day 30 | 11 to 43 KB | up to 2.7 ms | up to 10.6 ms |
+| An episode, at night | 19 to 26 KB | up to 1.2 ms | up to 3.3 ms |
+
+A build saves only now and then, and then it takes longer. With all six places
+visited and an episode running (43 KB), `--save-check` took 7 ms to put a save
+together, and 10 ms at most. The longest frame was 33.5 ms with a save in it
+and 31.3 ms without, and in a second run 31.9 and 27.7 ms. Another copy of
+Aphae was open during all of these.
+
+When you change something in Core:
+
+- **A new field or class.** `EverythingInTheSimIsInTheSaveMap` fails until
+  `SaveMap.cs` names it: `Saves` for what changes, `Built` for what is the
+  same whenever the place is built, `Without` and a reason for what does not
+  matter. Once a version with saves is out, use `Added` in place of `Saves`.
+  An older save then leaves the field as the class starts it, so make sure
+  that is right for a game that is already running. The test cannot tell
+  whether the word you picked is the right one. The tests that load every
+  minute can, if their days come past it.
+- **A new name for a field.** `Saves("oldName=newName")`.
+- **A field that goes.** `Had("oldName")`, by the name the save has: the
+  field's without the `_`.
+- **A value that means something else now**, or anything else that the above
+  cannot put right: raise `SavedGame.Format` and refuse or convert the older
+  one in `SavedGame.Read`. A version that meets a higher number than its own
+  says `Newer` and touches nothing.
+- **A struct** (`ScriptLine`, `Telling`) is saved by the order of its names in
+  `SaveMap.cs`, without them. Any change to one needs a new `Format`.
+- **Somebody or something that leaves a set** makes every save with it
+  `Older`.
+- **State that a function keeps to itself** (a variable it has captured)
+  cannot be saved. Keep it in a field.
+
+Sample saves are in `Tests/EditMode/SampleSaves`, and
+`ASaveFromAnEarlierVersionStillGoesOn` loads every one and plays on.
+`before-the-first.save` is from before any version with saves was out. It
+only keeps the test working: if it stands in the way before that release,
+delete it and write another. **With every release, add one from that
+version, and never change or delete it afterwards**:
+
+```bash
+APHAE_SAMPLE_NAME=v0.5.0 dotnet test unity/CoreTests/Aphae.Tests -c Release --filter Name=WriteASample
+```
+
+Commit the file with the `.meta` Unity makes for it. If a sample no longer
+loads, players of that version lose their game: that is a decision, not a
+test to fix.
+
+The long check plays 20 seeds of everything, all saved and loaded every
+minute. Run it before a pull request that touches Core. `PrintSizesAndTimes`
+says how big saves are and how long they take.
+
+```bash
+dotnet test unity/CoreTests/Aphae.Tests -c Release --filter Name=EveryMinuteOverManySeeds
+```
 
 ## Tests and checks
 
@@ -336,9 +580,24 @@ make both moves on the way.
   saves a frame of it and quits; `--skip-title` starts in the run.
   `--build-check [folder]` runs a standalone build check (Title, live
   Studio soak and FPS, following an agent, confession close-up, Set
-  Gallery, Settings, audio, and Quit), saves screenshots to `[folder]`,
-  leaves saved player settings untouched, and exits non-zero if any
-  check fails.
+  Gallery, every playable place after the Studio, Settings, audio, and
+  Quit), saves screenshots to `[folder]`, leaves saved player settings
+  untouched, and exits non-zero if any check fails. Those places are the
+  same ones the O key switches to, in that order, not a fixed list of
+  names. The test office is passed through and not checked.
+  `--place-seconds=N` is how long each of them runs at 3x (default 20).
+  Each one saves a picture as it opens, halfway through, and at the end,
+  and the log records how many lines were said and how far each person
+  moved. That run uses the look the place opened in. Every other look is
+  checked for meshes and materials, without that wait, and the player's
+  look is put back in memory only. The check fails if a place does not
+  open, if opening it throws, if no place was visited, if nobody there
+  moves or speaks, if a mesh renderer has no mesh or material, if a
+  material has no shader, an unsupported shader, or Unity's error shader,
+  or if the log records an error. It finishes back in the Studio. If the
+  check hangs, a deadline moves forward at each step and place and quits
+  with code 1 within a few minutes, including when a place runs for 120
+  seconds. If the output folder cannot be made, it quits with code 1.
 
 ## Replacing live office primitives with models
 
@@ -362,10 +621,30 @@ for it.
 A bubble with nothing near it sits above its speaker. When bubbles would
 cover each other they move just far enough apart to be read, in the same
 left to right order as their speakers, and stay on screen and clear of the
-panels. Someone in the booth whose line is in the caption has no bubble, and
+panels. Someone in the booth whose line is in the caption has no bubble for it, and
 pushes nobody. `Game/UI/BubbleLayout.cs` works out the places and keeps to
 the arrangement it has until another is clearly better, so bubbles do not
 jump about.
+
+There is one bubble a person, and at most four in all. Small talk replaces
+small talk. A line that matters is up for all of the time it has at that
+speed:
+
+- what somebody says about the tape, and the morning after about the cut
+- what is said in the booth
+- a talk somebody came over to have: blaming, asking, confiding, owning up
+- a whisper, when a secret is told
+- something that has happened, told in an ordinary talk. That is also how
+  people talk about a producer move. The answer to the move itself is in the
+  Producer panel's line, where no bubble can take it away.
+
+Small talk by the same person in that time is left out, unless it can still
+come up within the half second between two lines of a talk. Another line that
+matters waits for the first, and the lines of one talk keep their order. If
+more than two would be waiting for one person, the one that has waited longest
+goes. With four bubbles up, small talk makes way. All of this is about what is
+shown: the simulation has said the line either way. `Game/UI/BubbleTurns.cs`
+has the rule.
 
 ## Dialogue
 
@@ -375,7 +654,7 @@ conversation script. After editing the pools there, run
 
 ## Not ported yet
 
-Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events, saves and the rest of
+Two of the producer tools (nudge and interview), seasons, the LLM backends, life summaries and reflections, goals, events and the rest of
 the Godot roadmap systems; agent-to-agent avoidance while walking
 (nobody settles on anyone, see `Core/PersonalSpace.cs`); a real AudioMixer
 (sound runs through a simple gain layer); Unity Cloud services.
@@ -413,18 +692,58 @@ These groups are independent of VisualLibrary and agent IDs. Press Play
 and all five personalities start in the Studio. The test office still starts
 Alice, Bob and Clara. The Studio walk mask, seats, use points and camera
 are `Resources/Data/sets/studio.json`. Velvet, the piano bar, is
-`velvet.json` next to it. Arcade, Pool and the Story room stay gallery-only
-until each gets a data file of the same shape; that does not need new code.
-The confession booth is a station in that file: someone sits in the red
-chair, facing the room, and confesses. O, or the set button, goes Studio,
-Velvet, Office and round again: every playable set that has data, by name,
-then the test office. Each set keeps the look last picked for it, Night or
-Paper.
+`velvet.json` next to it, the Arcade is `arcade.json`, the Pool is
+`pool.json` and the Story room is `story_room.json`. The confession booth is a
+station in that file: someone sits in the red chair, facing the room, and
+confesses. O, or the set button, goes Studio, Velvet, Arcade, Pool, Story room,
+Office and round again: every playable set that has
+data, by its `order`, then the test office. Each set keeps the look last picked
+for it, Night or Paper.
+
+In the Arcade people play the cabinets, dance, and play air hockey, which takes
+two. `Core/RoomActivities.cs` runs that, and only for a set with those stations.
+Someone at the table waits for an opponent for 15 game minutes and asks whoever
+is idle; if nobody comes they say so, leave, and do not try again for 90. The
+winner and the loser both remember the last match with each other, unless their
+memory is full and nothing in it is fainter than the score; a score never pushes
+out a memory that came out of a secret. Two people
+danced together when their dances overlapped by five minutes. A shy person does
+not set off for the floor while more than one other is near it. Its photo booth
+and snack bar are plain boxes for now, and players use the poses the other sets
+already had.
+
+At the Pool people float in the two swim rings, dip their feet from the edge,
+lie on the loungers, drink at the little table or the bar and confess in the
+changing cabin. `Core/RoomActivities.Pool.cs` runs that. Two in the rings chat,
+and now and then one splashes the other: funny from a friend, annoying from a
+rival, and more likely from somebody who is cross with them. The way into the
+water is the ladder, one person at a time. Mona never goes in, whatever the
+producer asks. Nobody can stay in the water with nothing to do there, and no
+head goes under.
+
+In the Story room the five make up the show. `Core/RoomActivities.StoryRoom.cs`
+runs that. At the round table one pitches and the others answer one at a time:
+a friend builds on it, a rival or somebody who is cross shoots it down, and both
+remember it. Somebody nobody comes to waits 15 game minutes, says so and leaves.
+Each of the five goes through all their pitches, in an order from the seed,
+before one comes back. On the wall they pin cards, put them back and move each
+other's, which the owner may notice and a rival may mind until the card is back.
+`Core/CardWall.cs` has the cards, at most two each in twelve places, and
+`Game/Sets/CardWallView.cs` only draws them. At a desk they write alone, or get
+stuck and go once to the wall or the table for help. The booth is plain shapes.
+
+A set that names a `place` in its data is not an office, so no reason there
+mentions work, unless the place is marked `work` in `places.json`, as the Story
+room is. `OffDutyReasons` in `Core/Reasons.cs`
+puts those reasons another way and changes nothing else.
 
 A set's data can also use these:
 
 - `hiddenPreviewGroups`: parts of the model to leave out, by name. Velvet
   hides the five posed figures, so the people who live there can use the room.
+- `movedGroups`: parts of the model to shift, by name, in the same units
+  as the props. The Arcade moves its air hockey table half a unit, so the
+  widest character fits between the table and the low wall.
 - `props`: simple shapes (`Box`, `Cylinder`, `Sphere`) added to the room.
   Each wears the material of a named part of the model, so it follows Night
   and Paper. Velvet's booth, stage step and footrests are props.
@@ -436,6 +755,10 @@ A set's data can also use these:
 - `seatsPassedOver`: people take the nearest free seat, so in a long room one
   seat is used all day. With 2, the last two of a kind are passed over for the
   nearest other that is free. 0, the default, changes nothing.
+- `order`: where the set comes when O goes round. Lower comes first.
+- `matchPairs`: two stations that are the two ends of one game for two.
+- `boothRestMinutes`: how long someone leaves the booth alone after a
+  confession. 0, the default, keeps the usual six hours.
 - `floorZones`: how high the floor is. Velvet's round stage is one zone per row.
 - `pose` on a station: `Type`, `Sit`, `Sip`, `Perch` (a high stool), `Play`
   (at the piano) or `Sing`. For the seated ones the use point is the hips,
@@ -443,7 +766,17 @@ A set's data can also use these:
 - `place`: the kind of place this is, from `Resources/Data/places.json`. That
   file marks the lines and secrets that only make sense in an office, and
   gives a place lines and secrets of its own, shared and per person. A set
-  with no `place` says everything, as the Studio does.
+  with no `place` says everything, as the Studio does. `left_out` on a place
+  lists shared lines only that place leaves out.
+- `way` on a station: the points and heights from the floor to a place that is
+  not on it, such as a swim ring. The floor's own paths never cross one.
+- `wayThrough` on a station: what its way goes through. One person at a time
+  moves on ways that share a name, and whoever comes out goes first.
+- `notFor` on a station: ids of people who never use it. The producer can't send
+  them there either.
+- `walkways`: parts of the floor where nobody stops to stand while there is
+  room anywhere else.
+- `walkRoundPeople`: true makes paths go round whoever is standing still.
 
 ### Rebuild and verify gallery models
 
@@ -474,3 +807,12 @@ For a batch run from the repository root, set `UNITY` to the Unity
 ```sh
 "$UNITY" -batchmode -projectPath "$PWD/unity" -runTests -testPlatform PlayMode -testResults "$PWD/gallery-results.xml"
 ```
+
+## Characters that act
+
+The five original Velvet performers now inhabit Studio and playable Velvet via
+VisualLibrary: Pip (clara), Mona (dave), Dot (bob), Peel (emma), and Boo (alice).
+The test office keeps its original three agents. Their rigid parts animate independently, with five moods and synthesized speech
+blips controlled by the Effects slider. Original simulation names remain stable
+for relationship and memory compatibility. See [sources, proof frames, and
+limitations](docs/velvet-acting/README.md).

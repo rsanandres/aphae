@@ -16,6 +16,7 @@ namespace Aphae.Game
         Light _key, _warm, _cool;
         GameObject _room, _props;
         readonly MeshLibrary _shapes = new MeshLibrary();
+        CardWall _cards;
         string _loadedAsset = "";
         bool _paper;
 
@@ -34,6 +35,19 @@ namespace Aphae.Game
             stage.LoadRoom();
             stage.ApplyLook();
             return stage;
+        }
+
+        /// <summary>The cards this simulation has on the wall, or null in a set without one.</summary>
+        public void ShowCards(CardWall cards)
+        {
+            if (cards == _cards)
+                return;
+            bool isHung = _cards != null;
+            _cards = cards;
+            if (isHung)
+                LoadRoom(); // with every card back where the model has it
+            else if (_room != null)
+                CardWallView.Create(_room.transform, _cards);
         }
 
         public void SetPaper(bool paper)
@@ -171,6 +185,13 @@ namespace Aphae.Game
             foreach (var camera in _room.GetComponentsInChildren<Camera>(true))
                 camera.enabled = false;
             AddProps();
+            foreach (var moved in _def.movedGroups)
+            {
+                var group = FindNamed(_room.transform, moved.name);
+                if (group != null)
+                    group.position += transform.TransformVector(Present(new Vector3(moved.x, moved.y, moved.z)));
+            }
+            CardWallView.Create(_room.transform, _cards);
             if (_def.hiddenPreviewGroups == null)
                 return;
             foreach (string name in _def.hiddenPreviewGroups)

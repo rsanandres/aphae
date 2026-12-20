@@ -28,6 +28,8 @@ namespace Aphae.Core
         public event Action Paused;
         public event Action Resumed;
 
+        /// <summary>Whether this can be a time at all. A save that says otherwise is damaged.</summary>
+        internal bool IsSound => GameMinutes >= 0f && GameMinutes < int.MaxValue / 2 && SpeedIndex >= 0 && SpeedIndex < SpeedMultipliers.Length && _accumulator >= 0f && _accumulator < 1f;
         public bool IsPaused => SpeedIndex == 0;
         public float CurrentSpeed => SpeedMultipliers[SpeedIndex];
         public string SpeedLabel => SpeedLabels[SpeedIndex];

@@ -23,7 +23,8 @@ namespace Aphae.Game
         Volume _volume;
         PlayableSetStage _stage;
         PlayableSetDefinition _definition;
-        bool _paper;
+        Simulation _activitiesSim;
+        bool _paper, _officeVisited;
         readonly Dictionary<string, Simulation> _sims = new Dictionary<string, Simulation>();
 
         public string ActiveSetId { get; private set; } = OfficeSetId;
@@ -32,7 +33,7 @@ namespace Aphae.Game
         public PlayableSetDefinition ActiveDefinition => _definition;
         public string CurrentLookName => _paper ? "Paper" : "Night";
 
-        public static PlayableSetController Create(GameRoot root, StyleAssets assets, VisualLibrary visuals, Light sun, Volume volume)
+        public static PlayableSetController Create(GameRoot root, StyleAssets assets, VisualLibrary visuals, Light sun, Volume volume, SavedGame saved = null)
         {
             var go = new GameObject("Playable Sets");
             go.transform.SetParent(root.transform, false);
@@ -44,8 +45,25 @@ namespace Aphae.Game
             controller._volume = volume;
             if (root.Hud != null)
                 root.Hud.SetToggleRequested += controller.Toggle;
-            controller.Activate(DefaultSetId);
+            if (saved != null)
+                foreach (var place in saved.Places)
+                    if (place.Id == OfficeSetId)
+                        controller._officeVisited = true; // the root has that one
+                    else
+                        controller._sims[place.Id] = place.Sim;
+            controller.Activate(saved != null ? saved.Place : DefaultSetId);
             return controller;
+        }
+
+        /// <summary>Every place the player has been to, as it is now.</summary>
+        public List<SavedGame.PlayedPlace> Visited()
+        {
+            var places = new List<SavedGame.PlayedPlace>(_sims.Count + 1);
+            foreach (var one in _sims)
+                places.Add(new SavedGame.PlayedPlace(one.Key, one.Value));
+            if (_officeVisited)
+                places.Add(new SavedGame.PlayedPlace(OfficeSetId, _root.Sim));
+            return places;
         }
 
         public void Toggle()
@@ -139,6 +157,26 @@ namespace Aphae.Game
             _root.Shell?.RefreshLook();
         }
 
+        /// <summary>Show a listed look without writing the saved one.</summary>
+        public void PreviewLook(string name)
+        {
+            if (_definition?.supportedLooks == null || string.IsNullOrEmpty(name))
+                return;
+            bool listed = false;
+            foreach (string look in _definition.supportedLooks)
+                if (look == name)
+                    listed = true;
+            if (!listed)
+                return;
+            if (name == "Paper")
+                _paper = true;
+            else if (name == "Night")
+                _paper = false;
+            else
+                return;
+            _stage?.SetPaper(_paper);
+        }
+
         /// <summary>Play, Home, and a return to this set all use the camera saved in its data.</summary>
         public void ApplySavedView(bool snap)
         {
@@ -159,6 +197,7 @@ namespace Aphae.Game
         void ActivateOffice(bool snapCamera)
         {
             ActiveSetId = OfficeSetId;
+            _officeVisited = true;
             _definition = null;
             if (_stage != null)
                 _stage.gameObject.SetActive(false);
@@ -185,6 +224,7 @@ namespace Aphae.Game
                 _sims[setId] = sim;
             }
             EnsureStage(def);
+            _stage.ShowCards(sim.Activities?.Cards);
             ShowDataPresentation();
             float scale = def.primitiveCharacterScale > 0f ? def.primitiveCharacterScale : 1f;
             RebuildViews(sim, _stage, scale);
@@ -221,13 +261,18 @@ namespace Aphae.Game
         static List<string> DataSetIds()
         {
             var assets = Resources.LoadAll<TextAsset>("Data/sets");
-            var ids = new List<string>(assets.Length);
+            var entries = new List<(string id, int order)>(assets.Length);
             foreach (var asset in assets)
             {
-                if (asset != null && !string.IsNullOrEmpty(asset.name))
-                    ids.Add(asset.name);
+                if (asset == null || string.IsNullOrEmpty(asset.name))
+                    continue;
+                var def = PlayableSetDefinition.FromJson(asset.text);
+                entries.Add((asset.name, def != null ? def.order : 0));
             }
-            ids.Sort(StringComparer.Ordinal);
+            entries.Sort((a, b) => PlayableSetDefinition.CompareOrder(a.id, a.order, b.id, b.order));
+            var ids = new List<string>(entries.Count);
+            foreach (var entry in entries)
+                ids.Add(entry.id);
             return ids;
         }
 
@@ -281,6 +326,25 @@ namespace Aphae.Game
                 views.Add(view);
             }
             _root.RebindPlayableWorld(sim, views);
+            WireActivities(sim);
         }
+
+        void WireActivities(Simulation sim)
+        {
+            if (_activitiesSim != null && _activitiesSim.Activities != null)
+                _activitiesSim.Activities.Remarked -= OnActivityRemark;
+            _activitiesSim = sim;
+            if (_activitiesSim != null && _activitiesSim.Activities != null)
+                _activitiesSim.Activities.Remarked += OnActivityRemark;
+        }
+
+        void OnActivityRemark(AgentSim speaker, string line, string tone)
+        {
+            var view = _root.ViewOf(speaker);
+            if (view != null && _root.Bubbles != null)
+                _root.Bubbles.Show(view, line, Config.ConversationLineDuration, tone);
+        }
+
+        void OnDestroy() => WireActivities(null);
     }
 }

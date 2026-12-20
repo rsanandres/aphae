@@ -13,21 +13,18 @@ using UnityEngine.TestTools;
 namespace Aphae.Tests
 {
     /// <summary>Frames of a result line, and the cases the suites do not already walk.</summary>
+    [KeepsSavedSettings]
     public class ResultStripShots
     {
         const string Folder = "/tmp/aphae-pr31-shots";
 
-        const string ModeKey = "aphae.confession_camera";
-
         GameRoot _root;
-        int _savedMode;
-        bool _hadMode;
+        int _vsync;
 
         [UnitySetUp]
         public IEnumerator Load()
         {
-            _hadMode = PlayerPrefs.HasKey(ModeKey);
-            _savedMode = PlayerPrefs.GetInt(ModeKey, (int)ConfessionCamera.Ask);
+            _vsync = QualitySettings.vSyncCount;
             QualitySettings.vSyncCount = 0;
             Time.captureDeltaTime = 1f / 60f;
             yield return SceneManager.LoadSceneAsync("Office");
@@ -39,12 +36,7 @@ namespace Aphae.Tests
         {
             Time.captureDeltaTime = 0f;
             Time.timeScale = 1f;
-            // TearDown still runs when the test fails, so Always comes back with everything else.
-            if (_hadMode)
-                PlayerPrefs.SetInt(ModeKey, _savedMode);
-            else
-                PlayerPrefs.DeleteKey(ModeKey);
-            PlayerPrefs.Save();
+            QualitySettings.vSyncCount = _vsync;
         }
 
         [UnityTest, Timeout(180000)]

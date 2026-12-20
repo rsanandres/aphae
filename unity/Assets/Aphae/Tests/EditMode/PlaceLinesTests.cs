@@ -59,7 +59,7 @@ namespace Aphae.Tests
         public void NothingNewInAnEpisodeNeedsAnOffice()
         {
             bool IsNew(string key) => key.StartsWith("late_") || key.StartsWith("reason_late_") || key.StartsWith("air_move_") || key.StartsWith("warn_blame_plain_") ||
-                key.StartsWith("tipped_") || key == "headline_late" || key == "wrap_late";
+                key.StartsWith("tipped_") || (key.StartsWith("cut_") && !key.StartsWith("cut_secret_")) || key == "headline_late" || key == "wrap_late";
             var words = EpisodeWords.Load(1);
             var lines = words.Shared.Concat(words.People.SelectMany(v => v.lines)).Where(e => IsNew(e.key)).ToList();
             Assert.Greater(lines.Count, 40);
@@ -167,12 +167,14 @@ namespace Aphae.Tests
                 sim.Conversations.LineSpoken += (_, speaker, listener, line, __, ___) =>
                 {
                     Check(line);
-                    if (bar.Own(speaker.Id).Any(l => l.Replace("{listener}", listener.Name) == line))
+                    // Spoken lines use the cast name. The pools still say {listener}.
+                    string Heard(string template) => template.Replace("{listener}", CastNames.Of(listener));
+                    if (bar.Own(speaker.Id).Any(l => Heard(l) == line))
                         own.Add(speaker.Id);
                     foreach (var other in sim.Agents)
                         if (other != speaker)
-                            Assert.IsFalse(bar.Own(other.Id).Any(l => l.Replace("{listener}", listener.Name) == line), $"{speaker.Name} said {other.Name}'s line");
-                    if (fromPlace.Any(l => l.Replace("{listener}", listener.Name) == line))
+                            Assert.IsFalse(bar.Own(other.Id).Any(l => Heard(l) == line), $"{speaker.Name} said {other.Name}'s line");
+                    if (fromPlace.Any(l => Heard(l) == line))
                         added++;
                 };
                 sim.Secrets.BoothLine += (_, line, __) => Check(line);

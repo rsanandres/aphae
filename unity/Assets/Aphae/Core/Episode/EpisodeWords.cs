@@ -29,7 +29,7 @@ namespace Aphae.Core
         }
 
         [Serializable]
-        sealed class Data
+        internal sealed class Data
         {
             public Entry[] shared;
             public Voice[] people;
@@ -42,13 +42,13 @@ namespace Aphae.Core
         static readonly Regex Slot = new Regex(@"\{(\w+)(?:\.(\w+))?\}", RegexOptions.CultureInvariant);
 
         readonly Data _data;
-        readonly System.Random _rng;
+        readonly RunRandom _rng;
         readonly Dictionary<string, object> _fills = new Dictionary<string, object>();
 
         EpisodeWords(Data data, int seed)
         {
             _data = data;
-            _rng = new System.Random(unchecked(seed * 22695477 + 919));
+            _rng = new RunRandom(unchecked(seed * 22695477 + 919));
             _rng.Next(); // the first sample follows the seed too closely
         }
 
@@ -69,6 +69,21 @@ namespace Aphae.Core
         }
 
         public string Say(string key) => Fill(Pick(Array.Find(_data.shared ?? new Entry[0], e => e.key == key), key));
+
+        /// <summary>The same, with the way to say it picked by its number, so nothing is drawn.</summary>
+        public string Say(string key, int way)
+        {
+            var entry = Array.Find(_data.shared ?? new Entry[0], e => e.key == key);
+            if (entry?.say == null || entry.say.Length == 0)
+                throw new InvalidOperationException($"episode_lines.json has nothing for '{key}'");
+            return Fill(entry.say[way % entry.say.Length]);
+        }
+
+        /// <summary>How many ways there are to say a shared line.</summary>
+        public int Ways(string key) => Array.Find(_data.shared ?? new Entry[0], e => e.key == key)?.say?.Length ?? 0;
+
+        /// <summary>Whether there is a shared line for this.</summary>
+        public bool Knows(string key) => Array.Exists(_data.shared ?? new Entry[0], e => e.key == key);
 
         /// <summary>The same, in one person's own voice.</summary>
         public string Say(AgentSim who, string key)
@@ -99,7 +114,7 @@ namespace Aphae.Core
             if (!_fills.TryGetValue(slot, out object value))
                 throw new InvalidOperationException($"nothing to put in {match.Value} of \"{template}\"");
             if (value is AgentSim agent)
-                return match.Groups[2].Success ? Grammar(agent, match.Groups[2].Value) : agent.Personality.Name;
+                return match.Groups[2].Success ? Grammar(agent, match.Groups[2].Value) : CastNames.Of(agent);
             return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
         });
 
@@ -130,7 +145,7 @@ namespace Aphae.Core
         {
             string text = "";
             for (int i = 0; i < people.Count; i++)
-                text += (i == 0 ? "" : i == people.Count - 1 ? " and " : ", ") + people[i].Personality.Name;
+                text += (i == 0 ? "" : i == people.Count - 1 ? " and " : ", ") + CastNames.Of(people[i]);
             return text;
         }
     }

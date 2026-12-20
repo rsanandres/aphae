@@ -22,10 +22,15 @@ namespace Aphae.Game
             pose == CharacterPose.Sit || pose == CharacterPose.Type || pose == CharacterPose.Perch || pose == CharacterPose.Play;
     }
 
+    /// <summary>Optional framing span for non-humanoid actors whose hips do not describe their face.</summary>
+    public interface ICharacterPortrait
+    {
+        float PortraitHeight { get; }
+    }
+
     /// <summary>
     /// What the game needs from a character's body, whatever it is made of.
-    /// The primitive chibi implements it today; an imported, rigged model
-    /// can implement it tomorrow without the sim or the views changing.
+    /// Both primitive and imported actors implement this without changing the sim.
     /// </summary>
     public interface ICharacterVisual
     {

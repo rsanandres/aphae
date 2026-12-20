@@ -106,7 +106,7 @@ namespace Aphae.Game
             _panel.gameObject.SetActive(agent != null && !_heldAside);
             if (agent == null)
                 return;
-            _name.text = agent.Name;
+            _name.text = VelvetCharacter.DisplayName(agent);
             _traits.text = agent.Personality.PersonalitySummary();
             for (int i = 0; i < _shown.Length; i++)
                 _shown[i] = agent.Needs.Get(NeedTypes.All[i]);
@@ -143,12 +143,12 @@ namespace Aphae.Game
                     if (agent.Action == ActionType.GoToObject && agent.TargetObject != null)
                         return "Heading to the " + agent.TargetObject.DisplayName.ToLowerInvariant();
                     if (agent.Action == ActionType.TalkToAgent && agent.TargetAgent != null)
-                        return "Going to talk to " + agent.TargetAgent.Name;
+                        return "Going to talk to " + CastNames.Of(agent.TargetAgent);
                     return "Wandering";
                 case AgentState.Interacting:
                     return agent.TargetObject != null ? "Using the " + agent.TargetObject.DisplayName.ToLowerInvariant() : "Busy";
                 case AgentState.Talking:
-                    return agent.TalkingTo != null ? "Talking with " + agent.TalkingTo.Name : "Talking";
+                    return agent.TalkingTo != null ? "Talking with " + CastNames.Of(agent.TalkingTo) : "Talking";
                 case AgentState.Deciding:
                     return "Thinking";
                 default:

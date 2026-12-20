@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -38,9 +39,9 @@ namespace Aphae.Core
         /// </summary>
         public void Rebuild(IEnumerable<Rect> obstacles, bool[] staticBlocked)
         {
-            System.Array.Clear(_blocked, 0, _blocked.Length);
+            Array.Clear(_blocked, 0, _blocked.Length);
             if (staticBlocked != null && staticBlocked.Length == _blocked.Length)
-                System.Array.Copy(staticBlocked, _blocked, _blocked.Length);
+                Array.Copy(staticBlocked, _blocked, _blocked.Length);
             foreach (Rect obstacle in obstacles)
             {
                 float r = Config.AgentRadius;
@@ -57,6 +58,22 @@ namespace Aphae.Core
                     }
                 }
             }
+            Version++;
+        }
+
+        /// <summary>After a load: the floor under the furniture where it now is, with the number it was saved with. Nobody has to look for another way.</summary>
+        internal void RebuildAsLoaded(IEnumerable<Rect> obstacles, bool[] staticBlocked)
+        {
+            int version = Version;
+            Rebuild(obstacles, staticBlocked);
+            Version = version;
+        }
+
+        /// <summary>The same floor as another grid of this size, with these cells taken as well.</summary>
+        internal void CopyFrom(NavGrid other, Func<Vector2, bool> taken)
+        {
+            for (int i = 0; i < _blocked.Length; i++)
+                _blocked[i] = other._blocked[i] || taken(CentreOf(new Vector2Int(i % Columns, i / Columns)));
             Version++;
         }
 

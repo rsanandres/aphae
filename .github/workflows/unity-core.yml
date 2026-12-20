@@ -27,8 +27,21 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
+      # Release, because the tests play hundreds of game days and Debug takes over three times as long.
       - name: Core tests
-        run: dotnet test unity/CoreTests/Aphae.Tests
+        run: dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName!~Aphae.Tests.SaveTests"
+
+  # The rest of the core tests. They play days and episodes that are saved and loaded every minute, so they run beside the others and nobody waits longer.
+  save-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: Save tests
+        run: dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName~Aphae.Tests.SaveTests"
 
   dialogue-in-sync:
     runs-on: ubuntu-latest

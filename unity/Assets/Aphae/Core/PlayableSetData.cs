@@ -13,6 +13,8 @@ namespace Aphae.Core
     {
         public string id = "";
         public string displayName = "";
+        /// <summary>Order in the set cycle (1, 2, 3...). 0 sorts after ordered sets by id.</summary>
+        public int order;
         public string visualAsset = "";
         public string paperVisualAsset = "";
         public float roomRotationY = 180f;
@@ -26,6 +28,8 @@ namespace Aphae.Core
         public int seatsPassedOver;
         /// <summary>Parts of the room model left out when the set is played, by name.</summary>
         public string[] hiddenPreviewGroups = Array.Empty<string>();
+        /// <summary>Parts of the room model put a little to the side when the set is played, so there is room to stand.</summary>
+        public SetMovedGroup[] movedGroups = Array.Empty<SetMovedGroup>();
         /// <summary>Simple shapes added to the room model, such as a booth it was made without.</summary>
         public SetPropData[] props = Array.Empty<SetPropData>();
         /// <summary>What kind of place this is, as Resources/Data/places.json names it. Empty: every line may be said here.</summary>
@@ -37,6 +41,10 @@ namespace Aphae.Core
         public SetLookConfig paperLook = new SetLookConfig();
         public SetFloorZone[] floorZones = Array.Empty<SetFloorZone>();
         public SetBlockedRect[] blockedRects = Array.Empty<SetBlockedRect>();
+        /// <summary>Floor that is the way through: nobody stops on it while there is room anywhere else.</summary>
+        public SetBlockedRect[] walkways = Array.Empty<SetBlockedRect>();
+        /// <summary>People walk round whoever is standing, where there is room for it. Off: they brush past.</summary>
+        public bool walkRoundPeople;
         public string[] blockedRows = Array.Empty<string>();
         public SetSpawnPoint[] spawns = Array.Empty<SetSpawnPoint>();
         public SetStationData[] stations = Array.Empty<SetStationData>();
@@ -44,6 +52,10 @@ namespace Aphae.Core
         public SetWalkTarget[] walkTargets = Array.Empty<SetWalkTarget>();
         /// <summary>Stations that sit next to each other, by id. Seat rivals needs one of these pairs and is unavailable when the list is empty.</summary>
         public SetSeatPair[] seatPairs = Array.Empty<SetSeatPair>();
+        /// <summary>Game minutes before the same person confesses again. 0 keeps the usual six hours.</summary>
+        public float boothRestMinutes;
+        /// <summary>Two facing stations for a two-player match (such as opposite ends of an air hockey table).</summary>
+        public SetSeatPair[] matchPairs = Array.Empty<SetSeatPair>();
 
         public static PlayableSetDefinition Load(string setId)
         {
@@ -51,6 +63,15 @@ namespace Aphae.Core
                 return null;
             var asset = Resources.Load<TextAsset>("Data/sets/" + setId);
             return asset != null ? FromJson(asset.text) : null;
+        }
+
+        /// <summary>Compare two sets for the O / set-button cycle: ordered sets first (1, 2, 3...), then by id.</summary>
+        public static int CompareOrder(string idA, int orderA, string idB, int orderB)
+        {
+            int keyA = orderA > 0 ? orderA : int.MaxValue;
+            int keyB = orderB > 0 ? orderB : int.MaxValue;
+            int cmp = keyA.CompareTo(keyB);
+            return cmp != 0 ? cmp : StringComparer.Ordinal.Compare(idA, idB);
         }
 
         public static PlayableSetDefinition FromJson(string json)
@@ -80,6 +101,7 @@ namespace Aphae.Core
             paperLook ??= new SetLookConfig();
             supportedLooks ??= new[] { "Night", "Paper" };
             hiddenPreviewGroups ??= Array.Empty<string>();
+            movedGroups ??= Array.Empty<SetMovedGroup>();
             props ??= Array.Empty<SetPropData>();
             floorZones ??= Array.Empty<SetFloorZone>();
             blockedRects ??= Array.Empty<SetBlockedRect>();
@@ -88,6 +110,7 @@ namespace Aphae.Core
             stations ??= Array.Empty<SetStationData>();
             walkTargets ??= Array.Empty<SetWalkTarget>();
             seatPairs ??= Array.Empty<SetSeatPair>();
+            matchPairs ??= Array.Empty<SetSeatPair>();
         }
 
         public Rect FloorBounds => new Rect(
@@ -189,6 +212,14 @@ namespace Aphae.Core
                     return station;
             return null;
         }
+    }
+
+    /// <summary>A named part of the room model and how far it is moved, in the same axes as the stations.</summary>
+    [Serializable]
+    public sealed class SetMovedGroup
+    {
+        public string name;
+        public float x, y, z;
     }
 
     [Serializable]
@@ -310,6 +341,18 @@ namespace Aphae.Core
         public float facingZ = -1f;
         public float durationMinutes;
         public int maxOccupants = 1;
+        /// <summary>For a place that is not on the floor: the points between the approach cell and the place itself, in the same space as it.</summary>
+        public SetWayPoint[] way = Array.Empty<SetWayPoint>();
+        /// <summary>What that way goes through, such as a ladder. One person at a time is on the move on ways through the same thing.</summary>
+        public string wayThrough = "";
+        /// <summary>Ids of people who never use it.</summary>
+        public string[] notFor = Array.Empty<string>();
+    }
+
+    [Serializable]
+    public sealed class SetWayPoint
+    {
+        public float x, y, z;
     }
 
     /// <summary>Two stations a producer may ask people to share. The ids are station ids.</summary>

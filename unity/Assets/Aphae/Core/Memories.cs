@@ -73,6 +73,35 @@ namespace Aphae.Core
         ProducerBonded,
         /// <summary>I turned down something the producer asked.</summary>
         ProducerRefused,
+
+        // Written by two-player matches (Core/RoomActivities.cs).
+
+        /// <summary>I beat them in a two-player match.</summary>
+        WonMatch,
+        /// <summary>They beat me in a two-player match.</summary>
+        LostMatch,
+        /// <summary>They splashed me in the pool. Above zero it was funny.</summary>
+        Splashed,
+
+        // Written at the round table and the card wall (Core/RoomActivities.StoryRoom.cs).
+
+        /// <summary>They built on an idea I pitched.</summary>
+        BuiltOnMine,
+        /// <summary>I built on an idea they pitched.</summary>
+        BuiltOnTheirs,
+        /// <summary>They shot down an idea I pitched.</summary>
+        ShotMineDown,
+        /// <summary>I shot down an idea they pitched.</summary>
+        ShotTheirsDown,
+        /// <summary>They moved a card I had pinned on the wall.</summary>
+        MovedMyCard,
+
+        // Written when the cast watches what the producer cut (Core/Episode/Cut).
+
+        /// <summary>The producer put my worst moment, or what I said in the booth, in the episode.</summary>
+        ProducerCut,
+        /// <summary>They talked about me in the episode. Above zero it was kind.</summary>
+        HeardOnScreen,
     }
 
     /// <summary>Who did what, how it felt and when.</summary>
@@ -152,6 +181,55 @@ namespace Aphae.Core
             }
             _all.RemoveAt(weakest);
         }
+
+        /// <summary>
+        /// Remember the score of a match, a splash in the pool or the answer to
+        /// a pitch, in place of the last one with the same person. With no room left it takes the
+        /// place of the faintest memory that did not come out of a secret, and
+        /// only if that one is fainter. Otherwise it is not kept: false.
+        /// </summary>
+        public bool KeepScore(Memory score)
+        {
+            if (score == null)
+                throw new ArgumentNullException(nameof(score));
+            _all.RemoveAll(memory => memory.Who == score.Who && (memory.Kind == score.Kind || (IsMatch(memory) && IsMatch(score)) || (IsPitch(memory) && IsPitch(score))));
+            return AddIfRoom(score);
+        }
+
+        /// <summary>
+        /// Remember something without losing anything that came out of a secret.
+        /// With no room left it takes the place of the faintest of the others,
+        /// and only if that one is fainter. Otherwise it is not kept: false.
+        /// </summary>
+        public bool AddIfRoom(Memory memory)
+        {
+            if (memory == null)
+                throw new ArgumentNullException(nameof(memory));
+            if (_all.Count >= Cap)
+            {
+                int weakest = -1;
+                float least = Mathf.Abs(memory.Strength);
+                for (int i = 0; i < _all.Count; i++)
+                {
+                    float strength = Mathf.Abs(_all[i].StrengthAt(memory.Minutes));
+                    if (_all[i].Over != null || strength >= least)
+                        continue;
+                    weakest = i;
+                    least = strength;
+                }
+                if (weakest < 0)
+                    return false;
+                _all.RemoveAt(weakest);
+            }
+            _all.Add(memory);
+            return true;
+        }
+
+        static bool IsMatch(Memory memory) => memory.Kind == MemoryKind.WonMatch || memory.Kind == MemoryKind.LostMatch;
+        static bool IsPitch(Memory memory) => memory.Kind >= MemoryKind.BuiltOnMine && memory.Kind <= MemoryKind.ShotTheirsDown;
+
+        /// <summary>What it was about has been put right, so it is let go of at once.</summary>
+        internal void Forget(Memory memory) => _all.Remove(memory);
 
         /// <summary>Let go of everything that has faded away.</summary>
         public void Fade(float now) => _all.RemoveAll(memory => Mathf.Abs(memory.StrengthAt(now)) < Faintest);

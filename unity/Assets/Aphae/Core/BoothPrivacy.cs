@@ -103,7 +103,7 @@ namespace Aphae.Core
             return false;
         }
 
-        /// <summary>The objects someone could go and use now, leaving out any in a private area.</summary>
+        /// <summary>The objects someone could go and use now, leaving out any in a private area and any that are not for them.</summary>
         public IReadOnlyList<OfficeObject> Open(AgentSim who, IReadOnlyList<OfficeObject> objects)
         {
             List<OfficeObject> open = null;
@@ -131,13 +131,24 @@ namespace Aphae.Core
         {
             if (decision.Action == ActionType.TalkToAgent && decision.Agent != null && IsConfessing(decision.Agent))
                 return Decision.Idle.Because("Saving the chat for later");
+            if (decision.Action == ActionType.GoToObject && decision.Object != null && !decision.Object.Suits(who))
+                return Decision.Idle.Because($"The {decision.Object.DisplayName.ToLowerInvariant()} is not for me");
             if (decision.Action == ActionType.GoToObject && decision.Object != null && !MayUse(who, decision.Object))
-                return Decision.Idle.Because("Waiting until the confession booth is free");
+                return Decision.Idle.Because($"Waiting until the {BoothName()} is free");
             return decision;
+        }
+
+        // What the set calls it: the Arcade's is a photo booth.
+        string BoothName()
+        {
+            foreach (var obj in _sim.Office.Objects)
+                if (obj.Type == OfficeObject.ConfessionBooth)
+                    return obj.DisplayName.ToLowerInvariant();
+            return "confession booth";
         }
 
         // A booth somebody is in or on their way to is itself in an area that is off limits, so only one person heads in at a time.
         bool MayUse(AgentSim who, OfficeObject obj) =>
-            !IsOffLimits(who, obj.UsePoint) && (obj.Type != OfficeObject.ConfessionBooth || !IsInUse(who, obj));
+            obj.Suits(who) && !IsOffLimits(who, obj.UsePoint) && (obj.Type != OfficeObject.ConfessionBooth || !IsInUse(who, obj));
     }
 }

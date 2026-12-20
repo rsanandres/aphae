@@ -12,4 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6e8c04381b85f6c4aae6ac96c94c315c, type: 3}
   m_Name: VisualLibrary
   m_EditorClassIdentifier: Aphae.Game::Aphae.Game.VisualLibrary
-  entries: []
+  entries:
+  - key: agent/alice
+    prefab: {fileID: -3339698231012483160, guid: cbc7fddf5827a4f16afe8836dc0df18d, type: 3}
+  - key: agent/bob
+    prefab: {fileID: -748653081041386236, guid: e51224d3518514ccba703635f39d2c27, type: 3}
+  - key: agent/clara
+    prefab: {fileID: 5768002474585266935, guid: 69857e91822694334a1c8f2bf461bc19, type: 3}
+  - key: agent/dave
+    prefab: {fileID: -2123363530963355596, guid: d03d0e1e837a74eb58a35e725bd234c1, type: 3}
+  - key: agent/emma
+    prefab: {fileID: -3679715544191008406, guid: 2eeac09bd0c8a4e0b8fff73691e03466, type: 3}

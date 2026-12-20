@@ -1,0 +1,253 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Aphae.Core;
+using Aphae.Game;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace Aphae.Tests
+{
+    /// <summary>The Arcade in the running game: getting to it, where people stand and sit, the photo booth close-up, and what is said over a match.</summary>
+    [KeepsSavedSettings]
+    public class ArcadeRoomTests : SetRoomTests
+    {
+        protected override string SetId => "arcade";
+
+        // --- Getting there ---
+
+        [UnityTest]
+        public IEnumerator TheSetButtonAndOGoRoundEverySet([Values("button", "O")] string way)
+        {
+            _root.Loop.StartRun();
+            if (way == "O")
+            {
+                _fixture = new InputTestFixture();
+                _fixture.Setup();
+                _keys = new GameObject("Test Keyboard").AddComponent<GalleryKeyboard>();
+                _keys.Device = InputSystem.AddDevice<Keyboard>();
+                yield return null;
+            }
+            var button = _root.Hud.transform.Find("SetButton").GetComponent<Button>();
+            var visited = new List<string> { _root.Sets.ActiveSetId };
+            for (int i = 0; i < 6; i++)
+            {
+                if (way == "button")
+                    button.onClick.Invoke();
+                else
+                    _keys.State = new KeyboardState(Key.O);
+                yield return null;
+                if (way == "O")
+                    _keys.State = new KeyboardState();
+                yield return null;
+                visited.Add(_root.Sets.ActiveSetId);
+                Assert.AreEqual(_root.Sets.IsOffice ? 3 : 5, _root.AgentViews.Count, visited.Last());
+            }
+            CollectionAssert.AreEqual(new[] { "studio", "velvet", "arcade", "pool", "story_room", "office", "studio" }, visited);
+        }
+
+        [UnityTest]
+        public IEnumerator TheEpisodeOpensInTheStudioEvenFromTheArcade()
+        {
+            _root.Sets.Activate("arcade");
+            yield return null;
+            _root.Episode.Begin();
+            yield return null;
+            Assert.IsTrue(_root.Episode.Running);
+            Assert.AreEqual("studio", _root.Sets.ActiveSetId);
+            Assert.IsNull(_root.ActiveSim.Activities, "nothing of the Arcade comes along");
+            _root.Sets.Toggle();
+            Assert.AreEqual("studio", _root.Sets.ActiveSetId);
+        }
+
+        /// <summary>A match left running when another set comes on goes on from where it was.</summary>
+        [UnityTest]
+        public IEnumerator AMatchIsStillOnAfterAVisitToAnotherSet()
+        {
+            Open();
+            var sim = Sim;
+            yield return Use("alice", "air_hockey_left");
+            yield return Use("bob", "air_hockey_right");
+            yield return Frames(120);
+            float at = sim.Clock.GameMinutes;
+            _root.Sets.Activate("velvet");
+            yield return Frames(60);
+            Assert.AreEqual(at, sim.Clock.GameMinutes, 0.001f, "nobody plays while the player is elsewhere");
+            _root.Sets.Activate("arcade");
+            Assert.AreSame(sim, Sim);
+            Assert.AreSame(At("air_hockey_left"), Who("alice").UsingObject);
+            yield return Until(() => sim.Activities.MatchesCompleted == 1, 15f, "the match never ended");
+            yield return null;
+            Assert.IsNotNull(_root.Bubbles.FrameFor(ViewOf("alice")), "and what they say about it is seen");
+        }
+
+        // --- Bodies and furniture ---
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator EverybodyStandsOrSitsProperlyAtEveryStation()
+        {
+            // What somebody playing or buying a snack could stand in. Hands may reach over it.
+            yield return EverybodyAtEveryStation(5 + 2 + 1 + 1 + 1, "Joystick panel", "Bumper", "Low return", "Cap", "Snack bar body");
+        }
+
+        // --- The photo booth ---
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ThePhotoBoothCloseUpShowsTheWholeOfThemAndNobodyElse([ValueSource(typeof(PersonalityProfile), nameof(PersonalityProfile.CastIds))] string id)
+        {
+            yield return CloseUpShowsOnly(id, 47, 17, "Photo booth");
+        }
+
+        /// <summary>Moods move the arms, and a nervous Boo is the widest anybody gets.</summary>
+        [UnityTest]
+        public IEnumerator EveryMoodFitsInTheBooth()
+        {
+            yield return EveryMoodFits("Photo booth", "stool seat");
+        }
+
+        // --- Over the hockey table ---
+
+        static Rect RectOf(RectTransform frame) =>
+            new Rect(frame.anchoredPosition - new Vector2(frame.sizeDelta.x * 0.5f, 0f), frame.sizeDelta);
+
+        [UnityTest]
+        public IEnumerator BothPlayersHaveABubbleAfterAMatchAndBothCanBeRead()
+        {
+            Open();
+            string won = null, lost = null;
+            var said = new Dictionary<string, string>();
+            Sim.Activities.MatchFinished += (w, l, _) => { won = w.Id; lost = l.Id; };
+            Sim.Activities.Remarked += (who, line, _) => said[who.Id] = line;
+            yield return Use("alice", "air_hockey_left");
+            yield return Use("bob", "air_hockey_right");
+            yield return Until(() => won != null, 15f, "the match never ended");
+            yield return Frames(3);
+            RectTransform a = _root.Bubbles.FrameFor(ViewOf(won)), b = _root.Bubbles.FrameFor(ViewOf(lost));
+            Assert.IsNotNull(a, "the winner says nothing");
+            Assert.IsNotNull(b, "the loser says nothing");
+            Assert.IsFalse(RectOf(a).Overlaps(RectOf(b)), "one covers the other");
+            Assert.AreEqual(said[won], _root.Bubbles.TextFor(Who(won).Name));
+            Assert.AreEqual(said[lost], _root.Bubbles.TextFor(Who(lost).Name));
+            StringAssert.DoesNotMatch("Alice|Bob", said[won] + said[lost]);
+            Vector2 half = ((RectTransform)_root.Bubbles.transform).rect.size * 0.5f;
+            foreach (var rect in new[] { RectOf(a), RectOf(b) })
+                Assert.IsTrue(rect.xMin >= -half.x && rect.xMax <= half.x && rect.yMin >= -half.y && rect.yMax <= half.y, "off the screen");
+        }
+
+        [UnityTest]
+        public IEnumerator WhoeverWaitedForNothingSaysSo()
+        {
+            Open();
+            yield return Use("alice", "air_hockey_left");
+            yield return Until(() => Sim.Activities.MatchesTimedOut == 1, 20f, "still waiting");
+            yield return Frames(2);
+            Assert.IsNotNull(_root.Bubbles.FrameFor(ViewOf("alice")));
+            Assert.IsNull(Who("alice").UsingObject);
+        }
+
+        // --- Pictures to look at, only when a folder is given ---
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TakeArcadeFrames()
+        {
+            AskForAFolder();
+            Open();
+            void Clear()
+            {
+                int i = 0;
+                foreach (var agent in Sim.Agents)
+                {
+                    agent.Execute(Decision.Idle);
+                    agent.Position = PlayableSetDefinition.Load("arcade").CellToSim(28 + 5 * i++, 36);
+                    _root.Bubbles.Hide(_root.ViewOf(agent));
+                }
+            }
+
+            // A cabinet with somebody watching, who walks over by themselves.
+            Clear();
+            yield return Use("clara", "cabinet_3");
+            foreach (var need in NeedTypes.Core)
+                Who("emma").Needs.Set(need, 95f);
+            Who("emma").Position = Sim.Space.ClearSpot(Who("emma"), Who("clara").Position + new Vector2(20f, 8f));
+            yield return Until(() => Sim.Activities.CabinetComments > 0, 5f, "nobody watched");
+            yield return Frames(30); // the picture catches up with where they stand
+            yield return Look(ViewOf("clara").FocusPoint, 35f, 24f, 8f);
+            yield return Shoot("cabinet");
+
+            Clear();
+            yield return Use("alice", "air_hockey_left");
+            yield return Use("dave", "air_hockey_right");
+            yield return Frames(120);
+            yield return Look((ViewOf("alice").FocusPoint + ViewOf("dave").FocusPoint) / 2f, 0f, 35f, 13f);
+            yield return Shoot("hockey-playing");
+            yield return Until(() => Sim.Activities.MatchesCompleted == 1, 15f, "the match never ended");
+            yield return Frames(15);
+            yield return Shoot("hockey-after");
+
+            Clear();
+            yield return Use("clara", "dance_1");
+            yield return Use("emma", "dance_2");
+            yield return Use("bob", "dance_3");
+            yield return Use("alice", "dance_4");
+            yield return Look((ViewOf("clara").FocusPoint + ViewOf("alice").FocusPoint) / 2f, 0f, 30f, 11f);
+            for (int i = 0; i < 3; i++)
+            {
+                yield return Frames(50);
+                yield return Shoot("dance-" + i);
+            }
+
+            Clear();
+            yield return Use("dave", "snack_bar");
+            yield return Frames(40);
+            yield return Look(ViewOf("dave").FocusPoint, 20f, 25f, 8f);
+            yield return Shoot("snack-bar");
+
+            Clear();
+            yield return Use("alice", "lounge_left");
+            yield return Use("emma", "lounge_center");
+            yield return Use("clara", "lounge_right");
+            yield return Use("dave", "pouf_left");
+            yield return Use("bob", "pouf_right");
+            yield return Frames(40);
+            yield return Look(ViewOf("emma").FocusPoint, 0f, 35f, 11f);
+            yield return Shoot("lounge");
+
+            Clear();
+            _root.CloseUp.Mode = ConfessionCamera.Always;
+            Who("alice").Execute(Decision.GoTo(At("confession_booth")));
+            yield return Until(() => _root.CloseUp.Active, 40f, "no close-up");
+            yield return Frames(90);
+            yield return Shoot("booth-boo");
+            _root.CloseUp.Mode = ConfessionCamera.Never;
+            yield return Until(() => !_root.CloseUp.Active, 60f, "still in the close-up");
+            yield return Look(ViewOf("alice").FocusPoint, 0f, 25f, 10f);
+            yield return Shoot("booth-outside");
+            yield return Until(() => Who("alice").UsingObject == null, 40f, "");
+
+            // Everybody as they please, at the view the set opens with.
+            Open(quiet: false);
+            _root.CloseUp.Mode = ConfessionCamera.Never;
+            for (int i = 0; i < 6; i++)
+            {
+                Sim.Clock.SetSpeed(3);
+                yield return Frames(60 * 12);
+                Sim.Clock.SetSpeed(1);
+                _root.Sets.ApplySavedView(true);
+                yield return Shoot("room-" + i);
+            }
+            _root.Sets.SelectLook("Paper");
+            yield return Frames(5);
+            yield return Shoot("room-paper");
+        }
+    }
+}

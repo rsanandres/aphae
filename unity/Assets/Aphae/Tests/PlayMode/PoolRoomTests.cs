@@ -1,0 +1,306 @@
+using System;
+using System.Collections;
+using System.Linq;
+using Aphae.Core;
+using Aphae.Game;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace Aphae.Tests
+{
+    /// <summary>The Pool in the running game: the way into the water and out, where people stand, sit and float, the cabin close-up, and what a splash looks like.</summary>
+    [KeepsSavedSettings]
+    public class PoolRoomTests : SetRoomTests
+    {
+        protected override string SetId => "pool";
+
+        const float WaterLevel = 1.1f;
+
+        static Bounds Group(string name)
+        {
+            var parts = Stage.GetComponentsInChildren<Transform>().First(t => t.name == name).GetComponentsInChildren<Renderer>();
+            var bounds = parts[0].bounds;
+            foreach (var part in parts)
+                bounds.Encapsulate(part.bounds);
+            return bounds;
+        }
+
+        // --- Bodies and furniture ---
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator EverybodyStandsSitsOrFloatsProperlyAtEveryStation()
+        {
+            // The bar, and the top of the little table.
+            yield return EverybodyAtEveryStation(2, "Cabinet", "Table");
+        }
+
+        /// <summary>All the way in and out for everybody who swims: never through the side of the pool, and never with the head under the water.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator IntoTheWaterAndOutAgainWithTheHeadUp([Values("ring_back", "ring_front")] string ring)
+        {
+            Open();
+            Bounds tub = Group("Plunge pool");
+            foreach (string id in new[] { "alice", "bob", "clara", "emma" })
+            {
+                var view = ViewOf(id);
+                bool over = false;
+                void Look()
+                {
+                    Bounds body = BodyOf(view);
+                    if (Who(id).OffTheFloor)
+                        Assert.Greater(body.max.y, WaterLevel + 0.35f, $"{id} under the water at {view.transform.position}");
+                    // Over the near side, where the ladder is, the feet are on top of it.
+                    if (Who(id).State == AgentState.Walking && Mathf.Abs(view.transform.position.z - (tub.min.z + 0.2f)) < 0.1f && view.transform.position.x < tub.max.x)
+                    {
+                        over = true;
+                        Assert.Greater(view.transform.position.y, 0.75f, $"{id} walks through the side");
+                    }
+                }
+                Who(id).Position = At(ring).UsePoint;
+                view.Snap();
+                Who(id).Execute(Decision.GoTo(At(ring)));
+                yield return Until(() => { Look(); return Who(id).UsingObject != null; }, 20f, $"{id} never got in");
+                yield return Frames(60);
+                Assert.IsTrue(over, "the ladder is in the way");
+                Look();
+                Who(id).Execute(Decision.Idle);
+                yield return Until(() => { Look(); return !Who(id).OffTheFloor; }, 20f, $"{id} never got out");
+                yield return Frames(30);
+                Assert.Less(view.transform.position.y, 0.05f, id + " is back on the deck");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TwoInTheRingsAreInTheMiddleOfThemAndApart()
+        {
+            Open();
+            yield return Use("alice", "ring_back");
+            yield return Use("emma", "ring_front");
+            yield return Frames(60);
+            Assert.IsFalse(BodyOf(ViewOf("alice")).Intersects(BodyOf(ViewOf("emma"))));
+            foreach (var (id, colour) in new[] { ("alice", "back"), ("emma", "front") })
+            {
+                var floats = Stage.GetComponentsInChildren<Renderer>().Where(r => r.name.StartsWith("Float")).ToArray();
+                var near = floats.Where(r => Vector3.Distance(r.bounds.center, ViewOf(id).transform.position + Vector3.up) < 2f).ToArray();
+                Assert.Greater(near.Length, 10, colour);
+                Bounds tube = near[0].bounds;
+                foreach (var part in near)
+                    tube.Encapsulate(part.bounds);
+                Vector3 off = tube.center - ViewOf(id).transform.position;
+                off.y = 0f;
+                Assert.Less(off.magnitude, 0.3f, $"{id} is beside the {colour} ring, not in it");
+            }
+        }
+
+        /// <summary>Mona says the left lounger gets more shade, so it has to.</summary>
+        [UnityTest]
+        public IEnumerator TheLeftLoungerIsOnTheLeftAndHasMoreShade()
+        {
+            Open();
+            yield return Frames(3);
+            Assert.IsTrue(Stage.TryGetUsePose(At("lounger_left"), out Vector3 left, out _, out _));
+            Assert.IsTrue(Stage.TryGetUsePose(At("lounger_right"), out Vector3 right, out _, out _));
+            Assert.Less(View.WorldToScreenPoint(left).x, View.WorldToScreenPoint(right).x);
+            Bounds shade = Group("Parasol");
+            float Under(Bounds bed) =>
+                Mathf.Max(0f, Mathf.Min(shade.max.x, bed.max.x) - Mathf.Max(shade.min.x, bed.min.x)) *
+                Mathf.Max(0f, Mathf.Min(shade.max.z, bed.max.z) - Mathf.Max(shade.min.z, bed.min.z));
+            Bounds one = Group("Daybed"), other = Group("Daybed.001");
+            Assert.Less(one.center.x, other.center.x);
+            Assert.Greater(Under(one), Under(other) + 0.5f);
+        }
+
+        // --- A splash ---
+
+        [UnityTest]
+        public IEnumerator ASplashIsSeenAndBothSaySomething()
+        {
+            Open();
+            bool splashed = false;
+            AgentSim from = null, to = null;
+            Sim.Activities.Splashed += (a, b, _) => { splashed = true; from = a; to = b; };
+            for (int tries = 0; tries < 12 && !splashed; tries++)
+            {
+                yield return Use("alice", "ring_back");
+                yield return Use("clara", "ring_front");
+                for (int i = 0; i < 15 * 60 && !splashed; i++)
+                    yield return null;
+            }
+            Assert.IsTrue(splashed);
+            yield return Frames(3);
+            var burst = _root.GetComponentsInChildren<ParticleSystem>().Single(p => p.name == "Burst");
+            Assert.Greater(burst.particleCount, 10, "drops");
+            Assert.IsNotNull(_root.Bubbles.FrameFor(_root.ViewOf(from)));
+            yield return Frames(90);
+            Assert.IsNotNull(_root.Bubbles.FrameFor(_root.ViewOf(to)));
+        }
+
+        /// <summary>Somebody left in a ring when another set comes on is still in it on the way back.</summary>
+        [UnityTest]
+        public IEnumerator ASwimmerIsStillInTheWaterAfterAVisitToAnotherSet()
+        {
+            Open();
+            var sim = Sim;
+            yield return Use("clara", "ring_back");
+            _root.Sets.Activate("velvet");
+            yield return Frames(30);
+            _root.Sets.Activate("pool");
+            yield return Frames(30);
+            Assert.AreSame(sim, Sim);
+            Assert.AreSame(At("ring_back"), Who("clara").UsingObject);
+            Assert.Greater(BodyOf(ViewOf("clara")).max.y, WaterLevel + 0.5f);
+        }
+
+        // --- The cabin ---
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheCabinCloseUpShowsTheWholeOfThemAndNobodyElse([ValueSource(typeof(PersonalityProfile), nameof(PersonalityProfile.CastIds))] string id)
+        {
+            yield return CloseUpShowsOnly(id, 14, 14, "Cabin");
+            // A wall that is not drawn leaves a gap with the night behind it.
+            foreach (var part in Stage.GetComponentsInChildren<Renderer>().Where(r => r.name.StartsWith("Cabin") && r.name.EndsWith("wall") || r.name == "Cabin back"))
+                Assert.IsFalse(part.forceRenderingOff, part.name + " is gone");
+        }
+
+        [UnityTest]
+        public IEnumerator EveryMoodFitsInTheCabin()
+        {
+            yield return EveryMoodFits("Cabin", "bench seat");
+        }
+
+        // --- Pictures to look at, only when a folder is given ---
+
+        [UnityTest, Timeout(900000)]
+        public IEnumerator TakePoolFrames()
+        {
+            AskForAFolder();
+            Open();
+            _root.CloseUp.Mode = ConfessionCamera.Never;
+
+            void Clear()
+            {
+                int i = 0;
+                foreach (var agent in Sim.Agents)
+                {
+                    agent.Execute(Decision.Idle);
+                    agent.Position = PlayableSetDefinition.Load("pool").CellToSim(new[] { 22, 16, 10, 7, 1 }[i], new[] { 11, 10, 11, 16, 16 }[i++]);
+                    _root.Bubbles.Hide(_root.ViewOf(agent));
+                    _root.ViewOf(agent).Snap();
+                }
+            }
+
+            // All five, each at something.
+            yield return Use("alice", "ring_back");
+            yield return Use("clara", "ring_front");
+            yield return Use("dave", "lounger_left");
+            yield return Use("bob", "table_side");
+            yield return Use("emma", "edge_front");
+            yield return Frames(60);
+            _root.Sets.ApplySavedView(true);
+            yield return Shoot("whole-set");
+            yield return Look((ViewOf("alice").FocusPoint + ViewOf("clara").FocusPoint) / 2f, 0f, 35f, 13f);
+            yield return Shoot("rings");
+            yield return Look(ViewOf("alice").FocusPoint, 25f, 20f, 7f);
+            yield return Shoot("ring-back-boo");
+            yield return Look(ViewOf("clara").FocusPoint, -25f, 20f, 7f);
+            yield return Shoot("ring-front-pip");
+
+            bool splashed = false;
+            Sim.Activities.Splashed += (_, __, ___) => splashed = true;
+            for (int tries = 0; tries < 12 && !splashed; tries++)
+            {
+                Clear();
+                yield return Use("emma", "ring_back");
+                yield return Use("clara", "ring_front");
+                yield return Look((ViewOf("emma").FocusPoint + ViewOf("clara").FocusPoint) / 2f, 0f, 30f, 12f);
+                for (int i = 0; i < 15 * 60 && !splashed; i++)
+                    yield return null;
+            }
+            yield return Frames(6);
+            yield return Shoot("splash-1");
+            yield return Frames(80);
+            yield return Shoot("splash-2");
+
+            // On the ladder, one step after the other.
+            Clear();
+            Who("alice").Position = At("ring_front").UsePoint;
+            Who("alice").Execute(Decision.GoTo(At("ring_front")));
+            for (int i = 0; i < 5; i++)
+            {
+                yield return Until(() => Who("alice").Height > 0.6f || i > 0, 15f, "never on the ladder");
+                yield return Look(ViewOf("alice").FocusPoint, 20f, 25f, 8f);
+                yield return Shoot("ladder-" + i);
+                yield return Frames(18);
+            }
+
+            Clear();
+            yield return Use("dave", "lounger_left");
+            yield return Use("bob", "lounger_right");
+            yield return Frames(60);
+            yield return Look((ViewOf("dave").FocusPoint + ViewOf("bob").FocusPoint) / 2f, 0f, 35f, 10f);
+            yield return Shoot("loungers");
+            yield return Look((ViewOf("dave").FocusPoint + ViewOf("bob").FocusPoint) / 2f, 60f, 20f, 9f);
+            yield return Shoot("loungers-side");
+            Clear();
+            yield return Use("alice", "lounger_left");
+            yield return Use("emma", "lounger_right");
+            yield return Frames(60);
+            yield return Look((ViewOf("alice").FocusPoint + ViewOf("emma").FocusPoint) / 2f, 0f, 30f, 9f);
+            yield return Shoot("loungers-boo-peel");
+
+            Clear();
+            yield return Use("dave", "edge_back");
+            yield return Use("alice", "edge_front");
+            yield return Frames(60);
+            yield return Look((ViewOf("dave").FocusPoint + ViewOf("alice").FocusPoint) / 2f, -50f, 30f, 8f);
+            yield return Shoot("feet-in");
+            yield return Look((ViewOf("dave").FocusPoint + ViewOf("alice").FocusPoint) / 2f, 0f, 35f, 8f);
+            yield return Shoot("feet-in-front");
+            Clear();
+            yield return Use("bob", "edge_back");
+            yield return Use("clara", "edge_front");
+            yield return Frames(60);
+            yield return Look((ViewOf("bob").FocusPoint + ViewOf("clara").FocusPoint) / 2f, 20f, 30f, 8f);
+            yield return Shoot("feet-in-dot-pip");
+
+            Clear();
+            yield return Use("alice", "table_side");
+            yield return Use("emma", "table_front");
+            yield return Use("clara", "pool_bar");
+            yield return Frames(60);
+            yield return Look((ViewOf("emma").FocusPoint + ViewOf("clara").FocusPoint) / 2f, 0f, 30f, 10f);
+            yield return Shoot("bar-and-table");
+            yield return Look(ViewOf("clara").FocusPoint, 30f, 25f, 7f);
+            yield return Shoot("bar");
+            yield return Look((ViewOf("alice").FocusPoint + ViewOf("emma").FocusPoint) / 2f, 25f, 25f, 7f);
+            yield return Shoot("table");
+
+            Clear();
+            _root.CloseUp.Mode = ConfessionCamera.Always;
+            Who("alice").Execute(Decision.GoTo(At("confession_booth")));
+            yield return Until(() => _root.CloseUp.Active, 40f, "no close-up");
+            yield return Frames(90);
+            yield return Shoot("cabin-boo");
+            _root.CloseUp.Mode = ConfessionCamera.Never;
+            yield return Until(() => !_root.CloseUp.Active, 60f, "still in the close-up");
+            yield return Look(ViewOf("alice").FocusPoint, 0f, 25f, 10f);
+            yield return Shoot("cabin-outside");
+
+            // Everybody as they please, at the view the set opens with.
+            Open(quiet: false);
+            _root.CloseUp.Mode = ConfessionCamera.Never;
+            for (int i = 0; i < 6; i++)
+            {
+                Sim.Clock.SetSpeed(3);
+                yield return Frames(60 * 12);
+                Sim.Clock.SetSpeed(1);
+                _root.Sets.ApplySavedView(true);
+                yield return Shoot("room-" + i);
+            }
+            _root.Sets.SelectLook("Paper");
+            yield return Frames(5);
+            yield return Shoot("room-paper");
+        }
+    }
+}

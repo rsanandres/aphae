@@ -38,6 +38,8 @@ namespace Aphae.Core
         public AgentSim B { get; internal set; }
         /// <summary>Whoever a believed rumour was passed on to, or null.</summary>
         public AgentSim PassedTo { get; internal set; }
+        /// <summary>What Who said about it, as it stands in the text. Empty if nobody said anything.</summary>
+        public string Said { get; internal set; } = "";
 
         public ProducerNote(ProducerOutcome outcome, string text, float minutes, Memory memory, AgentSim who)
         {
@@ -58,13 +60,13 @@ namespace Aphae.Core
     /// </summary>
     public sealed class Producer
     {
-        sealed class Standing
+        internal sealed class Standing
         {
             public float Trust;
             public float Baseline;
         }
 
-        sealed class Queued
+        internal sealed class Queued
         {
             public ProducerMove Move;
             public string A;
@@ -85,7 +87,7 @@ namespace Aphae.Core
             public bool BoothBlocked;
         }
 
-        struct Picture
+        internal struct Picture
         {
             public AgentSim Who;
             public float Refuse;
@@ -100,12 +102,13 @@ namespace Aphae.Core
 
         readonly Simulation _sim;
         readonly ProducerData _data;
-        readonly System.Random _rng;
+        readonly RunRandom _rng;
         readonly Dictionary<string, Standing> _trust = new Dictionary<string, Standing>();
         readonly List<Queued> _queued = new List<Queued>();
         readonly List<ProducerNote> _notes = new List<ProducerNote>();
         readonly HashSet<string> _sceneSeats = new HashSet<string>();
         int _used;
+        string _quoted = ""; // by whoever the next note is about
 
         // HeuristicBrain heads off to eat or rest while a need is at or below this, which is above needFirst.
         const float BrainHeadsOffAt = 70f;
@@ -127,7 +130,7 @@ namespace Aphae.Core
             // System.Random's first sample is almost the seed itself, so nearby seeds
             // would all roll the same way. One unused draw leaves a stream that
             // actually varies, and it stays this object's stream alone.
-            _rng = new System.Random(unchecked(sim.Seed * RngFactor + RngOffset));
+            _rng = new RunRandom(unchecked(sim.Seed * RngFactor + RngOffset));
             _rng.Next();
             sim.Clock.TimeTick += _ => Recover();
             sim.Clock.DayChanged += OnDay;
@@ -196,7 +199,7 @@ namespace Aphae.Core
                 return _data.pickDifferent;
             var picture = PictureOf(move, a, b, null);
             var memory = MemoryThatChangesBand(move, a, b, picture);
-            return picture.Who.Name + " " + picture.BandWords + ". " + Because(move, a, b, picture, memory);
+            return CastNames.Of(picture.Who) + " " + picture.BandWords + ". " + Because(move, a, b, picture, memory);
         }
 
         /// <summary>
@@ -249,7 +252,7 @@ namespace Aphae.Core
                 _queued.Add(new Queued { Move = move, A = a.Id, B = b != null ? b.Id : null, Day = _sim.Clock.Day });
                 return About(Note(ProducerOutcome.Waiting, _data.waiting, null, a), move, a, b);
             }
-            if (move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out bool booth))
+            if (move == ProducerMove.SeatRivals && !TryFreePair(a, b, out _, out _, out bool booth))
             {
                 _queued.Add(new Queued { Move = move, A = a.Id, B = b.Id, Day = _sim.Clock.Day, BoothBlocked = booth });
                 return About(Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a), move, a, b);
@@ -266,7 +269,7 @@ namespace Aphae.Core
                 return false;
             if (Held(a) || (b != null && NeedsTwo(move) && Held(b)))
                 return true;
-            return move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out _);
+            return move == ProducerMove.SeatRivals && !TryFreePair(a, b, out _, out _, out _);
         }
 
         /// <summary>They agreed to sit with somebody, and the two are not both in their seats yet. Sending them elsewhere loses the move.</summary>
@@ -320,7 +323,7 @@ namespace Aphae.Core
                     i++;
                     continue;
                 }
-                if (queued.Move == ProducerMove.SeatRivals && !TryFreePair(out _, out _, out bool booth))
+                if (queued.Move == ProducerMove.SeatRivals && !TryFreePair(a, b, out _, out _, out bool booth))
                 {
                     queued.BoothBlocked = booth;
                     i++;
@@ -394,6 +397,7 @@ namespace Aphae.Core
                 case MemoryKind.ProducerMadeUp:
                 case MemoryKind.ProducerLeftOut:
                 case MemoryKind.ProducerTension:
+                case MemoryKind.ProducerCut:
                     return true;
                 default:
                     return false;
@@ -477,7 +481,7 @@ namespace Aphae.Core
             if (outcome == ProducerOutcome.Worked)
             {
                 OfficeObject left, right;
-                if (!TryFreePair(out left, out right, out bool booth))
+                if (!TryFreePair(a, b, out left, out right, out bool booth))
                 {
                     _queued.Add(new Queued { Move = ProducerMove.SeatRivals, A = a.Id, B = b.Id, Day = _sim.Clock.Day, BoothBlocked = booth });
                     return Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a);
@@ -526,7 +530,7 @@ namespace Aphae.Core
                 if (third != null)
                 {
                     Remember(third, subject.Id, MemoryKind.ProducerPassed, _data.passed);
-                    Say(third, Fill(_data.heardRumour, Cap(SocialMemory.PronounOf(third.Personality)), subject.Name), null);
+                    Say(third, Fill(_data.heardRumour, Cap(SocialMemory.PronounOf(third.Personality)), CastNames.Of(subject)), null);
                 }
                 string text = Quote(third != null ? "Believed, and passed on once." : "Believed it.", listener, lineKey, decisive);
                 var note = Note(outcome, text, decisive, listener);
@@ -666,7 +670,7 @@ namespace Aphae.Core
                 return false;
             if (Held(a) || (b != null && Held(b)))
                 return false;
-            if (!TryFreePair(out OfficeObject left, out OfficeObject right, out bool booth))
+            if (!TryFreePair(a, b, out OfficeObject left, out OfficeObject right, out bool booth))
             {
                 queued.BoothBlocked = booth;
                 return false;
@@ -717,15 +721,18 @@ namespace Aphae.Core
         string Spoken(AgentSim agent, string key, Memory decisive) =>
             decisive != null ? _data.OwnReason(decisive.Kind) : Answer(agent.Id, key);
 
-        string Quote(string what, AgentSim who, string key, Memory decisive) =>
-            what + " " + who.Name + ": " + Spoken(who, key, decisive);
+        string Quote(string what, AgentSim who, string key, Memory decisive)
+        {
+            _quoted = Spoken(who, key, decisive);
+            return what + " " + CastNames.Of(who) + ": " + _quoted;
+        }
 
         string Clause(AgentSim who, Memory memory, string bandId)
         {
             string pronoun = Cap(SocialMemory.PronounOf(who.Personality));
             if (memory == null)
-                return Fill(_data.TrustReason(bandId), pronoun, who.Name);
-            return Fill(_data.MemoryReason(memory.Kind), pronoun, who.Name);
+                return Fill(_data.TrustReason(bandId), pronoun, CastNames.Of(who));
+            return Fill(_data.MemoryReason(memory.Kind), pronoun, CastNames.Of(who));
         }
 
         // --- Waiting ---
@@ -873,6 +880,16 @@ namespace Aphae.Core
             agent.Memories.Add(new Memory(kind, aboutId ?? "", strength, Now));
         }
 
+        /// <summary>
+        /// The producer showed something of them in the episode, and they have seen it. They trust the
+        /// producer less for it, also if their memory is too full of other things to keep it.
+        /// </summary>
+        internal void Mind(AgentSim agent, float strength, float trust)
+        {
+            agent.Memories.AddIfRoom(new Memory(MemoryKind.ProducerCut, "", strength, Now));
+            LikeLess(agent, trust);
+        }
+
         void LikeLess(AgentSim agent, float amount)
         {
             if (agent == null || amount == 0f)
@@ -885,7 +902,8 @@ namespace Aphae.Core
         void Say(AgentSim agent, string text, Memory memory) =>
             agent.Reasons.Add(new Reason(text, Now, memory));
 
-        bool TryFreePair(out OfficeObject left, out OfficeObject right, out bool boothBlocked)
+        // Left is for the first of the two and right for the second. A pair one of them would not sit at is no pair for them.
+        bool TryFreePair(AgentSim first, AgentSim second, out OfficeObject left, out OfficeObject right, out bool boothBlocked)
         {
             left = null;
             right = null;
@@ -896,6 +914,12 @@ namespace Aphae.Core
                 var b = ById(pair.B);
                 if (a == null || b == null || a == b || !a.IsAvailable || !b.IsAvailable)
                     continue;
+                if (!a.Suits(first) || !b.Suits(second))
+                {
+                    if (!a.Suits(second) || !b.Suits(first))
+                        continue;
+                    (a, b) = (b, a);
+                }
                 if (InsideActiveBooth(a) || InsideActiveBooth(b))
                 {
                     covered = true;
@@ -983,7 +1007,8 @@ namespace Aphae.Core
 
         ProducerNote Note(ProducerOutcome outcome, string text, Memory memory, AgentSim who)
         {
-            var note = new ProducerNote(outcome, text, Now, memory, who);
+            var note = new ProducerNote(outcome, text, Now, memory, who) { Said = _quoted };
+            _quoted = "";
             _notes.Add(note);
             return note;
         }

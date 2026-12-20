@@ -39,6 +39,10 @@ namespace Aphae.Core
         public int TotalLines => Script != null ? Script.Count : Config.ConversationTurns * 2;
         /// <summary>What they say, if it was written for them. Set while <see cref="ConversationManager.Started"/> is raised.</summary>
         internal IReadOnlyList<ScriptLine> Script;
+        /// <summary>Somebody came over to say this, and it is not small talk.</summary>
+        public bool IsWritten => Script != null;
+        /// <summary>What the talk is for, if it was written: the key of the reason they had to go over.</summary>
+        internal string Scene = "";
         public bool Finished { get; private set; }
         public IReadOnlyList<(string speaker, string line)> History => _history;
         public AgentSim CurrentSpeaker { get; private set; }
@@ -49,6 +53,9 @@ namespace Aphae.Core
             A = a;
             B = b;
         }
+
+        /// <summary>Whether this is a talk that can go on. A save that says otherwise is damaged.</summary>
+        internal bool IsSound => A != B && Turn >= 0 && (Turn < TotalLines || Finished);
 
         internal void Start()
         {
@@ -216,6 +223,8 @@ namespace Aphae.Core
         public bool TryStart(AgentSim a, AgentSim b)
         {
             if (a == null || b == null || a == b || Sim.Privacy.IsConfessing(b)) // not a snub, so it leaves no memory
+                return false;
+            if (a.OffTheFloor || (b.OffTheFloor && b.State == AgentState.Walking)) // nobody stops for a chat on the ladder
                 return false;
             if (IsBusy(a) || IsBusy(b) || b.State == AgentState.Interacting || b.KeepsToThemselves)
             {

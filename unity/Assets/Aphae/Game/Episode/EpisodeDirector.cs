@@ -25,6 +25,13 @@ namespace Aphae.Game
         int _minute, _movesLeft, _tookKeyAt = -1;
         bool _introducing;
 
+        // A night is ten hours of the room, in pieces that leave a frame its time. It is never shorter than it takes to read the card.
+        const int NightSteps = 64;
+        const double NightMilliseconds = 8.0;
+        const float NightSeconds = 2.5f, MorningSeconds = 8f;
+        readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
+        float _nightFrom, _nightAt;
+
         public Episode Episode { get; private set; }
         public EpisodeCards Cards => _cards;
         public EpisodeBar Bar => _bar;
@@ -43,6 +50,8 @@ namespace Aphae.Game
             director._cards = EpisodeCards.Create(go);
             director._cards.Picked += director.Pick;
             director._cards.SkipPicked += director.Skip;
+            director._cards.MomentPicked += director.PickMoment;
+            director._cards.SwapPicked += director.Swap;
             director._bar = EpisodeBar.Create(root.Hud.transform);
             director._note = EpisodeNote.Create(root.Hud.transform);
             return director;
@@ -62,10 +71,7 @@ namespace Aphae.Game
                 return;
             }
             var sim = Episode.Stage(set, _root.RunSeed);
-            Episode = new Episode(sim, data);
-            Episode.CardChanged += ShowCard;
-            Episode.Said += OnSaid;
-            Episode.Told += OnTold;
+            Follow(new Episode(sim, data));
             ShowCard(); // first, so that nobody is seen changing places
             _root.Sets.Show(data.set, sim);
             _root.Hud.ShowSetButton(false);
@@ -74,11 +80,35 @@ namespace Aphae.Game
             _bar.Show(Episode.Status());
         }
 
+        void Follow(Episode episode)
+        {
+            Episode = episode;
+            Episode.CardChanged += ShowCard;
+            Episode.Said += OnSaid;
+            Episode.Told += OnTold;
+            Episode.Morning += OnMorning;
+        }
+
+        /// <summary>Go on with an episode from a save. Its set is on screen already, and the title is gone.</summary>
+        public void GoOn(Episode episode)
+        {
+            Follow(episode);
+            ShowCard();
+            _root.Hud.ShowSetButton(false);
+            if (Episode.Phase == EpisodePhase.Night)
+                FallAsleep();
+        }
+
         /// <summary>Step the episode. False when there is none, and the simulation is the game's to step.</summary>
         public bool Advance(float realDelta)
         {
             if (!Running)
                 return false;
+            if (Episode.Phase == EpisodePhase.Night)
+            {
+                RunNight();
+                return true;
+            }
             Episode.Advance(realDelta);
             int minute = (int)Episode.Sim.Clock.GameMinutes;
             if (minute != _minute)
@@ -95,12 +125,36 @@ namespace Aphae.Game
                 _root.Audio.PlayClick();
             if (EventSystem.current != null)
                 EventSystem.current.SetSelectedGameObject(null); // or Enter would press it again
-            if (Episode.Card.Kind != EpisodeCardKind.Wrap)
-                Episode.Answer(option);
-            else if (option == 0)
-                _root.NewDay(episode: true);
-            else
-                KeepWatching();
+            switch (Episode.Card.Kind)
+            {
+                case EpisodeCardKind.Cut:
+                    if (option == 0) Episode.ShowCut();
+                    else Episode.LeaveCut();
+                    break;
+                case EpisodeCardKind.Wrap:
+                case EpisodeCardKind.Grades:
+                    if (option == 0) Episode.StartCut();
+                    else if (option == 1) _root.NewDay(episode: true);
+                    else KeepWatching();
+                    break;
+                default:
+                    Episode.Answer(option);
+                    break;
+            }
+        }
+
+        void PickMoment(int id) => OnTheDesk(() => Episode.PickMoment(id));
+        void Swap(int place) => OnTheDesk(() => Episode.SwapMoments(place));
+
+        void OnTheDesk(System.Action what)
+        {
+            if (!CardUp || Episode.Card.Kind != EpisodeCardKind.Cut || !_root.Loop.IsPlaying)
+                return;
+            if (_root.Audio != null)
+                _root.Audio.PlayClick();
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null);
+            what();
         }
 
         void Skip()
@@ -117,7 +171,49 @@ namespace Aphae.Game
             Episode.KeepWatching();
             _note.Clear();
             _bar.Show("");
+            if (!Running)
+            {
+                _root.Hud.ShowSetButton(true);
+                return;
+            }
+            FallAsleep(); // there was a cut
+        }
+
+        void FallAsleep()
+        {
+            _nightFrom = Episode.Sim.Clock.GameMinutes;
+            _nightAt = Time.unscaledTime;
+            _root.Hush(true);
+        }
+
+        // As much of the night as fits next to a frame. The room behind the card is not to be seen or heard,
+        // and the card stays long enough to read.
+        void RunNight()
+        {
+            if (!_root.Loop.IsPlaying)
+                return;
+            _clock.Restart();
+            while (_clock.Elapsed.TotalMilliseconds < NightMilliseconds)
+            {
+                float left = Episode.Cut.due - Episode.Sim.Clock.GameMinutes;
+                if (left <= 1f && Time.unscaledTime - _nightAt < NightSeconds)
+                    break;
+                if (!Episode.RunNight(NightSteps))
+                    return;
+            }
+            float ran = Mathf.InverseLerp(_nightFrom, Episode.Cut.due, Episode.Sim.Clock.GameMinutes);
+            _cards.SetNight(Mathf.Min(ran, (Time.unscaledTime - _nightAt) / NightSeconds));
+        }
+
+        // 08:00. They have all seen it, and the game goes on as free play.
+        void OnMorning(System.Collections.Generic.IReadOnlyList<(AgentSim who, string line)> said, System.Collections.Generic.IReadOnlyList<string> notes)
+        {
+            _root.Hush(false);
             _root.Hud.ShowSetButton(true);
+            foreach (string note in notes)
+                _note.Show(note);
+            foreach (var (who, line) in said)
+                OnSaid(who, line, MorningSeconds);
         }
 
         void ShowCard()
@@ -154,8 +250,8 @@ namespace Aphae.Game
 
         void HoldInput(bool held)
         {
-            // Nothing behind the wrap is worth a look, and it needs the whole screen.
-            _root.Hud.Canvas.enabled = !(held && Episode.Card?.Kind == EpisodeCardKind.Wrap);
+            // Nothing behind the wrap and what follows it is worth a look, and they need the whole screen.
+            _root.Hud.Canvas.enabled = !(held && Episode.Card?.Kind >= EpisodeCardKind.Wrap);
             bool playing = _root.Loop.IsPlaying && !held;
             if (_root.CameraRig != null)
                 _root.CameraRig.InputEnabled = playing;
@@ -163,11 +259,12 @@ namespace Aphae.Game
                 _root.Selection.InputEnabled = playing;
         }
 
+        // About the tape, or about the cut.
         void OnSaid(AgentSim agent, string line, float seconds)
         {
             var view = _root.ViewOf(agent);
             if (view != null)
-                _root.Bubbles.Show(view, line, seconds);
+                _root.Bubbles.ShowInFull(view, line, seconds);
         }
 
         // Two people lean in, and a line in the corner says who told whom.
@@ -213,11 +310,25 @@ namespace Aphae.Game
                     else if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame) option = 2;
                     break;
                 case EpisodeCardKind.Wrap:
-                    if (keyboard.pKey.wasPressedThisFrame) option = 0;
-                    else if (keyboard.kKey.wasPressedThisFrame) option = 1;
+                    if (GoesOn(keyboard)) option = 0;
+                    else if (keyboard.pKey.wasPressedThisFrame) option = 1;
+                    else if (keyboard.kKey.wasPressedThisFrame) option = 2;
+                    break;
+                case EpisodeCardKind.Cut:
+                    if (TakeDeskKeys(keyboard))
+                        return;
+                    if (GoesOn(keyboard)) option = 0;
+                    else if (keyboard.bKey.wasPressedThisFrame) option = 1;
+                    break;
+                case EpisodeCardKind.Grades: // Enter does not leave it at this cut by mistake
+                    if (keyboard.cKey.wasPressedThisFrame) option = 0;
+                    else if (keyboard.pKey.wasPressedThisFrame) option = 1;
+                    else if (keyboard.kKey.wasPressedThisFrame) option = 2;
+                    break;
+                case EpisodeCardKind.Night:
                     break;
                 default:
-                    if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame) option = 0;
+                    if (GoesOn(keyboard)) option = 0;
                     break;
             }
             bool skip = _cards.SkipButton != null && keyboard.xKey.wasPressedThisFrame;
@@ -228,6 +339,28 @@ namespace Aphae.Game
                 Pick(option);
             else
                 Skip();
+        }
+
+        static bool GoesOn(Keyboard keyboard) => keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame;
+
+        // 1 to 9 put a moment in or take it out, N and M let two neighbours change over, and Backspace takes the last one out.
+        bool TakeDeskKeys(Keyboard keyboard)
+        {
+            var moments = Episode.Card.Moments;
+            int id = -1;
+            for (int i = 0; i < moments.Count && i < 9; i++)
+                if (keyboard[Key.Digit1 + i].wasPressedThisFrame || keyboard[Key.Numpad1 + i].wasPressedThisFrame)
+                    id = moments[i].Id;
+            if (keyboard.backspaceKey.wasPressedThisFrame)
+                for (int place = EpisodeCut.Places - 1; place >= 0 && id < 0; place--)
+                    id = Episode.Cut.picks[place];
+            int swap = keyboard.nKey.wasPressedThisFrame ? 0 : keyboard.mKey.wasPressedThisFrame ? 1 : -1;
+            if (id < 0 && swap < 0)
+                return false;
+            _tookKeyAt = Time.frameCount;
+            if (id >= 0) PickMoment(id);
+            else Swap(swap);
+            return true;
         }
     }
 }

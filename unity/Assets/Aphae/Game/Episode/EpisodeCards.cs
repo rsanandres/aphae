@@ -13,8 +13,9 @@ namespace Aphae.Game
     /// draws it, and says which button was pressed. Each card is one panel,
     /// filled from the top down, in the 640x360 space of the HUD. A narrower
     /// window makes that space narrower and higher, and the card follows it.
+    /// The edit desk and what comes after it are in EpisodeCutCards.cs.
     /// </summary>
-    public sealed class EpisodeCards : MonoBehaviour
+    public sealed partial class EpisodeCards : MonoBehaviour
     {
         // --- The look ---
         const int SortingOrder = 20; // over the HUD, under the menus
@@ -35,14 +36,17 @@ namespace Aphae.Game
             switch (kind)
             {
                 case EpisodeCardKind.Choice: return 590f;
-                case EpisodeCardKind.Wrap: return 620f;
+                case EpisodeCardKind.Wrap:
+                case EpisodeCardKind.Cut:
+                case EpisodeCardKind.Grades: return 620f;
+                case EpisodeCardKind.Night: return 300f;
                 case EpisodeCardKind.Headline: return 460f;
                 default: return 400f;
             }
         }
 
-        // The title hides the room, where everyone is just taking their places. Behind the rest it can be seen.
-        static float ScrimOf(EpisodeCardKind kind) => kind == EpisodeCardKind.Title ? 1f : IsLow(kind) ? 0.2f : 0.6f;
+        // The title hides the room, where everyone is just taking their places, and the night a room in a great hurry. Behind the rest it can be seen.
+        static float ScrimOf(EpisodeCardKind kind) => kind == EpisodeCardKind.Title || kind == EpisodeCardKind.Night ? 1f : IsLow(kind) ? 0.2f : 0.6f;
 
         // Somebody is speaking, so the card stays below them.
         static bool IsLow(EpisodeCardKind kind) => kind == EpisodeCardKind.Intro || kind == EpisodeCardKind.Exchange;
@@ -89,6 +93,7 @@ namespace Aphae.Game
         public void Show(EpisodeCard card, string skip = "")
         {
             bool wasUp = Shown != null;
+            bool sameDesk = card?.Kind == EpisodeCardKind.Cut && Shown?.Kind == EpisodeCardKind.Cut;
             Shown = card;
             _skip = skip;
             Canvas.enabled = card != null;
@@ -98,9 +103,10 @@ namespace Aphae.Game
                 Clear();
                 return;
             }
-            _shownAt = Time.unscaledTime;
+            if (!sameDesk) // a moment goes in or out, and the next press is as good as the last
+                _shownAt = Time.unscaledTime;
             // From card to card only the words change. The title covers the room at once.
-            _group.alpha = wasUp || card.Kind == EpisodeCardKind.Title ? 1f : 0f;
+            _group.alpha = wasUp || ScrimOf(card.Kind) == 1f ? 1f : 0f;
             _scrim.color = Palette.WithAlpha(Palette.Outline, ScrimOf(card.Kind));
             LayOut();
         }
@@ -117,6 +123,7 @@ namespace Aphae.Game
             }
             _buttons.Clear();
             SkipButton = null;
+            ClearCut();
         }
 
         void LayOut()
@@ -152,7 +159,7 @@ namespace Aphae.Game
 
         void Fill(EpisodeCard card, string skip)
         {
-            if (card.Small != "")
+            if (card.Small != "" && card.Kind != EpisodeCardKind.Cut)
                 Put(card.Small, SmallSize, Dim, 2f);
             switch (card.Kind)
             {
@@ -176,7 +183,7 @@ namespace Aphae.Game
                 case EpisodeCardKind.Exchange:
                     foreach (var line in card.Lines)
                     {
-                        Put(line.Who != null ? line.Who.Personality.Name : card.Heading, SmallSize, line.Who != null ? Heading : Dim, 1f, bold: true);
+                        Put(line.Who != null ? CastNames.Of(line.Who) : card.Heading, SmallSize, line.Who != null ? Heading : Dim, 1f, bold: true);
                         Put(line.Text, QuoteSize, line.Who != null ? Quote : Body, Gap + 2f);
                     }
                     break;
@@ -188,6 +195,15 @@ namespace Aphae.Game
                     for (int i = 0; i < card.Lines.Count; i++)
                         Put(card.Lines[i].Text, i == 0 ? HeadingSize + 2f : BodySize, i == 0 ? Heading : Body, bold: i == 0);
                     break;
+                case EpisodeCardKind.Cut:
+                    Desk(card);
+                    return;
+                case EpisodeCardKind.Grades:
+                    Grades(card);
+                    return;
+                case EpisodeCardKind.Night:
+                    Night(card);
+                    return;
                 default:
                     Put(card.Heading, HeadingSize, Heading, bold: true);
                     Wrap(card);
@@ -211,7 +227,7 @@ namespace Aphae.Game
                 _left = left + half + ColumnGap;
                 _width = NameWidth;
                 float from = _y;
-                Put(line.Who.Personality.Name, NoteSize, Heading, bold: true);
+                Put(CastNames.Of(line.Who), NoteSize, Heading, bold: true);
                 _left += NameWidth;
                 _width = half - NameWidth;
                 _y = from;
@@ -254,10 +270,11 @@ namespace Aphae.Game
             float right = _left + _width;
             for (int i = card.Options.Count - 1; i >= 0; i--)
             {
-                var button = MakeButton("Option " + i, i);
-                Place((RectTransform)button.transform, right - ButtonWidth, _y, ButtonWidth, ButtonHeight);
-                Label(button, WithKey(KeyOf(card, i), card.Options[i].Label));
-                right -= ButtonWidth + OptionGap;
+                bool first = i == 0 && KeyOf(card, i) == NextKey && card.Options.Count > 1;
+                var button = MakeButton("Option " + i, i, first ? Palette.Teal : Palette.DarkGray); // the one that Enter presses
+                float width = Mathf.Max(ButtonWidth, Label(button, WithKey(KeyOf(card, i), card.Options[i].Label)) + OptionPadding * 2f);
+                Place((RectTransform)button.transform, right - width, _y, width, ButtonHeight);
+                right -= width + OptionGap;
             }
             if (card.Options.Count > 1)
                 _buttons.Reverse();
@@ -273,10 +290,20 @@ namespace Aphae.Game
         // --- Keys ---
 
         // Not a key the game behind the cards uses for anything: O, G, WASD and the numbers are all taken there.
-        const string SkipKey = "X", AgainKey = "P", WatchKey = "K", NextKey = "ENTER";
+        const string SkipKey = "X", AgainKey = "P", WatchKey = "K", NextKey = "ENTER", ChangeKey = "C", BackKey = "B";
+        static readonly string[] SwapKeys = { "N", "M" };
 
-        static string KeyOf(EpisodeCard card, int option) =>
-            card.Kind == EpisodeCardKind.Choice ? (option + 1).ToString() : card.Kind == EpisodeCardKind.Wrap ? option == 0 ? AgainKey : WatchKey : NextKey;
+        static string KeyOf(EpisodeCard card, int option)
+        {
+            switch (card.Kind)
+            {
+                case EpisodeCardKind.Choice: return (option + 1).ToString();
+                case EpisodeCardKind.Wrap: return option == 0 ? NextKey : option == 1 ? AgainKey : WatchKey;
+                case EpisodeCardKind.Cut: return option == 0 ? NextKey : BackKey;
+                case EpisodeCardKind.Grades: return option == 0 ? ChangeKey : option == 1 ? AgainKey : WatchKey;
+                default: return NextKey;
+            }
+        }
 
         static string WithKey(string key, string label) => $"{Tint(Dim)}{key}</color>  {label}";
         static string Tint(Color color) => $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>";
@@ -308,16 +335,29 @@ namespace Aphae.Game
             rect.sizeDelta = new Vector2(width, height);
         }
 
-        static void Label(Button button, string text)
+        static float Label(Button button, string text)
         {
             var label = UiKit.MakeText("Label", button.transform, text, SmallSize, Palette.UiText, TextAlignmentOptions.Center);
             label.fontStyle = FontStyles.Bold;
             UiKit.Stretch(label.rectTransform);
+            return label.GetPreferredValues(text, 1000f, ButtonHeight).x;
         }
 
-        Button MakeButton(string name, int option)
+        Button MakeButton(string name, int option, Color? face = null)
         {
-            var rect = UiKit.MakePanel(name, _panel, Palette.DarkGray);
+            var button = MakeButton(name, () =>
+            {
+                if (option >= 0) Picked?.Invoke(option);
+                else SkipPicked?.Invoke();
+            }, face ?? Palette.DarkGray);
+            if (option >= 0)
+                _buttons.Add(button);
+            return button;
+        }
+
+        Button MakeButton(string name, Action press, Color face)
+        {
+            var rect = UiKit.MakePanel(name, _panel, face);
             var image = rect.GetComponent<Image>();
             image.raycastTarget = true;
             var button = rect.gameObject.AddComponent<Button>();
@@ -327,16 +367,13 @@ namespace Aphae.Game
             colors.normalColor = colors.selectedColor = Palette.NoTint;
             colors.highlightedColor = Palette.Lightened(Palette.MidGray, 0.35f);
             colors.pressedColor = Palette.LightGray;
+            colors.disabledColor = Palette.WithAlpha(Palette.NoTint, 0.5f);
             colors.fadeDuration = 0.08f;
             button.colors = colors;
-            if (option >= 0)
-                _buttons.Add(button);
             button.onClick.AddListener(() =>
             {
-                if (!Ready)
-                    return;
-                if (option >= 0) Picked?.Invoke(option);
-                else SkipPicked?.Invoke();
+                if (Ready)
+                    press();
             });
             return button;
         }

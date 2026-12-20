@@ -27,6 +27,10 @@ namespace Aphae.Core
         public bool IsMovable { get; set; } = true;
         /// <summary>For a booth in a set: the floor nobody else stands on during a confession.</summary>
         public PrivateArea? PrivateArea { get; set; }
+        /// <summary>For a place that is not on the floor: how to get there and back. Null for anything used from its use point.</summary>
+        public WayIn Way { get; set; }
+        /// <summary>Who never uses it, by id.</summary>
+        public IReadOnlyList<string> NotFor { get; set; } = System.Array.Empty<string>();
 
         readonly List<object> _occupants = new List<object>();
         Vector2? _customUsePoint;
@@ -54,6 +58,15 @@ namespace Aphae.Core
         public Vector2 UsePoint => _customUsePoint ?? UsePointAt(Position);
         public Vector2 UsePointAt(Vector2 centre) => centre + new Vector2(0f, Config.ObjectApproach);
 
+        /// <summary>Whether this is something they would use at all, free or not.</summary>
+        public bool Suits(AgentSim who)
+        {
+            for (int i = 0; i < NotFor.Count; i++)
+                if (NotFor[i] == who.Id)
+                    return false;
+            return true;
+        }
+
         public bool IsAvailable => _occupants.Count < MaxOccupants;
         public int OccupantCount => _occupants.Count;
         public bool IsOccupiedBy(object who) => _occupants.Contains(who);
@@ -71,8 +84,21 @@ namespace Aphae.Core
         public float EffectOn(NeedType need) => NeedEffects.TryGetValue(need, out float v) ? v : 0f;
 
         public const string ConfessionBooth = "confession_booth";
+        public const string Cabinet = "cabinet";
+        public const string AirHockey = "air_hockey";
+        public const string DanceFloor = "dance_floor";
 
-        public static readonly string[] KnownTypes = { "desk", "couch", "coffee_machine", ConfessionBooth };
+        public const string SwimRing = "swim_ring";
+        public const string PoolEdge = "pool_edge";
+        public const string DrinkTable = "drink_table";
+
+        public const string PitchTable = "pitch_table";
+        public const string CardWall = "card_wall";
+
+        public static readonly string[] KnownTypes =
+        {
+            "desk", "couch", "coffee_machine", ConfessionBooth, Cabinet, AirHockey, DanceFloor, SwimRing, PoolEdge, DrinkTable, PitchTable, CardWall,
+        };
 
         /// <summary>Build an object of a known type, or null for an unknown one.</summary>
         public static OfficeObject Create(string type, Vector2 position)
@@ -95,6 +121,38 @@ namespace Aphae.Core
                 case ConfessionBooth: // time for a deep breath and one admission; it restores nothing
                     obj = new OfficeObject(ConfessionBooth, "Confession Booth", new Vector2Int(24, 16), 15f, 1,
                         new Dictionary<NeedType, float>());
+                    break;
+                case Cabinet: // a twenty-minute solo cabinet run
+                    obj = new OfficeObject(Cabinet, "Arcade Cabinet", new Vector2Int(20, 16), 20f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 30f }, { NeedType.Energy, -3f } });
+                    break;
+                case AirHockey: // a brisk two-player table match once both players arrive
+                    obj = new OfficeObject(AirHockey, "Air Hockey", new Vector2Int(32, 18), 12f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Social, 25f }, { NeedType.Productivity, 20f }, { NeedType.Energy, -6f } });
+                    break;
+                case DanceFloor: // sixteen minutes on the lit tiles, alone or with company
+                    obj = new OfficeObject(DanceFloor, "Dance Floor", new Vector2Int(16, 16), 16f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 15f }, { NeedType.Social, 15f }, { NeedType.Energy, -5f } });
+                    break;
+                case SwimRing: // twenty minutes afloat
+                    obj = new OfficeObject(SwimRing, "Swim Ring", new Vector2Int(40, 40), 20f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 30f }, { NeedType.Social, 8f }, { NeedType.Energy, -4f } });
+                    break;
+                case PoolEdge: // sat on the side for twelve minutes with the water round their ankles
+                    obj = new OfficeObject(PoolEdge, "Pool Edge", new Vector2Int(16, 16), 12f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 20f }, { NeedType.Social, 5f } });
+                    break;
+                case DrinkTable: // a drink sitting down
+                    obj = new OfficeObject(DrinkTable, "Drinks Table", new Vector2Int(16, 16), 12f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Hunger, 15f }, { NeedType.Energy, 10f }, { NeedType.Social, 8f } });
+                    break;
+                case PitchTable: // a seat at the round table, for a pitch or two
+                    obj = new OfficeObject(PitchTable, "Round Table", new Vector2Int(16, 16), 20f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Social, 12f }, { NeedType.Productivity, 22f }, { NeedType.Energy, -3f } });
+                    break;
+                case CardWall: // ten minutes with the cards
+                    obj = new OfficeObject(CardWall, "Card Wall", new Vector2Int(16, 16), 10f, 1,
+                        new Dictionary<NeedType, float> { { NeedType.Productivity, 18f }, { NeedType.Energy, -2f } });
                     break;
                 default:
                     return null;

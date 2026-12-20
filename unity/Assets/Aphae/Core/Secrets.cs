@@ -32,7 +32,9 @@ namespace Aphae.Core
         public const float BroodMinutes = 60f;
 
         const float BoothChance = 0.25f;      // per decision with nothing pressing
-        const float BoothRestMinutes = 360f;  // between one person's admissions
+
+        /// <summary>Game minutes between one person's admissions. A set can ask for longer in its data.</summary>
+        internal float BoothRestMinutes = 360f;
 
         // How each event feels at first, on the scale of SocialMemory's.
         public const float TrustedMe = 4f;
@@ -45,7 +47,7 @@ namespace Aphae.Core
         public const float AboutMe = 5f;            // either way
 
         // What is kept per agent, in cast order.
-        sealed class File
+        internal sealed class File
         {
             public AgentSim Agent;
             public Secret Hidden;
@@ -56,7 +58,7 @@ namespace Aphae.Core
 
         readonly Simulation _sim;
         readonly SecretPool _pool;
-        readonly System.Random _rng;
+        readonly RunRandom _rng;
         readonly List<File> _files = new List<File>();
         readonly List<Secret> _all = new List<Secret>();
         readonly List<Confession> _inBooth = new List<Confession>();
@@ -87,7 +89,7 @@ namespace Aphae.Core
         {
             _sim = sim;
             _pool = pool;
-            _rng = new System.Random(unchecked(sim.Seed * 486187739 + 5));
+            _rng = new RunRandom(unchecked(sim.Seed * 486187739 + 5));
             sim.Conversations.Ended += (conversation, _, completed) =>
             {
                 if (completed)
@@ -167,9 +169,21 @@ namespace Aphae.Core
             return words == null || AgentOf(memory.Who) == null ? null : Fill(words.text, memory);
         }
 
+        /// <summary>Whether a line is something they remember, in the words they have for it, and not small talk. Draws nothing.</summary>
+        public bool IsNews(AgentSim speaker, string line)
+        {
+            foreach (var memory in speaker.Memories.All)
+                if (Retell(memory) == line)
+                    return true;
+            return false;
+        }
+
+        /// <summary>Whether whoever a memory is about would be glad to hear how it is put.</summary>
+        internal bool IsFond(Memory memory) => _pool.For(memory.Kind)?.warm ?? memory.Strength > 0f;
+
         // Names come from the character data each time, so a recast changes them here too.
         string Fill(string template, Memory memory) => memory == null ? template : template
-            .Replace("{who}", AgentOf(memory.Who)?.Personality.Name ?? "someone")
+            .Replace("{who}", AgentOf(memory.Who) is AgentSim who ? CastNames.Of(who) : "someone")
             .Replace("{object}", memory.Object);
 
         // --- Telling ---
@@ -214,11 +228,15 @@ namespace Aphae.Core
             secret.Told(teller.Id, listener.Id, now);
             if (own)
                 SocialMemory.Remember(_sim, listener, teller, MemoryKind.TrustedMe, TrustedMe, over: secret);
-            teller.Reasons.Add(new Reason((own ? "Trusting a secret to " : "Passing on a secret to ") + listener.Personality.Name, now));
+            teller.Reasons.Add(new Reason((own ? "Trusting a secret to " : "Passing on a secret to ") + CastNames.Of(listener), now));
             if (secret.Tellings.Count >= ExposureCount)
                 Expose(secret);
-            Whispered?.Invoke(teller, listener, aloud ?? Pick(own ? _pool.WhisperOwn : _pool.WhisperOther));
-            WasTold?.Invoke(secret, teller, listener);
+            if (Whispered != null) // a line is only drawn if there is somebody to hear it
+            {
+                aloud ??= Pick(own ? _pool.WhisperOwn : _pool.WhisperOther);
+                Whispered(teller, listener, aloud);
+            }
+            WasTold?.Invoke(secret, teller, listener, aloud);
         }
 
         // --- Fallout ---
@@ -269,8 +287,8 @@ namespace Aphae.Core
         /// The owner learns that from a person then, and not from the secret getting out.
         /// </summary>
         internal Func<Secret, bool> HasUnknownTeller;
-        /// <summary>One person told another: which secret, who, whom.</summary>
-        internal event Action<Secret, AgentSim, AgentSim> WasTold;
+        /// <summary>One person told another: which secret, who, whom, and what the others heard of it. That is null if nobody was listening.</summary>
+        internal event Action<Secret, AgentSim, AgentSim, string> WasTold;
 
         /// <summary>
         /// Somebody tells a secret they know, without the chance and the trust it usually takes. False if the listener may not hear it.
@@ -327,10 +345,11 @@ namespace Aphae.Core
             if ((plan.secret == null && plan.memory == null) || !inTheMood)
                 return null;
             file.Plan = plan;
+            string name = booth.DisplayName.ToLowerInvariant();
             if (plan.memory == null)
-                return Decision.GoTo(booth).Because("A secret to get off my chest: going to the confession booth");
+                return Decision.GoTo(booth).Because("A secret to get off my chest: going to the " + name);
             var who = AgentOf(plan.memory.Who);
-            string about = $"To the confession booth about {who.Personality.Name}: ";
+            string about = $"To the {name} about {CastNames.Of(who)}: ";
             // Another like it would have them say the very same thing, so neither one is the reason.
             var next = StrongestUnused(file, now, 0f, without: plan.memory);
             if (next != null && next.Kind == plan.memory.Kind && next.Who == plan.memory.Who && next.Object == plan.memory.Object)
@@ -377,6 +396,7 @@ namespace Aphae.Core
                 case MemoryKind.ProducerLeftOut:
                 case MemoryKind.ProducerBonded:
                 case MemoryKind.ProducerRefused:
+                case MemoryKind.ProducerCut:
                     return true;
                 default:
                     return false;

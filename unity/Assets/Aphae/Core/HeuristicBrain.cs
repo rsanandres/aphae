@@ -156,7 +156,7 @@ namespace Aphae.Core
             var first = PickSocialTarget(agent, nearby, out float spare);
             var target = SocialMemory.Reconsider(agent, nearby, first, spare, now, out var why);
             return why == null
-                ? Decision.TalkTo(target).Because($"{feeling}: going over to {target.Personality.Name}")
+                ? Decision.TalkTo(target).Because($"{feeling}: going over to {CastNames.Of(target)}")
                 : Decision.TalkTo(target).Because(why.Text, why.Memory);
         }
 

@@ -18,175 +18,9 @@ using Object = UnityEngine.Object;
 namespace Aphae.Tests
 {
     /// <summary>The episode in the real game: the title, the cards and their buttons, the room behind them, and what comes after.</summary>
-    public class EpisodePlayTests
+    [KeepsSavedSettings]
+    public class EpisodePlayTests : EpisodeInPlay
     {
-        InputTestFixture _fixture;
-        GalleryKeyboard _keys;
-        GameRoot _root;
-        int _vsync;
-
-        Episode Episode => _root.Episode.Episode;
-        EpisodeCards Cards => _root.Episode.Cards;
-
-        [UnitySetUp]
-        public IEnumerator Load()
-        {
-            _vsync = QualitySettings.vSyncCount;
-            QualitySettings.vSyncCount = 0;
-            yield return Scene();
-        }
-
-        // The scene loads with the real input and the keyboard is put in after, or the input system loses track of it.
-        IEnumerator Scene()
-        {
-            DropKeyboard();
-            yield return SceneManager.LoadSceneAsync("Office");
-            _fixture = new InputTestFixture();
-            _fixture.Setup();
-            _keys = new GameObject("Test Keyboard").AddComponent<GalleryKeyboard>();
-            _keys.Device = InputSystem.AddDevice<Keyboard>();
-            _root = Object.FindFirstObjectByType<GameRoot>();
-            Assert.AreEqual(RunState.Title, _root.Loop.State);
-        }
-
-        void DropKeyboard()
-        {
-            if (_fixture == null)
-                return;
-            _fixture.TearDown();
-            _fixture = null;
-            if (_keys != null)
-                Object.DestroyImmediate(_keys.gameObject);
-        }
-
-        [TearDown]
-        public void Reset()
-        {
-            Time.captureDeltaTime = 0f;
-            Time.timeScale = 1f;
-            QualitySettings.vSyncCount = _vsync;
-            DropKeyboard();
-        }
-
-        IEnumerator Tap(Key key)
-        {
-            _keys.State = new KeyboardState(key);
-            yield return null;
-            _keys.State = new KeyboardState();
-            yield return null;
-        }
-
-        IEnumerator Ready()
-        {
-            float until = Time.realtimeSinceStartup + 5f;
-            while (!Cards.Ready)
-            {
-                Assert.Less(Time.realtimeSinceStartup, until, "the card never took a press");
-                yield return null;
-            }
-        }
-
-        static void Press(UnityEngine.UI.Button button)
-        {
-            // The way a pointer would: whatever is on top at its middle gets the click.
-            var rect = (RectTransform)button.transform;
-            var at = new PointerEventData(EventSystem.current) { position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)) };
-            var hits = new List<RaycastResult>();
-            EventSystem.current.RaycastAll(at, hits);
-            Assert.IsNotEmpty(hits, button.name);
-            Assert.AreSame(button.gameObject, ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject), $"something is over {button.name}");
-            ExecuteEvents.Execute(button.gameObject, at, ExecuteEvents.pointerClickHandler);
-        }
-
-        // Steps without waiting for real time, so a day takes seconds.
-        void RunTo(Func<bool> done)
-        {
-            for (int i = 0; !done(); i++)
-            {
-                Assert.Less(i, 200000, "stuck");
-                if (Episode.Card == null)
-                    Episode.Step();
-                else
-                    Episode.Answer(0);
-            }
-        }
-
-        // The canvas as a window of that shape makes it: 1280x720, then 1024x768 and 800x600, which are the same to it.
-        static readonly Vector2[] Shapes = { new Vector2(640f, 360f), new Vector2(554.3f, 415.7f) };
-
-        IEnumerator CheckLayout()
-        {
-            foreach (var shape in Shapes)
-            {
-                // Free of the Game view's own size, whatever that is in this run.
-                var canvas = (RectTransform)Cards.Canvas.transform;
-                var scaler = Cards.Canvas.GetComponent<UnityEngine.UI.CanvasScaler>();
-                scaler.enabled = false;
-                Cards.Canvas.renderMode = RenderMode.WorldSpace;
-                canvas.sizeDelta = shape;
-                yield return null;
-                yield return null;
-                CheckFits($"{Cards.Shown.Kind} at {shape.x:0}x{shape.y:0}");
-                Cards.Canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                scaler.enabled = true;
-                yield return null;
-                yield return null;
-            }
-        }
-
-        void CheckFits(string where)
-        {
-            Canvas.ForceUpdateCanvases();
-            var canvas = (RectTransform)Cards.Canvas.transform;
-            Rect In(RectTransform rect)
-            {
-                var corners = new Vector3[4];
-                rect.GetWorldCorners(corners);
-                Vector2 low = canvas.InverseTransformPoint(corners[0]), high = canvas.InverseTransformPoint(corners[2]);
-                return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
-            }
-            Rect screen = canvas.rect, card = In(Cards.Panel);
-            void Inside(Rect inner, Rect outer, float margin, string what)
-            {
-                Assert.GreaterOrEqual(inner.xMin, outer.xMin + margin, $"{where}: {what} runs off the left");
-                Assert.LessOrEqual(inner.xMax, outer.xMax - margin, $"{where}: {what} runs off the right");
-                Assert.GreaterOrEqual(inner.yMin, outer.yMin + margin, $"{where}: {what} runs off the bottom");
-                Assert.LessOrEqual(inner.yMax, outer.yMax - margin, $"{where}: {what} runs off the top");
-            }
-            Inside(card, screen, 4f, "the card");
-            Assert.AreEqual(1f, Cards.Panel.localScale.x, $"{where}: it only fits because it was shrunk");
-            foreach (var button in Cards.GetComponentsInChildren<UnityEngine.UI.Button>())
-                Inside(In((RectTransform)button.transform), card, 0f, button.name);
-            if (Cards.Shown.Kind == EpisodeCardKind.Intro)
-            {
-                // The Producer button is 78 wide, 6 from the corner.
-                Assert.LessOrEqual(card.xMax, screen.xMax - 84f, $"{where}: the card touches the Producer button");
-            }
-            var labels = Cards.GetComponentsInChildren<TMP_Text>();
-            foreach (var label in labels)
-            {
-                label.ForceMeshUpdate();
-                Assert.IsFalse(label.isTextOverflowing, $"{where} cuts off: {label.text}");
-                Assert.GreaterOrEqual(label.fontSize * Cards.Panel.localScale.x, 9f, $"{where} is too small to read: {label.text}"); // 18 pixels at 1280x720
-                Assert.LessOrEqual(label.textBounds.size.y, label.rectTransform.rect.height + 2f, $"{where} runs on: {label.text}");
-                Inside(In(label.rectTransform), card, 0f, label.text);
-                foreach (var other in labels)
-                    Assert.IsTrue(other == label || !In(other.rectTransform).Overlaps(In(label.rectTransform)), $"{where}: \"{label.text}\" is over \"{other.text}\"");
-            }
-        }
-
-        // --- The most a card could ever have to hold ---
-
-        static EpisodeCard MakeCard(params (string name, object value)[] fields)
-        {
-            var card = new EpisodeCard();
-            foreach (var (name, value) in fields)
-                typeof(EpisodeCard).GetProperty(name).SetValue(card, value);
-            return card;
-        }
-
-        static EpisodeLine Line(string text, AgentSim who = null) => new EpisodeLine(text, new EpisodeRecord[0], who);
-
         // Two moves made, and for every line the longest the data has for its place.
         EpisodeCard LongestWrap()
         {
@@ -207,7 +41,7 @@ namespace Aphae.Tests
                 people.Add(Line(new[] { "feel_up", "feel_same", "feel_down" }.Select(key => words.Say(key) + "\n" +
                     words.People.First(v => v.id == agent.Id).lines.First(e => e.key == key).say.OrderByDescending(t => t.Length).First()).OrderByDescending(t => t.Length).First(), agent));
             return MakeCard(("Kind", EpisodeCardKind.Wrap), ("Heading", words.Say("wrap_heading")), ("Lines", lines), ("People", people),
-                ("Options", new[] { new EpisodeOption(words.Say("button_again")), new EpisodeOption(words.Say("button_watch")) }));
+                ("Options", new[] { new EpisodeOption(words.Say("cut_button_start")), new EpisodeOption(words.Say("button_again")), new EpisodeOption(words.Say("button_watch")) }));
         }
 
         EpisodeCard LongestChoice()
@@ -361,7 +195,7 @@ namespace Aphae.Tests
 
             // And on, as free play, in the same simulation.
             var sim = Episode.Sim;
-            Press(Cards.Buttons[1]);
+            Press(Cards.Buttons[2]);
             Assert.IsFalse(_root.Episode.Running);
             Assert.IsFalse(Cards.Canvas.enabled);
             Assert.AreSame(sim, _root.ActiveSim);
@@ -408,7 +242,7 @@ namespace Aphae.Tests
             yield return new WaitForSecondsRealtime(0.4f);
             yield return Ready();
             DropKeyboard();
-            Press(Cards.Buttons[1]); // keep watching
+            Press(Cards.Buttons[2]); // keep watching
             Assert.IsTrue(button.gameObject.activeSelf);
             var seen = new HashSet<string>();
             for (int i = 0; i < 10 && (i == 0 || _root.Sets.ActiveSetId != home); i++)
@@ -482,7 +316,7 @@ namespace Aphae.Tests
             RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
             yield return Ready();
             before = Behind();
-            foreach (var key in new[] { Key.Space, Key.Enter, Key.Digit1, Key.Digit2, Key.X, Key.O, Key.G })
+            foreach (var key in new[] { Key.Digit1, Key.Digit2, Key.X, Key.O, Key.G, Key.N, Key.B, Key.C })
                 yield return Tap(key);
             Assert.AreEqual(EpisodeCardKind.Wrap, Cards.Shown.Kind);
             Assert.AreEqual(before, Behind());
@@ -566,7 +400,7 @@ namespace Aphae.Tests
             yield return null;
             yield return null;
             Assert.IsTrue(note.Showing);
-            Assert.AreEqual($"{Episode.Owner.Name} told {whom.Name}.", note.Text);
+            Assert.AreEqual($"{CastNames.Of(Episode.Owner)} told {CastNames.Of(whom)}.", note.Text);
             Rect On(Component of)
             {
                 var corners = new Vector3[4];
@@ -686,7 +520,19 @@ namespace Aphae.Tests
             var two = _root.AgentViews.Take(2).ToList();
             foreach (var view in two)
                 view.Agent.Execute(Decision.Idle); // on their feet, and not on the way anywhere
-            float Lean(AgentView view) => ((PrimitiveCharacter)view.Visual).Motion.Lean;
+            // The office episode is the Velvet cast. Primitives still report their own lean.
+            var upright = new Dictionary<AgentView, float>();
+            float Lean(AgentView view)
+            {
+                if (view.Visual is PrimitiveCharacter primitive)
+                    return primitive.Motion.Lean;
+                var body = ((Component)view.Visual).GetComponentsInChildren<Transform>(true).First(t => t.name == "Body");
+                float x = body.localEulerAngles.x;
+                if (x > 180f) x -= 360f;
+                if (!upright.ContainsKey(view))
+                    upright[view] = x;
+                return x - upright[view];
+            }
             void Whisper(float seconds)
             {
                 two[0].Whisper(two[1].Agent, seconds);
@@ -695,7 +541,7 @@ namespace Aphae.Tests
             void Check(bool leaning, string when)
             {
                 foreach (var view in two)
-                    Assert.AreEqual(leaning, Lean(view) > (leaning ? 10f : 3f), $"{view.Agent.Name} {when}: {Lean(view)}");
+                    Assert.AreEqual(leaning, Lean(view) > (leaning ? 4f : 3f), $"{view.Agent.Name} {when}: {Lean(view)}");
             }
             yield return new WaitForSecondsRealtime(0.5f);
             Check(false, "before");
@@ -751,7 +597,7 @@ namespace Aphae.Tests
             yield return new WaitForSecondsRealtime(0.4f);
             yield return Ready();
             DropKeyboard();
-            Press(Cards.Buttons[0]);
+            Press(Cards.Buttons[1]);
             yield return null;
             yield return null;
             _root = Object.FindFirstObjectByType<GameRoot>();

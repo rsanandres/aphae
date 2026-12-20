@@ -38,7 +38,9 @@ namespace Aphae.Game
 
             var prefab = library != null ? library.Find("agent/" + agent.Id) : null;
             view.Visual = prefab != null
-                ? PrefabCharacter.Create(go.transform, prefab)
+                ? (VelvetCharacter.ModelFor(agent.Id) != null && prefab.name == VelvetCharacter.ModelFor(agent.Id)
+                    ? (ICharacterVisual)VelvetCharacter.Create(go.transform, prefab, agent.Id)
+                    : PrefabCharacter.Create(go.transform, prefab))
                 : (ICharacterVisual)PrimitiveCharacter.Create(go.transform, styles, agent.Id, agent.Personality.Color);
 
             Build.Cylinder(styles, go.transform, "Blob Shadow", 0.24f, 0.01f, new Vector3(0f, 0.012f, 0f),
@@ -109,6 +111,7 @@ namespace Aphae.Game
 
             float gameSpeed = _sim.Clock.CurrentSpeed;
             bool walking = Agent.State == AgentState.Walking && gameSpeed > 0f;
+            if (Visual is VelvetCharacter velvet) velvet.ReadMood(Agent);
             Visual.SetPose(pose);
             Visual.SetLocomotion(walking ? 1f : 0f);
             _whisperLeft -= realDelta;
@@ -133,7 +136,7 @@ namespace Aphae.Game
         {
             if (_placement != null)
             {
-                position = _placement.ToWorld(Agent.Position, 0f);
+                position = _placement.ToWorld(Agent.Position, Agent.Height);
                 Vector3 facing = _placement.Direction(Agent.Facing);
                 rotation = facing.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(facing, Vector3.up) : transform.rotation;
                 pose = Agent.State == AgentState.Walking ? CharacterPose.Walk

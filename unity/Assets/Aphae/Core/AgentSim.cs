@@ -50,6 +50,10 @@ namespace Aphae.Core
         float _walkedUpFor; // game minutes since they set off to the person they want to talk to
         AgentSim _letsCatchUp; // they gave up walking in a ring, and stand still until this person has got to them
         Vector2 _partnerAt; // where the person to talk to was when the way there was planned
+        Vector2 _position;
+        OfficeObject _wayObject; // whose way in they are on, or at the end of. It stays theirs until they are back on the floor
+        float _along; // how far along that way, in world pixels
+        bool _onTheMove; // on the way right now, so nobody else may be where it goes
 
         public string Id { get; }
         public string Name { get; }
@@ -64,7 +68,24 @@ namespace Aphae.Core
         public ReasonLog Reasons { get; } = new ReasonLog();
 
         /// <summary>Position on the floor in world pixels.</summary>
-        public Vector2 Position { get; set; }
+        public Vector2 Position
+        {
+            get => _position;
+            set
+            {
+                bool noPath = OffTheFloor && State == AgentState.Walking && _path == null;
+                LetGoOfWay();
+                _position = value;
+                if (noPath)
+                    SetState(AgentState.Idle); // the way was all there was left to walk
+            }
+        }
+        /// <summary>How far above the floor they are, in world units. Only someone on a <see cref="WayIn"/> is.</summary>
+        public float Height => OffTheFloor ? _wayObject.Way.HeightAt(_along) : 0f;
+        /// <summary>In the water or up on its edge, or on the way there or back.</summary>
+        public bool OffTheFloor => _wayObject != null;
+        /// <summary>Over the side and down in the water, not on the ladder or the edge.</summary>
+        public bool InTheWater => OffTheFloor && _wayObject.Way.OverTheTop(_along);
         /// <summary>Unit direction the agent faces (y is down the screen).</summary>
         public Vector2 Facing { get; private set; } = Vector2.up;
         public AgentState State { get; private set; } = AgentState.Idle;
@@ -86,7 +107,7 @@ namespace Aphae.Core
             Personality = personality;
             Id = personality.Id;
             Name = personality.Name;
-            Position = position;
+            _position = position;
             foreach (var need in NeedTypes.Core)
                 Needs.SetDecayRate(need, Config.NeedDecayBase(need) * personality.DecayMultiplier(need));
         }
@@ -152,22 +173,35 @@ namespace Aphae.Core
                     _sim.RaiseActionStarted(this, decision);
                     break;
                 default:
-                    SetState(AgentState.Idle);
+                    BeIdle();
                     break;
             }
+        }
+
+        // Nobody stays in the water with nothing to do there: first they get out.
+        void BeIdle()
+        {
+            if (OffTheFloor)
+            {
+                _path = null;
+                _destination = _wayObject.Way.Floor;
+                SetState(AgentState.Walking);
+            }
+            else
+                SetState(AgentState.Idle);
         }
 
         void NavigateTo(Vector2 destination)
         {
             _destination = destination;
-            _path = _sim.Pathfinder.FindPath(Position, destination);
+            _path = _sim.Space.WayTo(this, OffTheFloor ? _wayObject.Way.Floor : Position, destination);
             _navVersion = _sim.Pathfinder.Version;
             _waypoint = 0;
             _retargetTimer = 0f;
             if (_path == null || _path.Count == 0)
             {
                 _path = null;
-                SetState(AgentState.Idle);
+                BeIdle();
                 return;
             }
             SetState(AgentState.Walking);
@@ -203,7 +237,7 @@ namespace Aphae.Core
             }
             TargetAgent = null;
             _path = null;
-            SetState(AgentState.Idle);
+            BeIdle();
         }
 
         // Someone set off to confess after this walk began. True when there is nothing left to walk to.
@@ -217,7 +251,7 @@ namespace Aphae.Core
             else
             {
                 Halt();
-                SetState(AgentState.Idle);
+                BeIdle();
             }
             return State != AgentState.Walking;
         }
@@ -225,7 +259,7 @@ namespace Aphae.Core
         // Nobody stays standing on someone or on a use point, however they came to stop there.
         void StepAsideIfCrowded()
         {
-            if (!_sim.Space.IsCrowded(this, Position))
+            if (!_sim.Space.IsCrowded(this, Position) && !_sim.Space.IsInTheWay(this))
                 return;
             Vector2 spot = _sim.Space.ClearSpot(this, Position);
             if (spot == Position)
@@ -247,15 +281,23 @@ namespace Aphae.Core
                     Walk(simDelta);
                     break;
                 case AgentState.Interacting:
-                    InteractTimer += simDelta;
-                    if (InteractTimer >= InteractDuration)
-                        FinishInteraction();
+                    if (_sim.Activities == null || !_sim.Activities.IsWaiting(this))
+                    {
+                        InteractTimer += simDelta;
+                        if (InteractTimer >= InteractDuration)
+                            FinishInteraction();
+                    }
                     break;
             }
         }
 
         void Walk(float simDelta)
         {
+            if (OffTheFloor)
+            {
+                MoveAlongWay(simDelta);
+                return;
+            }
             if (MakeWayForAConfession())
                 return;
             if (Action == ActionType.TalkToAgent && TargetAgent != null)
@@ -313,13 +355,13 @@ namespace Aphae.Core
                     Facing = toNext / distance;
                 if (distance <= remaining)
                 {
-                    Position = _path[_waypoint];
+                    _position = _path[_waypoint];
                     remaining -= distance;
                     _waypoint++;
                 }
                 else
                 {
-                    Position += toNext / distance * remaining;
+                    _position += toNext / distance * remaining;
                     remaining = 0f;
                 }
             }
@@ -328,8 +370,78 @@ namespace Aphae.Core
                 Arrive();
         }
 
+        // In or out, as far as this step goes. Whoever is going out goes before whoever is going in.
+        void MoveAlongWay(float simDelta)
+        {
+            var way = _wayObject.Way;
+            bool goingIn = Action == ActionType.GoToObject && TargetObject == _wayObject;
+            if (!_onTheMove && (goingIn ? _along < way.Length : _along > 0f))
+            {
+                if (!WayIsFree(_wayObject))
+                    return;
+                _onTheMove = true;
+            }
+            float step = Config.AgentMoveSpeed * simDelta;
+            _along = Mathf.Clamp(_along + (goingIn ? step : -step), 0f, way.Length);
+            Vector2 next = way.PointAt(_along);
+            Face(next);
+            _position = next;
+            if (goingIn ? _along < way.Length : _along > 0f)
+                return;
+            _onTheMove = false;
+            if (goingIn)
+            {
+                StartInteraction();
+                return;
+            }
+            LetGoOfWay();
+            if (_path == null)
+                SetState(AgentState.Idle);
+        }
+
+        // Asked before someone moves on a way. Nobody goes in while somebody wants to come out.
+        bool WayIsFree(OfficeObject obj)
+        {
+            if (obj.Way.Through == "")
+                return true;
+            var agents = _sim.Agents;
+            for (int i = 0; i < agents.Count; i++)
+            {
+                var other = agents[i];
+                if (other == this || !other.OffTheFloor || other._wayObject.Way.Through != obj.Way.Through)
+                    continue;
+                if (other._onTheMove || (!OffTheFloor && other.State == AgentState.Walking))
+                    return false;
+            }
+            return true;
+        }
+
+        void LetGoOfWay()
+        {
+            if (!OffTheFloor)
+                return;
+            var obj = _wayObject;
+            _wayObject = null;
+            _along = 0f;
+            _onTheMove = false;
+            if (UsingObject != obj)
+                obj.Release(this);
+        }
+
         void Arrive()
         {
+            // Wait on the floor until the way in is free. It is theirs from the first step on.
+            if (Action == ActionType.GoToObject && TargetObject?.Way != null && CanStartOn(TargetObject))
+            {
+                if (!WayIsFree(TargetObject))
+                    return;
+                TargetObject.Occupy(this);
+                _wayObject = TargetObject;
+                _along = 0f;
+                _onTheMove = true;
+                _path = null;
+                return;
+            }
             _path = null;
             if (Action == ActionType.GoToObject && TargetObject != null)
             {
@@ -356,13 +468,16 @@ namespace Aphae.Core
             }
         }
 
+        // Someone may have taken the seat, or the furniture may have moved away, while we walked.
+        bool CanStartOn(OfficeObject obj) =>
+            _sim.Office.Contains(obj) && (obj.IsAvailable || obj.IsOccupiedBy(this)) &&
+            (_wayObject == obj || Vector2.Distance(Position, obj.UsePoint) <= Config.AgentArriveDistance * 2f);
+
         void StartInteraction()
         {
             // A producer move reserves the seat for this person while they walk. That is still their seat.
             bool mine = TargetObject != null && TargetObject.IsOccupiedBy(this);
-            // Someone may have taken the seat, or the furniture may have moved away, while we walked.
-            if (!_sim.Office.Contains(TargetObject) || (!TargetObject.IsAvailable && !mine) ||
-                Vector2.Distance(Position, TargetObject.UsePoint) > Config.AgentArriveDistance * 2f)
+            if (!CanStartOn(TargetObject))
             {
                 if (_sim.Office.Contains(TargetObject) && !TargetObject.IsAvailable && !mine)
                     SocialMemory.SeatLost(_sim, this, TargetObject);
@@ -386,12 +501,18 @@ namespace Aphae.Core
             {
                 foreach (var effect in obj.NeedEffects)
                     Needs.Restore(effect.Key, effect.Value);
-                obj.Release(this);
+                if (obj != _wayObject)
+                    obj.Release(this);
             }
             TargetObject = null;
             SetState(AgentState.Idle);
             if (obj != null)
                 _sim.RaiseInteractionFinished(this, obj);
+            if (OffTheFloor && State == AgentState.Idle)
+            {
+                Action = ActionType.Idle;
+                BeIdle();
+            }
         }
 
         /// <summary>The object this agent was using or heading for has gone.</summary>
@@ -402,6 +523,7 @@ namespace Aphae.Core
             obj.Release(this);
             TargetObject = null;
             _path = null;
+            LetGoOfWay();
             if (State == AgentState.Walking || State == AgentState.Interacting)
                 SetState(AgentState.Idle);
         }
@@ -442,7 +564,7 @@ namespace Aphae.Core
             _path = null;
             Action = ActionType.Idle;
             if (State == AgentState.Walking || State == AgentState.Interacting)
-                SetState(AgentState.Idle);
+                BeIdle();
         }
 
         // Free the seat of an object left before its time, and say so: the view lit its screen
@@ -452,9 +574,30 @@ namespace Aphae.Core
             if (State != AgentState.Interacting || TargetObject == null)
                 return;
             var obj = TargetObject;
-            obj.Release(this);
+            if (obj != _wayObject)
+                obj.Release(this);
             _sim.RaiseInteractionCancelled(this, obj);
         }
+
+        /// <summary>
+        /// The room is not the one they were saved in: whoever was on their way or busy
+        /// with something stops, and nobody is left standing in the furniture.
+        /// </summary>
+        internal void StandUp()
+        {
+            if (State != AgentState.Talking)
+            {
+                Halt();
+                if (OffTheFloor)
+                    _position = _wayObject.Way.Floor;
+                LetGoOfWay();
+                SetState(AgentState.Idle);
+            }
+            if (!_sim.Nav.IsWalkable(_position))
+                _position = _sim.Space.ClearSpot(this, _sim.Nav.CentreOf(_sim.Nav.NearestFree(_position)));
+        }
+
+        internal void FaceToward(Vector2 point) => Face(point);
 
         void Face(Vector2 point)
         {

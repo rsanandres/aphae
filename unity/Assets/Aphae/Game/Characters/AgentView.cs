@@ -111,7 +111,11 @@ namespace Aphae.Game
 
             float gameSpeed = _sim.Clock.CurrentSpeed;
             bool walking = Agent.State == AgentState.Walking && gameSpeed > 0f;
-            if (Visual is VelvetCharacter velvet) velvet.ReadMood(Agent);
+            if (Visual is VelvetCharacter velvet)
+            {
+                velvet.ReadMood(Agent);
+                velvet.ReadPool(Agent, _placement is PlayableSetStage stage && stage.SetId == "pool", position);
+            }
             Visual.SetPose(pose);
             Visual.SetLocomotion(walking ? 1f : 0f);
             _whisperLeft -= realDelta;
@@ -141,6 +145,9 @@ namespace Aphae.Game
                 rotation = facing.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(facing, Vector3.up) : transform.rotation;
                 pose = Agent.State == AgentState.Walking ? CharacterPose.Walk
                     : Agent.State == AgentState.Talking ? CharacterPose.Talk : CharacterPose.Idle;
+                // Face the ladder on the descent as well as the ascent.
+                if (_placement is PlayableSetStage stage && stage.SetId == "pool" && VelvetCharacter.OnLadder(Agent, position))
+                    rotation = Quaternion.identity;
                 var usedHere = Agent.UsingObject;
                 if (usedHere != null && _placement.TryGetUsePose(usedHere, out Vector3 seat, out Vector3 forward, out CharacterPose usePose))
                 {

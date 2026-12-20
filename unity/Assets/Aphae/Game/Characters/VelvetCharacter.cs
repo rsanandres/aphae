@@ -9,7 +9,7 @@ namespace Aphae.Game
 
     /// <summary>Five rigid-part performers. All geometry is from the editable Velvet originals.
     /// Each actor has independent pivots; there is no Animator or shared skeleton.</summary>
-    public sealed class VelvetCharacter : MonoBehaviour, ICharacterVisual, ICharacterPortrait
+    public sealed partial class VelvetCharacter : MonoBehaviour, ICharacterVisual, ICharacterPortrait
     {
         struct Part
         {
@@ -170,7 +170,13 @@ namespace Aphae.Game
                 body += hush ? new Vector3(0f, head.y, 0f) * .35f : new Vector3(head.x - speech * 4f, head.y, head.z) * .35f;
                 head = Vector3.zero;
             }
-            Move("Body", body, new Vector3(0, bob + breath * .007f - sad * .025f, hush ? -.12f : 0f), ease: seated ? 1f : -1f);
+            bool pool = _pool != PoolAction.None;
+            Vector3 offset = new Vector3(0, bob + breath * .007f - sad * .025f, hush ? -.12f : 0f);
+            Vector3 leftHand = default, rightHand = default;
+            float lids = 1;
+            if (pool)
+                PoolPose(gameDelta, breath, ref body, ref offset, ref head, out leftHand, out rightHand, out lids);
+            Move("Body", body, offset, ease: seated && !pool ? 1f : -1f);
             float arm = (AgentId == "bob" ? 18 : 32) * wave * _gait;
             float gesture = speech * (AgentId == "clara" ? 30 : AgentId == "bob" ? 6 : 18);
             float lift = _speaking ? -25 : -happy * 8 + sad * 12;
@@ -210,10 +216,13 @@ namespace Aphae.Game
             float plant = seated ? 1f : -1f;
             // A smug knee-out reads as a tipped loafer once the cast is at set scale.
             float knee = footrest ? 0f : smug * 5f;
-            Move("LegLeft", new Vector3((seated ? seatedLeg : 0) + legs, 0, -knee), ease: plant);
-            Move("LegRight", new Vector3((seated ? seatedLeg : 0) + (AgentId == "clara" ? legs : -legs), 0, knee), ease: plant);
+            if (!pool)
+            {
+                Move("LegLeft", new Vector3((seated ? seatedLeg : 0) + legs, 0, -knee), ease: plant);
+                Move("LegRight", new Vector3((seated ? seatedLeg : 0) + (AgentId == "clara" ? legs : -legs), 0, knee), ease: plant);
+            }
             Vector3 planted = Vector3.zero;
-            if (seated && footrest)
+            if (seated && footrest && !pool)
             {
                 planted = AgentId switch
                 {
@@ -232,6 +241,7 @@ namespace Aphae.Game
             Move("Head", head);
             // Authored eyes, brows and mouths move, rather than replacing the original face.
             float blink = Mathf.Repeat(_clock + AgentId.Length * .31f, 4.7f) > 4.56f ? .12f : 1;
+            blink *= lids;
             foreach (string eye in _eyes) Move(eye, Vector3.zero, default, new Vector3(1, blink * (1 + nervous * .2f - annoyed * .3f - smug * .2f), 1));
             Move("Frown", new Vector3(0,0, sad * -20 - happy * 18 + annoyed * 12));
             Move("Frown.001", new Vector3(0,0, sad * 20 + happy * 18 - annoyed * 12));
@@ -246,7 +256,9 @@ namespace Aphae.Game
             }
             Move(mouth, Vector3.zero, default, mouthScale);
             if (AgentId == "dave") Move("Muzzle.001", Vector3.zero, default, mouthScale);
-            _contacts?.Tick(_pose, _clock, _ease);
+            // glTF mirrors X. ArmLeft sits on the positive side of the imported rig.
+            if (pool) _contacts.HoldBoth(rightHand, leftHand, _ease);
+            else _contacts.Tick(_pose, _clock, _ease);
             // The Head pivot is the neck. ArmRight sits on the speaker's left, so the hand stays on that side of the mouth.
             // Boo's hand is large enough to cross the gap, so hers sits further aside and a little back.
             if (hush && _parts.TryGetValue(mouth, out var lips))

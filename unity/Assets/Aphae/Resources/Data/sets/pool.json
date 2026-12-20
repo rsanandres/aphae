@@ -13,7 +13,7 @@
   "personalSpace": 1.5,
   "seatsPassedOver": 1,
   "boothRestMinutes": 720,
-  "hiddenPreviewGroups": ["Rim.003", "Terracotta.003", "Soil.003", "Leaf.033", "Leaf.034", "Leaf.035", "Leaf.036", "Leaf.037", "Leaf.038", "Leaf.039", "Leaf.040", "Leaf.041", "Leaf.042", "Leaf.043"],
+  "hiddenPreviewGroups": ["Rim.003", "Terracotta.003", "Soil.003", "Leaf.033", "Leaf.034", "Leaf.035", "Leaf.036", "Leaf.037", "Leaf.038", "Leaf.039", "Leaf.040", "Leaf.041", "Leaf.042", "Leaf.043", "Tube.046"],
   "movedGroups": [
     {"name": "Plunge pool", "x": 0.6, "y": 0, "z": 0},
     {"name": "Daybed", "x": -0.5, "y": 0, "z": -0.3},
@@ -43,20 +43,9 @@
     {"name": "Leaf.032", "x": 5.4, "y": 0, "z": 0.3}
   ],
   "props": [
-    {"name": "Cabin floor", "shape": "Box", "x": -8.25, "y": 0.06, "z": 3.68, "size": [2.16, 0.12, 1.64], "material": "Teak"},
-    {"name": "Cabin back", "shape": "Box", "x": -8.25, "y": 1.385, "z": 4.46, "size": [2.16, 2.55, 0.08], "material": "Cushion"},
-    {"name": "Cabin left wall", "shape": "Box", "x": -7.21, "y": 1.385, "z": 3.79, "size": [0.08, 2.55, 1.42], "material": "Cushion"},
-    {"name": "Cabin right wall", "shape": "Box", "x": -9.29, "y": 1.385, "z": 3.79, "size": [0.08, 2.55, 1.42], "material": "Cushion"},
-    {"name": "Cabin roof", "shape": "Box", "x": -8.25, "y": 2.73, "z": 3.68, "size": [2.3, 0.14, 1.8], "material": "Teak"},
-    {"name": "Cabin curtain rail", "shape": "Box", "x": -8.25, "y": 2.6, "z": 2.9, "size": [2.16, 0.08, 0.08], "material": "Teak"},
-    {"name": "Cabin bench post", "shape": "Cylinder", "x": -8.25, "y": 0.36, "z": 3.5, "size": [0.16, 0.5, 0.16], "material": "Teak"},
-    {"name": "Cabin bench seat", "shape": "Cylinder", "x": -8.25, "y": 0.68, "z": 3.5, "size": [0.68, 0.16, 0.68], "material": "Pad"},
-    {"name": "Cabin curtain left 1", "shape": "Cylinder", "x": -7.25, "y": 1.345, "z": 2.9, "size": [0.12, 2.47, 0.12], "material": "Stripe"},
-    {"name": "Cabin curtain left 2", "shape": "Cylinder", "x": -7.26, "y": 1.345, "z": 3.04, "size": [0.09999999999999999, 2.47, 0.09999999999999999], "material": "Cushion"},
-    {"name": "Cabin curtain right 1", "shape": "Cylinder", "x": -9.25, "y": 1.345, "z": 2.9, "size": [0.12, 2.47, 0.12], "material": "Stripe"},
-    {"name": "Cabin curtain right 2", "shape": "Cylinder", "x": -9.24, "y": 1.345, "z": 3.04, "size": [0.09999999999999999, 2.47, 0.09999999999999999], "material": "Cushion"},
-    {"name": "Bar bottle 1", "shape": "Cylinder", "x": -3.8, "y": 1.43, "z": 3.25, "size": [0.15, 0.5, 0.15], "material": "Stripe"},
-    {"name": "Bar bottle 2", "shape": "Cylinder", "x": -4.02, "y": 1.3699999999999999, "z": 3.25, "size": [0.15, 0.38, 0.15], "material": "Stripe.006"}
+    {"name": "Changing cabin", "model": "Props/ChangingCabin", "x": -8.25, "y": 0, "z": 3.68},
+    {"name": "Lagoon fizz", "model": "Props/LagoonFizz", "x": -3.87, "y": 1.18, "z": 3.65},
+    {"name": "Blood orange", "model": "Props/BloodOrange", "x": -4.23, "y": 1.18, "z": 3.45}
   ],
   "grid": {
     "columns": 75,

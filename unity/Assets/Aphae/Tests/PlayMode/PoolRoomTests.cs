@@ -35,19 +35,91 @@ namespace Aphae.Tests
             yield return EverybodyAtEveryStation(2, "Cabinet", "Table");
         }
 
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CastContactsAndSplashRecovery()
+        {
+            Open();
+            bool pictures = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APHAE_SHOTS"));
+            if (pictures) AskForAFolder();
+            foreach (string id in PersonalityProfile.CastIds)
+            {
+                var agent = Who(id);
+                var view = ViewOf(id);
+                var actor = (VelvetCharacter)view.Visual;
+                Transform body = actor.GetComponentsInChildren<Transform>().Single(t => t.name == "Body");
+                yield return Use(id, "lounger_left");
+                yield return Frames(60);
+                Assert.Less(body.up.y, .55f, id + " still upright");
+                var meshes = actor.GetComponentsInChildren<MeshFilter>().Where(m => !IsReaching(m)).ToArray();
+                var points = meshes.SelectMany(m => m.sharedMesh.vertices.Select(v => m.transform.TransformPoint(v))).ToArray();
+                Assert.Greater(points.Min(p => p.y), .84f, id + " through the cushion");
+                float pillow = points.Where(p => p.z > -.87f && p.z < -.16f).Min(p => p.y);
+                Assert.That(pillow, Is.InRange(1.14f, 1.34f), id + " on pillow");
+                agent.Execute(Decision.Idle);
+                yield return Frames(35);
+                Assert.Greater(body.up.y, .9f, id + " still reclining");
+                yield return Use(id, "edge_front");
+                yield return Frames(45);
+                var shoes = meshes.Where(m => m.name.StartsWith("Boot") || m.name.StartsWith("Loafer") || m.name.StartsWith("Feet")).ToArray();
+                float water = Group("Water").max.y;
+                foreach (var shoe in shoes)
+                {
+                    float low = float.MaxValue;
+                    for (int i = 0; i < 90; i++)
+                    {
+                        low = Mathf.Min(low, shoe.GetComponent<Renderer>().bounds.min.y);
+                        yield return null;
+                    }
+                    Assert.Less(low, water + .025f, id + " toes never touch the water");
+                }
+                agent.Execute(Decision.Idle);
+                yield return Until(() => !agent.OffTheFloor, 10, "still sitting at edge");
+                if (!At("ring_back").Suits(agent)) continue;
+
+                yield return Use(id, "ring_back");
+                yield return Frames(60);
+                var station = view.transform.position;
+                foreach (var hand in new[] { actor.LeftHandPoint, actor.RightHandPoint })
+                {
+                    float radius = Vector3.ProjectOnPlane(hand - station, Vector3.up).magnitude;
+                    Assert.That(radius, Is.InRange(.72f, 1.26f), id + " hand over ring");
+                    Assert.That(hand.y, Is.InRange(1.28f, 1.56f), id + " hand on ring");
+                }
+                Stage.TryGetUsePose(At("ring_front"), out Vector3 other, out _, out _);
+                yield return Look(new Vector3(-6.55f, 1.48f, .08f), -15, 29, 6);
+                actor.Splash(other, true, false);
+                yield return Frames(17);
+                Assert.Greater(Mathf.Max(actor.LeftHandPoint.y, actor.RightHandPoint.y), 1.78f, id + " throw");
+                if (pictures) yield return Shoot(id + "-throw");
+                yield return Frames(60);
+                actor.Splash(other, false, true);
+                yield return Frames(23);
+                Assert.Greater(Mathf.Min(actor.LeftHandPoint.y, actor.RightHandPoint.y), 1.65f, id + " shields eyes");
+                if (pictures) yield return Shoot(id + "-shield");
+                yield return Frames(60);
+                Assert.Less(Mathf.Max(actor.LeftHandPoint.y, actor.RightHandPoint.y), 1.6f, id + " recovered");
+                agent.Execute(Decision.Idle);
+                yield return Until(() => !agent.OffTheFloor, 15, "still swimming");
+            }
+        }
+
         /// <summary>All the way in and out for everybody who swims: never through the side of the pool, and never with the head under the water.</summary>
         [UnityTest, Timeout(600000)]
         public IEnumerator IntoTheWaterAndOutAgainWithTheHeadUp([Values("ring_back", "ring_front")] string ring)
         {
             Open();
             Bounds tub = Group("Plunge pool");
+            float surface = Group("Water").max.y;
             foreach (string id in new[] { "alice", "bob", "clara", "emma" })
             {
                 var view = ViewOf(id);
+                var mouth = view.GetComponentsInChildren<MeshRenderer>().Single(r => r.name == VelvetCharacter.MouthPart(id));
                 bool over = false;
                 void Look()
                 {
                     Bounds body = BodyOf(view);
+                    if (Who(id).InTheWater)
+                        Assert.Greater(mouth.bounds.center.y, surface, id + " face below the surface");
                     if (Who(id).OffTheFloor)
                         Assert.Greater(body.max.y, WaterLevel + 0.35f, $"{id} under the water at {view.transform.position}");
                     // Over the near side, where the ladder is, the feet are on top of it.
@@ -216,6 +288,41 @@ namespace Aphae.Tests
             Assert.IsNotNull(_root.Bubbles.FrameFor(_root.ViewOf(to)));
         }
 
+        [UnityTest]
+        public IEnumerator ImportedPropsFitTheSet([Values("Night", "Paper")] string look)
+        {
+            Open();
+            _root.Sets.SelectLook(look);
+            yield return Frames(6);
+            var bench = Group("Cabin bench seat");
+            var back = Group("Cabin back");
+            var bar = Group("Cabinet");
+            Assert.AreEqual(.76f, bench.max.y, .005f);
+            Assert.Greater(back.min.z - bench.center.z, .456f * 1.45f + .03f);
+            foreach (string side in new[] { "left", "right" })
+            {
+                var wall = Group($"Cabin {side} wall");
+                var fabric = Group($"Cabin curtain {side} fabric");
+                Assert.GreaterOrEqual(wall.max.z, back.min.z);
+                Assert.LessOrEqual(fabric.min.z, wall.min.z);
+                Assert.GreaterOrEqual(fabric.max.z + .01f, wall.min.z);
+                foreach (var part in new[] { wall, fabric, Group($"Cabin curtain {side} tie") })
+                    Assert.Greater(Mathf.Abs(part.center.x - bench.center.x) - part.extents.x, .614f * 1.45f + .03f);
+            }
+            var tall = Group("Lagoon fizz");
+            var shortOne = Group("Blood orange");
+            Assert.Greater(tall.size.y, shortOne.size.y + .2f);
+            Assert.IsFalse(tall.Intersects(shortOne));
+            foreach (var bottle in new[] { tall, shortOne })
+            {
+                Assert.AreEqual(bar.max.y, bottle.min.y, .005f);
+                Assert.Greater(bottle.min.x, bar.min.x);
+                Assert.Less(bottle.max.x, Group("Tube.047").min.x);
+                Assert.Greater(bottle.min.z, bar.min.z);
+                Assert.Less(bottle.max.z, bar.max.z);
+            }
+        }
+
         /// <summary>Somebody left in a ring when another set comes on is still in it on the way back.</summary>
         [UnityTest]
         public IEnumerator ASwimmerIsStillInTheWaterAfterAVisitToAnotherSet()
@@ -250,6 +357,85 @@ namespace Aphae.Tests
         }
 
         // --- Pictures to look at, only when a folder is given ---
+
+        // Fixed world framing so the same cameras can be run against the old poses.
+        [UnityTest, Timeout(900000)]
+        public IEnumerator PoolActionFrames()
+        {
+            AskForAFolder();
+            Open();
+            _root.CloseUp.Mode = ConfessionCamera.Never;
+            void ResetCast()
+            {
+                int i = 0;
+                foreach (var actor in Sim.Agents)
+                {
+                    actor.Execute(Decision.Idle);
+                    actor.Position = _root.Sets.ActiveDefinition.CellToSim(32 + 5 * i++, 8);
+                    _root.Bubbles.Hide(_root.ViewOf(actor));
+                    _root.ViewOf(actor).Snap();
+                }
+            }
+            foreach (string id in PersonalityProfile.CastIds)
+            {
+                ResetCast();
+                yield return Use(id, "lounger_left");
+                yield return Frames(60);
+                yield return Look(new Vector3(4.25f, 1.42f, -1.28f), 38, 38, 6);
+                yield return Shoot(id + "-rest");
+                yield return Look(new Vector3(4.25f, 1.42f, -1.28f), 75, 15, 6);
+                yield return Shoot(id + "-side");
+                ResetCast();
+                yield return Use(id, "edge_front");
+                yield return Frames(60);
+                yield return Look(new Vector3(.84f, 1.4f, -.7f), 45, 24, 6);
+                yield return Shoot(id + "-edge");
+                if (!At("ring_back").Suits(Who(id)))
+                    continue;
+                ResetCast();
+                var actor = Who(id);
+                actor.Position = At("ring_back").UsePoint;
+                ViewOf(id).Snap();
+                actor.Execute(Decision.GoTo(At("ring_back")));
+                yield return Until(() => actor.Height > .35f, 10, "ladder");
+                yield return Look(new Vector3(-4.12f, 1.26f, -4), -35, 18, 6);
+                yield return Shoot(id + "-ladder");
+                yield return Until(() => actor.InTheWater && actor.Height < .08f, 10, "swimming");
+                yield return Frames(12);
+                yield return Look(new Vector3(-4.7f, 1.16f, -2), -145, 25, 6);
+                yield return Shoot(id + "-swim");
+                yield return Until(() => actor.UsingObject != null, 10, "ring");
+                yield return Frames(60);
+                yield return Look(new Vector3(-6.55f, 1.48f, .08f), -15, 29, 6);
+                yield return Shoot(id + "-float");
+            }
+            bool hit = false;
+            Sim.Activities.Splashed += (_, __, ___) => hit = true;
+            for (int attempt = 0; attempt < 12 && !hit; ++attempt)
+            {
+                ResetCast();
+                yield return Use("bob", "ring_back");
+                yield return Use("clara", "ring_front");
+                yield return Look(new Vector3(-4.45f, 1.48f, -.82f), -22, 23, 9);
+                for (int i = 0; i < 900 && !hit; i++)
+                    yield return null;
+            }
+            Assert.IsTrue(hit);
+            yield return Frames(9);
+            yield return Shoot("throw");
+            yield return Frames(14);
+            yield return Shoot("flinch");
+            ResetCast();
+            foreach (string look in new[] { "Night", "Paper" })
+            {
+                _root.Sets.SelectLook(look);
+                yield return Frames(6);
+                yield return Look(new Vector3(8.25f, 1.4f, 3.62f), 23, 21, 7);
+                yield return Shoot(look + "-cabin");
+                yield return Look(new Vector3(4.4f, 1.2f, 3.38f), 6, 18, 6);
+                yield return Shoot(look + "-bar");
+            }
+        }
 
         [UnityTest, Timeout(900000)]
         public IEnumerator TakePoolFrames()

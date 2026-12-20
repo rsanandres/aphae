@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Asks a model on this computer for small talk and measures it. Not part of the game, and no test or build runs it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>disable</Nullable>
+    <AssemblyName>aphae-small-talk</AssemblyName>
+    <RootNamespace>Aphae.SmallTalkTool</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../CoreTests/UnityEngine/UnityEngine.csproj" />
+    <ProjectReference Include="../../CoreTests/Aphae.Core/Aphae.Core.csproj" />
+    <None Include="../../Assets/Aphae/Resources/**/*.json;../../Assets/Aphae/Resources/**/*.txt" LinkBase="Resources" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

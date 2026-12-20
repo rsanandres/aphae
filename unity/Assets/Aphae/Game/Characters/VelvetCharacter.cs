@@ -173,9 +173,9 @@ namespace Aphae.Game
             bool pool = _pool != PoolAction.None;
             Vector3 offset = new Vector3(0, bob + breath * .007f - sad * .025f, hush ? -.12f : 0f);
             Vector3 leftHand = default, rightHand = default;
-            float lids = 1;
+            float lids = 1, shield = 0;
             if (pool)
-                PoolPose(gameDelta, breath, ref body, ref offset, ref head, out leftHand, out rightHand, out lids);
+                PoolPose(gameDelta, breath, ref body, ref offset, ref head, out leftHand, out rightHand, out lids, out shield);
             Move("Body", body, offset, ease: seated && !pool ? 1f : -1f);
             float arm = (AgentId == "bob" ? 18 : 32) * wave * _gait;
             float gesture = speech * (AgentId == "clara" ? 30 : AgentId == "bob" ? 6 : 18);
@@ -256,8 +256,18 @@ namespace Aphae.Game
             }
             Move(mouth, Vector3.zero, default, mouthScale);
             if (AgentId == "dave") Move("Muzzle.001", Vector3.zero, default, mouthScale);
+            // Follow the animated face after the turn and recoil have been applied.
+            // Pip and Peel bring both hands just below the eyes, clear of the cheeks.
+            if (shield > 0)
+            {
+                var face = _parts["Head"].Transform;
+                var guard = face.TransformVector(AgentId == "clara"
+                    ? new Vector3(0, -.095f, .13f) : new Vector3(0, -.025f, .11f));
+                rightHand = Vector3.Lerp(rightHand, _parts[_eyes[0]].Transform.position + guard, shield);
+                leftHand = Vector3.Lerp(leftHand, _parts[_eyes[1]].Transform.position + guard, shield);
+            }
             // glTF mirrors X. ArmLeft sits on the positive side of the imported rig.
-            if (pool) _contacts.HoldBoth(rightHand, leftHand, _ease);
+            if (pool) _contacts.HoldBoth(rightHand, leftHand, Mathf.Lerp(_ease, 1, shield));
             else _contacts.Tick(_pose, _clock, _ease);
             // The Head pivot is the neck. ArmRight sits on the speaker's left, so the hand stays on that side of the mouth.
             // Boo's hand is large enough to cross the gap, so hers sits further aside and a little back.

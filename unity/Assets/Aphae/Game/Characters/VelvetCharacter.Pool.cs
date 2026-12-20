@@ -43,7 +43,7 @@ namespace Aphae.Game
         // All contact distances below are in Pool world units, relative to the station.
         // Rotate the rigid torso about the exported hip instead of the floor origin.
         void PoolPose(float delta, float breath, ref Vector3 body, ref Vector3 offset, ref Vector3 head,
-            out Vector3 leftHand, out Vector3 rightHand, out float blink)
+            out Vector3 leftHand, out Vector3 rightHand, out float blink, out float shield)
         {
             _stroke += delta * (AgentId switch { "emma" => 8f, "bob" => 4f, "alice" => 3f, _ => 6f });
             float wave = Mathf.Sin(_stroke), rise = Mathf.Cos(_stroke);
@@ -57,6 +57,7 @@ namespace Aphae.Game
             Vector3 stepL = default, stepR = default;
             Vector3 shift = default;
             blink = 1;
+            shield = 0;
             head *= .25f;
             switch (_pool)
             {
@@ -110,9 +111,14 @@ namespace Aphae.Game
                             body = Vector3.Lerp(body, new Vector3(ghost ? -12 : -25, turn * .35f, side * 14), flinch);
                             head.z += (_funny ? 12 : -9) * side * flinch;
                             blink = 1 - .92f * flinch;
-                            float guard = ghost ? .68f : AgentId == "clara" ? .53f : .39f;
-                            leftHand = Vector3.Lerp(leftHand, Point(-guard, 1.85f, guard), flinch);
-                            rightHand = Vector3.Lerp(rightHand, Point(guard, 1.95f, guard), flinch);
+                            if (AgentId == "clara" || peel)
+                                shield = flinch;
+                            else
+                            {
+                                float guard = ghost ? .68f : .39f;
+                                leftHand = Vector3.Lerp(leftHand, Point(-guard, 1.85f, guard), flinch);
+                                rightHand = Vector3.Lerp(rightHand, Point(guard, 1.95f, guard), flinch);
+                            }
                         }
                     }
                     break;

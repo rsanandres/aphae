@@ -35,3 +35,17 @@ and Peel move their shoes, and Boo and Mona brace with their hands because
 their rigs end at the sheet and apron. Mona stays out of the rings.
 
 [Matched views](../../docs/screenshots/pool-acting/README.md)
+
+## Regression checks
+
+Run `python3 unity/Tools/pool-props/check_clearance.py` at the repository root
+to check the shipped cabin without Unity. The script compares the station
+with the exported bench, checks the hand and back clearances for Boo, and
+checks that the sides, curtains and ties meet. Keep these meshes axis-aligned
+at the scene root so their accessor bounds remain in the expected frame.
+
+`PoolShieldFrames` stages Pip and Peel in each ring and captures the recoil
+every nine frames. `BothHandsShieldTheTurningFace` checks both hands against
+the animated eyes through the hold, for both types of reaction.
+`CastContactsAndSplashRecovery` samples the width and depth of the wings and
+sleeves for 35 frames after leaving a lounger and the Pool edge.

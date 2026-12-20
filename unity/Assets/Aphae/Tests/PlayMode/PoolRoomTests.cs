@@ -28,6 +28,63 @@ namespace Aphae.Tests
 
         // --- Bodies and furniture ---
 
+        static IEnumerator CheckRelease(VelvetCharacter actor)
+        {
+            if (actor.AgentId == "alice") { yield return Frames(35); yield break; } // detached hands
+            bool wings = actor.AgentId == "bob";
+            var limbs = actor.GetComponentsInChildren<Transform>()
+                .Where(t => wings ? t.name == "ArmLeft" || t.name == "ArmRight" : t.name.EndsWith(" sleeve"))
+                .ToArray();
+            Assert.AreEqual(2, limbs.Length, actor.AgentId);
+            float scale = actor.transform.lossyScale.x;
+            for (int i = 0; i < 35; i++)
+            {
+                yield return null;
+                foreach (var limb in limbs)
+                {
+                    string frame = $"{actor.AgentId} {limb.name} on exit frame {i}";
+                    // The sleeve's long axis is Z. Dot extends the wing along Y.
+                    Assert.AreEqual(scale, limb.TransformVector(Vector3.right).magnitude, .002f, frame);
+                    Assert.AreEqual(scale, limb.TransformVector(wings ? Vector3.forward : Vector3.up).magnitude, .002f, frame);
+                }
+            }
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator BothHandsShieldTheTurningFace([Values("ring_front", "ring_back")] string station)
+        {
+            Open();
+            Stage.TryGetUsePose(At(station == "ring_front" ? "ring_back" : "ring_front"), out var other, out _, out _);
+            foreach (string id in new[] { "clara", "emma" })
+            {
+                yield return Use(id, station);
+                yield return Frames(50);
+                var actor = (VelvetCharacter)ViewOf(id).Visual;
+                var parts = actor.GetComponentsInChildren<Transform>().ToDictionary(t => t.name);
+                float scale = actor.transform.lossyScale.y;
+                foreach (bool funny in new[] { true, false })
+                {
+                    actor.Splash(other, false, funny);
+                    for (int frame = 1; frame <= 60; frame++)
+                    {
+                        yield return null;
+                        if (frame < 17 || frame > 30) continue;
+                        void CheckHand(string arm, string eye, Vector3 hand)
+                        {
+                            var centre = parts[eye].GetComponent<Renderer>().bounds.center;
+                            string label = $"{id} {station} {arm} funny={funny} frame {frame}";
+                            Assert.Less(Vector3.Distance(hand, centre), .25f * scale, label + " missed eye");
+                            Assert.Less(parts[arm].localScale.x, 2.35f, label + " stretched");
+                        }
+                        CheckHand("ArmLeft", id == "clara" ? "Eye" : "Eye.004", actor.LeftHandPoint);
+                        CheckHand("ArmRight", id == "clara" ? "Eye.001" : "Eye.005", actor.RightHandPoint);
+                    }
+                }
+                Who(id).Execute(Decision.Idle);
+                yield return Until(() => !Who(id).OffTheFloor, 15, "swim exit");
+            }
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator EverybodyStandsSitsOrFloatsProperlyAtEveryStation()
         {
@@ -56,11 +113,13 @@ namespace Aphae.Tests
                 float pillow = points.Where(p => p.z > -.87f && p.z < -.16f).Min(p => p.y);
                 Assert.That(pillow, Is.InRange(1.14f, 1.34f), id + " on pillow");
                 agent.Execute(Decision.Idle);
-                yield return Frames(35);
+                yield return CheckRelease(actor);
                 Assert.Greater(body.up.y, .9f, id + " still reclining");
                 yield return Use(id, "edge_front");
                 yield return Frames(45);
                 var shoes = meshes.Where(m => m.name.StartsWith("Boot") || m.name.StartsWith("Loafer") || m.name.StartsWith("Feet")).ToArray();
+                int expectedShoes = id == "clara" || id == "bob" || id == "emma" ? 2 : 0;
+                Assert.AreEqual(expectedShoes, shoes.Length, id + " shoes at the edge");
                 float water = Group("Water").max.y;
                 foreach (var shoe in shoes)
                 {
@@ -73,6 +132,7 @@ namespace Aphae.Tests
                     Assert.Less(low, water + .025f, id + " toes never touch the water");
                 }
                 agent.Execute(Decision.Idle);
+                yield return CheckRelease(actor);
                 yield return Until(() => !agent.OffTheFloor, 10, "still sitting at edge");
                 if (!At("ring_back").Suits(agent)) continue;
 
@@ -357,6 +417,32 @@ namespace Aphae.Tests
         }
 
         // --- Pictures to look at, only when a folder is given ---
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator PoolShieldFrames()
+        {
+            AskForAFolder();
+            Open();
+            _root.CloseUp.Mode = ConfessionCamera.Never;
+            foreach (string station in new[] { "ring_front", "ring_back" })
+            foreach (string id in new[] { "clara", "emma" })
+            {
+                yield return Use(id, station);
+                yield return Frames(50);
+                Stage.TryGetUsePose(At(station == "ring_front" ? "ring_back" : "ring_front"), out var other, out _, out _);
+                var view = ViewOf(id);
+                var actor = (VelvetCharacter)view.Visual;
+                yield return Look(view.transform.position + Vector3.up * .65f, station == "ring_front" ? 26 : -19, 25, 6);
+                actor.Splash(other, false, true);
+                foreach (int frame in new[] { 9, 18, 27, 36, 45, 54 })
+                {
+                    yield return Frames(6);
+                    yield return Shoot($"{station}-{id}-{frame}");
+                }
+                view.Agent.Execute(Decision.Idle);
+                yield return Until(() => !view.Agent.OffTheFloor, 15, "swim exit");
+            }
+        }
 
         // Fixed world framing so the same cameras can be run against the old poses.
         [UnityTest, Timeout(900000)]

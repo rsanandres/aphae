@@ -15,7 +15,7 @@ namespace Aphae.Game
             Vector3 _baseScale, _target;
             float _weight;
             Transform _sleeve;
-            bool _poolContact;
+            bool _poolContact, _checkedSleeve;
             Vector3 _poolPoint;
             readonly Vector3 _restTip, _wingTip;
 
@@ -23,26 +23,25 @@ namespace Aphae.Game
             {
                 // The source tubes run diagonally in arm space. Align an extra
                 // pivot with the reach to preserve thickness across long strokes.
-                if (!floating && !wing && _sleeve == null)
+                if (!floating && !wing && !_checkedSleeve)
                 {
-                    var tube = Arm.GetComponentsInChildren<MeshRenderer>().Single(r => r.transform != Hand);
-                    _sleeve = new GameObject(Arm.name + " sleeve").transform;
-                    _sleeve.SetParent(Arm, false);
-                    _sleeve.localRotation = Quaternion.LookRotation(Tip);
-                    tube.transform.SetParent(_sleeve, true);
+                    _checkedSleeve = true;
+                    var tube = Arm.GetComponentsInChildren<MeshRenderer>().FirstOrDefault(r => r.transform != Hand);
+                    if (tube != null)
+                    {
+                        _sleeve = new GameObject(Arm.name + " sleeve").transform;
+                        _sleeve.SetParent(Arm, false);
+                        _sleeve.localRotation = Quaternion.LookRotation(Tip);
+                        tube.transform.SetParent(_sleeve, true);
+                    }
                 }
                 if (wing) Tip = _wingTip;
                 _poolPoint = _poolContact ? Vector3.Lerp(_poolPoint, world, ease) : world;
                 _poolContact = true;
-                Blend(_poolPoint, ease, floating, wing);
-                if (_sleeve != null)
-                {
-                    float width = ArmScale.x / Arm.localScale.x;
-                    _sleeve.localScale = new Vector3(width, width, 1);
-                }
+                Blend(_poolPoint, ease, floating, wing, pool: true);
             }
 
-            public void Release()
+            void Release()
             {
                 Tip = _restTip;
                 _poolContact = false;
@@ -69,12 +68,18 @@ namespace Aphae.Game
                 Arm.localRotation=_baseRotation; Arm.localScale=_baseScale;
                 Hand.localPosition=_handRest; Hand.localScale=HandScale;
             }
-            public void Blend(Vector3? world, float ease, bool floating, bool wing)
+            public void Blend(Vector3? world, float ease, bool floating, bool wing, bool pool = false)
             {
+                if (_poolContact && world.HasValue && !pool) Release();
                 _baseRotation=Arm.localRotation; _baseScale=Arm.localScale;
                 if(world.HasValue) _target=world.Value;
                 _weight=Mathf.Lerp(_weight,world.HasValue?1:0,ease);
-                if(_weight < .0001f) { _weight=0; return; }
+                if (_weight < .0001f)
+                {
+                    _weight = 0;
+                    if (_poolContact) Release();
+                    return;
+                }
                 Vector3 target = Arm.parent.InverseTransformPoint(_target)-Arm.localPosition;
                 if(floating)
                 {
@@ -90,6 +95,12 @@ namespace Aphae.Game
                 Quaternion rotation=Quaternion.FromToRotation(Vector3.Scale(Tip,size),target);
                 Arm.localRotation=Quaternion.Slerp(_baseRotation,rotation,_weight);
                 Arm.localScale=Vector3.Lerp(_baseScale,size,_weight);
+                // Keep the Pool tip and sleeve until the last frame of the release.
+                if (_poolContact && _sleeve != null)
+                {
+                    float width = ArmScale.x / Arm.localScale.x;
+                    _sleeve.localScale = new Vector3(width, width, 1);
+                }
                 // Compensate the rendered stretch on every entry and exit frame.
                 if(!wing) Hand.localScale=new Vector3(HandScale.x*ArmScale.x/Arm.localScale.x,
                     HandScale.y*ArmScale.y/Arm.localScale.y,HandScale.z*ArmScale.z/Arm.localScale.z);
@@ -122,8 +133,6 @@ namespace Aphae.Game
 
         public void Tick(CharacterPose pose,float clock,float ease)
         {
-            _left.Release();
-            _right.Release();
             bool performing=pose==CharacterPose.Play || pose==CharacterPose.Sing;
             if(!performing) _target=null;
             else if(_pose!=pose || _target==null)

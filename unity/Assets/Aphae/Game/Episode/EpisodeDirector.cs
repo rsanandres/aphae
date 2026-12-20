@@ -244,7 +244,10 @@ namespace Aphae.Game
                 return;
             _introducing = card?.Kind == EpisodeCardKind.Intro;
             var view = _introducing ? _root.ViewOf(card.Who) : null;
-            _root.CameraRig.GoTo(view == null ? home.Value : new CameraBookmark("intro", home.Value.Yaw, home.Value.Pitch, IntroDistance,
+            // The cast swaps places each episode. Look past the Studio monitor
+            // from the aisle for whoever drew the spot behind it.
+            bool behindDesk = view != null && view.transform.position.x < -2.5f;
+            _root.CameraRig.GoTo(view == null ? home.Value : new CameraBookmark("intro", behindDesk ? -32f : home.Value.Yaw, home.Value.Pitch, IntroDistance,
                 view.transform.position - Vector3.up * IntroDrop));
         }
 

@@ -188,8 +188,11 @@ namespace Aphae.Game
             foreach (var moved in _def.movedGroups)
             {
                 var group = FindNamed(_room.transform, moved.name);
-                if (group != null)
-                    group.position += transform.TransformVector(Present(new Vector3(moved.x, moved.y, moved.z)));
+                if (group == null)
+                    continue;
+                group.position += transform.TransformVector(Present(new Vector3(moved.x, moved.y, moved.z)));
+                if (moved.heightScale > 0f && moved.heightScale != 1f)
+                    group.localScale = Vector3.Scale(group.localScale, new Vector3(1f, moved.heightScale, 1f));
             }
             CardWallView.Create(_room.transform, _cards);
             if (_def.hiddenPreviewGroups == null)

@@ -52,7 +52,7 @@ namespace Aphae.Game
         RectTransform _window, _result;
         TMP_Text _moves, _forecast, _history, _resultLines;
         ResultStrip _strip;
-        int _seenNotes;
+        int _nextNote;
         readonly List<MoveChip> _movesChips = new List<MoveChip>();
         readonly List<PersonChip> _people = new List<PersonChip>();
         RectTransform _peopleRoot;
@@ -67,6 +67,7 @@ namespace Aphae.Game
 
         /// <summary>How much of the right edge the button, or the open panel, keeps clear for other UI.</summary>
         public float RightReserve => (Open ? PanelW : ButtonW) + Margin * 2f;
+        public float NoticeReserve => _strip.Showing ? ResultW + Margin * 2f : RightReserve;
 
         public static ProducerPanel Create(Transform parent, Simulation sim)
         {
@@ -82,8 +83,7 @@ namespace Aphae.Game
             _sim = sim;
             _a = null;
             _b = null;
-            _seenNotes = sim != null && sim.Producer != null ? sim.Producer.Notes.Count : 0;
-            _strip = default;
+            DismissResult();
             RebuildPeople();
             Refresh();
             ApplyLayout();
@@ -91,8 +91,6 @@ namespace Aphae.Game
 
         public void SetOpen(bool open)
         {
-            if (open)
-                ClearResult();
             _window.gameObject.SetActive(open);
             if (open)
                 Refresh();
@@ -151,13 +149,19 @@ namespace Aphae.Game
 
         void LateUpdate()
         {
+            _strip.Advance(Time.unscaledDeltaTime, _result.gameObject.activeSelf && ResultReadable());
             Refresh();
-            _strip.Advance(Time.unscaledDeltaTime, ResultReadable());
             ApplyLayout();
         }
 
         /// <summary>The wrap takes the whole screen. A line from before it must not come back with the HUD.</summary>
-        public void DismissResult() => ClearResult();
+        public void DismissResult()
+        {
+            _nextNote = _sim?.Producer?.Notes.Count ?? 0;
+            _strip = default;
+            _resultLines.text = "";
+            _result.gameObject.SetActive(false);
+        }
 
         // --- Building. Every colour, size and anchor for this screen is below. ---
 
@@ -173,15 +177,15 @@ namespace Aphae.Game
             UiKit.Stretch(buttonLabel.rectTransform, 4f, 0f, 4f, 0f);
             Wire(ButtonRect, () => SetOpen(!Open));
 
-            _result = Face("Result", root, Palette.UiPanel, false);
+            _result = Face("Result", root, Ink, false);
             _result.sizeDelta = new Vector2(ResultW, 18f);
-            _resultLines = UiKit.MakeText("Lines", _result, "", 8f, Palette.UiText, TextAlignmentOptions.TopLeft);
+            _resultLines = UiKit.MakeText("Lines", _result, "", 9f, Palette.UiText, TextAlignmentOptions.TopLeft);
             _resultLines.textWrappingMode = TextWrappingModes.Normal;
             _resultLines.overflowMode = TextOverflowModes.Truncate;
             UiKit.Stretch(_resultLines.rectTransform, 4f, 3f, 4f, 3f);
             _result.gameObject.SetActive(false);
 
-            _window = Face("ProducerWindow", root, Palette.UiPanel, true);
+            _window = Face("ProducerWindow", root, Ink, true);
             _window.sizeDelta = new Vector2(PanelW, PanelH);
             _window.gameObject.AddComponent<RectMask2D>();
             _window.gameObject.SetActive(false);
@@ -223,7 +227,7 @@ namespace Aphae.Game
             Place(_history.rectTransform, 8f, -204f, PanelW - 16f, 74f);
 
             RebuildPeople();
-            _seenNotes = _sim != null && _sim.Producer != null ? _sim.Producer.Notes.Count : 0;
+            DismissResult();
             Refresh();
             ApplyLayout();
         }
@@ -336,27 +340,15 @@ namespace Aphae.Game
             TakeNewResult();
         }
 
-        // The latest note, for about six seconds, while the panel is shut. Opening clears it.
+        // Notes are append-only. Keep a cursor so even two answers in one frame
+        // each get a full turn. Opening Last only pauses the current turn.
         void TakeNewResult()
         {
-            if (_resultLines == null || _sim == null || _sim.Producer == null)
-                return;
             var notes = _sim.Producer.Notes;
-            if (notes.Count <= _seenNotes)
+            if (_strip.Showing || _nextNote >= notes.Count)
                 return;
-            _seenNotes = notes.Count;
-            // Already under Last, or a Cancel made in the panel. Closing must not put it above the button.
-            if (Open)
-                return;
-            _resultLines.text = notes[notes.Count - 1].Text;
+            _resultLines.text = notes[_nextNote++].Text;
             _strip.Show(ResultSeconds);
-        }
-
-        void ClearResult()
-        {
-            _strip = default;
-            if (_resultLines != null)
-                _resultLines.text = "";
         }
 
         static void PaintLive(RectTransform face, bool live, Color on, Color ink)
@@ -430,7 +422,7 @@ namespace Aphae.Game
             var root = GetComponentInParent<GameRoot>();
             if (root == null)
                 return true;
-            if (root.Shell != null && root.Shell.PauseVisible)
+            if (root.Shell != null && root.Shell.MenuUp)
                 return false;
             return root.Episode == null || !root.Episode.CardUp;
         }
@@ -449,7 +441,7 @@ namespace Aphae.Game
             float preferred = 12f;
             if (_resultLines != null && !string.IsNullOrEmpty(_resultLines.text))
                 preferred = _resultLines.GetPreferredValues(_resultLines.text, ResultW - 8f, 0f).y;
-            float box = Mathf.Clamp(preferred + 6f, 16f, 34f);
+            float box = Mathf.Max(preferred + 6f, 16f);
             var corner = new Vector2(1f, 0f);
             UiKit.Anchor(_result, corner, corner, corner);
             _result.sizeDelta = new Vector2(ResultW, box);

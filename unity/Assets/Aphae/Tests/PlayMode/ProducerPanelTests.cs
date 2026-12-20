@@ -366,49 +366,65 @@ namespace Aphae.Tests
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator ALineFromTheOpenPanelDoesNotAppearWhenItCloses()
+        public IEnumerator EveryAnswerGetsSixVisibleSecondsAcrossReopensAndLaterNotes()
         {
             _root.Loop.StartRun();
-            _sim.EarlySocialHook = false;
-            _sim.Brain = _ => Decision.Idle;
-            _sim.Clock.SetSpeed(1);
+            _sim.Clock.SetSpeed(0);
             var panel = _root.Producer;
             var alice = Agent("alice");
             var bob = Agent("bob");
-            foreach (var agent in _sim.Agents)
-            {
-                agent.Needs.Set(NeedType.Hunger, 100f);
-                agent.Needs.Set(NeedType.Energy, 100f);
-            }
+            alice.Needs.Set(NeedType.Hunger, 0f);
             panel.SetOpen(true);
+            Assert.AreEqual(1f, panel.WindowRect.GetComponent<Image>().color.a);
             panel.Choose(ProducerMove.PlantRumour);
             panel.Pick(alice);
             panel.Pick(bob);
             panel.Ask();
             yield return null;
+
             var strip = (RectTransform)panel.transform.Find("Result");
-            Assert.IsTrue(strip.gameObject.activeInHierarchy, "Ask did not show the result");
-            string lines = strip.GetComponentInChildren<TMP_Text>().text;
-            StringAssert.Contains(lines, panel.HistoryText);
-
+            var line = strip.GetComponentInChildren<TMP_Text>(true);
+            var notes = _sim.Producer.Notes;
+            Assert.AreEqual(1, notes.Count);
+            Assert.AreEqual(ProducerOutcome.Waiting, notes[0].Outcome);
+            float firstTurn = 0f;
+            while (firstTurn < 1f)
+            {
+                Assert.AreEqual(notes[0].Text, line.text);
+                Assert.IsTrue(strip.gameObject.activeSelf);
+                yield return null;
+                firstTurn += Time.unscaledDeltaTime;
+            }
+            panel.SetOpen(true);
+            // Two more notes before the next frame, both while Last is open.
+            panel.CancelMove();
+            _sim.Producer.Issue(ProducerMove.PickStar, null, null);
+            Assert.AreEqual(3, notes.Count);
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.IsFalse(strip.gameObject.activeSelf);
+            panel.SetOpen(false);
             panel.SetOpen(true);
             yield return null;
-            Assert.IsFalse(strip.gameObject.activeInHierarchy, "the line stayed up over the open panel");
             panel.SetOpen(false);
-            yield return null;
-            Assert.IsFalse(strip.gameObject.activeInHierarchy, "a line already read under Last came back when the panel closed");
-            StringAssert.Contains(lines, panel.HistoryText);
-
+            foreach (var note in notes)
+            {
+                Assert.IsTrue(strip.gameObject.activeSelf);
+                Assert.AreEqual(note.Text, line.text);
+                line.ForceMeshUpdate();
+                Assert.IsFalse(line.isTextTruncated);
+                float visible = note == notes[0] ? firstTurn : 0f;
+                while (strip.gameObject.activeSelf && line.text == note.Text)
+                {
+                    yield return null;
+                    visible += Time.unscaledDeltaTime;
+                    Assert.Less(visible, 6.3f, "answer never advanced");
+                }
+                Assert.AreEqual(6f, visible, 0.2f, note.Text);
+            }
+            Assert.IsFalse(strip.gameObject.activeSelf);
             panel.SetOpen(true);
-            alice.Needs.Set(NeedType.Hunger, 0f);
-            int before = _sim.Producer.Notes.Count;
-            _sim.Producer.Issue(ProducerMove.PlantRumour, alice, bob);
-            Assert.Greater(_sim.Producer.Notes.Count, before, "the waiting move left no note");
-            Assert.IsTrue(_sim.Producer.Cancel(), "nothing was waiting to cancel");
-            yield return null;
             panel.SetOpen(false);
-            yield return null;
-            Assert.IsFalse(strip.gameObject.activeInHierarchy, "a Cancel made in the panel showed when it closed");
+            Assert.IsFalse(strip.gameObject.activeSelf, "a completed answer replayed");
         }
 
         [UnityTest, Timeout(120000)]

@@ -636,7 +636,9 @@ speed:
 - a whisper, when a secret is told
 - something that has happened, told in an ordinary talk. That is also how
   people talk about a producer move. The answer to the move itself is in the
-  Producer panel's line, where no bubble can take it away.
+  Producer panel's line, where no bubble can take it away. Each new note
+  gets six seconds of visible time in order. Opening Producer pauses the
+  line until the panel closes. Last still shows the three newest notes.
 
 Small talk by the same person in that time is left out, unless it can still
 come up within the half second between two lines of a talk. Another line that
@@ -743,7 +745,9 @@ A set's data can also use these:
   hides the five posed figures, so the people who live there can use the room.
 - `movedGroups`: parts of the model to shift, by name, in the same units
   as the props. The Arcade moves its air hockey table half a unit, so the
-  widest character fits between the table and the low wall.
+  widest character fits between the table and the low wall. An optional
+  `heightScale` stretches a group about its local origin. The Pool uses it
+  to raise the parasol above the cast while keeping its foot on the deck.
 - `props`: simple shapes (`Box`, `Cylinder`, `Sphere`) added to the room.
   Each wears the material of a named part of the model, so it follows Night
   and Paper. Velvet's booth, stage step and footrests are props.

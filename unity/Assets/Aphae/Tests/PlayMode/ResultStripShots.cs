@@ -55,7 +55,7 @@ namespace Aphae.Tests
             yield return null;
             Assert.IsFalse(strip.gameObject.activeInHierarchy, "the line stayed up over the pause menu");
             _root.Loop.Resume();
-            yield return Until(() => !_root.Shell.PauseVisible, "the pause menu to go");
+            yield return Until(() => !_root.Shell.MenuUp, "the pause menu to go");
             yield return null;
             Assert.IsTrue(strip.gameObject.activeInHierarchy, "unpausing lost the line");
 
@@ -121,6 +121,7 @@ namespace Aphae.Tests
                     yield return null;
                     Assert.IsFalse(panel.Open, "Ask left the panel open");
                     StringAssert.Contains("Moves left: 1", _root.Episode.Bar.Text);
+                    string waiting = Strip().GetComponentInChildren<TMPro.TMP_Text>(true).text;
                     panel.SetOpen(true);
                     panel.CancelMove();
                     Assert.AreEqual(2, _root.ActiveSim.Producer.MovesLeft, "Cancel did not return the charge");
@@ -128,7 +129,7 @@ namespace Aphae.Tests
                     StringAssert.Contains("Moves left: 2", _root.Episode.Bar.Text);
                     panel.SetOpen(false);
                     yield return null;
-                    Assert.IsFalse(Strip().gameObject.activeInHierarchy, "Cancel in the panel came back above the button");
+                    Assert.AreEqual(waiting, Strip().GetComponentInChildren<TMPro.TMP_Text>(true).text, "Cancel displaced the waiting answer");
                     Rest();
                     // A confession is what made it midday, and that close-up hides the room, line included.
                     if (_root.CloseUp.Active)

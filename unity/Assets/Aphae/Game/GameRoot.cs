@@ -172,6 +172,10 @@ namespace Aphae.Game
             Styles.StyleChanged += look => Hud.ShowLook(look.Name, Styles.CurrentIndex, Styles.Presets.Count);
         }
 
+        // At Velvet the microphone and piano fill the same need as a desk.
+        public string NeedLabel(NeedType need) =>
+            need == NeedType.Productivity && Sets?.ActiveSetId == "velvet" ? "stage presence" : NeedTypes.Name(need);
+
         public AgentView ViewOf(AgentSim agent) => _agentViews.Find(view => view.Agent == agent);
 
         /// <summary>Point bubbles, labels and the clock at the simulation now on screen.</summary>

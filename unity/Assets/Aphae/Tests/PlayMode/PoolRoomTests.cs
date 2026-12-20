@@ -111,6 +111,27 @@ namespace Aphae.Tests
             Assert.Greater(Under(one), Under(other) + 0.5f);
         }
 
+        [UnityTest]
+        public IEnumerator TheParasolLeavesFacesAndNamesInView()
+        {
+            Open();
+            yield return Frames(5);
+            var parasol = Stage.GetComponentsInChildren<Transform>().Single(t => t.name == "Parasol");
+            var parts = parasol.GetComponentsInChildren<Renderer>();
+            foreach (var view in _root.AgentViews)
+            {
+                var head = view.Visual.BubbleAnchor.position;
+                foreach (var point in new[] { head, head - Vector3.up * 0.5f })
+                {
+                    Vector3 to = point - View.transform.position;
+                    var ray = new Ray(View.transform.position, to);
+                    foreach (var part in parts)
+                        Assert.IsFalse(part.bounds.IntersectRay(ray, out float d) && d < to.magnitude,
+                            $"{part.name} is in front of {view.Agent.Id}");
+                }
+            }
+        }
+
         // --- A splash ---
 
         [UnityTest]

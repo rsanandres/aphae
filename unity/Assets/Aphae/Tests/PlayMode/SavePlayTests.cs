@@ -246,6 +246,12 @@ namespace Aphae.Tests
             Assert.IsNull(_root.Shell.ContinueButton);
             Assert.AreEqual("", _root.Shell.SaveText);
             StringAssert.Contains("ENTER  PLAY THE EPISODE", _root.Shell.PromptText);
+            var title = _root.Shell.transform.Find("Title");
+            var heading = (RectTransform)title.Find("Masthead");
+            StringAssert.Contains("many sets", heading.Find("Tagline").GetComponent<TMP_Text>().text);
+            Assert.Greater(heading.anchorMin.y - (heading.rect.height / 2f - heading.anchoredPosition.y) / 360f, 0.67f);
+            Assert.AreEqual(1f, title.Find("Prompt Band").GetComponent<UnityEngine.UI.Image>().color.a);
+            CheckTitleFits("fresh");
             StringAssert.DoesNotContain("E  Play the episode|", Title(_root));
             yield return Tap(Key.Space);
             Assert.AreEqual(RunState.Playing, _root.Loop.State);
@@ -702,7 +708,12 @@ namespace Aphae.Tests
         void CheckNoticeFits()
         {
             var notice = (RectTransform)_root.Shell.transform.Find("Notice");
-            Assert.Less(notice.rect.width / 2f, Shapes[1].x / 2f - 84f, "it is over the Producer button");
+            foreach (var shape in Shapes)
+            {
+                float centre = shape.x / 2f + notice.anchoredPosition.x;
+                Assert.Greater(centre - notice.rect.width / 2f, 0f);
+                Assert.Less(centre + notice.rect.width / 2f, shape.x - _root.Producer.RightReserve, "it is over the Producer button");
+            }
         }
 
         // Half of a step, and then an error. As often as asked, and every time in another frame.

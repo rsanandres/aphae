@@ -174,12 +174,12 @@ namespace Aphae.Game
 
         // At Velvet the microphone and piano fill the same need as a desk.
         public string NeedLabel(NeedType need) =>
-            need == NeedType.Productivity && Sets?.ActiveSetId == "velvet" ? "stage presence" : NeedTypes.Name(need);
+            need == NeedType.Productivity && Sets?.ActiveSetId == PlayableSetController.VelvetSetId ? "stage presence" : NeedTypes.Name(need);
 
         public AgentView ViewOf(AgentSim agent) => _agentViews.Find(view => view.Agent == agent);
 
         /// <summary>Point bubbles, labels and the clock at the simulation now on screen.</summary>
-        public void RebindPlayableWorld(Simulation sim, IReadOnlyList<AgentView> views)
+        public void RebindPlayableWorld(Simulation sim, IReadOnlyList<AgentView> views, string setId)
         {
             _agentViews.Clear();
             if (views != null)
@@ -187,7 +187,7 @@ namespace Aphae.Game
             ActiveSim = sim ?? Sim;
             if (Selection != null)
                 Selection.Deselect();
-            Labels?.Rebuild(_agentViews);
+            Labels?.Rebuild(_agentViews, setId == PlayableSetController.PoolSetId);
             Bubbles?.Rebind(ActiveSim);
             Hud?.Rebind(ActiveSim);
             Producer?.Rebind(ActiveSim);
@@ -219,7 +219,7 @@ namespace Aphae.Game
             var views = new List<AgentView>(_agentViews);
             foreach (var view in views)
                 view.SetSpeaking(false);
-            RebindPlayableWorld(ActiveSim, views); // clears the bubbles, and what the booth was showing
+            RebindPlayableWorld(ActiveSim, views, Sets?.ActiveSetId); // clears the bubbles, and what the booth was showing
         }
 
         Simulation _conversationSim;

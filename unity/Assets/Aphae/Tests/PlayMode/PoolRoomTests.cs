@@ -112,24 +112,83 @@ namespace Aphae.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheParasolLeavesFacesAndNamesInView()
+        public IEnumerator ThePoleIsOffEveryWalkableCellAndSavedRoutesStillFit()
         {
             Open();
-            yield return Frames(5);
+            yield return Frames(3);
+            var set = _root.Sets.ActiveDefinition;
+            var pole = Group("Pole.003");
+            var at = set.WorldXZToSim(-pole.center.x, pole.center.z);
+            Assert.IsFalse(Sim.Nav.IsWalkable(at));
+            Assert.IsTrue(Sim.Nav.IsFree(new Vector2Int(25, 12)), "the pool edge is a walkway");
+            // The previous pole blocker was wholly inside the left lounger.
+            // No new wall or hole anywhere, including the approach to the ladder.
+            var old = PlayableSetDefinition.Load(SetId);
+            old.blockedRects = old.blockedRects.Concat(new[] {
+                new SetBlockedRect { minCol = 16, maxCol = 17, minRow = 17, maxRow = 18 }
+            }).ToArray();
+            CollectionAssert.AreEqual(PlayableSetBuilder.CreateOffice(old).StaticBlockedCells, Sim.Office.StaticBlockedCells);
+            for (int col = 0; col < set.grid.columns; col++)
+                for (int row = 0; row < set.grid.rows; row++)
+                {
+                    if (!Sim.Nav.IsFree(new Vector2Int(col, row)))
+                        continue;
+                    var floor = Stage.ToWorld(set.CellToSim(col, row), 0f);
+                    var offset = floor - pole.center;
+                    offset.y = 0f;
+                    Assert.Greater(offset.magnitude, 0.7f + pole.extents.x, $"pole at {col}, {row}");
+                }
+        }
+
+        [UnityTest]
+        public IEnumerator TheParasolLeavesFacesAndNamesInView([Values(1024, 1280)] int width)
+        {
+            Open();
+            View.targetTexture = null;
+            _target.Release();
+            int height = width == 1024 ? 768 : 720;
+            _target = new RenderTexture(width, height, 24);
+            View.targetTexture = _target;
+            var canvas = _root.Hud.Canvas;
+            canvas.GetComponent<UnityEngine.UI.CanvasScaler>().enabled = false;
+            canvas.scaleFactor = Mathf.Sqrt(width * height / (Hud.ReferenceWidth * Hud.ReferenceHeight));
+            yield return Frames(12);
             var parasol = Stage.GetComponentsInChildren<Transform>().Single(t => t.name == "Parasol");
             var parts = parasol.GetComponentsInChildren<Renderer>();
-            foreach (var view in _root.AgentViews)
+            var shade = Group("Parasol");
+            bool Cut() => parts.All(r => r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly);
+            void Check()
             {
-                var head = view.Visual.BubbleAnchor.position;
-                foreach (var point in new[] { head, head - Vector3.up * 0.5f })
+                if (Cut())
+                    return;
+                foreach (var view in _root.AgentViews)
                 {
-                    Vector3 to = point - View.transform.position;
-                    var ray = new Ray(View.transform.position, to);
-                    foreach (var part in parts)
-                        Assert.IsFalse(part.bounds.IntersectRay(ray, out float d) && d < to.magnitude,
-                            $"{part.name} is in front of {view.Agent.Id}");
+                    var label = _root.Labels.transform.Find("Label " + view.Agent.Name).GetComponent<TMPro.TMP_Text>();
+                    var box = label.textBounds;
+                    Vector2 low = RectTransformUtility.WorldToScreenPoint(View, label.transform.TransformPoint(box.min));
+                    Vector2 high = RectTransformUtility.WorldToScreenPoint(View, label.transform.TransformPoint(box.max));
+                    Assert.Greater(high.x, low.x, "empty name");
+                    // Project the full label, including its corners, and the face.
+                    foreach (var point in new[] { low, high, new Vector2(low.x, high.y), new Vector2(high.x, low.y),
+                        (low + high) / 2f, (Vector2)View.WorldToScreenPoint(view.Visual.BubbleAnchor.position - Vector3.up * 0.5f) })
+                        Assert.IsFalse(shade.IntersectRay(View.ScreenPointToRay(point)), view.Agent.Id);
                 }
             }
+            Assert.IsFalse(Cut(), "the parasol should be visible on arrival");
+            Check();
+            var boo = Who("alice");
+            boo.Execute(Decision.GoTo(At("ring_front")));
+            bool cut = false;
+            for (int i = 0; i < 1200 && !boo.OffTheFloor; i++)
+            {
+                yield return null;
+                cut |= Cut();
+                Check();
+            }
+            Assert.IsTrue(boo.OffTheFloor, "Boo did not reach the ladder");
+            Assert.IsTrue(cut, "the parasol never gave way on the walk");
+            yield return Until(() => boo.UsingObject != null && !Cut(), 20f, "shade did not return after the walk");
+            Check();
         }
 
         // --- A splash ---

@@ -27,6 +27,8 @@ namespace Aphae.Core
     public sealed class ProducerNote
     {
         public ProducerOutcome Outcome { get; }
+        /// <summary>A cancelled move's waiting prompts stay in history but must leave the result strip.</summary>
+        public bool CancelledWait { get; internal set; }
         public string Text { get; }
         public float Minutes { get; }
         /// <summary>The memory without which this attempt would have landed differently, or null.</summary>
@@ -85,6 +87,8 @@ namespace Aphae.Core
             public bool SeenB;
             /// <summary>Every free pair was inside an active booth. Not sent, and the day ending does not spend the charge.</summary>
             public bool BoothBlocked;
+            // Runtime links only. Two identical requests can be pending at once.
+            public List<ProducerNote> Waits;
         }
 
         internal struct Picture
@@ -249,13 +253,15 @@ namespace Aphae.Core
             _used++;
             if (Held(a) || (b != null && NeedsTwo(move) && Held(b)))
             {
-                _queued.Add(new Queued { Move = move, A = a.Id, B = b != null ? b.Id : null, Day = _sim.Clock.Day });
-                return About(Note(ProducerOutcome.Waiting, _data.waiting, null, a), move, a, b);
+                var request = new Queued { Move = move, A = a.Id, B = b != null ? b.Id : null, Day = _sim.Clock.Day };
+                _queued.Add(request);
+                return Waiting(request, _data.waiting, a);
             }
             if (move == ProducerMove.SeatRivals && !TryFreePair(a, b, out _, out _, out bool booth))
             {
-                _queued.Add(new Queued { Move = move, A = a.Id, B = b.Id, Day = _sim.Clock.Day, BoothBlocked = booth });
-                return About(Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a), move, a, b);
+                var request = new Queued { Move = move, A = a.Id, B = b.Id, Day = _sim.Clock.Day, BoothBlocked = booth };
+                _queued.Add(request);
+                return Waiting(request, _data.waitingSeats, a);
             }
             return Resolve(move, a, b);
         }
@@ -330,7 +336,7 @@ namespace Aphae.Core
                     continue;
                 }
                 _queued.RemoveAt(i);
-                Resolve(queued.Move, a, b);
+                Resolve(queued.Move, a, b, queued.Waits);
             }
         }
 
@@ -462,7 +468,7 @@ namespace Aphae.Core
 
         // --- Resolving ---
 
-        ProducerNote Resolve(ProducerMove move, AgentSim a, AgentSim b)
+        ProducerNote Resolve(ProducerMove move, AgentSim a, AgentSim b, List<ProducerNote> waits = null)
         {
             double roll = _rng.NextDouble();
             var picture = PictureOf(move, a, b, null);
@@ -470,37 +476,32 @@ namespace Aphae.Core
             var decisive = MemoryThatChangesRoll(move, a, b, roll, outcome, picture.Who);
             switch (move)
             {
-                case ProducerMove.SeatRivals: return About(FinishSeat(a, b, picture.Who, outcome, decisive), move, a, b);
+                case ProducerMove.SeatRivals: return About(FinishSeat(a, b, picture.Who, outcome, decisive, waits), move, a, b);
                 case ProducerMove.PlantRumour: return About(FinishRumour(a, b, picture.Who, outcome, decisive), move, a, b);
                 default: return About(FinishStar(a, picture.Who, outcome, decisive), move, a, null);
             }
         }
 
-        ProducerNote FinishSeat(AgentSim a, AgentSim b, AgentSim focus, ProducerOutcome outcome, Memory decisive)
+        ProducerNote FinishSeat(AgentSim a, AgentSim b, AgentSim focus, ProducerOutcome outcome, Memory decisive, List<ProducerNote> waits)
         {
             if (outcome == ProducerOutcome.Worked)
             {
-                OfficeObject left, right;
-                if (!TryFreePair(a, b, out left, out right, out bool booth))
+                var request = new Queued { Move = ProducerMove.SeatRivals, A = a.Id, B = b.Id, Day = _sim.Clock.Day, Waits = waits };
+                if (!TryFreePair(a, b, out var left, out var right, out bool booth))
                 {
-                    _queued.Add(new Queued { Move = ProducerMove.SeatRivals, A = a.Id, B = b.Id, Day = _sim.Clock.Day, BoothBlocked = booth });
-                    return Note(ProducerOutcome.Waiting, _data.waitingSeats, null, a);
+                    request.BoothBlocked = booth;
+                    _queued.Add(request);
+                    return Waiting(request, _data.waitingSeats, a);
                 }
                 SendToSeat(a, left, "seatWorks", a == focus ? decisive : null);
                 SendToSeat(b, right, "seatWorks", b == focus ? decisive : null);
-                _queued.Add(new Queued
-                {
-                    Move = ProducerMove.SeatRivals,
-                    A = a.Id,
-                    B = b.Id,
-                    Day = _sim.Clock.Day,
-                    ToSit = true,
-                    SeatA = left.Id,
-                    SeatB = right.Id,
-                    FocusId = focus != null ? focus.Id : a.Id,
-                    Decisive = decisive,
-                });
-                return Note(ProducerOutcome.Waiting, _data.goingToSit, null, focus);
+                request.ToSit = true;
+                request.SeatA = left.Id;
+                request.SeatB = right.Id;
+                request.FocusId = focus != null ? focus.Id : a.Id;
+                request.Decisive = decisive;
+                _queued.Add(request);
+                return Waiting(request, _data.goingToSit, focus);
             }
             if (outcome == ProducerOutcome.Refused)
             {
@@ -685,7 +686,7 @@ namespace Aphae.Core
             queued.SeenA = false;
             queued.SeenB = false;
             queued.BoothBlocked = false;
-            About(Note(ProducerOutcome.Waiting, _data.goingToSit, null, focus), queued);
+            Waiting(queued, _data.goingToSit, focus);
             return true;
         }
 
@@ -1021,7 +1022,21 @@ namespace Aphae.Core
             return note;
         }
 
-        void About(ProducerNote note, Queued queued) => About(note, queued.Move, Find(queued.A), Find(queued.B));
+        ProducerNote Waiting(Queued queued, string text, AgentSim who)
+        {
+            var note = Note(ProducerOutcome.Waiting, text, null, who);
+            (queued.Waits ??= new List<ProducerNote>()).Add(note);
+            About(note, queued);
+            return note;
+        }
+
+        void About(ProducerNote note, Queued queued)
+        {
+            About(note, queued.Move, Find(queued.A), Find(queued.B));
+            if (note.Outcome == ProducerOutcome.Returned && queued.Waits != null)
+                foreach (var wait in queued.Waits)
+                    wait.CancelledWait = true;
+        }
 
         static string Cap(string word)
         {

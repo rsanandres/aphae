@@ -15,6 +15,7 @@ namespace Aphae.Game
     /// </summary>
     public sealed class ShellUi : MonoBehaviour
     {
+        const float TitlePitch = 54f;
         const float FadeSeconds = 0.3f, DimAlpha = 0.62f, NoticeSeconds = 8f, ReadingSeconds = 0.1f;
 
         GameRoot _root;
@@ -195,7 +196,7 @@ namespace Aphae.Game
 
         void LayoutNotice()
         {
-            float reserve = _root.Producer.NoticeReserve;
+            float reserve = _root.Producer?.NoticeReserve ?? 0f;
             float room = ((RectTransform)transform).rect.width - reserve;
             if (Mathf.Approximately(room, _noticeRoom))
                 return;
@@ -495,8 +496,8 @@ namespace Aphae.Game
                 bool officeTitle = _root.Sets == null || _root.Sets.IsOffice;
                 _root.CameraRig.Model.IdleOrbit = state == RunState.Title && officeTitle;
                 // See over the monitor to Peel. Leaving the title restores the set's view.
-                if (state == RunState.Title && _root.Sets?.ActiveSetId == "studio" && _root.CameraRig.HomeBookmark is CameraBookmark home)
-                    _root.CameraRig.GoTo(new CameraBookmark("title", home.Yaw, 54f, home.Distance, home.Focus), snap: true);
+                if (state == RunState.Title && _root.Sets?.ActiveSetId == PlayableSetController.DefaultSetId && _root.CameraRig.HomeBookmark is CameraBookmark home)
+                    _root.CameraRig.GoTo(new CameraBookmark("title", home.Yaw, TitlePitch, home.Distance, home.Focus), snap: true);
             }
             SyncLookChoices();
             HighlightConfessionCamera();

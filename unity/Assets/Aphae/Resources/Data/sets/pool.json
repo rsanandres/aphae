@@ -18,7 +18,7 @@
     {"name": "Plunge pool", "x": 0.6, "y": 0, "z": 0},
     {"name": "Daybed", "x": -0.5, "y": 0, "z": -0.3},
     {"name": "Daybed.001", "x": -0.5, "y": 0, "z": -0.3},
-    {"name": "Parasol", "x": 2.51, "y": 0, "z": 1.42, "heightScale": 1.45},
+    {"name": "Parasol", "x": 1.26, "y": 0, "z": -5.06, "scale": 0.64},
     {"name": "Towel cart", "x": -0.35, "y": 0, "z": 0.15},
     {"name": "Two top", "x": -1.95, "y": 0, "z": 0.6100000000000003},
     {"name": "Pad", "x": -3.01, "y": 0, "z": -0.7400000000000002},
@@ -130,7 +130,6 @@
     {"name": "lounger_1", "minCol": 14, "minRow": 17, "maxCol": 26, "maxRow": 39},
     {"name": "lounger_2", "minCol": 0, "minRow": 17, "maxCol": 12, "maxRow": 39},
     {"name": "lounger_gap_front", "minCol": 11, "minRow": 32, "maxCol": 15, "maxRow": 39},
-    {"name": "parasol_pole", "minCol": 16, "minRow": 17, "maxCol": 17, "maxRow": 18},
     {"name": "bar", "minCol": 8, "minRow": 0, "maxCol": 23, "maxRow": 9},
     {"name": "changing_cabin", "minCol": 0, "minRow": 0, "maxCol": 9, "maxRow": 9}
   ],

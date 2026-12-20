@@ -127,6 +127,8 @@ namespace Aphae.Tests
             StringAssert.Contains(where, Title(_root));
             yield return Continue();
             Assert.AreEqual(place, _root.Sets.ActiveSetId);
+            if (place == PlayableSetController.PoolSetId)
+                Assert.IsNotNull(_root.Labels.transform.Find("Name Plate"), "Continue lost the Pool name backing");
             Assert.IsTrue(left.SequenceEqual(Now()), "it is not the game that was left");
             Assert.AreEqual(people.Count, _root.AgentViews.Count);
             foreach (var view in _root.AgentViews)
@@ -249,7 +251,9 @@ namespace Aphae.Tests
             var title = _root.Shell.transform.Find("Title");
             var heading = (RectTransform)title.Find("Masthead");
             StringAssert.Contains("many sets", heading.Find("Tagline").GetComponent<TMP_Text>().text);
-            Assert.Greater(heading.anchorMin.y - (heading.rect.height / 2f - heading.anchoredPosition.y) / 360f, 0.67f);
+            foreach (var view in _root.AgentViews)
+                Assert.Greater(heading.position.y - heading.rect.height * heading.lossyScale.y / 2f,
+                    _root.CameraRig.Camera.WorldToScreenPoint(view.Visual.BubbleAnchor.position).y, view.name);
             Assert.AreEqual(1f, title.Find("Prompt Band").GetComponent<UnityEngine.UI.Image>().color.a);
             CheckTitleFits("fresh");
             StringAssert.DoesNotContain("E  Play the episode|", Title(_root));

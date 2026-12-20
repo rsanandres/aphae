@@ -121,7 +121,6 @@ namespace Aphae.Tests
                     yield return null;
                     Assert.IsFalse(panel.Open, "Ask left the panel open");
                     StringAssert.Contains("Moves left: 1", _root.Episode.Bar.Text);
-                    string waiting = Strip().GetComponentInChildren<TMPro.TMP_Text>(true).text;
                     panel.SetOpen(true);
                     panel.CancelMove();
                     Assert.AreEqual(2, _root.ActiveSim.Producer.MovesLeft, "Cancel did not return the charge");
@@ -129,7 +128,7 @@ namespace Aphae.Tests
                     StringAssert.Contains("Moves left: 2", _root.Episode.Bar.Text);
                     panel.SetOpen(false);
                     yield return null;
-                    Assert.AreEqual(waiting, Strip().GetComponentInChildren<TMPro.TMP_Text>(true).text, "Cancel displaced the waiting answer");
+                    Assert.IsFalse(Strip().gameObject.activeSelf, "Cancel brought a stale answer back");
                     Rest();
                     // A confession is what made it midday, and that close-up hides the room, line included.
                     if (_root.CloseUp.Active)

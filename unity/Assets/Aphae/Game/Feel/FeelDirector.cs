@@ -160,7 +160,7 @@ namespace Aphae.Game
                 }
             }
             if (bestValue > 0f)
-                _root.Floating.Spawn(view.Visual.BubbleAnchor.position, $"+{Mathf.RoundToInt(bestValue)} {NeedTypes.Name(best)}", Palette.Green);
+                _root.Floating.Spawn(view.Visual.BubbleAnchor.position, $"+{Mathf.RoundToInt(bestValue)} {_root.NeedLabel(best)}", Palette.Green);
         }
 
         /// <summary>Scale a transform up and back, always returning to the scale it started from.</summary>

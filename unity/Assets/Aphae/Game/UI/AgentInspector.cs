@@ -17,7 +17,7 @@ namespace Aphae.Game
 
         Simulation _sim;
         RectTransform _panel;
-        TMP_Text _name, _state, _traits;
+        TMP_Text _name, _state, _traits, _productivity;
         readonly RectTransform[] _fills = new RectTransform[NeedTypes.All.Length];
         readonly UnityEngine.UI.Image[] _fillImages = new UnityEngine.UI.Image[NeedTypes.All.Length];
         readonly float[] _shown = new float[NeedTypes.All.Length];
@@ -78,6 +78,8 @@ namespace Aphae.Game
                 var text = UiKit.MakeText("Label " + label, _panel, char.ToUpperInvariant(label[0]) + label.Substring(1), 7.5f,
                     Palette.UiTextDim, TextAlignmentOptions.MidlineLeft);
                 Place(text.rectTransform, 8f, y, 62f, 10f);
+                if (NeedTypes.All[i] == NeedType.Productivity)
+                    _productivity = text;
 
                 var track = UiKit.MakePanel("Bar " + label, _panel, Palette.WithAlpha(Palette.DarkGray, 0.9f));
                 Place(track, 72f, y + 2f, 110f, 6f);
@@ -106,6 +108,12 @@ namespace Aphae.Game
             _panel.gameObject.SetActive(agent != null && !_heldAside);
             if (agent == null)
                 return;
+            var root = GetComponentInParent<GameRoot>();
+            if (root != null)
+            {
+                string label = root.NeedLabel(NeedType.Productivity);
+                _productivity.text = char.ToUpperInvariant(label[0]) + label.Substring(1);
+            }
             _name.text = VelvetCharacter.DisplayName(agent);
             _traits.text = agent.Personality.PersonalitySummary();
             for (int i = 0; i < _shown.Length; i++)

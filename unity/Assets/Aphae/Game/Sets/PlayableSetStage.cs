@@ -188,8 +188,17 @@ namespace Aphae.Game
             foreach (var moved in _def.movedGroups)
             {
                 var group = FindNamed(_room.transform, moved.name);
-                if (group != null)
-                    group.position += transform.TransformVector(Present(new Vector3(moved.x, moved.y, moved.z)));
+                if (group == null)
+                    continue;
+                group.position += transform.TransformVector(Present(new Vector3(moved.x, moved.y, moved.z)));
+                if (moved.scale > 0f && moved.scale != 1f)
+                    group.localScale *= moved.scale;
+            }
+            if (SetId == PlayableSetController.PoolSetId)
+            {
+                var parasol = FindNamed(_room.transform, "Parasol");
+                if (parasol != null)
+                    parasol.gameObject.AddComponent<ParasolCutaway>().Init(_camera, GetComponentInParent<GameRoot>().Labels);
             }
             CardWallView.Create(_room.transform, _cards);
             if (_def.hiddenPreviewGroups == null)

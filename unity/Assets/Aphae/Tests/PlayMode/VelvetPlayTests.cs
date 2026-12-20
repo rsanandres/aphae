@@ -179,6 +179,37 @@ namespace Aphae.Tests
         }
 
         [UnityTest]
+        public IEnumerator BothInstrumentsGiveStagePresence()
+        {
+            Open();
+            var sim = _root.ActiveSim;
+            sim.Clock.SetSpeed(0);
+            foreach (var id in new[] { "piano", "microphone" })
+            {
+                var instrument = sim.Office.Objects.Single(o => o.Id == id);
+                Assert.AreEqual(35f, instrument.EffectOn(NeedType.Productivity));
+                var performer = sim.Agents[0];
+                performer.Position = instrument.UsePoint;
+                performer.Execute(Decision.GoTo(instrument));
+                performer.Tick(0.1f);
+                Assert.AreSame(instrument, performer.UsingObject);
+                performer.Tick(instrument.InteractionDuration);
+            }
+            yield return null;
+            var labels = _root.Floating.GetComponentsInChildren<TMPro.TMP_Text>();
+            Assert.AreEqual(2, labels.Length);
+            foreach (var label in labels)
+                Assert.AreEqual("+35 stage presence", label.text);
+            _root.Inspector.Show(sim.Agents[0]);
+            var bar = _root.Inspector.Panel.Find("Label productivity").GetComponent<TMPro.TMP_Text>();
+            Assert.AreEqual("Stage presence", bar.text);
+            Assert.LessOrEqual(bar.preferredWidth, bar.rectTransform.rect.width);
+            _root.Sets.Activate("studio");
+            _root.Inspector.Show(_root.ActiveSim.Agents[0]);
+            Assert.AreEqual("Productivity", bar.text);
+        }
+
+        [UnityTest]
         public IEnumerator InstrumentContactsEaseInAndOutWithoutSwellingPaws()
         {
             Open();

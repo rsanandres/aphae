@@ -119,6 +119,30 @@ namespace Aphae.Tests
         }
 
         [UnityTest]
+        public IEnumerator NobodyIsIntroducedBehindTheStudioMonitor()
+        {
+            _root.Episode.Begin();
+            yield return null;
+            var monitor = _root.GetComponentsInChildren<Renderer>().Single(r => r.name == "Display.001");
+            Episode.Answer(0);
+            int seen = 0;
+            while (Episode.Card?.Kind == EpisodeCardKind.Intro)
+            {
+                var model = _root.CameraRig.Model;
+                model.Snap();
+                var view = _root.ViewOf(Episode.Card.Who);
+                var face = view.Visual.BubbleAnchor.position - Vector3.up * 0.6f;
+                var to = face - model.Position;
+                Assert.IsFalse(monitor.bounds.IntersectRay(new Ray(model.Position, to), out float d) && d < to.magnitude,
+                    view.Agent.Id + " behind the monitor");
+                seen++;
+                Episode.Answer(0);
+            }
+            Assert.AreEqual(5, seen);
+            Assert.AreEqual(_root.CameraRig.HomeBookmark.Value.Yaw, _root.CameraRig.Model.TargetYaw);
+        }
+
+        [UnityTest]
         public IEnumerator TheOpeningHoldsTheClockAndTheKeysAndCanBeSkipped()
         {
             yield return null;

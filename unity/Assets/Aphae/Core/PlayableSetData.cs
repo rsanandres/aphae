@@ -220,6 +220,7 @@ namespace Aphae.Core
     {
         public string name;
         public float x, y, z;
+        public float scale = 1f;
     }
 
     [Serializable]

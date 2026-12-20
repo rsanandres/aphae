@@ -218,6 +218,21 @@ namespace Aphae.Game
             _props.transform.SetParent(transform, false);
             foreach (var prop in _def.props)
             {
+                Vector3 position = Present(new Vector3(prop.x, prop.y, prop.z));
+                if (!string.IsNullOrEmpty(prop.model))
+                {
+                    var prefab = Resources.Load<GameObject>(prop.model);
+                    if (prefab == null)
+                    {
+                        Debug.LogError($"[set] missing prop '{prop.model}'");
+                        continue;
+                    }
+                    var model = Instantiate(prefab, _props.transform, false);
+                    model.name = prop.name;
+                    model.transform.localPosition = position;
+                    model.transform.localRotation = _room.transform.localRotation;
+                    continue;
+                }
                 var source = FindNamed(_room.transform, prop.material);
                 var worn = source != null ? source.GetComponentInChildren<Renderer>(true) : null;
                 if (worn == null)
@@ -228,7 +243,7 @@ namespace Aphae.Game
                     : Shape.Box(size);
                 var go = new GameObject(prop.name);
                 go.transform.SetParent(_props.transform, false);
-                go.transform.localPosition = Present(new Vector3(prop.x, prop.y, prop.z));
+                go.transform.localPosition = position;
                 go.AddComponent<MeshFilter>().sharedMesh = _shapes.Get(shape, MeshVariant.Bevelled);
                 go.AddComponent<MeshRenderer>().sharedMaterial = worn != null ? worn.sharedMaterial : null;
             }

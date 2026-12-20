@@ -281,16 +281,18 @@ namespace Aphae.Core
         }
     }
 
-    /// <summary>One simple shape added to the room. It is only scenery: the blocked cells keep people off it.</summary>
+    /// <summary>One shape or model added to the room. It is only scenery: the blocked cells keep people off it.</summary>
     [Serializable]
     public sealed class SetPropData
     {
         public string name = "";
+        /// <summary>Optional Resources model in the same orientation as the room, with its own materials.</summary>
+        public string model = "";
         /// <summary>Box, Cylinder (upright) or Sphere.</summary>
         public string shape = "Box";
         /// <summary>The part of the room model whose material it wears, so it matches in every look.</summary>
         public string material = "";
-        /// <summary>The middle of the shape, in the same space as the stations.</summary>
+        /// <summary>Shape centre or model origin in station coordinates.</summary>
         public float x, y, z;
         /// <summary>Width, height and depth.</summary>
         public float[] size = new[] { 1f, 1f, 1f };

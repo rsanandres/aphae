@@ -97,7 +97,50 @@ namespace Aphae.Tests
         public IEnumerator EverybodyStandsOrSitsProperlyAtEveryStation()
         {
             // What somebody playing or buying a snack could stand in. Hands may reach over it.
-            yield return EverybodyAtEveryStation(5 + 2 + 1 + 1 + 1, "Joystick panel", "Bumper", "Low return", "Cap", "Snack bar body");
+            yield return EverybodyAtEveryStation(5 + 2 + 2 + 2 + 4, "Joystick panel", "Bumper", "Low return", "Cap",
+                "Snack lower panel", "Snack side left", "Snack side right", "Snack pane");
+        }
+
+        [UnityTest]
+        public IEnumerator ArcadeModelsFaceTheRoomAndLeaveBooEnoughSpace()
+        {
+            Open();
+            yield return null;
+            var props = Stage.transform.Find("Props");
+            Assert.AreEqual(2, props.childCount);
+            var parts = props.GetComponentsInChildren<Renderer>();
+            Bounds Part(string name) => parts.Single(r => r.name == name).bounds;
+            var seat = Part("Photo booth stool seat");
+            Assert.IsTrue(Stage.TryGetUsePose(At("confession_booth"), out var at, out _, out _));
+            Assert.AreEqual(at.x, seat.center.x, 0.001f);
+            Assert.AreEqual(at.z, seat.center.z, 0.001f);
+            Assert.AreEqual(at.y - 0.06f, seat.max.y, 0.001f);
+            float scale = _root.Sets.ActiveDefinition.primitiveCharacterScale;
+            // The widest gesture is Boo's nervous reach. The sheet extends 0.456 from the centre.
+            foreach (string side in new[] { "left", "right" })
+            {
+                var wall = Part("Photo booth " + side + " wall");
+                var curtain = Part("Photo booth curtain " + side);
+                Assert.Less(curtain.max.z, wall.min.z);
+                foreach (var b in new[] { wall, curtain, Part("Photo booth drape tie " + side) })
+                    Assert.Greater(Mathf.Abs(b.center.x - at.x) - b.extents.x, 0.614f * scale + 0.03f);
+            }
+            Assert.Greater(Part("Photo booth star print").min.z - at.z, 0.456f * scale + 0.03f);
+            foreach (string name in new[] { "Snack lower panel", "Snack side left", "Snack side right", "Snack pane" })
+                Assert.AreEqual(1, parts.Count(r => r.name == name), name);
+            var rail = Part("Snack frame left");
+            for (int i = 0; i < 3; i++)
+            {
+                var button = Part("Snack button " + i);
+                Assert.Less(button.min.z, rail.min.z - 0.01f, "button must stand proud of the frame");
+                Assert.Greater(button.max.z, rail.min.z, "button must touch the frame");
+            }
+            var pane = parts.Single(r => r.name == "Snack pane");
+            Assert.GreaterOrEqual(pane.sharedMaterial.renderQueue, (int)RenderQueue.Transparent);
+            foreach (string food in new[] { "Bag 0", "Cookie 0", "Bottle 0 body" })
+                Assert.Greater(Part(food).min.z, pane.bounds.max.z);
+            foreach (var renderer in parts)
+                Assert.IsNotNull(renderer.sharedMaterial, renderer.name);
         }
 
         // --- The photo booth ---
@@ -156,6 +199,41 @@ namespace Aphae.Tests
         }
 
         // --- Pictures to look at, only when a folder is given ---
+
+        // Use the same framing and a clear aisle to compare the props across set revisions.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TakeArcadePropFrames()
+        {
+            AskForAFolder();
+            Open();
+            var set = _root.Sets.ActiveDefinition;
+            int column = 28;
+            foreach (var agent in Sim.Agents)
+            {
+                agent.Position = set.CellToSim(column, 36);
+                column += 5;
+            }
+            yield return Frames(60);
+            foreach (var look in new[] { "Night", "Paper" })
+            {
+                _root.Sets.PreviewLook(look);
+                _root.Sets.ApplySavedView(true);
+                yield return Shoot("arcade-" + look);
+                yield return Look(new Vector3(0, 1.2f, 3.9f), 12f, 25f, 6f);
+                yield return Shoot("snacks-" + look);
+                yield return Look(new Vector3(-8.25f, 1.45f, 3.6f), 0f, 25f, 7.5f);
+                yield return Shoot("booth-" + look);
+            }
+            _root.Sets.PreviewLook("Night");
+            _root.Sets.ApplySavedView(true);
+            _root.CloseUp.Mode = ConfessionCamera.Always;
+            Who("alice").Execute(Decision.GoTo(At("confession_booth")));
+            yield return Until(() => _root.CloseUp.Active, 40f, "no close-up");
+            yield return Frames(60);
+            yield return Shoot("boo-Night");
+            _root.Sets.PreviewLook("Paper");
+            yield return Shoot("boo-Paper");
+        }
 
         [UnityTest, Timeout(600000)]
         public IEnumerator TakeArcadeFrames()

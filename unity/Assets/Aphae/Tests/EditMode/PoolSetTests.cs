@@ -176,7 +176,7 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void TheCabinIsPrivateAndBooFitsTheOpening()
+        public void TheCabinIsPrivateAndItsBenchMatchesTheStation()
         {
             var set = Pool();
             var cabin = set.FindStation("confession_booth");
@@ -185,24 +185,12 @@ namespace Aphae.Tests
             var area = BoothPrivacy.AreaOf(office.Objects.Single(o => o.Type == OfficeObject.ConfessionBooth));
             CollectionAssert.IsEmpty(office.Objects.Where(o => o.Type != OfficeObject.ConfessionBooth && area.Contains(o.UsePoint)).Select(o => o.Id));
 
-            float hands = 0.614f * set.primitiveCharacterScale, sheet = 0.456f * set.primitiveCharacterScale;
-            var left = set.props.Where(p => p.name.StartsWith("Cabin curtain left") || p.name == "Cabin left wall").ToList();
-            var right = set.props.Where(p => p.name.StartsWith("Cabin curtain right") || p.name == "Cabin right wall").ToList();
-            Assert.AreEqual(6, left.Count + right.Count);
-            foreach (var side in left.Concat(right))
-                Assert.Greater(Mathf.Abs(side.x - cabin.useWorldX) - side.size[0] * 0.5f, hands + 0.03f, side.name + " cuts into Boo");
-            float opening = left.Min(p => p.x - p.size[0] * 0.5f) - right.Max(p => p.x + p.size[0] * 0.5f);
-            Assert.GreaterOrEqual(opening, 1.70f, "the opening");
-
-            // No gap to see through at the sides: wall, curtain and back meet.
-            var back = set.props.Single(p => p.name == "Cabin back");
-            Assert.Greater(back.z - back.size[2] * 0.5f - cabin.useWorldZ, sheet + 0.03f, "Boo sits through the back");
-            foreach (var wall in new[] { left.Single(p => p.name.EndsWith("wall")), right.Single(p => p.name.EndsWith("wall")) })
-            {
-                Assert.GreaterOrEqual(wall.z + wall.size[2] * 0.5f, back.z - back.size[2] * 0.5f, "wall and back");
-                foreach (var curtain in set.props.Where(p => p.name.StartsWith("Cabin curtain " + (wall.name.Contains("left") ? "left" : "right"))))
-                    Assert.LessOrEqual(Mathf.Abs(curtain.x - wall.x), (curtain.size[0] + wall.size[0]) * 0.5f, curtain.name + " and the wall");
-            }
+            var prop = set.props.Single(p => p.model == "Props/ChangingCabin");
+            Assert.AreEqual(cabin.useWorldX, prop.x);
+            Assert.AreEqual(cabin.useWorldY, prop.y + .82f, .001f);
+            Assert.AreEqual(cabin.useWorldZ, prop.z - .18f, .001f);
+            CollectionAssert.AreEquivalent(new[] { "Props/ChangingCabin", "Props/LagoonFizz", "Props/BloodOrange" },
+                set.props.Select(p => p.model));
         }
 
         [Test]

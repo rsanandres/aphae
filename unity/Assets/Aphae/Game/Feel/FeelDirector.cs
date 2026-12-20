@@ -121,6 +121,8 @@ namespace Aphae.Game
             var dry = _root.ViewOf(from);
             if (wet == null || dry == null)
                 return;
+            if (dry.Visual is VelvetCharacter thrower) thrower.Splash(wet.transform.position, true, funny);
+            if (wet.Visual is VelvetCharacter receiver) receiver.Splash(dry.transform.position, false, funny);
             Vector3 towards = dry.transform.position - wet.transform.position;
             towards.y = 0f;
             towards.Normalize();

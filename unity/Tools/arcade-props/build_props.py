@@ -98,6 +98,7 @@ def material(name, color, emission=0.0, alpha=1.0, roughness=0.5):
     rgba = (color[0], color[1], color[2], 1)
     bsdf.inputs["Base Color"].default_value = rgba
     bsdf.inputs["Roughness"].default_value = roughness
+    # glTFast 6.22 uses core glTF emission and the default dielectric specular level.
     if emission:
         bsdf.inputs["Emission Color"].default_value = rgba
         bsdf.inputs["Emission Strength"].default_value = emission
@@ -307,20 +308,18 @@ def printed_fabric(name, color):
     mat = material(name, color, emission=0.68, roughness=1)
     shader = bsdf_of(mat)
     shader.inputs["Base Color"].default_value = (*[0.026 * c for c in color], 1)
-    shader.inputs["Specular IOR Level"].default_value = 0
     return mat
 
 
 def build_booth(collection):
     navy = material("Enclosure", NAVY)
     pink = material("Curtain", PINK, roughness=0.82)
-    bsdf_of(pink).inputs["Specular IOR Level"].default_value = 0.15
     peach = material("Seat", PEACH, roughness=0.55)
     deck = material("Sofa frame", DECK)
     field = printed_fabric("Dusk", (0.19, 0.085, 0.31))
-    warm = material("Warm lamp", WARM, emission=5, roughness=0.35)
+    warm = material("Warm lamp", WARM, emission=1, roughness=0.35)
     sign_mat = material("Header", PINK)
-    letters_mat = material("Hush letters", CREAM, emission=2.5)
+    letters_mat = material("Hush letters", CREAM, emission=1)
     gold = material("Rod", GOLD, roughness=0.35)
     glint = printed_fabric("Twinkle", (0.34, 0.17, 0.45))
 
@@ -367,8 +366,8 @@ def build_booth(collection):
     # Lamp is a tube on brackets under the roof, not a loose bulb.
     box("Lamp bracket left", (0.03, 0.05, 0.18), (-0.26, 0.50, 2.74), navy, collection, 0.0)
     box("Lamp bracket right", (0.03, 0.05, 0.18), (0.26, 0.50, 2.74), navy, collection, 0.0)
-    box("Lamp hood", (0.58, 0.07, 0.025), (0, 0.50, 2.79), deck, collection, 0.003)
-    tube = cylinder("Lamp tube", 0.018, 0.52, (0, 0.48, 2.755), warm, collection, 24)
+    box("Lamp hood", (0.58, 0.07, 0.025), (0, 0.50, 2.815), deck, collection, 0.003)
+    tube = cylinder("Lamp tube", 0.018, 0.52, (0, 0.48, 2.780), warm, collection, 24)
     tube.rotation_euler[1] = math.pi / 2
     smooth(tube)
 
@@ -403,8 +402,8 @@ def build_snack(collection):
     pink = material("Snack header", PINK)
     deck = material("Snack deck", DECK)
     cream = material("Snack cream", CREAM, roughness=0.45)
-    warm = material("Snack lamp", WARM, emission=4, roughness=0.4)
-    sign = material("Snack sign", CREAM, emission=2.5)
+    warm = material("Snack lamp", WARM, emission=1, roughness=0.4)
+    sign = material("Snack sign", CREAM, emission=1)
     gold = material("Snack gold", GOLD, roughness=0.35)
     peach = material("Snack peach", PEACH, roughness=0.45)
     teal = material("Snack teal", TEAL, roughness=0.28)
@@ -417,7 +416,6 @@ def build_snack(collection):
     glass_bsdf.inputs["Transmission Weight"].default_value = 0.0
     glass_bsdf.inputs["Coat Weight"].default_value = 0.05
     glass_bsdf.inputs["Coat Roughness"].default_value = 0.08
-    glass_bsdf.inputs["Specular IOR Level"].default_value = 0.18
 
     # Shell: back, sides, top, bottom. The front is a frame, a pane, and a solid tray panel.
     box("Snack back", (1.60, 0.06, 2.18), (0, 0.47, 1.09), navy, collection, 0.01)
@@ -452,7 +450,7 @@ def build_snack(collection):
     box("Snack tray side right", (0.035, 0.12, 0.07), (0.52, -0.51, 0.25), navy, collection, 0.0)
 
     for i, (z, mat) in enumerate(((1.05, gold), (0.90, peach), (0.75, teal))):
-        button = cylinder(f"Snack button {i}", 0.038, 0.02, (0.71, -0.50, z), mat, collection, 24)
+        button = cylinder(f"Snack button {i}", 0.038, 0.024, (0.71, -0.511, z), mat, collection, 24)
         button.rotation_euler[0] = math.pi / 2
         smooth(button)
 

@@ -128,6 +128,13 @@ namespace Aphae.Tests
             Assert.Greater(Part("Photo booth star print").min.z - at.z, 0.456f * scale + 0.03f);
             foreach (string name in new[] { "Snack lower panel", "Snack side left", "Snack side right", "Snack pane" })
                 Assert.AreEqual(1, parts.Count(r => r.name == name), name);
+            var rail = Part("Snack frame left");
+            for (int i = 0; i < 3; i++)
+            {
+                var button = Part("Snack button " + i);
+                Assert.Less(button.min.z, rail.min.z - 0.01f, "button must stand proud of the frame");
+                Assert.Greater(button.max.z, rail.min.z, "button must touch the frame");
+            }
             var pane = parts.Single(r => r.name == "Snack pane");
             Assert.GreaterOrEqual(pane.sharedMaterial.renderQueue, (int)RenderQueue.Transparent);
             foreach (string food in new[] { "Bag 0", "Cookie 0", "Bottle 0 body" })
@@ -192,6 +199,41 @@ namespace Aphae.Tests
         }
 
         // --- Pictures to look at, only when a folder is given ---
+
+        // Use the same framing and a clear aisle to compare the props across set revisions.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TakeArcadePropFrames()
+        {
+            AskForAFolder();
+            Open();
+            var set = _root.Sets.ActiveDefinition;
+            int column = 28;
+            foreach (var agent in Sim.Agents)
+            {
+                agent.Position = set.CellToSim(column, 36);
+                column += 5;
+            }
+            yield return Frames(60);
+            foreach (var look in new[] { "Night", "Paper" })
+            {
+                _root.Sets.PreviewLook(look);
+                _root.Sets.ApplySavedView(true);
+                yield return Shoot("arcade-" + look);
+                yield return Look(new Vector3(0, 1.2f, 3.9f), 12f, 25f, 6f);
+                yield return Shoot("snacks-" + look);
+                yield return Look(new Vector3(-8.25f, 1.45f, 3.6f), 0f, 25f, 7.5f);
+                yield return Shoot("booth-" + look);
+            }
+            _root.Sets.PreviewLook("Night");
+            _root.Sets.ApplySavedView(true);
+            _root.CloseUp.Mode = ConfessionCamera.Always;
+            Who("alice").Execute(Decision.GoTo(At("confession_booth")));
+            yield return Until(() => _root.CloseUp.Active, 40f, "no close-up");
+            yield return Frames(60);
+            yield return Shoot("boo-Night");
+            _root.Sets.PreviewLook("Paper");
+            yield return Shoot("boo-Paper");
+        }
 
         [UnityTest, Timeout(600000)]
         public IEnumerator TakeArcadeFrames()

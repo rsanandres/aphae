@@ -10,10 +10,15 @@ namespace Aphae.Game
     /// </summary>
     public sealed class AudioDirector : MonoBehaviour
     {
+        const string MuteKey = "aphae.ambience.muted";
         const string MusicKey = "aphae.volume.music", SfxKey = "aphae.volume.sfx";
         const float BedLevel = 0.35f, MurmurLevel = 0.3f, PausedDuck = 0.5f; // -6 dB while paused
 
-        AudioSource _bed, _murmur, _oneShot;
+        AudioSource _bed, _murmur, _oneShot, _station;
+        GameRoot _root;
+        AudioClip _wanted;
+        float _fade = 1f, _speechGain = 1f, _nextCue;
+        bool _muted;
         AudioClip _blip, _sting, _click, _thud, _roomTone, _murmurClip;
         float _music = 0.7f, _sfx = 0.8f, _murmurTarget, _murmurLevel;
         bool _ducked;
@@ -32,6 +37,18 @@ namespace Aphae.Game
             set { _sfx = Mathf.Clamp01(value); if (PersistSettings) PlayerPrefs.SetFloat(SfxKey, _sfx); ApplyVolumes(); }
         }
 
+        public bool AmbienceMuted
+        {
+            get => _muted;
+            set
+            {
+                _muted = value;
+                if (PersistSettings) PlayerPrefs.SetInt(MuteKey, value ? 1 : 0);
+                ApplyVolumes();
+            }
+        }
+
+        public AudioSource StationSource => _station;
         public AudioSource Bed => _bed;
         public AudioSource MurmurSource => _murmur;
         public AudioSource OneShotSource => _oneShot;
@@ -48,6 +65,8 @@ namespace Aphae.Game
 
         void Init()
         {
+            _root = GetComponentInParent<GameRoot>();
+            _muted = PlayerPrefs.GetInt(MuteKey, 0) != 0;
             _music = PlayerPrefs.GetFloat(MusicKey, _music);
             _sfx = PlayerPrefs.GetFloat(SfxKey, _sfx);
             _blip = SynthAudio.Blip();
@@ -61,14 +80,56 @@ namespace Aphae.Game
             _bed = MakeSource("Ambient Bed", _roomTone, loop: true);
             _murmur = MakeSource("Murmur", _murmurClip, loop: true);
             _oneShot = MakeSource("One Shots", null, loop: false);
-            ResumeAmbience();
+            _station = MakeSource("Station", null, loop: false);
+            // The saved place is bound later in Awake. Never start the office underneath it.
+            if (_root == null) SetPlace(null);
+            else ApplyVolumes();
+        }
+
+        internal void SetPlace(string id)
+        {
+            var clip = id switch
+            {
+                "studio" or "velvet" or "arcade" or "pool" or "story_room" => Resources.Load<AudioClip>("Places/" + id),
+                _ => _roomTone
+            };
+            _station.Stop();
+            _nextCue = Time.unscaledTime + .25f;
+            if (_wanted == clip) return;
+            bool first = _wanted == null;
+            _wanted = clip;
+            _murmurLevel = _murmurTarget = 0f;
+            if (first)
+            {
+                _bed.clip = clip;
+                if (_root != null) _fade = 0f;
+                StartLoops();
+            }
+            ApplyVolumes();
+        }
+
+        internal void Station(string cue)
+        {
+            // At high speed several stations can start on one frame. Keep only one voice.
+            if (_sfx == 0f || _ducked || _root.Hushed || Time.unscaledTime < _nextCue || _station.isPlaying)
+                return;
+            _station.clip = Resources.Load<AudioClip>("Places/" + cue);
+            _station.Play();
+            _nextCue = Time.unscaledTime + .85f;
         }
 
         // Called after the entire office hierarchy, including the child sources, is active.
         internal void ResumeAmbience()
         {
-            if (_bed == null || _murmur == null || _oneShot == null)
-                return;
+            // The gallery disables every source. Resume directly in the current room,
+            // even when it interrupted the previous room's fade.
+            _bed.clip = _wanted;
+            _fade = 1f;
+            StartLoops();
+        }
+
+        void StartLoops()
+        {
             ApplyVolumes();
             if (!Application.isPlaying || !isActiveAndEnabled)
                 return;
@@ -117,17 +178,33 @@ namespace Aphae.Game
         void ApplyVolumes()
         {
             float duck = _ducked ? PausedDuck : 1f;
-            _bed.volume = BedLevel * _music * duck;
+            _bed.volume = _muted ? 0f : BedLevel * _music * duck * _fade * _speechGain;
+            _station.volume = .28f * _sfx * duck * _speechGain;
             _murmur.volume = MurmurLevel * _sfx * duck * _murmurLevel;
             _oneShot.volume = _sfx * duck;
         }
 
-        void Update()
+        void LateUpdate()
         {
-            if (!Mathf.Approximately(_murmurLevel, _murmurTarget))
+            float dt = Time.unscaledDeltaTime;
+            bool speaking = _root != null && !_root.Hushed &&
+                (_root.Bubbles.VisibleCount > 0 || _root.ActiveSim.Conversations.Active.Count > 0 ||
+                 (_root.CloseUp != null && _root.CloseUp.Active));
+            float speech = speaking ? .32f : 1f;
+            bool changing = _bed.clip != _wanted;
+            if (!changing && _fade == 1f && _speechGain == speech && _murmurLevel == _murmurTarget)
+                return;
+
+            _speechGain = Mathf.MoveTowards(_speechGain, speech, dt * (speaking ? 9f : 1.4f));
+            _murmurLevel = Mathf.MoveTowards(_murmurLevel, _murmurTarget, dt * 2.5f);
+            // Fade through silence on one loop. Rapid changes replace only the destination.
+            _fade = Mathf.MoveTowards(_fade, changing ? 0f : 1f, dt * (changing ? 10f : 4f));
+            ApplyVolumes();
+            if (changing && _fade == 0f)
             {
-                _murmurLevel = Mathf.MoveTowards(_murmurLevel, _murmurTarget, Time.unscaledDeltaTime * 2.5f);
-                ApplyVolumes();
+                _bed.Stop();
+                _bed.clip = _wanted;
+                _bed.Play();
             }
         }
 

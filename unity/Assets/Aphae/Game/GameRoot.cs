@@ -192,6 +192,7 @@ namespace Aphae.Game
             Hud?.Rebind(ActiveSim);
             Producer?.Rebind(ActiveSim);
             Feel?.Rebind(ActiveSim);
+            Audio?.SetPlace(setId);
             if (Audio != null && ActiveSim != null)
                 Audio.SetMurmur(!Hushed && ActiveSim.Conversations.Active.Count > 0);
             WireConversations();

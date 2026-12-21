@@ -43,6 +43,30 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void PlaceClipsAreQuietAndHaveCleanJoinsAfterImport()
+        {
+            foreach (string name in new[] { "studio", "velvet", "arcade", "pool", "story_room",
+                         "keys", "cup", "piano", "credit", "puck", "splash", "card" })
+            {
+                var clip = Resources.Load<AudioClip>("Places/" + name);
+                Assert.IsNotNull(clip, name);
+                var samples = new float[clip.samples * clip.channels];
+                Assert.IsTrue(clip.GetData(samples, 0), name);
+                double power = 0;
+                float peak = 0;
+                foreach (float sample in samples)
+                {
+                    power += sample * sample;
+                    peak = Mathf.Max(peak, Mathf.Abs(sample));
+                }
+                Assert.That(peak, Is.InRange(.05f, .95f), name);
+                Assert.Less(Mathf.Abs(samples[0] - samples[samples.Length - 1]), .02f, name);
+                if (clip.length > 10f)
+                    Assert.That(System.Math.Sqrt(power / samples.Length), Is.InRange(.04, .065), name);
+            }
+        }
+
+        [Test]
         public void TheBlipRisesInPitch()
         {
             var clip = SynthAudio.Blip();
@@ -62,6 +86,27 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void AmbienceMuteSurvivesRecreationWithoutReplacingEitherVolume()
+        {
+            var root = new GameObject("Audio Test");
+            try
+            {
+                var audio = AudioDirector.Create(root.transform);
+                audio.MusicVolume = .65f;
+                audio.SfxVolume = .8f;
+                audio.AmbienceMuted = true;
+                Object.DestroyImmediate(audio.gameObject);
+                audio = AudioDirector.Create(root.transform);
+                Assert.IsTrue(audio.AmbienceMuted);
+                Assert.AreEqual(0f, audio.Bed.volume);
+                Assert.AreEqual(.8f, audio.OneShotSource.volume, .001f);
+                audio.AmbienceMuted = false;
+                Assert.AreEqual(.35f * .65f, audio.Bed.volume, .001f);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
         public void EverySourceFollowsItsVolumeGroup()
         {
             var root = new GameObject("Audio Test");
@@ -69,6 +114,7 @@ namespace Aphae.Tests
             float music = audio.MusicVolume, sfx = audio.SfxVolume;
             try
             {
+                audio.AmbienceMuted = false;
                 audio.MusicVolume = 1f;
                 audio.SfxVolume = 1f;
                 float bedFull = audio.Bed.volume;

@@ -41,6 +41,7 @@ namespace Aphae.Game
         public UnityEngine.UI.Button SettingsButton { get; private set; }
         public UnityEngine.UI.Button QuitButton { get; private set; }
         public UnityEngine.UI.Button BackButton { get; private set; }
+        public UnityEngine.UI.Button AmbienceButton { get; private set; }
         public UnityEngine.UI.Slider MusicSlider { get; private set; }
         public UnityEngine.UI.Slider SfxSlider { get; private set; }
 
@@ -235,7 +236,7 @@ namespace Aphae.Game
 
         void BuildSettings()
         {
-            var panel = MakeMenuPanel("Settings", new Vector2(230f, 252f), "SETTINGS", out _settings);
+            var panel = MakeMenuPanel("Settings", new Vector2(230f, 276f), "SETTINGS", out _settings);
 
             MakeLabel(panel, "Music", 46f);
             MusicSlider = MakeSlider(panel, 46f, _root.Audio != null ? _root.Audio.MusicVolume : 0.7f, v => { if (_root.Audio != null) _root.Audio.MusicVolume = v; });
@@ -247,17 +248,25 @@ namespace Aphae.Game
                 _root.Audio.SfxVolume = v;
             });
 
-            MakeLabel(panel, "Look", 94f);
+            MakeLabel(panel, "Ambience", 92f, 50f);
+            string AmbienceLabel() => _root.Audio.AmbienceMuted ? "Muted" : "On";
+            AmbienceButton = MakeSmallButton(panel, AmbienceLabel(), new Vector2(64f, 90f), new Vector2(150f, 18f), () =>
+            {
+                _root.Audio.AmbienceMuted = !_root.Audio.AmbienceMuted;
+                AmbienceButton.GetComponentInChildren<TMP_Text>().text = AmbienceLabel();
+            });
+
+            MakeLabel(panel, "Look", 118f);
             _settingsBody = panel;
             _root.Styles.StyleChanged += _ => HighlightLook();
             SyncLookChoices();
 
-            MakeLabel(panel, "Confession camera", 140f, 200f);
+            MakeLabel(panel, "Confession camera", 164f, 200f);
             string[] choices = { "Always cut", "Ask", "Never" };
             for (int i = 0; i < choices.Length; i++)
             {
                 var mode = (ConfessionCamera)i;
-                var button = MakeSmallButton(panel, choices[i], new Vector2(14f + i * 68f, 155f), new Vector2(64f, 18f), () =>
+                var button = MakeSmallButton(panel, choices[i], new Vector2(14f + i * 68f, 179f), new Vector2(64f, 18f), () =>
                 {
                     _root.CloseUp.Mode = mode;
                     HighlightConfessionCamera();
@@ -266,8 +275,8 @@ namespace Aphae.Game
             }
 
             _seedLabel = UiKit.MakeText("Seed", panel, $"Seed {_root.RunSeed}", 8f, Palette.UiTextDim, TextAlignmentOptions.Center);
-            PlaceFromTop(_seedLabel.rectTransform, 182f, new Vector2(210f, 12f));
-            BackButton = MakeButton(panel, "Back", 206f, () => OpenSettings(false));
+            PlaceFromTop(_seedLabel.rectTransform, 206f, new Vector2(210f, 12f));
+            BackButton = MakeButton(panel, "Back", 230f, () => OpenSettings(false));
         }
 
         RectTransform MakeMenuPanel(string panelName, Vector2 size, string heading, out CanvasGroup group)
@@ -417,7 +426,7 @@ namespace Aphae.Game
                 for (int i = 0; i < looks.Length; i++)
                 {
                     string name = looks[i];
-                    var button = MakeSmallButton(_settingsBody, name, new Vector2(64f + (i % 2) * 80f, 92f + (i / 2) * 22f), new Vector2(76f, 18f),
+                    var button = MakeSmallButton(_settingsBody, name, new Vector2(64f + (i % 2) * 80f, 116f + (i / 2) * 22f), new Vector2(76f, 18f),
                         () => _root.Sets.SelectLook(name));
                     _lookButtons.Add(button.GetComponent<UnityEngine.UI.Image>());
                 }
@@ -428,7 +437,7 @@ namespace Aphae.Game
                 for (int i = 0; i < styles.Presets.Count; i++)
                 {
                     int index = i;
-                    var button = MakeSmallButton(_settingsBody, styles.Presets[i].Name, new Vector2(64f + (i % 2) * 80f, 92f + (i / 2) * 22f), new Vector2(76f, 18f),
+                    var button = MakeSmallButton(_settingsBody, styles.Presets[i].Name, new Vector2(64f + (i % 2) * 80f, 116f + (i / 2) * 22f), new Vector2(76f, 18f),
                         () => styles.Apply(index));
                     _lookButtons.Add(button.GetComponent<UnityEngine.UI.Image>());
                 }

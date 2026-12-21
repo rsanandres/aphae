@@ -42,7 +42,7 @@ Pass `--keep-staging` to keep the unzipped staging folders under `unity/Builds/s
 
 ## Release steps
 
-Tagging does not build or publish a release. To publish a macOS Unity release, for example v0.4.0:
+Tagging does not build or publish a release. Use these steps for a macOS Unity release.
 
 1. From a clean checkout of the exact commit, at the repo root, build the Mac zip:
 
@@ -50,21 +50,22 @@ Tagging does not build or publish a release. To publish a macOS Unity release, f
    ./unity/build.sh mac
    ```
 
-   The zip is `unity/Builds/aphae-<version>-macos-universal.zip`. The version comes from `bundleVersion`, which is 0.4.0 on main, so the file is `unity/Builds/aphae-0.4.0-macos-universal.zip`.
+   The zip is `unity/Builds/aphae-<version>-macos-universal.zip`. Read the version from `bundleVersion` in the same checkout.
 
 2. Unzip that archive and run `--build-check` on the unzipped app. The binary is `Aphae.app/Contents/MacOS/Aphae` (productName is Aphae). `--build-check` takes an optional folder and exits non-zero if a check fails. Confirm the exit code is 0:
 
    ```sh
-   rm -rf /tmp/aphae-release-check
-   ditto -x -k unity/Builds/aphae-0.4.0-macos-universal.zip /tmp/aphae-release-check
-   /tmp/aphae-release-check/Aphae.app/Contents/MacOS/Aphae --build-check
+   version=$(awk '/^  bundleVersion:/ {print $2; exit}' unity/ProjectSettings/ProjectSettings.asset)
+   check_dir=$(mktemp -d)
+   ditto -x -k "unity/Builds/aphae-$version-macos-universal.zip" "$check_dir"
+   "$check_dir/Aphae.app/Contents/MacOS/Aphae" --build-check "$check_dir/screenshots"
    echo $?
    ```
 
 3. Tag that exact commit and push the tag. Only tag a commit that contains this workflow change, because GitHub uses the workflow file in the tagged commit, and a tag on an older commit that still has the publish step would still build and attach the Godot zips.
 
    ```sh
-   git tag v0.4.0 && git push origin v0.4.0
+   git tag "v${version:?}" && git push origin "v$version"
    ```
 
 4. Create the GitHub release by hand for that tag and attach only the Mac zip. Do not attach the Windows zip. Windows stays upcoming.

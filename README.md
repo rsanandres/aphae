@@ -50,23 +50,33 @@ Characters also have goals, date, hold grudges, get old and die.
 
 ## The Unity version
 
-This one is early. [Download it for Mac](https://github.com/rsanandres/aphae/releases/tag/v0.4.0) and play one episode, about 17 minutes. The app isn't signed, so macOS will block it the first time. Open System Settings > Privacy & Security and click Open Anyway. Windows is upcoming.
+[Download Aphae v0.4.1 for Mac](https://github.com/rsanandres/aphae/releases/tag/v0.4.1). This interim build runs on Apple silicon and Intel. Windows is upcoming.
+
+The app isn't notarized. If macOS blocks it on first launch, open System Settings > Privacy & Security and click Open Anyway.
+
+Produce three episodes with the same cast. Pick the Studio, Velvet, Arcade, Pool or Story room each morning. The game saves automatically. Click **Continue** on the title screen to pick up where you left off.
 
 ![The Studio, with Boo, Dot, Pip, Mona and Peel](unity/docs/screenshots/studio.jpg)
 
 ![Close-up of Mona confessing in the red booth, with a caption](unity/docs/screenshots/confession.jpg)
 
-Boo the ghost, Dot the bird, Pip the frog, Mona the cat and Peel the banana live in the Studio. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and switch the set between Night and Paper.
+Boo the ghost, Dot the bird, Pip the frog, Mona the cat and Peel the banana move from set to set together. They talk, remember how they were treated, pass secrets around and confess in the booth. Click one to follow them and read why they made their last few choices, or cut to a close-up during a confession. You can also pause, move the camera and compare Night, Paper, Noir and Pixel.
 
 ![Peel selected in the Studio. The panel shows need bars and a Why list](unity/docs/screenshots/info-panel.jpg)
 
 ![The choice card at 15:00, asking what happens to Mona's tape](unity/docs/screenshots/choice.jpg)
 
-You're the producer for one day, which takes about 17 minutes. Someone tells the booth a secret, and at 15:00 you choose: air the tape, bury it or warn them. You also get two smaller moves to use at any point in the day, like asking two people to sit together or starting a rumour. There are four endings. When the day is over you can cut the episode. You pick three moments and put them in order. Two audiences grade it, and the cast watches it the next morning. Suggestions, interviews, goals, life events, saves and Ollama support are still missing.
+When someone leaves a tape in the booth, you decide at 15:00 whether to air it, bury it or warn them. You also get two producer moves a day. Spend one to call someone into the booth. Ask about a rumour, press them with something you saw or risk a bluff.
 
-![The edit desk, with three moments in order](unity/docs/screenshots/cut-desk-full.jpg)
+Press **J** to save one moment for the edit desk. At 22:00, pick three moments and put them in order. Two audiences grade the cut. Press **C** to try another edit or **N** to air it.
 
-After the episode, or in free play, press O to go round the places you can play in: the Studio, Velvet, the Arcade, the Pool, the Story room and the test office. In Velvet they sing, play the piano and drink at the bar. In the Arcade the five play the cabinets, meet at the air hockey table, dance, sit on the sofa and confess in the photo booth. At the Pool they float in the swim rings, splash each other, dip their feet, lie on the loungers and confess in the changing cabin. In the Story room they pitch ideas at the round table, move each other's cards on the wall, write or get stuck at the two desks and confess in a small booth. The day with a choice at 15:00 is only in the Studio. Press G there to see the sets as they were first drawn.
+![The edit desk with Mona, Dot and Peel in the cut](unity/docs/screenshots/week/after/desk-1280x720.png)
+
+The next morning, the person in your closing shot gets to answer. After the third episode, the week board shows all nine moments and the grades for each cut.
+
+![The week board with three moments each from the Studio, Velvet and Pool](unity/docs/screenshots/week/after/week-3-1280x720.png)
+
+In free play, press **O** to visit the other sets. Ask for a duet in Velvet, watch an air hockey match in the Arcade or follow the cast to the Pool. In the Story room they pitch ideas and move each other's cards around the wall.
 
 | Velvet | Arcade | Pool |
 |:--:|:--:|:--:|

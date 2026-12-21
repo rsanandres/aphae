@@ -361,9 +361,13 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
   no room it is not kept, and the trust goes down all the same. A secret gets
   out by the rule for a tape (`Secrets.Air`). They say so
   in bubbles, and the booth and the inspector know about it afterwards.
-- How the screens look is all in `Game/Episode/EpisodeCutCards.cs`, in four
-  pieces that can each be given a picture: `FilmFrame`, `PlaceBox`, `Stamp`
-  and `Night`.
+- `Game/Episode/EpisodeCutCards.cs` lays out the desk, grades and night.
+  Each kind of moment has a symbol and a word. A heavy border marks
+  each pick, and its heading says where it goes. Hover for the whole line.
+  The art comes from [Tools/EpisodeCut.svg](Tools/EpisodeCut.svg). Its first
+  comment gives the command to refresh the PNG under `Assets/Aphae/Resources`.
+  The atlas uses the same top-left coordinates as the cards, at two pixels
+  per unit. All words and grade letters are still live text.
 
 [CUT_PACING.md](CUT_PACING.md) has the spread of the grades, what a secret
 costs, and how long a night takes.

@@ -9,31 +9,55 @@ using UnityEngine.UI;
 namespace Aphae.Game
 {
     /// <summary>
-    /// The three screens of cutting an episode: the edit desk, what the two
-    /// audiences made of it, and the night. How they look is all in here, in
-    /// four pieces that can each be given a picture later: a frame of film
-    /// (<see cref="FilmFrame"/>), a place in the cut (<see cref="PlaceBox"/>),
-    /// a stamp (<see cref="Stamp"/>) and the night (<see cref="Night"/>).
+    /// The edit desk, the audience verdicts and the night after the cut.
     /// </summary>
     public sealed partial class EpisodeCards
     {
         // --- The look ---
         const int Columns = 3;
-        const float CellGap = 5f, CellPadding = 5f, MostCellHeight = 84f, PlaceHeight = 31f, SwapWidth = 34f, ReadingHeight = 27f, StampSize = 34f, LetterSize = 24f, NightBar = 4f;
-        static Color FilmFace => Palette.DarkGray;
-        static Color PickedFace => Palette.ShadowCool;
+        const float CellGap = 5f, CellPadding = 5f, MostCellHeight = 84f, PlaceHeight = 31f, SwapWidth = 34f, ReadingHeight = 27f, StampSize = 40f, LetterSize = 23f, NightBar = 6f;
+        static Color FilmFace => Palette.Darkened(Palette.DarkGray, 0.18f);
+        static Color PickedFace => Color.Lerp(Palette.Outline, Palette.Teal, 0.55f);
         static Color Warning => Palette.Lightened(Palette.Red, 0.45f);
 
-        static Color TagColor(string tag)
+        // Regions use the top-left coordinates of Tools/EpisodeCut.svg. Only the
+        // decoration stretches. The text, buttons and their state tints stay live.
+        Texture2D _cutArt;
+
+        RectTransform Art(string name, RectTransform parent, float x, float y, float w, float h, Color? tint = null)
+        {
+            if (_cutArt == null)
+                _cutArt = Resources.Load<Texture2D>("EpisodeCut");
+            var rect = UiKit.MakeRect(name, parent);
+            var image = rect.gameObject.AddComponent<RawImage>();
+            image.texture = _cutArt;
+            image.uvRect = new Rect(x / 640f, 1f - (y + h) / 512f, w / 640f, h / 512f);
+            image.color = tint ?? Palette.NoTint;
+            image.raycastTarget = false;
+            return rect;
+        }
+
+        void Bench()
+        {
+            UiKit.Stretch(Art("Splicing desk", _panel, 0, 0, 620, 320));
+            Place(Art("Reels", _panel, 260, 324, 114, 28), _left + _width - 91f, _y - 2f, 91f, 22f);
+        }
+
+        void Icon(RectTransform parent, int slot, float x, float y, float size)
+        {
+            Place(Art("Symbol", parent, slot * 20, 328, 16, 16), x, y, size, size);
+        }
+
+        static (int slot, Color ink) Kind(string tag)
         {
             switch (tag)
             {
-                case "secret": return Palette.Lightened(Palette.Blue, 0.2f);
-                case "gossip": return Palette.Orange;
-                case "row": return Palette.Lightened(Palette.Red, 0.4f);
-                case "kind": return Palette.Affection;
-                case "laugh": return Palette.WarmYellow;
-                default: return Palette.LightGray;
+                case "secret": return (0, Palette.Lightened(Palette.Blue, 0.4f));
+                case "gossip": return (1, Palette.Lightened(Palette.Orange, 0.35f));
+                case "row": return (2, Palette.Lightened(Palette.Red, 0.5f));
+                case "kind": return (3, Palette.Lightened(Palette.Affection, 0.4f));
+                case "laugh": return (4, Palette.WarmYellow);
+                default: return (5, Palette.Lightened(Palette.Teal, 0.6f));
             }
         }
 
@@ -58,6 +82,7 @@ namespace Aphae.Game
 
         void Desk(EpisodeCard card)
         {
+            Bench();
             Put(card.Heading, HeadingSize, Heading, 2f, bold: true);
             string how = card.Lines[0].Text;
             _reading = UiKit.MakeText("Reading", _panel, how, SmallSize, Body, TextAlignmentOptions.TopLeft);
@@ -69,7 +94,7 @@ namespace Aphae.Game
             // What is left for the film after the places and the buttons.
             int rows = (card.Moments.Count + Columns - 1) / Columns;
             float room = _space.y - Margin * 2f - Padding - _y - Gap - PlaceHeight - Gap - ButtonHeight;
-            float height = Mathf.Min(MostCellHeight, Mathf.Floor(room / rows) - CellGap), width = (_width - CellGap * (Columns - 1)) / Columns;
+            float height = Mathf.Min(MostCellHeight, Mathf.Floor((room + CellGap) / rows) - CellGap), width = (_width - CellGap * (Columns - 1)) / Columns;
             for (int i = 0; i < card.Moments.Count; i++)
                 FilmFrame(card, i, how, _left + i % Columns * (width + CellGap), _y + i / Columns * (height + CellGap), width, height);
             _y += rows * (height + CellGap) - CellGap + Gap;
@@ -93,11 +118,14 @@ namespace Aphae.Game
         void Tastes(EpisodeCard card)
         {
             float left = _left, width = _width, top = _y, bottom = _y;
-            _width = (width - ColumnGap) * 0.5f;
+            const float badge = 22f;
+            _width = (width - ColumnGap) * 0.5f - badge;
             foreach (var audience in card.Audiences)
             {
                 _y = top;
-                Put($"{Tint(Heading)}<b>{audience.Name}.</b></color> {audience.Taste}", SmallSize, Dim, 5f);
+                Icon(_panel, audience.Id == "blankets" ? 6 : 7, _left, top + 1f, 17f);
+                _left += badge;
+                Put($"{Tint(Heading)}<b>{audience.Name}.</b></color> {audience.Taste}", SmallSize, Palette.Lightened(Dim, 0.35f), 5f);
                 bottom = Mathf.Max(bottom, _y);
                 _left += _width + ColumnGap;
             }
@@ -115,19 +143,27 @@ namespace Aphae.Game
             _moments.Add(button);
             var rect = (RectTransform)button.transform;
             Place(rect, left, top, width, height);
-            Place(UiKit.MakePanel("Edge", rect, picked ? Heading : TagColor(moment.Tag)), 0f, 0f, 2f, height);
+            Place(UiKit.MakePanel("Band", rect, Palette.WithAlpha(Palette.Outline, 0.48f)), 0f, 0f, width, 14f);
+            UiKit.Stretch(Art("Film", rect, picked ? 200 : 0, 360, 190, 54));
+            var kind = Kind(moment.Tag);
+            const float inset = 11f;
+            Icon(rect, kind.slot, inset, 2.5f, 11f);
+            bool check = picked && width >= 180f;
+            if (check)
+                Icon(rect, 11, width - 15f, 2.5f, 11f);
 
-            float inner = width - CellPadding * 2f;
-            var head = UiKit.MakeText("Head", rect, $"{Tint(Dim)}{index + 1}</color>  {Tint(TagColor(moment.Tag))}{moment.TagWord}</color>  {Tint(Dim)}{moment.Time}</color>" +
-                (picked ? $"  {Tint(Heading)}{card.Places[moment.Place].ToUpperInvariant()}</color>" : ""), SmallSize, Body, TextAlignmentOptions.TopLeft);
+            float inner = width - inset - CellPadding;
+            var metadata = Palette.Lightened(Dim, 0.45f);
+            var head = UiKit.MakeText("Head", rect, $"{Tint(metadata)}{index + 1}</color> {Tint(kind.ink)}{moment.TagWord}</color> {Tint(metadata)}{moment.Time}</color>" +
+                (picked ? $" {Tint(Heading)}{card.Places[moment.Place].ToUpperInvariant()}</color>" : ""), SmallSize, Body, TextAlignmentOptions.TopLeft);
             head.fontStyle = FontStyles.Bold;
-            float y = 3f + Fit(head, CellPadding, 3f, inner);
+            float y = 4f + Fit(head, inset + 14f, 3f, inner - 14f - (check ? 12f : 0f));
             var caption = UiKit.MakeText("Caption", rect, moment.Caption, SmallSize, Body, TextAlignmentOptions.TopLeft);
             caption.fontStyle = FontStyles.Bold;
-            y += Fit(caption, CellPadding, y, inner) + 1f;
+            y += Fit(caption, inset, y, inner) + 1f;
             var line = UiKit.MakeText("Line", rect, "", SmallSize, Quote, TextAlignmentOptions.TopLeft);
             Shorten(line, moment.Line, inner, height - y - 2f);
-            Fit(line, CellPadding, y, inner);
+            Fit(line, inset, y, inner);
 
             string whole = $"{Tint(Quote)}\"{moment.Line}\"</color>";
             Hover(button, () => _reading.text = whole, () => _reading.text = how);
@@ -142,9 +178,11 @@ namespace Aphae.Game
             _places.Add(button);
             var rect = (RectTransform)button.transform;
             Place(rect, left, _y, width, PlaceHeight);
+            UiKit.Stretch(Art("Splice", rect, 400, moment == null ? 360 : 400, 160, 31));
+            Icon(rect, 8 + place, CellPadding, 3f, 11f);
             var name = UiKit.MakeText("Name", rect, card.Places[place], SmallSize, Heading, TextAlignmentOptions.TopLeft);
             name.fontStyle = FontStyles.Bold;
-            float y = 3f + Fit(name, CellPadding, 3f, width - CellPadding * 2f);
+            float y = 3f + Fit(name, CellPadding + 14f, 3f, width - CellPadding * 2f - 14f);
             var what = UiKit.MakeText("What", rect, "", SmallSize, moment != null ? Body : Dim, TextAlignmentOptions.TopLeft);
             Shorten(what, moment != null ? moment.Caption : card.Small, width - CellPadding * 2f, PlaceHeight - y, quoted: false);
             Fit(what, CellPadding, y, width - CellPadding * 2f);
@@ -162,6 +200,7 @@ namespace Aphae.Game
 
         void Grades(EpisodeCard card)
         {
+            Bench();
             Put(card.Heading, HeadingSize, Heading, 4f, bold: true);
             float left = _left, width = _width, top = _y, bottom = _y;
             // The cut itself, so that nobody has to remember it.
@@ -186,7 +225,12 @@ namespace Aphae.Game
                 _left = column + StampSize + Gap;
                 _width = full - StampSize - Gap;
                 _y = top;
+                Icon(_panel, audience.Id == "blankets" ? 6 : 7, _left, _y, 13f);
+                _left += 16f;
+                _width -= 16f;
                 Put(audience.Name, BodySize, Heading, 1f, bold: true);
+                _left -= 16f;
+                _width += 16f;
                 Put(audience.Summary, NoteSize, Quote, 5f);
                 _y = Mathf.Max(_y, top + StampSize + 5f);
                 _left = column;
@@ -200,7 +244,7 @@ namespace Aphae.Game
             Place(UiKit.MakePanel("Rule", _panel, Frame), left + (width - 1f) * 0.5f, top, 1f, bottom - top - 4f);
             _y = bottom + 3f;
             foreach (var line in card.Lines)
-                Put(line.Text, SmallSize, Dim, 3f);
+                Put(line.Text, SmallSize, Palette.Lightened(Dim, 0.35f), 3f);
             foreach (var warning in card.Warnings)
                 Put(warning.Text, SmallSize, Warning, 3f, bold: true);
             _y += 4f;
@@ -210,10 +254,8 @@ namespace Aphae.Game
         /// <summary>The grade, as it is pressed on the cut.</summary>
         void Stamp(string letter, float left, float top)
         {
-            var edge = UiKit.MakePanel("Stamp", _panel, LetterColor(letter));
+            var edge = Art("Stamp", _panel, 580, 360, 36, 36, LetterColor(letter));
             Place(edge, left, top, StampSize, StampSize);
-            var face = UiKit.MakePanel("Face", edge, Face);
-            UiKit.Stretch(face, 2f, 2f, 2f, 2f);
             var label = UiKit.MakeText("Letter", edge, letter, LetterSize, LetterColor(letter), TextAlignmentOptions.Center);
             label.fontStyle = FontStyles.Bold;
             UiKit.Stretch(label.rectTransform);
@@ -223,12 +265,15 @@ namespace Aphae.Game
 
         void Night(EpisodeCard card)
         {
+            Place(Art("Off air", _panel, 0, 436, 268, 74), _left, _y, _width, 74f);
+            _y += 74f + Gap;
             Put(card.Heading, HeadingSize, Heading, bold: true);
             foreach (var line in card.Lines)
                 Put(line.Text, BodySize, Body);
             var bar = UiKit.MakePanel("Night", _panel, Palette.DarkGray);
             Place(bar, _left, _y + 2f, _width, NightBar);
             _nightFill = UiKit.MakePanel("Gone", bar, Heading);
+            UiKit.Stretch(Art("Leader", bar, 290, 446, 268, 6));
             SetNight(0f);
             _y += 2f + NightBar;
         }

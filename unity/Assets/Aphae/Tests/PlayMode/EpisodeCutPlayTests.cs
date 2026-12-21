@@ -7,6 +7,7 @@ using Aphae.Core;
 using Aphae.Game;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.Rendering;
@@ -54,11 +55,11 @@ namespace Aphae.Tests
         string[] PlaceNames() => new[] { Episode.Words.Say("cut_opening"), Episode.Words.Say("cut_middle"), Episode.Words.Say("cut_ending") };
 
         [UnityTest]
-        public IEnumerator TheFullestDeskAndGradesFitEveryWindow([Values("desk", "full desk", "grades")] string card)
+        public IEnumerator TheFullestDeskAndGradesFitEveryWindow([Values("desk", "full desk", "AF", "BD", "CC")] string card)
         {
             _root.Episode.Begin();
             yield return null;
-            bool grades = card == "grades";
+            bool grades = card.Length == 2; // one letter per audience
             int picked = card == "desk" ? 0 : 3;
             var words = Episode.Words;
             var moments = LongestMoments(picked);
@@ -70,7 +71,7 @@ namespace Aphae.Tests
                 var all = words.Shared.Where(e => e.key.StartsWith($"cut_{id}_") && e.key != $"cut_{id}_taste").ToList();
                 List<string> Said(Func<string, bool> which) => all.Where(e => which(e.key)).Select(e => e.say.Select((_, i) => words.Say(e.key, i)).OrderByDescending(t => t.Length).First()).OrderByDescending(t => t.Length).ToList();
                 bool IsSummary(string key) => key.Length == $"cut_{id}_A".Length;
-                audiences.Add(Make<CutAudience>(("Id", id), ("Name", words.Say("cut_" + id)), ("Taste", words.Say($"cut_{id}_taste")), ("Letter", "B"),
+                audiences.Add(Make<CutAudience>(("Id", id), ("Name", words.Say("cut_" + id)), ("Taste", words.Say($"cut_{id}_taste")), ("Letter", grades ? card[audiences.Count].ToString() : ""),
                     ("Summary", Said(IsSummary)[0]), ("Comments", Said(key => !IsSummary(key)).Take(3).ToList())));
             }
             string secret = words.Shared.Where(e => e.key.StartsWith("cut_secret_")).Select(e => words.Say(e.key)).OrderByDescending(t => t.Length).First();
@@ -107,6 +108,12 @@ namespace Aphae.Tests
             Assert.IsFalse(Cards.Buttons[0].interactable, "there is nothing to show yet");
             var ids = Episode.Cut.footage.Select(c => c.id).ToArray();
             Assert.AreEqual(ids.Length, Cards.Moments.Count);
+            var pointer = new PointerEventData(EventSystem.current);
+            var frame = Cards.Moments[0].gameObject;
+            ExecuteEvents.Execute(frame, pointer, ExecuteEvents.pointerEnterHandler);
+            StringAssert.Contains(Cards.Shown.Moments[0].Line, Cards.Reading);
+            ExecuteEvents.Execute(frame, pointer, ExecuteEvents.pointerExitHandler);
+            Assert.AreEqual(Cards.Shown.Lines[0].Text, Cards.Reading);
             foreach (int i in new[] { 4, 0, 2 })
             {
                 Press(Cards.Moments[i]);

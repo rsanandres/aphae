@@ -108,6 +108,7 @@ namespace Aphae.Core
         public Episode(Simulation sim, EpisodeData data = null, IProducerDesk desk = null)
         {
             Sim = sim;
+            if (sim.Producer != null) sim.Producer.Show = this;
             Data = data ?? EpisodeData.ForSet(sim.SetId);
             Desk = desk ?? new ProducerDesk(sim.Producer);
             Words = EpisodeWords.Load(sim.Seed);

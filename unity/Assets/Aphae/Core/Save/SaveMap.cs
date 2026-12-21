@@ -107,15 +107,15 @@ namespace Aphae.Core
             Made<Secrets.File>("file").Saves("Agent Hidden? Used Plan NextVisit");
             Made<Secret>("secret").Saves("_tellings Id Owner Source? Template Warm Minutes Exposed Admitted");
             Made<Telling>("telling").Saves("From To Minutes");
-            Made<Confession>("confession").Saves("Agent Booth Secret? Memory? Text Speaking Said Minutes Timer");
+            Made<Confession>("confession").Saves("Agent Booth Secret? Memory? Text Speaking Said Minutes Timer").Added("Question Evidence? Reply");
 
             // --- The producer ---
 
-            Part<Producer>("producer").Saves("_trust _queued _notes _sceneSeats _used _quoted").Has("_rng").Built("_sim _data Place");
+            Part<Producer>("producer").Saves("_trust _queued _notes _sceneSeats _used _quoted").Added("_interview?").Has("_rng").Built("_sim _data Place Show");
             Made<Producer.Standing>("standing").Saves("Trust Baseline");
             Made<Producer.Queued>("move").Saves("Move A B? Day ToSit Agreed SeatA? SeatB? FocusId? Decisive? SeenA SeenB BoothBlocked")
                 .Without("the result strip starts empty after loading", "Waits");
-            Made<ProducerNote>("note").Saves("Outcome Text Minutes Memory? Who? Move A? B? PassedTo? Said")
+            Made<ProducerNote>("note").Saves("Outcome Text Minutes Memory? Who? Move A? B? PassedTo? Said").Added("Rumour?")
                 .Without("only affects waiting lines still on screen", "CancelledWait");
 
             // --- What there is to do ---

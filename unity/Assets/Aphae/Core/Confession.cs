@@ -17,7 +17,10 @@ namespace Aphae.Core
         /// <summary>The memory being admitted, or null when it is a secret.</summary>
         public Memory Memory { get; }
         /// <summary>What they came to say. For the booth only: show it when they say it, not before.</summary>
-        public string Text { get; }
+        public string Text { get; internal set; }
+        public BoothQuestion Question { get; internal set; }
+        internal WitnessBeat Evidence;
+        internal ProducerOutcome Reply;
         /// <summary>The admission is being spoken, or has been.</summary>
         public bool Speaking { get; internal set; }
         /// <summary>The admission was said to the end, in the booth.</summary>

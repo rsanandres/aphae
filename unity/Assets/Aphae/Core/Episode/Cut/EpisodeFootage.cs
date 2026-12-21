@@ -172,6 +172,8 @@ namespace Aphae.Core
         /// <summary>One of the producer's moves, with what was said about it on the panel.</summary>
         public void OnMove(ProducerNote deed)
         {
+            if (deed.Move == ProducerMove.Booth)
+                return; // Interviews stay in the booth.
             string kind;
             AgentSim other = deed.B == null ? null : deed.Who == deed.B ? deed.A : deed.B;
             switch (deed.Outcome)
@@ -185,7 +187,7 @@ namespace Aphae.Core
                 case ProducerOutcome.Worked:
                     if (deed.Move == ProducerMove.PlantRumour)
                     {
-                        Add("rumour", deed.Minutes, deed.Who, null, deed.Said, deed.B.Id);
+                        Add("rumour", deed.Minutes, deed.Who, null, deed.Said, deed.B.Id, sameBeat: deed.Rumour?.Id ?? -1);
                         return;
                     }
                     kind = deed.Move == ProducerMove.PickStar ? "star" : "sat_cold";

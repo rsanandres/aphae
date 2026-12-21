@@ -125,7 +125,7 @@ namespace Aphae.Core
                     "_pitch? _waitsToPitch? _waitedToPitch _nextPitchInvite _tableFreeAt _wallFreeAt Pitches PitchesNobodyCameFor PitchesShotDown CardGrudges TimesStuck")
                 .Has("_rng _circles _matches Cards")
                 .Built("_sim _place _cabinets _dance _rings _edge _table _pitches _wall")
-                .Calls("Remarked MatchFinished CabinetWatched DancedTogether ShyDeclinedDance Splashed Pitched PitchAnswered CardMissed");
+                .Calls("Remarked MatchFinished CabinetWatched DancedTogether ShyDeclinedDance Splashed Pitched PitchAnswered CardPlaced CardMissed");
             var match = Part<RoomActivities.MatchSlot>("match")
                 .Saves("Waiter? WaitStation? WaitedMinutes NextInvite PlayerA? PlayerB?")
                 .Built("EndA EndB");

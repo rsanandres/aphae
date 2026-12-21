@@ -738,7 +738,7 @@ enlarges it with point sampling. The HUD stays at window resolution.
 In **Settings**, **Compare** moves the four choices to the bottom of the
 screen and leaves the room paused. Use the buttons, number keys or Tab.
 **Keep** saves that look for the room. **Cancel** or Escape puts the old
-one back. Both return to Settings.
+one back. Both return to Settings. See the [five rooms and cast close-ups](docs/screenshots/looks/README.md).
 
 In Velvet free play, choose **Ask for duet** beside the set button. A soloist
 can invite a guest. If nobody is singing, the most outgoing free performer

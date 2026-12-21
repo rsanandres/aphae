@@ -16,6 +16,7 @@ namespace Aphae.Game
         public const string DefaultSetId = "studio";
         public const string VelvetSetId = "velvet";
         public const string PoolSetId = "pool";
+        public const string StoryRoomSetId = "story_room";
         public const string OfficeSetId = "office";
 
         GameRoot _root;

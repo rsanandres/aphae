@@ -15,8 +15,10 @@ namespace Aphae.Game
         public bool CarryingCard => _carry > 0;
         public Vector3 CardPoint { get; private set; }
 
-        public void ReadStory(string station, bool stuck)
+        public void ReadStory(OfficeObject item, bool stuck)
         {
+            string station = item?.Type;
+            PickerSide = item?.Id == "wall_left" ? 1 : -1;
             if (_station != station || stuck != _stuck) _atStation = 0;
             _station = station;
             _stuck = stuck;
@@ -41,13 +43,13 @@ namespace Aphae.Game
         {
             _carry = 2.45f;
             _pin = pin;
-            _source = pin ? transform.position + new Vector3(PickerSide * .78f, .95f, .72f) : from;
+            _source = pin ? transform.position + transform.rotation * new Vector3(PickerSide * .78f, .95f, .72f) : from;
             _destination = to;
             CardPoint = _source;
         }
 
         // The inward hand has the whole board within the telescoping picker's sweep.
-        int PickerSide => transform.position.x < -7 ? 1 : -1;
+        int PickerSide { get; set; }
 
         static float Ramp(float t, float start, float end) =>
             Mathf.SmoothStep(0, 1, Mathf.InverseLerp(start, end, t));
@@ -128,7 +130,7 @@ namespace Aphae.Game
 
         float GripOffset => AgentId switch { "alice" => .247f, "bob" => .11f, _ => .164f };
 
-        bool StoryHands()
+        bool StoryHands(Vector3? whisper = null)
         {
             bool boo = AgentId == "alice";
             float side = boo ? .79f : AgentId == "clara" ? .54f : .46f;
@@ -184,7 +186,10 @@ namespace Aphae.Game
                     return false;
             }
             Vector3 Point(Vector3 local) => at + transform.rotation * local;
-            _contacts.HoldBoth(Point(left), Point(right), _ease, carried: true);
+            // The inward hand stays on the picker. Only the free hand comes to the mouth.
+            var positive = whisper.HasValue && PickerSide < 0 ? whisper.Value : Point(left);
+            var negative = whisper.HasValue && PickerSide > 0 ? whisper.Value : Point(right);
+            _contacts.HoldBoth(positive, negative, _ease, carried: true);
             return true;
         }
 

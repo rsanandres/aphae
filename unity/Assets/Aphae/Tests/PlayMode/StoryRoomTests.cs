@@ -101,6 +101,111 @@ namespace Aphae.Tests
             Assert.AreEqual(1, most, "bubbles at once at the table");
         }
 
+        [UnityTest]
+        public IEnumerator LiveTableGesturesFollowTheSpeaker()
+        {
+            Open();
+            AgentSim pitcher = null, respondent = null;
+            Sim.Activities.Pitched += who => pitcher = who;
+            Sim.Activities.PitchAnswered += (_, who, __) => respondent = who;
+            yield return Use("alice", "table_right");
+            yield return Use("clara", "table_back");
+            yield return Until(() => pitcher != null, 10, "no pitch");
+            var speaker = (VelvetCharacter)_root.ViewOf(pitcher).Visual;
+            float pitchStart = speaker.RightHandPoint.y;
+            yield return Frames(38);
+            Assert.Greater(speaker.RightHandPoint.y - pitchStart, .42f, "the pitch opens with the right hand");
+            yield return Until(() => respondent != null, 10, "no answer");
+            var other = (VelvetCharacter)_root.ViewOf(respondent).Visual;
+            float answerStart = other.LeftHandPoint.y;
+            yield return Frames(38);
+            Assert.Greater(other.LeftHandPoint.y - answerStart, .15f, "the answer lifts the opposite hand");
+            Assert.AreEqual(pitchStart, speaker.RightHandPoint.y, .055f, "the pitcher has yielded");
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AVisitDrivesThePicker([Values("wall_left", "wall_right")] string station)
+        {
+            Open();
+            var view = ViewOf("alice");
+            var actor = (VelvetCharacter)view.Visual;
+            var wall = Wall;
+            var body = actor.GetComponentsInChildren<Transform>().Single(t => t.name == "Body");
+            Card placed = null;
+            bool pinned = false;
+            Vector3 start = default;
+            Sim.Activities.CardPlaced += (who, card, pin) =>
+            {
+                Assert.AreSame(view.Agent, who);
+                placed = card;
+                pinned = pin;
+                if (!pin) start = wall.SheetOf(card.Number).position;
+            };
+
+            bool sawPin = false, sawMove = false;
+            for (int visit = 0; visit < 24 && !(sawPin && sawMove); visit++)
+            {
+                placed = null;
+                Sim.Clock.SetSpeed(3);
+                yield return Use("alice", station);
+                for (int i = 0; i < 180 && placed == null; i++) yield return null;
+                if (placed != null)
+                {
+                    Sim.Clock.SetSpeed(1);
+                    Assert.IsTrue(actor.CarryingCard, "CardPlaced must reach the performer");
+                    yield return Frames(12);
+                    var parts = actor.GetComponentsInChildren<Transform>();
+                    var grip = parts.Single(t => t.name == "Picker grip");
+                    var pad = parts.Single(t => t.name == "Picker pad");
+                    var sheet = wall.SheetOf(placed.Number);
+                    var paper = sheet.GetComponent<Renderer>();
+                    var end = wall.PlaceAt(placed.Place);
+                    if (pinned) start = sheet.position;
+                    Assert.Greater(Vector3.Distance(start, end), .18f);
+                    // A conversation cannot start with someone already using the wall.
+                    Assert.IsFalse(Sim.Conversations.TryStart(Who("bob"), view.Agent));
+                    // The current episode is in Studio. Force its visual cue here to stress
+                    // the contact solver while a real Story room stroke is underway.
+                    view.Whisper(Who("bob"), 1.25f);
+                    Vector3 last = sheet.position;
+                    bool inFlight = false;
+                    for (int frame = 0; frame < 145; frame++)
+                    {
+                        var tip = actor.CardPoint;
+                        var contact = pad.position;
+                        var hand = station == "wall_left" ? actor.LeftHandPoint : actor.RightHandPoint;
+                        if (frame < 100)
+                            Assert.Less(Vector3.Distance(hand, grip.position), .003f, station);
+                        if (frame == 42)
+                        {
+                            Assert.AreEqual(8f, Mathf.DeltaAngle(0, body.localEulerAngles.x), .5f);
+                            Assert.Greater(Mathf.Abs(view.transform.InverseTransformPoint(hand).x), .3f, "picker stays away from the mouth");
+                        }
+                        // LateUpdate places the sheet after this frame's actor update.
+                        yield return null;
+                        var now = sheet.position;
+                        Assert.Less(Vector3.Distance(last, now), .11f, $"jump on frame {frame}");
+                        if (Vector3.Distance(now, start) > .07f && Vector3.Distance(now, end) > .07f)
+                        {
+                            Assert.IsTrue(paper.enabled && paper.gameObject.activeInHierarchy);
+                            Assert.Less(Vector3.Distance(tip, now), .005f);
+                            Assert.Less(Vector3.Distance(contact, now), .05f);
+                            inFlight = true;
+                        }
+                        last = now;
+                    }
+                    Assert.IsTrue(inFlight);
+                    Assert.Less(Vector3.Distance(sheet.position, end), .005f);
+                    Assert.IsFalse(actor.CarryingCard);
+                    sawPin |= pinned;
+                    sawMove |= !pinned;
+                }
+                view.Agent.Execute(Decision.Idle);
+                yield return null;
+            }
+            Assert.IsTrue(sawPin && sawMove, "expected both a pin and a move");
+        }
+
         // --- The card wall ---
 
         void TheWallShowsTheCards()
@@ -175,6 +280,8 @@ namespace Aphae.Tests
                 var vertices = mesh.sharedMesh.vertices;
                 float scale = view.transform.lossyScale.y;
                 bool wings = id == "bob";
+                var mouth = actor.GetComponentsInChildren<Renderer>().Single(r => r.name == VelvetCharacter.MouthPart(id));
+                var body = actor.GetComponentsInChildren<Transform>().Single(t => t.name == "Body");
                 foreach (string place in new[] { "table_right", "table_back", "wall_left", "wall_right", "writer_desk_1", "writer_desk_2", "pouf_left", "pouf_right", "confession_booth", "coffee_bar" })
                 {
                     string label = $"{look} {id} {place}";
@@ -184,7 +291,7 @@ namespace Aphae.Tests
                     actor.SetWhispering(false);
                     actor.SetMood(VelvetMood.Sad);
                     actor.SetPose(pose);
-                    actor.ReadStory(station.Type, station.Type == "desk");
+                    actor.ReadStory(station, station.Type == "desk");
                     if (place == "table_right") actor.Pitch();
                     if (place == "table_back") actor.Answer(PitchAnswer.Builds);
                     bool wall = station.Type == OfficeObject.CardWall;
@@ -198,6 +305,8 @@ namespace Aphae.Tests
                             actor.SetPose(CharacterPose.Idle);
                             actor.SetWhispering(true);
                         }
+                        if (wall && i == 40) actor.SetWhispering(true);
+                        if (wall && i == 100) actor.SetWhispering(false);
                         actor.Tick(1f / 60, 1f / 60);
                         if (i == 0 && id != "alice")
                         {
@@ -231,6 +340,13 @@ namespace Aphae.Tests
                             var pad = parts.Single(t => t.name == "Picker pad");
                             var hand = place == "wall_left" ? actor.LeftHandPoint : actor.RightHandPoint;
                             Assert.Less(Vector3.Distance(hand, grip.position), .002f, label);
+                            Assert.Greater(Vector3.Distance(hand, mouth.bounds.center) / scale, .18f, label + " grip clear of face");
+                            if (i == 85)
+                            {
+                                var free = place == "wall_left" ? actor.RightHandPoint : actor.LeftHandPoint;
+                                Assert.AreEqual(8f, Mathf.DeltaAngle(0, body.localEulerAngles.x), .5f, label);
+                                Assert.Less(Vector3.Distance(free, mouth.bounds.center) / scale, id == "alice" ? .36f : .16f, label);
+                            }
                             Assert.Less(Vector3.Distance(actor.CardPoint, pad.position), .05f, label);
                         }
                         if (station.Type == OfficeObject.DrinkTable)

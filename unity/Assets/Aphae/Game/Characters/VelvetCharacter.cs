@@ -171,14 +171,22 @@ namespace Aphae.Game
                 head = Vector3.zero;
             }
             bool pool = _pool != PoolAction.None;
-            Vector3 offset = new Vector3(0, bob + breath * .007f - sad * .025f, hush ? -.12f : 0f);
+            Vector3 offset = new Vector3(0, bob + breath * .007f - sad * .025f, hush ? (AgentId == "alice" ? -.245f : -.12f) : 0f);
             Vector3 leftHand = default, rightHand = default;
             float lids = 1, shield = 0;
             if (pool)
                 PoolPose(gameDelta, breath, ref body, ref offset, ref head, out leftHand, out rightHand, out lids, out shield);
             bool story = _station != null;
+            bool wallWhisper = hush && _station == OfficeObject.CardWall;
             if (story)
+            {
+                // Keep advancing the stroke, but let a whisper own the lean and gaze.
+                var lean = body;
+                var retreat = offset;
+                var gaze = head;
                 StoryPose(gameDelta, ref body, ref offset, ref head, ref lids);
+                if (wallWhisper) (body, offset, head) = (lean, retreat, gaze);
+            }
             Move("Body", body, offset, ease: seated && !pool && !story ? 1f : -1f);
             float arm = (AgentId == "bob" ? 18 : 32) * wave * _gait;
             float gesture = speech * (AgentId == "clara" ? 30 : AgentId == "bob" ? 6 : 18);
@@ -282,10 +290,13 @@ namespace Aphae.Game
                     if (other != null) at = (at + other.bounds.center) * 0.5f;
                 }
                 float s = Mathf.Abs(transform.lossyScale.x);
-                float ahead = AgentId == "alice" ? -0.12f : 0.035f;
-                float side = AgentId == "alice" ? -0.33f : -0.05f;
+                float ahead = AgentId == "alice" ? -.117f : .035f;
+                float side = AgentId == "alice" ? -.329f : -.05f;
+                if (AgentId == "alice") at -= Vector3.up * (.075f * s);
+                if (wallWhisper) side *= PickerSide;
                 Vector3 beside = at + transform.forward * (ahead * s) + transform.right * (side * s);
-                _contacts.Whisper(beside, _ease);
+                if (wallWhisper) StoryHands(beside);
+                else _contacts.Whisper(beside, _ease);
             }
             // glTF mirrors X. ArmLeft sits on the positive side of the imported rig.
             else if (pool) _contacts.HoldBoth(rightHand, leftHand, Mathf.Lerp(_ease, 1, shield));

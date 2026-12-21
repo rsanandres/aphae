@@ -245,7 +245,7 @@ namespace Aphae.Tests
                     if (i == 0 && j == 1)
                     {
                         float clearance = HandFaceGap(left, right) / left.transform.lossyScale.y;
-                        Assert.Greater(clearance, .075f, $"Boo to Dot, frame {n}");
+                        Assert.Greater(clearance, .14f, $"Boo to Dot, frame {n}");
                         minimum = Mathf.Min(minimum, clearance);
                     }
                 }
@@ -270,7 +270,7 @@ namespace Aphae.Tests
                 Assert.Greater(rightGap, 0.02f, ids[j] + " hand off " + ids[i]);
                 if (ids[i] == "bob" && ids[j] == "dave") SavePair("whisper-dot-mona.png", left, right);
                 if (ids[i] == "alice" && ids[j] == "clara") SavePair("whisper-boo-pip.png", left, right);
-                if (ids[i] == "alice" && ids[j] == "bob") SavePair("whisper-boo-dot.png", left, right, 0.8f, 0.9f); // from the side their hand and Dot's beak overlap in the picture
+                if (ids[i] == "alice" && ids[j] == "bob") SavePair("whisper-boo-dot.png", left, right, 0.8f, 0.9f);
                 Object.DestroyImmediate(left.gameObject);
                 Object.DestroyImmediate(right.gameObject);
             }

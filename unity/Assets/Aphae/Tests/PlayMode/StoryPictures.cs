@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq;
 using Aphae.Core;
 using Aphae.Game;
+using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -12,7 +13,71 @@ namespace Aphae.Tests
     {
         protected override string SetId => "story_room";
 
-        [UnityTest, NUnit.Framework.Timeout(600000)]
+        // A signed separating-axis margin in pixels. A positive value certifies
+        // a strip of empty screen between the two projected meshes.
+        static float ProjectedGap(Camera camera, MeshFilter hand, MeshFilter beak)
+        {
+            Vector2[] Screen(MeshFilter part) => part.sharedMesh.vertices.Select(v =>
+                (Vector2)camera.WorldToScreenPoint(part.transform.TransformPoint(v))).ToArray();
+            var a = Screen(hand);
+            var b = Screen(beak);
+            float best = float.NegativeInfinity;
+            for (int i = 0; i < 72; i++)
+            {
+                float angle = i * Mathf.PI / 36;
+                Vector2 axis = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                float max = float.NegativeInfinity, min = float.PositiveInfinity;
+                foreach (var v in a) max = Mathf.Max(max, Vector2.Dot(v, axis));
+                foreach (var v in b) min = Mathf.Min(min, Vector2.Dot(v, axis));
+                best = Mathf.Max(best, min - max);
+            }
+            return best;
+        }
+
+        [UnityTest]
+        public IEnumerator WhisperViews()
+        {
+            bool pictures = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("APHAE_SHOTS"));
+            if (pictures) AskForAFolder();
+            Open();
+            Sim.Clock.SetSpeed(0);
+            var boo = ViewOf("alice");
+            var dot = ViewOf("bob");
+            var set = _root.Sets.ActiveDefinition;
+            boo.Agent.Position = set.WorldXZToSim(Config.TalkDistance / 32, -1);
+            dot.Agent.Position = set.WorldXZToSim(-Config.TalkDistance / 32, -1);
+            Assert.IsTrue(Sim.Conversations.TryStart(boo.Agent, dot.Agent));
+            boo.Snap();
+            dot.Snap();
+            var hand = boo.GetComponentsInChildren<MeshFilter>().Single(m => m.name == VelvetCharacter.RightHandPart("alice"));
+            var beak = dot.GetComponentsInChildren<MeshFilter>().Single(m => m.name == VelvetCharacter.MouthPart("bob"));
+            yield return Frames(50);
+            foreach (var look in new[] { "Night", "Paper" })
+            foreach (var yaw in new[] { 0, 150, 165, 180, 195 })
+            {
+                _root.Sets.SelectLook(look);
+                if (yaw == 0) _root.Sets.ApplySavedView(true);
+                else yield return Look((boo.FocusPoint + dot.FocusPoint) / 2 + Vector3.up * .42f, yaw, yaw == 180 ? 42 : 30, 6);
+                yield return Frames(35);
+                boo.Whisper(dot.Agent, 2);
+                dot.Whisper(boo.Agent, 2);
+                float entry = float.PositiveInfinity, held = entry, exit = entry;
+                for (int i = 0; i < 155; i++)
+                {
+                    yield return null;
+                    float gap = ProjectedGap(View, hand, beak);
+                    if (i < 30) entry = Mathf.Min(entry, gap);
+                    else if (i < 115) held = Mathf.Min(held, gap);
+                    else exit = Mathf.Min(exit, gap);
+                    if (pictures && i == 86) yield return Shoot($"{look}-pair-{yaw}");
+                }
+                Debug.Log($"PAIR {look} {yaw} {entry:F2} {held:F2} {exit:F2}");
+                Assert.Greater(held, yaw == 0 ? 6f : 12f, $"{look} {yaw} hand over beak");
+                Assert.Greater(Mathf.Min(entry, exit), 0, $"{look} {yaw} transition");
+            }
+        }
+
+        [UnityTest, Timeout(600000)]
         public IEnumerator StoryTableCamera()
         {
             AskForAFolder();
@@ -35,7 +100,7 @@ namespace Aphae.Tests
             yield return Shoot("pitch");
         }
 
-        [UnityTest, NUnit.Framework.Timeout(600000)]
+        [UnityTest, Timeout(600000)]
         public IEnumerator StoryBoothCamera()
         {
             AskForAFolder();
@@ -51,7 +116,7 @@ namespace Aphae.Tests
             }
         }
 
-        [UnityTest, NUnit.Framework.Timeout(600000)]
+        [UnityTest, Timeout(600000)]
         public IEnumerator StoryCastPictures()
         {
             AskForAFolder();
@@ -81,7 +146,7 @@ namespace Aphae.Tests
                     a.SetPose(pose);
                     a.SetMood(j == 8 ? VelvetMood.Sad : VelvetMood.Annoyed);
                     a.SetSpeaking(j < 2);
-                    a.ReadStory(At(stations[j]).Type, j == 5);
+                    a.ReadStory(At(stations[j]), j == 5);
                     if (j == 0) a.Pitch();
                     if (j == 1) a.Answer(PitchAnswer.ShootsDown);
                     Card card = null;
@@ -96,12 +161,13 @@ namespace Aphae.Tests
                         }
                         wall.Carry(a, card, j == 2);
                     }
+                    string stroke = j == 2 ? "Pin" : "Carry";
                     int frames = j switch { 0 => 39, 1 => 35, 2 => 68, 3 => 73, 6 => 99, _ => 90 };
-                    if (j == 3 && id == "clara")
+                    if ((j == 2 || j == 3) && id == "clara")
                     {
                         yield return Look(at + Vector3.left * .94f + Vector3.up * 1.48f, yaw[j], 18, 7.5f);
                         for (int frame = 0; frame < 35; frame++) a.Tick(1f / 60, 1f / 60);
-                        yield return Shoot("Carry-start");
+                        yield return Shoot($"{stroke}-start");
                         frames -= 35;
                     }
                     for (int i = 0; i < frames; i++) a.Tick(1f / 60, 1f / 60);
@@ -111,14 +177,14 @@ namespace Aphae.Tests
                         _root.Sets.SelectLook(look);
                         yield return Shoot($"{look}-{names[j]}-{id}");
                     }
-                    if (j == 3 && id == "clara")
+                    if ((j == 2 || j == 3) && id == "clara")
                     {
                         yield return Look(at + Vector3.left * .94f + Vector3.up * 1.48f, yaw[j], 18, 7.5f);
-                        yield return Shoot("Carry-mid");
+                        yield return Shoot($"{stroke}-mid");
                         for (int k = 0; k < 4; k++)
                         {
                             for (int frame = 0; frame < 18; frame++) a.Tick(1f / 60, 1f / 60);
-                            yield return Shoot($"Carry-{k}");
+                            yield return Shoot($"{stroke}-{k}");
                         }
                     }
                     if (card != null)

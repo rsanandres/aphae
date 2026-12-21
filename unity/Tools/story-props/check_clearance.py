@@ -45,7 +45,7 @@ def check(data):
         assert abs(prop[origin] - seat[station] - mid) < .001
     assert abs(prop["y"] + edge("bench seat", 1, "max") - seat["useWorldY"]) < .001
     assert edge("roof", 1, "min") - edge("bench seat", 1, "max") > 1.8
-    assert edge("floor", 1, "min") + prop["y"] == 0
+    assert abs(edge("floor", 1, "min") + prop["y"]) < .001
     assert edge("curtain left", 0, "min") - edge("curtain right", 0, "max") >= 1.7
     back = prop["z"] - max(edge(name[6:], 2, "max") for name in roots
                            if name.startswith(("Booth tuft", "Booth bolster", "Booth back")))

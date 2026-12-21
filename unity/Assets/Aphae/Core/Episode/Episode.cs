@@ -426,7 +426,8 @@ namespace Aphae.Core
 
         EpisodeCard Intro(AgentSim agent)
         {
-            string line = Words.Say(agent, "intro");
+            string key = "intro_" + Sim.SetId;
+            string line = Words.Say(agent, Words.Has(agent.Id, key) ? key : "intro");
             Recorder.OnIntro(agent, line);
             return new EpisodeCard
             {

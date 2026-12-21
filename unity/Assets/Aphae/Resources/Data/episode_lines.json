@@ -17,7 +17,7 @@
     {"key": "cut_clip_dance", "say": ["{who} and {other} dancing"]},
     {"key": "still_dance", "say": ["Side by side on the tiles."]},
     {"key": "cut_clip_float", "say": ["{who} in the pool"]},
-    {"key": "still_float", "say": ["A lap in the ring."]},
+    {"key": "still_float", "say": ["A drift in the ring."]},
     {"key": "cut_clip_splash", "say": ["{who} splashing {other}"]},
     {"key": "still_splash", "say": ["A wave over the rim."]},
     {"key": "cut_clip_pin", "say": ["{who} pinning a card"]},
@@ -321,6 +321,10 @@
   ],
   "people": [
     {"id": "alice", "lines": [
+      {"key": "intro_velvet", "say": ["I made a list of songs we can all sing. It's very short."]},
+      {"key": "intro_arcade", "say": ["One game each, in order. I've got a timer."]},
+      {"key": "intro_pool", "say": ["I have a towel for each of us. Please keep to your colour."]},
+      {"key": "intro_story_room", "say": ["I put the cards in order. If anyone moves one, I'll know."]},
       {"key": "intro", "say": ["I sent everyone the schedule last night. Dot hasn't opened it.", "I run the Monday meeting. I've already sent out next week's agenda.", "I've blocked out nine to five for this. After five I have a list.", "I've read everyone's job description. I seem to be the only one who has."]},
       {"key": "answer_air", "say": ["That wasn't on the schedule. I'd have liked it on the schedule.", "Fine. I have a one o'clock tomorrow with all four of them. I suppose it's about this now.", "I see. Send me the running time, please. I'd like to know how long they all had to sit there."]},
       {"key": "answer_bury", "say": ["Good. I'm crossing it off.", "Thank you. I'd written a statement. I'll file it.", "Thank you. I'd already booked the meeting about it."]},
@@ -375,6 +379,10 @@
       {"key": "cut_heard", "say": ["I saw what {other} said. I've made a note of the time.", "{other} has views on me, apparently. I'd have liked them in writing."]}
     ]},
     {"id": "bob", "lines": [
+      {"key": "intro_velvet", "say": ["I can play the piano. As long as nobody asks for a second song."]},
+      {"key": "intro_arcade", "say": ["If you see DOT on the high score list, that's a coincidence."]},
+      {"key": "intro_pool", "say": ["The hat stays on. Even in the water."]},
+      {"key": "intro_story_room", "say": ["I've got a good ending. Do we need a middle?"]},
       {"key": "intro", "say": ["I'm Dot. I fix things. Mostly things I was told were done.", "They said wear what you normally wear. So, the hat.", "I said yes to this by accident. There was a checkbox.", "I was told there'd be snacks. There are, so. I'm in."]},
       {"key": "answer_air", "say": ["You could've asked. I'd have said no, but you could've asked.", "Cool. Yeah no totally. I'll be under my desk.", "Okay. Well. I guess I work from home now."]},
       {"key": "answer_bury", "say": ["Oh. Huh. Thanks. I had a whole plan to move to another city.", "Deleted deleted, or in-the-bin deleted? Okay. Thanks.", "Yeah no, that's good. That's really good. I might go and sit down."]},
@@ -429,6 +437,10 @@
       {"key": "cut_heard", "say": ["So {other} said that. Out loud. Okay.", "I didn't know {other} thought that. I kind of liked not knowing."]}
     ]},
     {"id": "clara", "lines": [
+      {"key": "intro_velvet", "say": ["Two mics! Oh, I hope somebody knows the harmony!"]},
+      {"key": "intro_arcade", "say": ["I can do the whole dance! Just give me a second to find the beat!"]},
+      {"key": "intro_pool", "say": ["I want that ring! It goes with my cheeks!"]},
+      {"key": "intro_story_room", "say": ["What if it starts with a song? Wait, can I pitch that now?"]},
       {"key": "intro", "say": ["I moved two of your lamps. You'll thank me when you see the greens!", "I'm Pip, I sing, and I cried in the car park, but in a good way!", "Is that the camera? Can it be somewhere with a plant?", "I brought my own cushion! The chair in there is the colour of soup!"]},
       {"key": "answer_air", "say": ["Everyone's looking at me and nobody's saying anything!", "Oh my gosh. All of it? Even the bit where I did the voice?", "And I was wearing the orange? On the day you play it, I'm in the orange?"]},
       {"key": "answer_bury", "say": ["Oh! I'm going to hug you. Are producers allowed to be hugged?", "I've been holding my breath since {time}! Literally, I went a bit grey!", "Really gone? Can I see where it was? Oh, I feel about two shades lighter!"]},
@@ -483,6 +495,10 @@
       {"key": "cut_heard", "say": ["I heard what {other} said! I've gone a funny colour!", "{other} said that about me, and I'd just done {other.him} a drawing!"]}
     ]},
     {"id": "dave", "lines": [
+      {"key": "intro_velvet", "say": ["I take requests. So far I've declined all of them."]},
+      {"key": "intro_arcade", "say": ["Air hockey is a game of patience. Mostly waiting for the puck to come back."]},
+      {"key": "intro_pool", "say": ["I'm here for the shade. The water is incidental."]},
+      {"key": "intro_story_room", "say": ["An idea gets one sentence. You've used half of yours."]},
       {"key": "intro", "say": ["I read the release form. Eleven pages. I have notes on nine.", "They asked for a fun fact. I gave them my start date.", "I've worked here longest. I have a chart of everyone who has said that and left.", "I was told there'd be no reading of the weather. I've prepared it anyway."]},
       {"key": "answer_air", "say": ["Page six says you can do that. Page six is badly drafted.", "Well actually, I'd like to know who you think was asking.", "Right. I'll be adding that to the file. It's a thick file."]},
       {"key": "answer_bury", "say": ["I'll want that in writing. But good.", "Unexpected. I'd put the odds at one in five.", "You had good material and you binned it. I've worked with people who wouldn't."]},
@@ -537,6 +553,10 @@
       {"key": "cut_heard", "say": ["{other} said that on camera. I've added it to the file.", "I've now heard {other}'s opinion of me. It contained errors."]}
     ]},
     {"id": "emma", "lines": [
+      {"key": "intro_velvet", "say": ["If I clap too soon, is it okay to just keep going?"]},
+      {"key": "intro_arcade", "say": ["Is there a practice button? Oh. That was start."]},
+      {"key": "intro_pool", "say": ["Sorry in advance about the splashing!"]},
+      {"key": "intro_story_room", "say": ["I wrote my pitch on a card! Is that the side everyone can see?"]},
       {"key": "intro", "say": ["Hi! Am I looking at the right bit? Sorry! I'm Peel, I'm new here!", "I brought a notebook! And a backup notebook! Is this being recorded?", "Is it okay if I say hi to my mum? Is that a whole form?", "I've been here three weeks! Is it three? Do I count the induction?"]},
       {"key": "answer_air", "say": ["Was I at least loud enough? Sorry. I don't know why I asked that.", "Oh! Okay! Totally fine! Can I go and stand in the stairwell?", "Did everyone everyone hear it? Even the person from post?"]},
       {"key": "answer_bury", "say": ["Really? Can I still say sorry for it? Sorry!", "Oh, thank you! I'd already written nine apologies! I'll save them!", "Can I hug the bin? Is that weird? Thank you!"]},

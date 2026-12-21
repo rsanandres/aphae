@@ -147,6 +147,13 @@ namespace Aphae.Core
             public int newsTimes = 2;
         }
 
+        [Serializable]
+        public sealed class Venue
+        {
+            public string id, first;
+        }
+
+        public Venue[] venues = Array.Empty<Venue>();
         public string set = "studio";
         public string choice = "15:00", end = "22:00";
         public Call call = new Call();
@@ -169,13 +176,8 @@ namespace Aphae.Core
         {
             var data = Load();
             if (!string.IsNullOrEmpty(id)) data.set = id;
-            switch (id)
-            {
-                case "velvet": data.call.first = "10:15"; break;
-                case "arcade": data.call.first = "10:10"; break;
-                case "pool": data.call.first = "10:00"; break;
-                case "story_room": data.call.first = "10:20"; break;
-            }
+            var venue = Array.Find(data.venues, v => v.id == id);
+            if (venue != null) data.call.first = venue.first;
             return data;
         }
 

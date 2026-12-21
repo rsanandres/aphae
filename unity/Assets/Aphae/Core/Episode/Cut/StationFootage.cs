@@ -6,7 +6,7 @@ namespace Aphae.Core
         {
             if (sim.Duet != null)
                 sim.Duet.Sung += Duet;
-            if (sim.Duet != null || sim.SetId == "pool")
+            if (sim.Duet != null || sim.SetId == PlayableSetDefinition.Pool)
                 sim.InteractionFinished += Finished;
             var room = sim.Activities;
             if (room == null) return;
@@ -40,24 +40,24 @@ namespace Aphae.Core
 
         void Finished(AgentSim who, OfficeObject station)
         {
-            if (station.Id == "piano") Still("piano", who);
-            if (station.Type == OfficeObject.SwimRing) Still("float", who);
+            if (station.Id == OfficeObject.PianoId) Still(CutData.StillKind.Piano, who);
+            if (station.Type == OfficeObject.SwimRing) Still(CutData.StillKind.Float, who);
         }
 
-        void Duet(AgentSim lead, AgentSim guest) => Still("duet", lead, guest);
-        void Hockey(AgentSim winner, AgentSim loser, OfficeObject table) => Still("hockey", winner, loser);
-        void Cabinet(AgentSim watcher, AgentSim player, OfficeObject game) => Still("cabinet", watcher, player);
-        void Dance(AgentSim who, AgentSim partner) => Still("dance", who, partner);
-        void Splash(AgentSim who, AgentSim target, bool friendly) => Still("splash", who, target);
+        void Duet(AgentSim lead, AgentSim guest) => Still(CutData.StillKind.Duet, lead, guest);
+        void Hockey(AgentSim winner, AgentSim loser, OfficeObject table) => Still(CutData.StillKind.Hockey, winner, loser);
+        void Cabinet(AgentSim watcher, AgentSim player, OfficeObject game) => Still(CutData.StillKind.Cabinet, watcher, player);
+        void Dance(AgentSim who, AgentSim partner) => Still(CutData.StillKind.Dance, who, partner);
+        void Splash(AgentSim who, AgentSim target, bool friendly) => Still(CutData.StillKind.Splash, who, target);
         void Wall(AgentSim who, Card card, bool pinned)
         {
-            if (pinned) Still("pin", who);
+            if (pinned) Still(CutData.StillKind.Pin, who);
         }
 
         void Pitch(AgentSim pitcher, AgentSim respondent, PitchAnswer answer)
         {
-            if (answer == PitchAnswer.Builds) Still("build", respondent, pitcher);
-            if (answer == PitchAnswer.ShootsDown) Still("veto", respondent, pitcher);
+            if (answer == PitchAnswer.Builds) Still(CutData.StillKind.Build, respondent, pitcher);
+            if (answer == PitchAnswer.ShootsDown) Still(CutData.StillKind.Veto, respondent, pitcher);
         }
     }
 }

@@ -59,6 +59,42 @@ namespace Aphae.Tests
             yield return CloseUpShowsOnly(id, 19, 23, "Booth", PlayableSetDefinition.Load(SetId).CellToSim(5, 27));
         }
 
+        [UnityTest]
+        public IEnumerator AQueuedClickDoesNotFollowTheButtonToAnotherSimulation()
+        {
+            Open();
+            yield return Frames(3);
+            var ask = _root.Hud.transform.Find("DuetButton").GetComponent<Button>();
+            Assert.IsTrue(ask.isActiveAndEnabled && ask.interactable);
+            var previous = Sim;
+            _root.Sets.Show(SetId, PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load(SetId), 8));
+            Assert.AreNotSame(previous, Sim);
+            ask.onClick.Invoke();
+            Assert.IsTrue(Sim.Duet.CanAsk);
+            Assert.IsTrue(previous.Duet.CanAsk);
+            yield return Frames(2);
+            ask.onClick.Invoke();
+            Assert.IsFalse(Sim.Duet.CanAsk);
+        }
+
+        [UnityTest]
+        public IEnumerator ABoothCallBlocksDuetsFromTheFirstStep()
+        {
+            Open();
+            yield return Frames(3);
+            var ask = _root.Hud.transform.Find("DuetButton").GetComponent<Button>();
+            Assert.IsTrue(ask.isActiveAndEnabled && ask.interactable);
+            var who = Who("clara");
+            who.Needs.Set(NeedType.Hunger, 90); // Open keeps everyone too hungry for producer moves.
+            Assert.IsNull(Sim.Producer.BoothBlock(who));
+            Assert.AreEqual(ProducerOutcome.Waiting, Sim.Producer.CallToBooth(who, BoothQuestion.Bluff).Outcome);
+            Assert.IsTrue(Sim.Privacy.IsConfessing(who));
+            ask.onClick.Invoke();
+            Assert.IsTrue(Sim.Duet.CanAsk);
+            yield return Frames(2);
+            Assert.IsFalse(ask.isActiveAndEnabled);
+        }
+
         IEnumerator Request()
         {
             yield return Frames(3);

@@ -13,10 +13,10 @@ namespace Aphae.Game
     /// </summary>
     public sealed class PlayableSetController : MonoBehaviour
     {
-        public const string DefaultSetId = "studio";
-        public const string VelvetSetId = "velvet";
-        public const string PoolSetId = "pool";
-        public const string StoryRoomSetId = "story_room";
+        public const string DefaultSetId = PlayableSetDefinition.Studio;
+        public const string VelvetSetId = PlayableSetDefinition.Velvet;
+        public const string PoolSetId = PlayableSetDefinition.Pool;
+        public const string StoryRoomSetId = PlayableSetDefinition.StoryRoom;
         public const string OfficeSetId = "office";
 
         GameRoot _root;

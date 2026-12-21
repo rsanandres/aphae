@@ -97,11 +97,18 @@ namespace Aphae.Core
         public Kind Of(string id) => Array.Find(kinds, kind => kind.id == id) ?? throw new InvalidOperationException($"cut.json has no kind '{id}'");
         public Audience Watching(string id) => Array.Find(audiences, audience => audience.id == id);
 
+        // Saved clip kinds and caption keys. These describe the action, independently of the station id.
+        internal static class StillKind
+        {
+            public const string Piano = "piano", Duet = "duet", Hockey = "hockey", Cabinet = "cabinet", Dance = "dance";
+            public const string Float = "float", Splash = "splash", Pin = "pin", Build = "build", Veto = "veto";
+        }
+
         // The two rows of StationStills.svg, counted from one. Zero is speech.
         static readonly string[] Frames =
         {
-            "piano", "duet", "hockey", "cabinet", "dance",
-            "float", "splash", "pin", "build", "veto",
+            StillKind.Piano, StillKind.Duet, StillKind.Hockey, StillKind.Cabinet, StillKind.Dance,
+            StillKind.Float, StillKind.Splash, StillKind.Pin, StillKind.Build, StillKind.Veto,
         };
 
         public static int StationFrame(string kind) => Array.IndexOf(Frames, kind) + 1;

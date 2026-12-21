@@ -115,9 +115,10 @@ namespace Aphae.Game
 
         void OnCardPlaced(AgentSim who, Card card, bool pin)
         {
+            if (card == null) return;
             if (pin) _audio.Station("card");
             var actor = Performer(who);
-            if (actor != null && card != null)
+            if (actor != null)
                 FindFirstObjectByType<CardWallView>()?.Carry(actor, card, pin);
         }
 
@@ -167,10 +168,10 @@ namespace Aphae.Game
 
         void OnInteractionStarted(AgentSim agent, OfficeObject obj)
         {
-            if (_root.Sets.IsOffice) return;
+            if (_root.Sets == null || _root.Sets.IsOffice) return;
             string cue = obj.Id switch
             {
-                "piano" => "piano",
+                OfficeObject.PianoId => "piano",
                 "microphone" => null, // also a desk in the sim
                 _ => obj.Type switch
                 {

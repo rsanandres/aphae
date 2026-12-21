@@ -14,7 +14,7 @@ namespace Aphae.Tests
     {
         static readonly string[] Keys =
         {
-            "aphae.look", "aphae.confession_camera", "aphae.volume.music", "aphae.volume.sfx",
+            "aphae.look", "aphae.confession_camera", "aphae.volume.music", "aphae.volume.sfx", "aphae.ambience.muted",
             "aphae.look.studio", "aphae.look.velvet", "aphae.look.arcade", "aphae.look.pool", "aphae.look.story_room",
         };
 
@@ -31,6 +31,7 @@ namespace Aphae.Tests
             using (var stage = new TestStage())
                 stage.Styles.Apply(2);
             Assert.AreEqual(2, PlayerPrefs.GetInt("aphae.look"), "putting a look on saves it");
+            PlayerPrefs.SetInt("aphae.ambience.muted", 1);
             PlayerPrefs.SetInt("aphae.confession_camera", 2);
             PlayerPrefs.SetFloat("aphae.volume.music", 0.1f);
             PlayerPrefs.SetFloat("aphae.volume.sfx", 0.1f);

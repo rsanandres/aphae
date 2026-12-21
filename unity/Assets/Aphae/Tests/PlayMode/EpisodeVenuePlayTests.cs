@@ -22,7 +22,10 @@ namespace Aphae.Tests
         {
             yield return null;
             var before = _root.ActiveSim;
-            Press(Location(place));
+            var location = Location(place);
+            var set = PlayableSetDefinition.Load(place);
+            Assert.AreEqual($"{set.order}   {set.displayName}", location.GetComponentInChildren<TMPro.TMP_Text>().text);
+            Press(location);
             Assert.AreSame(before, _root.ActiveSim);
             Assert.AreEqual(RunState.Title, _root.Loop.State);
             Press(_root.Shell.EpisodeButton);
@@ -43,19 +46,96 @@ namespace Aphae.Tests
             foreach (var still in stills) Assert.IsNotNull(still.texture);
         }
 
+        [UnityTest, Timeout(90000)]
+        public IEnumerator DuetOnlyTakesLiveVelvetRequests()
+        {
+            _root.Episode.Begin("velvet");
+            var sim = Episode.Sim;
+            var ask = _root.Hud.transform.Find("DuetButton").GetComponent<Button>();
+            void Blocked(string reason)
+            {
+                Assert.IsTrue(sim.Duet.CanAsk, reason);
+                ask.onClick.Invoke(); // include a click already queued before Refresh
+                Assert.IsTrue(sim.Duet.CanAsk, reason);
+                ask.GetComponent<DuetButton>().Refresh();
+                Assert.IsFalse(ask.gameObject.activeSelf, reason);
+            }
+
+            yield return Ready();
+            Blocked("opening");
+            Episode.SkipOpening();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(ask.isActiveAndEnabled);
+            sim.Clock.SetSpeed(0);
+            Blocked("clock paused");
+            sim.Clock.SetSpeed(1);
+            _root.Inspector.Show(sim.Agents[0]);
+            Blocked("inspector");
+            _root.Inspector.Show(null);
+            _root.Producer.SetOpen(true);
+            Blocked("producer");
+            _root.Producer.SetOpen(false);
+            _root.Loop.Pause();
+            yield return new WaitForSecondsRealtime(.4f);
+            Blocked("pause");
+            _root.Loop.Resume();
+            Blocked("menu fading");
+            yield return new WaitForSecondsRealtime(.4f);
+            Assert.IsTrue(ask.isActiveAndEnabled);
+
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Choice);
+            Blocked("choice");
+            Episode.Answer(0);
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
+            Blocked("wrap");
+            Episode.StartCut();
+            Blocked("cut");
+            foreach (var clip in Episode.Cut.footage.Take(3)) Episode.PickMoment(clip.id);
+            Episode.ShowCut();
+            yield return Ready();
+            Press(Cards.Buttons[3]);
+            Blocked("night");
+            while (Episode.Phase == EpisodePhase.Night) yield return null;
+            yield return Ready();
+            Assert.AreEqual(EpisodeCardKind.LastTime, Episode.Card.Kind);
+            Assert.IsNotEmpty(Episode.Reply().line);
+            Blocked("screening");
+            Press(Cards.Buttons[0]);
+            yield return Ready();
+            Assert.AreEqual(EpisodeCardKind.Week, Episode.Card.Kind);
+            Blocked("week");
+            Press(Cards.Buttons[2]);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(2, Episode.Sim.Clock.Day);
+            Assert.AreEqual("velvet", Episode.Sim.SetId);
+            Assert.IsTrue(ask.isActiveAndEnabled && ask.interactable);
+            Press(ask);
+            Assert.IsFalse(Episode.Sim.Duet.CanAsk);
+        }
+
         IEnumerator RequestDuet()
         {
-            Episode.Sim.Clock.SetSpeed(0);
+            var ask = _root.Hud.transform.Find("DuetButton").GetComponent<Button>();
             yield return null;
             yield return null;
             Assert.IsTrue(Episode.Sim.Duet.CanAsk);
-            Press(_root.Hud.transform.Find("DuetButton").GetComponent<Button>());
+            Assert.IsTrue(ask.isActiveAndEnabled && ask.interactable);
+            Press(ask);
             Assert.IsFalse(Episode.Sim.Duet.CanAsk);
+            Episode.Sim.Clock.SetSpeed(0);
         }
 
         [UnityTest]
         public IEnumerator KeysChooseAPlaceAndFreePlayStillStartsInTheStudio()
         {
+            for (int i = 0; i < PlayableSetDefinition.EpisodeSets.Count; i++)
+            {
+                yield return Tap(Key.Digit1 + i);
+                var selected = Location(PlayableSetDefinition.EpisodeSets[i]);
+                Assert.AreEqual(Palette.WarmYellow, selected.GetComponent<Image>().color);
+            }
             yield return Tap(Key.Digit4);
             yield return Tap(Key.RightArrow);
             yield return Tap(Key.Enter);

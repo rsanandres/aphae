@@ -227,16 +227,16 @@ were both run on seeds 3001 to 3500:
 Measured with the shared witness log. To repeat the check from the repository root, run
 
 ```
-dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName~VenueSoak" --logger "console;verbosity=detailed"
+dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName=Aphae.Tests.EpisodeVenueTests.VenueSoak" --logger "console;verbosity=detailed"
 ```
 
 Seeds 1 through 50 in each room, with a duet request at the start in Velvet.
 Each day uses one choice, cycling through Bury, Warn and Air. "Called" counts
-tapes made by someone the show sent to the booth. "Latest" is the latest
+episodes where the tape came from someone the show sent to the booth. "Latest" is the latest
 time a tape used for the choice was made. A call can wait for a conversation,
 an occupied booth or a station to finish.
 
-| Room | First call | Called | Latest | 15:00 choice | Ending and graded cut | Matched after load | Stuck | Desks with stills |
+| Room | First call | Called (episodes out of 50) | Latest | 15:00 choice | Ending and graded cut | Matched after load | Stuck | Desks with stills |
 |---|---|---:|---|---:|---:|---:|---:|---:|
 | Studio | 10:30 | 1 | 10:45 | 50 | 50 | 50 | 0 | 0 |
 | Velvet | 10:15 | 2 | 10:31 | 50 | 50 | 50 | 0 | 50 |

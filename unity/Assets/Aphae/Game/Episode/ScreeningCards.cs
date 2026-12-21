@@ -168,7 +168,7 @@ namespace Aphae.Game
                 return;
             }
             Type($"Start day {count + 1}    /    Pick a location", 18, 230, 385, 24, 12, Heading);
-            for (int i = 0; i < EpisodeCallSheet.Sets.Length; i++)
+            for (int i = 0; i < EpisodeCallSheet.Sets.Count; i++)
             {
                 string id = EpisodeCallSheet.Sets[i];
                 var button = MakeButton(id, i + 1, Palette.Teal);

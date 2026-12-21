@@ -11,6 +11,12 @@ namespace Aphae.Core
     [Serializable]
     public sealed class PlayableSetDefinition
     {
+        public const string Studio = "studio", Velvet = "velvet", Arcade = "arcade", Pool = "pool", StoryRoom = "story_room";
+
+        // The five filmed locations in call-sheet key order. Free play can also cycle through other sets.
+        public static readonly System.Collections.Generic.IReadOnlyList<string> EpisodeSets =
+            Array.AsReadOnly(new[] { Studio, Velvet, Arcade, Pool, StoryRoom });
+
         public string id = "";
         public string displayName = "";
         /// <summary>Order in the set cycle (1, 2, 3...). 0 sorts after ordered sets by id.</summary>

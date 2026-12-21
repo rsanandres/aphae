@@ -7,6 +7,7 @@ namespace Aphae.Tests
     public class PlayableLookTests
     {
         [TestCase("studio")]
+        [TestCase("velvet")]
         [TestCase("arcade")]
         [TestCase("pool")]
         [TestCase("story_room")]

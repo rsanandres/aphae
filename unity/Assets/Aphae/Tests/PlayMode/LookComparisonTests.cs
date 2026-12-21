@@ -17,7 +17,7 @@ namespace Aphae.Tests
     public class LookComparisonTests : SetRoomTests
     {
         protected override string SetId => "studio";
-        static readonly string[] Rooms = { "studio", "arcade", "pool", "story_room" };
+        static readonly string[] Rooms = { "studio", "velvet", "arcade", "pool", "story_room" };
         PlayableSetController Sets => _root.Sets;
         UniversalRenderPipelineAsset Pipeline => (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
 
@@ -93,6 +93,44 @@ namespace Aphae.Tests
                 Assert.IsFalse(PlayerPrefs.HasKey("aphae.look." + room));
                 _root.Loop.Resume();
             }
+        }
+
+        [UnityTest]
+        public IEnumerator VelvetDuetKeepsItsBeatAndBothMicrophones()
+        {
+            Open();
+            var velvet = PlayableSetDefinition.Load("velvet");
+            Sets.Show("velvet", PlayableSetBuilder.CreateSimulation(velvet, 7));
+            Sim.EarlySocialHook = false;
+            Sim.Brain = _ => Decision.Idle;
+            foreach (var agent in Sim.Agents)
+                agent.Needs.Set(NeedType.Hunger, 25f);
+            Who("bob").Relationships.With(Who("emma").Name).Affinity = -12;
+            yield return Frames(3);
+            _root.Hud.transform.Find("DuetButton").GetComponent<Button>().onClick.Invoke();
+            yield return Until(() => Sim.Duet.Beat >= 8.2f, 30, "No chorus");
+            Begin();
+            yield return Frames(2);
+            var before = State();
+            float beat = Sim.Duet.Beat;
+            foreach (var look in velvet.supportedLooks)
+            {
+                Sets.PreviewLook(look);
+                yield return Frames(3);
+                Assert.AreEqual(beat, Sim.Duet.Beat);
+                CollectionAssert.AreEqual(before, State());
+                foreach (var (id, part) in new[] { ("emma", "Microphone stand"), ("clara", "Harmony stand") })
+                {
+                    var actor = (VelvetCharacter)ViewOf(id).Visual;
+                    Assert.AreEqual(CharacterPose.Sing, actor.Pose);
+                    var stand = Stage.GetComponentsInChildren<Renderer>().Single(r => r.name == part);
+                    Assert.Less(stand.bounds.SqrDistance(actor.RightHandPoint), .01f, look + " " + id);
+                }
+            }
+            Click("Compare looks/Button Cancel");
+            _root.Loop.Resume();
+            yield return Frames(3);
+            Assert.Greater(Sim.Duet.Beat, beat);
         }
 
         IEnumerator KeyPress(Key key)

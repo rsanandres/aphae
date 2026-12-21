@@ -60,7 +60,11 @@ namespace Aphae.Game
             _materials.Dress(_room, _assets, name);
             _materials.Dress(_props, _assets, name);
             foreach (var view in cast)
+            {
                 _materials.Dress(view.gameObject, _assets, name, actor: true);
+                if (SetId == PlayableSetController.StoryRoomSetId && view.Visual is VelvetCharacter character)
+                    character.DressStoryProp = prop => _materials.Dress(prop, _assets, name, actor: true);
+            }
 
             var look = _paper ? _def.paperLook : _def.nightLook;
             bool noir = name == "Noir", pixel = name == "Pixel";

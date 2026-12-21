@@ -193,10 +193,14 @@ namespace Aphae.Game
             return true;
         }
 
+        // The cup and picker can first appear long after the room changed looks.
+        internal System.Action<GameObject> DressStoryProp;
+
         Transform Prop(string path)
         {
             var prop = Instantiate(Resources.Load<GameObject>("Props/" + path), transform, false).transform;
             prop.localScale = Vector3.zero;
+            DressStoryProp?.Invoke(prop.gameObject);
             return prop;
         }
 

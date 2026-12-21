@@ -8,9 +8,10 @@ Play starts in the Studio with five characters. The older test office has
 three agents and four looks, and O switches to it. Both have needs, the
 heuristic brain, conversations, memories and secrets.
 
-The title has two buttons. **Play the episode** is one day in the Studio
-with a start, a choice and an ending, about a quarter of an hour long.
-**Free play** just lets it run. See [The episode](#the-episode).
+Pick the Studio, Velvet, Arcade, Pool or Story room on the call sheet.
+**Play the episode** spends one day there, about a quarter of an hour,
+with a start, a choice and an ending. **Free play** starts in the Studio.
+**Continue** returns to the saved place. See [The episode](#the-episode).
 
 Still only in Godot: two of the producer tools (nudge and interview), goals,
 life events, seasons and the LLM brain.
@@ -237,8 +238,10 @@ One day, 08:00 to 22:00, on top of an ordinary simulation. The rules are in
 
 1. Title card, then one card for each of the five. The clock is held while
    any card is up.
-2. The first secret admitted in the booth is the tape. If nobody has gone
-   by 10:30, someone is sent, and then someone else, until there is one.
+2. The first secret admitted in the booth is the tape. If nobody has gone,
+   someone is sent, and then someone else, until there is one. The first
+   call is at 10:30 in the Studio, 10:15 in Velvet, 10:10 in the Arcade,
+   10:00 at the Pool and 10:20 in the Story room.
 3. At 15:00 a card asks what to do with it. Each option says what is likely,
    read from the same chances the outcome is rolled from.
    - **Air**: everybody knows at once. Each of the others takes a side.
@@ -333,6 +336,12 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
   ids, times and the line that was said. It only listens. It takes no random
   numbers and changes nothing, so the day is the one it would have been
   without it.
+- The desk can also offer illustrated stills of things that happened in the
+  room. Velvet has the piano and a **completed** duet. The Arcade has
+  air hockey, watching a cabinet and dancing together. The Pool has
+  floats and splashes. In the Story room someone pins a card, builds on
+  a pitch or shoots it down. A caption describes the action. Nobody is
+  quoted, and no secret travels with the still.
 - Nothing is footage that the player could not have seen or heard. The booth
   is, as they heard it. A secret whispered to somebody is not, except the one
   on the tape, because only that one gets a line by the clock.

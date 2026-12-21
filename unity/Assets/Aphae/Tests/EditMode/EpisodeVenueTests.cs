@@ -61,6 +61,32 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void AQuietRoomGetsItsOwnCall([ValueSource(typeof(SaveStage), nameof(SaveStage.Sets))] string place)
+        {
+            var sim = EpisodeStage.Set(17, place);
+            sim.EarlySocialHook = false;
+            sim.Brain = who => Decision.Idle;
+            var e = new Episode(sim);
+            EpisodeStage.Until(e, () => EpisodeStage.AtChoice(e), "choice after a call");
+            Assert.AreEqual(EpisodeData.Minutes(e.Data.call.first), e.Records.First(r => r.Kind == RecordKind.Sent).Minutes);
+            Assert.IsTrue(e.TapeWasSent);
+            Assert.AreEqual("15:00", sim.Clock.TimeString);
+        }
+
+        [Test]
+        public void AnInterruptedChorusDoesNotGetAStill()
+        {
+            var e = Start("velvet", 3);
+            EpisodeStage.Until(e, () => e.Sim.Duet.Singing, "both singers");
+            var copy = SaveStage.Load(SaveStage.Save("velvet", e.Sim, e)).Episode;
+            e.Sim.Agents.Single(a => a.UsingObject?.Id == "harmony").Execute(Decision.Idle);
+            foreach (var day in new[] { e, copy })
+                EpisodeStage.Until(day, () => day.Sim.Clock.Hours == 10, "10:00");
+            Assert.IsFalse(e.Footage.Any(c => c.kind == "duet"));
+            Assert.AreEqual(1, copy.Footage.Count(c => c.kind == "duet"));
+        }
+
+        [Test]
         public void OnlyCompletedActionsBecomeStills()
         {
             var data = CutData.Load();

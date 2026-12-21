@@ -61,22 +61,22 @@ namespace Aphae.Game
         }
 
         /// <summary>From the title: a fresh simulation of the episode's set, and the first card over it.</summary>
-        public void Begin()
+        public void Begin(string venue = null)
         {
             if (_root.Loop.State != RunState.Title)
                 return;
-            var data = EpisodeData.Load();
-            var set = PlayableSetDefinition.Load(data.set);
+            venue ??= PlayableSetController.DefaultSetId;
+            var set = PlayableSetDefinition.Load(venue);
             if (set == null)
             {
-                Debug.LogError($"[episode] no data for the set '{data.set}'");
+                Debug.LogError($"[episode] no data for the set '{venue}'");
                 _root.Loop.StartRun();
                 return;
             }
             var sim = Episode.Stage(set, _root.RunSeed);
-            Follow(new Episode(sim, data));
+            Follow(new Episode(sim));
             ShowCard(); // first, so that nobody is seen changing places
-            _root.Sets.Show(data.set, sim);
+            _root.Sets.Show(venue, sim);
             _root.Hud.ShowSetButton(false);
             _root.Loop.StartRun();
             _root.Shell.Refresh(instant: true); // the card is up already, so the title does not fade out over it

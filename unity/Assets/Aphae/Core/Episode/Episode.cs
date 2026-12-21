@@ -20,6 +20,7 @@ namespace Aphae.Core
         Night,
         /// <summary>The episode has let go of the simulation.</summary>
         Over,
+        Screening,
     }
 
     /// <summary>
@@ -35,7 +36,7 @@ namespace Aphae.Core
     /// is <see cref="EpisodePhase.Over"/> nothing of it is left behind but
     /// what people remember.
     /// </summary>
-    public sealed class Episode
+    public sealed partial class Episode
     {
         /// <summary>Game minutes in one step. A power of two, so a day of them adds up exactly.</summary>
         public const float StepMinutes = 1f / 128f;
@@ -616,6 +617,12 @@ namespace Aphae.Core
             if (Now < Cut.due)
                 return true;
             var said = CutMorning.Watch(this, _cutData, Cut);
+            Sim.Witnesses.Watched(Sim.SetId, Cut);
+            if (_broadcasting)
+            {
+                Screening();
+                return false;
+            }
             var notes = new List<string> { Words.Say("cut_watched") };
             foreach (var secret in Cut.letsOut)
                 notes.Add(Words.With("who", Agent(secret.owner)).Say("cut_is_out"));
@@ -683,7 +690,7 @@ namespace Aphae.Core
                 Recorder.SawIntro(Card.Who.Id);
             if (Choice == EpisodeChoice.Air && Tape != null)
                 Sim.Witnesses.PlayTape(Tape.Secret, ChoiceMinutes);
-            if (Phase != EpisodePhase.Night)
+            if (Phase != EpisodePhase.Night && Phase != EpisodePhase.Screening)
                 return;
             Recorder.Stop();
             StopListening();

@@ -31,7 +31,7 @@ namespace Aphae.Core
         public BoothPrivacy Privacy { get; }
         /// <summary>Who is hiding what, who has been told, and the confession booth.</summary>
         public Secrets Secrets { get; }
-        public WitnessLog Witnesses { get; } = new WitnessLog();
+        public WitnessLog Witnesses { get; internal set; } = new WitnessLog();
         /// <summary>The player's moves. Null only in a test that asked for the sim without them. Its own random numbers; it never draws from <see cref="Value"/>.</summary>
         public Producer Producer { get; }
         /// <summary>Optional room activities (cabinets, two-player matches, dance floor). Null on sets without them.</summary>

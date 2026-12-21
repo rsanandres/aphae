@@ -107,6 +107,21 @@ namespace Aphae.Core
         /// <summary>The secret someone is hiding now, or null.</summary>
         public Secret HiddenBy(AgentSim agent) => FileOf(agent)?.Hidden;
 
+        // Carry the same secrets and their tellings. Plans, booths and today's
+        // admission queue belong to the new room. Past admissions live in the log.
+        internal void CarryFrom(Secrets past)
+        {
+            _all.Clear();
+            _all.AddRange(past._all);
+            foreach (var file in _files)
+            {
+                var before = past._files.Find(f => f.Agent.Id == file.Agent.Id);
+                file.Hidden = before.Hidden;
+                file.Used.UnionWith(before.Used);
+                file.NextVisit = before.NextVisit;
+            }
+        }
+
         // --- Where they come from ---
 
         /// <summary>A new agent brings one of their own secrets.</summary>

@@ -92,6 +92,8 @@ namespace Aphae.Core
             return Fill(Pick(entry, key));
         }
 
+        internal string VoiceLine(string id, string key) => (Find(id, key) ?? Find(Anyone, key)).say[0];
+
         public bool Has(string id, string key) => Find(id, key) != null;
 
         Entry Find(string id, string key)

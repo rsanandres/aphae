@@ -59,9 +59,9 @@ namespace Aphae.Core
         public string Name { get; }
         public PersonalityProfile Personality { get; }
         public Needs Needs { get; } = new Needs();
-        public Relationships Relationships { get; } = new Relationships();
+        public Relationships Relationships { get; internal set; } = new Relationships();
         /// <summary>What the others have done to them lately.</summary>
-        public Memories Memories { get; } = new Memories();
+        public Memories Memories { get; internal set; } = new Memories();
         /// <summary>The day it is for them, from 1.</summary>
         public int Day => _sim.Clock.Day;
         /// <summary>Why they did the last few things they did.</summary>

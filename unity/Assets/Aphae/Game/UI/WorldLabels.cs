@@ -16,6 +16,7 @@ namespace Aphae.Game
         AgentSelection _selection;
         RectTransform _rect;
         bool _outlinePending = true;
+        bool _pool;
         const float PoolLift = 9f;
         sealed class LabelRow
         {
@@ -55,20 +56,40 @@ namespace Aphae.Game
                     Destroy(row.Label.gameObject);
             }
             _labels.Clear();
+            _pool = pool;
             foreach (var view in views)
             {
                 var label = UiKit.MakeText("Label " + view.Agent.Name, transform, VelvetCharacter.DisplayName(view.Agent), 8f, Palette.UiText, TextAlignmentOptions.Center);
                 label.rectTransform.sizeDelta = new Vector2(90f, 12f);
                 var row = new LabelRow(view, label);
-                if (pool)
+                _labels.Add(row);
+            }
+            SetNoir(false);
+            _outlinePending = true;
+            TryApplyOutlines();
+        }
+
+        // On silver bodies the idle, translucent name washes out. The Pool
+        // already uses a plate, so restore its normal tint when leaving Noir.
+        public void SetNoir(bool noir)
+        {
+            foreach (var row in _labels)
+            {
+                if (!noir && !_pool)
+                {
+                    if (row.Backing == null) continue;
+                    row.Backing.gameObject.SetActive(false);
+                    Destroy(row.Backing.gameObject);
+                    row.Backing = null;
+                    continue;
+                }
+                if (row.Backing == null)
                 {
                     row.Backing = UiKit.MakePanel("Name Plate", transform, Palette.UiPanel);
                     row.Backing.SetAsFirstSibling();
                 }
-                _labels.Add(row);
+                row.Backing.GetComponent<UnityEngine.UI.Image>().color = noir ? Palette.NoirBlack : Palette.UiPanel;
             }
-            _outlinePending = true;
-            TryApplyOutlines();
         }
 
         /// <summary>

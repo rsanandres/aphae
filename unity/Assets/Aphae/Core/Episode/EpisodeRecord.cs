@@ -84,7 +84,7 @@ namespace Aphae.Core
         InAndFellOut,
     }
 
-    public enum EpisodeCardKind { Title, Intro, Choice, Exchange, Moment, Headline, Wrap, Cut, Grades, Night }
+    public enum EpisodeCardKind { Title, Intro, Choice, Exchange, Moment, Headline, Wrap, Cut, Grades, Night, LastTime, Week, Verdict }
 
     public sealed class EpisodeOption
     {

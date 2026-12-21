@@ -15,6 +15,7 @@ namespace Aphae.Game
     /// quits in the middle. The second time it presses Continue, compares what
     /// was loaded with the file byte for byte, plays on and quits. The exit
     /// code is 1 if anything was wrong. The save is in the folder, never the player's.
+    /// Add --check-legacy to require a fixture and compare after migration.
     /// </summary>
     public sealed class SaveSelfCheck : MonoBehaviour
     {
@@ -39,6 +40,12 @@ namespace Aphae.Game
             check._root = root;
             check._folder = args[at + 1];
             Directory.CreateDirectory(check._folder);
+            if (!s_continued && root.Saves.Game == null && args.Contains("--check-legacy"))
+            {
+                check.Log("no readable fixture");
+                Application.Quit(1);
+                return;
+            }
             if (s_continued)
                 check.StartCoroutine(check.AfterContinue(check.SameAsTheFile())); // nothing has been stepped yet
             else
@@ -52,6 +59,13 @@ namespace Aphae.Game
             byte[] file = File.ReadAllBytes(Path.Combine(_root.Saves.File.Folder, SaveFile.Name));
             byte[] now = SavedGame.Write(_root.Sets.ActiveSetId, _root.RunSeed, _root.Sets.Visited(), _root.Episode.Episode);
             Log($"loaded {now.Length} bytes, the file has {file.Length}");
+            if (Environment.GetCommandLineArgs().Contains("--check-legacy"))
+            {
+                var old = SavedGame.Read(file);
+                if (old.StartFresh.Count != 0) return false;
+                file = SavedGame.Write(old.Place, old.RunSeed, old.Places, old.Episode);
+                Log($"expected {file.Length} bytes after migration, no places reset");
+            }
             return now.SequenceEqual(file);
         }
 

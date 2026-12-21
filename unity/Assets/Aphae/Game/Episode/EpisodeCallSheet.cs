@@ -9,7 +9,7 @@ namespace Aphae.Game
     /// <summary>Choose where to shoot. No simulation changes until Play the episode.</summary>
     sealed class EpisodeCallSheet
     {
-        static readonly string[] Sets = { "studio", "velvet", "arcade", "pool", "story_room" };
+        internal static readonly string[] Sets = { "studio", "velvet", "arcade", "pool", "story_room" };
         static readonly string[] Names = { "Studio", "Velvet", "Arcade", "Pool", "Story room" };
         readonly Image[] _frames = new Image[Sets.Length];
         readonly TMP_Text[] _labels = new TMP_Text[Sets.Length];

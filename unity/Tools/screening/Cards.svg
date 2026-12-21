@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1064" height="1860" viewBox="0 0 532 930">
+<!-- rsvg-convert unity/Tools/screening/Cards.svg -o unity/Assets/Aphae/Resources/Screening/Cards.png -->
+<defs>
+ <linearGradient id="dawn" x2="0" y2="1">
+  <stop stop-color="#3a4466"/><stop offset=".65" stop-color="#bf6765"/><stop offset="1" stop-color="#ffcd75"/>
+ </linearGradient>
+ <radialGradient id="sea"><stop stop-color="#257179"/><stop offset="1" stop-color="#1a1c2c"/></radialGradient>
+ <pattern id="stars" width="13" height="13" patternUnits="userSpaceOnUse"><circle fill="#ead4aa" opacity=".2" cx="3" cy="3" r=".85"/></pattern>
+ <pattern id="teeth" width="12" height="8" patternUnits="userSpaceOnUse"><rect width="7" height="5" x="2" y="1" rx="1" fill="#ead4aa"/></pattern>
+ <pattern id="lamp" width="18" height="14" patternUnits="userSpaceOnUse"><circle r="3.3" cx="9" cy="7" fill="#ffcd75"/><circle r="1.8" cx="9" cy="7" fill="#fff8dc"/></pattern>
+ <pattern id="clap" width="24" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L8 0H20L12 9" fill="#ead4aa"/></pattern>
+ <path id="spark" d="M0-9Q1-1 6 0Q1 1 0 9Q-1 1-6 0Q-1-1 0-9" fill="#ffcd75"/>
+ <g id="bolt"><circle r="3" fill="#8b9bb4"/><path d="M-1.6 1.6L1.6-1.6" stroke="#1a1c2c" stroke-width=".8"/></g>
+ <g id="ray"><path d="M266 172L232-38H300Z" fill="#41a6f6" opacity=".08"/></g>
+ <clipPath id="glow"><rect width="514" height="259" x="9" y="17"/></clipPath>
+</defs>
+<!-- Morning at the monitor, 532 x 298 -->
+<rect width="532" height="298" fill="#1a1c2c"/>
+<rect x="6" y="6" width="520" height="286" rx="5" fill="none" stroke="#b86f50"/>
+<rect x="16" y="52" width="234" height="190" rx="4" fill="url(#dawn)"/>
+<rect x="16" y="52" width="234" height="190" rx="4" fill="url(#stars)"/>
+<circle cx="130" cy="157" r="76" fill="#ffcd75" opacity=".72"/>
+<path fill="#733e39" d="M16 195v-18h17v-11h16v21h27v-27h26v14h27v-9h23v21h26v-34h30v13h14v-20h28v72H16Z" opacity=".6"/>
+<path d="M16 197H250V239H16" fill="#3a4466"/>
+<ellipse cx="132" cy="216" rx="100" ry="15" fill="#1a1c2c" opacity=".52"/>
+<use href="#spark" x="160" y="83"/><use href="#spark" x="226" y="74"/>
+<rect x="16" y="49" width="234" height="8" fill="#1a1c2c"/><rect x="16" y="50" width="234" height="6" fill="url(#teeth)"/>
+<rect x="16" y="234" width="234" height="8" fill="#1a1c2c"/><rect x="16" y="235" width="234" height="6" fill="url(#teeth)"/>
+<path d="M266 90h250v105H266v-58l-12-10 12-6Z" fill="#fff3d9"/>
+<path d="M16 251H516" stroke="#5a6988"/>
+<path d="M388 22h126v10H388Z" fill="url(#clap)"/>
+<!-- Week board, 532 x 332 -->
+<g transform="translate(0,300)">
+ <rect width="532" height="332" fill="#1a1c2c"/><rect x="4" y="4" width="524" height="324" rx="5" fill="#3a4466" stroke="#e4a672"/>
+ <rect x="6" y="6" width="520" height="320" fill="url(#stars)" opacity=".35"/>
+ <path d="M16 44H516M16 224H516" stroke="#8b9bb4"/>
+ <use href="#bolt" x="11" y="11"/><use href="#bolt" x="521" y="11"/><use href="#bolt" x="11" y="321"/><use href="#bolt" x="521" y="321"/>
+ <rect x="181" y="21" width="84" height="10" fill="url(#clap)"/>
+</g>
+<!-- Finale, 532 x 296 -->
+<g transform="translate(0,634)">
+ <rect width="532" height="296" fill="#1a1c2c"/>
+ <rect x="5" y="5" width="522" height="286" rx="8" stroke="#ffcd75" fill="url(#sea)"/>
+ <g clip-path="url(#glow)">
+  <use href="#ray"/><use href="#ray" transform="rotate(-32 266 172)"/><use href="#ray" transform="rotate(32 266 172)"/>
+  <use href="#ray" transform="rotate(-64 266 172)"/><use href="#ray" transform="rotate(64 266 172)"/>
+  <use href="#ray" transform="rotate(-96 266 172)"/><use href="#ray" transform="rotate(96 266 172)"/>
+ </g>
+ <rect x="14" y="6" width="504" height="14" fill="url(#lamp)"/>
+ <path fill="#733e39" d="M9 18Q56 24 78 17Q63 119 26 160Q57 182 60 226H9ZM523 18Q476 24 454 17Q469 119 506 160Q475 182 472 226H523Z"/>
+ <path stroke="#b86f50" stroke-width="8" fill="none" d="M28 21Q34 72 20 158Q34 193 28 225M59 21Q51 91 20 158Q49 190 49 225M504 21Q498 72 512 158Q498 193 504 225M473 21Q481 91 512 158Q483 190 483 225"/>
+ <path stroke="#ffcd75" stroke-width="5" d="M9 157l21 6M523 157l-21 6"/>
+ <use href="#spark" x="97" y="112"/><use href="#spark" x="430" y="126"/><use href="#spark" x="403" y="83"/><use href="#spark" x="119" y="70"/>
+ <path d="M9 226H523v56H9" fill="#1a1c2c"/><path stroke="#ffcd75" stroke-width="2" d="M9 226H523"/>
+</g>
+</svg>

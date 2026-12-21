@@ -863,6 +863,16 @@ namespace Aphae.Core
                 _used--;
         }
 
+        // The original two-point refusal fades in four hours. At the next
+        // call, someone who turned the producer down yesterday remembers
+        // doing so once. Never replay a charge, move, quote or interview.
+        internal void CarryStanding(AgentSim agent, Producer previous, AgentSim before)
+        {
+            SetTrust(agent, previous.TrustOf(before));
+            if (previous._notes.Exists(n => n.Outcome == ProducerOutcome.Refused && n.Who == before))
+                agent.Memories.AddIfRoom(new Memory(MemoryKind.ProducerRefused, "", _data.refused, Now));
+        }
+
         void Recover()
         {
             float step = _data.recoverPerMinute;

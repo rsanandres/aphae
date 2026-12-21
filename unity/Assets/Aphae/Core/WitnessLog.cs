@@ -64,6 +64,28 @@ namespace Aphae.Core
         internal void Whisper(Secret secret, Telling telling) =>
             Add("whisper", telling.Minutes, telling.From, telling.To, "", secret);
 
+        // Only the real handoff has a "who told whom" notification.
+        // The cut still uses the original audible lead-in as its confide clip.
+        internal int OwnerHandoff(float minutes, string who, string other, string aloud) =>
+            Add("confide_told", minutes, who, other, aloud).Id;
+
+        // A move can be believed or even passed on before the player knows
+        // who heard it. Preserve only the named handoff in the displayed recap.
+        internal void SawWrap(EpisodeCard wrap, float minutes)
+        {
+            foreach (var line in wrap.Lines)
+            {
+                var move = line.From.Count > 0 ? line.From[0].Deed : null;
+                if (move?.Move != ProducerMove.PlantRumour || move.Outcome != ProducerOutcome.Worked ||
+                    move.PassedTo == null || !line.Text.Contains(CastNames.Of(move.A)) ||
+                    !line.Text.Contains(CastNames.Of(move.PassedTo)))
+                    continue;
+                var beat = Add("rumour_pass", minutes, move.A.Id, move.PassedTo.Id, line.Text);
+                if (line.Text.Contains(CastNames.Of(move.B)))
+                    beat.About = move.B.Id;
+            }
+        }
+
         internal bool WasTold(Secret secret, string from, string to, float minutes) =>
             _beats.Exists(b => b.Kind == "whisper" && b.Subject == secret &&
                 b.Who == from && b.Other == to && b.Minutes == minutes);

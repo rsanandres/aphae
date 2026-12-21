@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Aphae.Core;
 using TMPro;
 using UnityEngine;
@@ -31,6 +32,7 @@ namespace Aphae.Game
         string _lookKey = "";
         Coroutine _fade;
         bool _settingsOpen;
+        WitnessBoardView _board;
         UnityEngine.UI.Button _compare;
         RectTransform _strip;
         readonly List<UnityEngine.UI.Image> _swatches = new();
@@ -54,8 +56,8 @@ namespace Aphae.Game
         public bool TitleVisible => _title.alpha > 0.5f && _title.gameObject.activeSelf;
         public bool PauseVisible => _pause.gameObject.activeSelf && _pause.alpha > 0.5f;
         public bool SettingsVisible => _settings.gameObject.activeSelf && _settings.alpha > 0.5f;
-        /// <summary>The pause menu or the settings are up, or still fading.</summary>
-        public bool MenuUp => Comparing || _pause.gameObject.activeSelf || _settings.gameObject.activeSelf;
+        /// <summary>The pause menu or one of its panels is up, or still fading.</summary>
+        public bool MenuUp => Comparing || _board != null || _pause.gameObject.activeSelf || _settings.gameObject.activeSelf;
         public string TitleText { get; private set; }
         public string PromptText => _prompt.text;
         /// <summary>What the title says about the save it found, or "".</summary>
@@ -235,12 +237,30 @@ namespace Aphae.Game
 
         void BuildPause()
         {
-            var panel = MakeMenuPanel("Pause", new Vector2(170f, 194f), "PAUSED", out _pause);
+            var panel = MakeMenuPanel("Pause", new Vector2(170f, 220f), "PAUSED", out _pause);
             ResumeButton = MakeButton(panel, "Resume", 44f, () => _loop.Resume());
-            NewDayButton = MakeButton(panel, "New day", 70f, () => _root.NewDay(episode: _root.Episode.Running)); // another of whatever this is
-            SettingsButton = MakeButton(panel, "Settings", 96f, () => OpenSettings(true));
-            TitleButton = MakeButton(panel, "Title", 122f, () => _root.ToTitle());
-            QuitButton = MakeButton(panel, "Quit", 148f, Quit);
+            MakeButton(panel, "B   Witness board", 70f, OpenBoard);
+            NewDayButton = MakeButton(panel, "New day", 96f, () => _root.NewDay(episode: _root.Episode.Running)); // another of whatever this is
+            SettingsButton = MakeButton(panel, "Settings", 122f, () => OpenSettings(true));
+            TitleButton = MakeButton(panel, "Title", 148f, () => _root.ToTitle());
+            QuitButton = MakeButton(panel, "Quit", 174f, Quit);
+        }
+
+        void OpenBoard()
+        {
+            if (_loop.State != RunState.Paused || _settingsOpen || _board != null)
+                return;
+            var sim = _root.ActiveSim;
+            var ids = PersonalityProfile.CastIds.Where(id => sim.Agents.Any(a => a.Id == id)).ToArray();
+            _board = new WitnessBoardView(transform, new WitnessBoard(sim.Witnesses, ids), ids, CloseBoard);
+            Refresh(instant: true);
+        }
+
+        void CloseBoard()
+        {
+            _board.Close();
+            _board = null;
+            Set(_pause, 1f);
         }
 
         void BuildSettings()
@@ -569,7 +589,11 @@ namespace Aphae.Game
         {
             var state = _loop.State;
             if (state != RunState.Paused)
+            {
                 _settingsOpen = false;
+                _board?.Close();
+                _board = null;
+            }
 
             if (Comparing && (!_settingsOpen || _root.Sets.ActiveSetId != _comparingSet))
             {
@@ -609,7 +633,7 @@ namespace Aphae.Game
                 _root.Selection.InputEnabled = playing && !card;
 
             float title = state == RunState.Title ? 1f : 0f;
-            float pause = state == RunState.Paused && !_settingsOpen ? 1f : 0f;
+            float pause = state == RunState.Paused && !_settingsOpen && _board == null ? 1f : 0f;
             float settings = state == RunState.Paused && _settingsOpen && !Comparing ? 1f : 0f;
             float dim = Comparing ? 0f : state == RunState.Paused ? DimAlpha : state == RunState.Title ? 0.25f : 0f;
 
@@ -705,7 +729,23 @@ namespace Aphae.Game
                     _root.Sets.HandleLookKeys(keyboard, preview: true);
                 return;
             }
-            if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame)
+            if (keyboard == null)
+                return;
+            bool boardKey = keyboard.bKey.wasPressedThisFrame && !UiKit.HasModifier(keyboard);
+            if (_board != null)
+            {
+                if (keyboard.escapeKey.wasPressedThisFrame || boardKey)
+                    CloseBoard();
+                else if (!UiKit.HasModifier(keyboard))
+                    _board.Keys(keyboard);
+                return;
+            }
+            if (boardKey && _loop.State == RunState.Paused && !_settingsOpen)
+            {
+                OpenBoard();
+                return;
+            }
+            if (!keyboard.escapeKey.wasPressedThisFrame)
                 return;
             if (_settingsOpen)
                 OpenSettings(false);

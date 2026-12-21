@@ -27,8 +27,9 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 
 | Input | Does |
 |---|---|
+| 1 to 5 or left and right on the title | Select a location for Play the episode. You can also click the photo. Play again and New day during the episode keep that location. |
 | Enter on the title | Play the episode (Space or a letter: free play) |
-| With a save, on the title | Enter: continue. E: a new episode. F: new free play. No other key does anything |
+| With a save, on the title | Enter: continue. E: a new episode. F: new free play. Choosing an episode location leaves Continue alone |
 | Enter or Space on a card | Next. Neither one makes a choice |
 | 1, 2 or 3 on the choice | Pick that one |
 | X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |

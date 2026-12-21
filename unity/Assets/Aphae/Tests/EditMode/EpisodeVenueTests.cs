@@ -74,6 +74,33 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void AnOccupiedBoothDelaysTheCallAndAnInterruptionLeavesNoTape(
+            [ValueSource(typeof(SaveStage), nameof(SaveStage.Sets))] string place)
+        {
+            var sim = EpisodeStage.Set(17, place);
+            sim.EarlySocialHook = false;
+            sim.Brain = who => Decision.Idle;
+            var e = new Episode(sim);
+            float call = EpisodeData.Minutes(e.Data.call.first);
+            EpisodeStage.Until(e, () => sim.Clock.GameMinutes >= call - 2, "before the call");
+            var booth = sim.Office.Objects.Single(o => o.Type == OfficeObject.ConfessionBooth);
+            var first = sim.Agents[0];
+            first.Position = booth.UsePoint;
+            first.Execute(Decision.GoTo(booth));
+            EpisodeStage.Until(e, () => sim.Clock.GameMinutes >= call, "call time");
+            Assert.AreSame(booth, first.UsingObject);
+            Assert.AreEqual(0, e.TimesSent);
+            first.Execute(Decision.Idle);
+            EpisodeStage.Until(e, () => e.TimesSent > 0, "another call");
+            Assert.IsNull(e.Tape);
+            Assert.IsFalse(sim.Witnesses.Beats.Any(b => b.Kind == "confession"));
+            EpisodeStage.Until(e, () => EpisodeStage.AtChoice(e), "choice after interruption");
+            Assert.AreEqual("15:00", sim.Clock.TimeString);
+            Assert.IsTrue(e.TapeWasSent);
+            Assert.AreEqual(1, sim.Witnesses.Beats.Count(b => b.Kind == "confession"));
+        }
+
+        [Test]
         public void AnInterruptedChorusDoesNotGetAStill()
         {
             var e = Start("velvet", 3);

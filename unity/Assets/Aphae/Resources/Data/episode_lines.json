@@ -611,6 +611,10 @@
       {"key": "cut_heard", "say": ["Did {other} mean that? Should I ask? I'm not going to ask!", "I thought {other} liked me! Sorry! Is that a silly thing to think?"]}
     ]},
     {"id": "*", "lines": [
+      {"key": "intro_velvet", "say": ["I know the chorus."]},
+      {"key": "intro_arcade", "say": ["I've got one token left."]},
+      {"key": "intro_pool", "say": ["I brought my own towel."]},
+      {"key": "intro_story_room", "say": ["I've got an idea for the ending."]},
       {"key": "intro", "say": ["I work here."]},
       {"key": "answer_air", "say": ["I wish you hadn't."]},
       {"key": "answer_bury", "say": ["Thank you."]},

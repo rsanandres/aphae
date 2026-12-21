@@ -89,13 +89,16 @@ namespace Aphae.Game
             return cards;
         }
 
+        string _venue;
+
         /// <summary>Put a card up, or none. The skip button is there if it has words.</summary>
-        public void Show(EpisodeCard card, string skip = "")
+        public void Show(EpisodeCard card, string skip = "", string venue = null)
         {
             bool wasUp = Shown != null;
             bool sameDesk = card?.Kind == EpisodeCardKind.Cut && Shown?.Kind == EpisodeCardKind.Cut;
             Shown = card;
             _skip = skip;
+            _venue = venue;
             Canvas.enabled = card != null;
             _group.blocksRaycasts = card != null;
             if (card == null)
@@ -157,6 +160,27 @@ namespace Aphae.Game
 
         // --- What goes where ---
 
+        void Opening(string title)
+        {
+            string place = EpisodeCallSheet.NameOf(_venue);
+            if (place == "")
+            {
+                Put(title, TitleSize, Heading, Gap, bold: true);
+                return;
+            }
+            float top = _y, width = _width;
+            Place(UiKit.MakePanel("Print", _panel, Palette.Cream), _left + width - 120, top, 120, 69);
+            Place(EpisodeCallSheet.Photo(_panel, _venue), _left + width - 118, top + 2, 116, 65);
+            _width -= 132;
+            Put("ON LOCATION    /    " + place.ToUpperInvariant(), SmallSize, Quote, 5, bold: true);
+            Put(title, 21, Heading, 4, bold: true);
+            Put("08:00     CALL        22:00     ON AIR", NoteSize, Body, 0, bold: true);
+            _width = width;
+            _y = Mathf.Max(_y, top + 69) + Gap;
+            Place(UiKit.MakePanel("Rule", _panel, Frame), _left, _y, _width, 1);
+            _y += Gap;
+        }
+
         void Fill(EpisodeCard card, string skip)
         {
             if (card.Small != "" && card.Kind != EpisodeCardKind.Cut)
@@ -164,7 +188,7 @@ namespace Aphae.Game
             switch (card.Kind)
             {
                 case EpisodeCardKind.Title:
-                    Put(card.Heading, TitleSize, Heading, Gap, bold: true);
+                    Opening(card.Heading);
                     foreach (var line in card.Lines)
                         Put(line.Text, BodySize, Body);
                     break;

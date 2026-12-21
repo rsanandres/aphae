@@ -1,6 +1,9 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
 using Aphae.Core;
 using Aphae.Game;
 using NUnit.Framework;
@@ -12,24 +15,89 @@ namespace Aphae.Tests
     [KeepsSavedSettings]
     public class EpisodeVenuePlayTests : EpisodeInPlay
     {
-        [UnityTest, Timeout(180000)]
+        Button Location(string id) => _root.Shell.transform.Find("Title/Call sheet/" + id).GetComponent<Button>();
+
+        [UnityTest, Timeout(90000)]
+        public IEnumerator PickingOnlyChangesTheNextEpisode([Values("studio", "velvet", "arcade", "pool", "story_room")] string place)
+        {
+            yield return null;
+            var before = _root.ActiveSim;
+            Press(Location(place));
+            Assert.AreSame(before, _root.ActiveSim);
+            Assert.AreEqual(RunState.Title, _root.Loop.State);
+            Press(_root.Shell.EpisodeButton);
+            yield return Ready();
+            Assert.AreEqual(place, _root.Sets.ActiveSetId);
+            Assert.AreEqual(place, Episode.Data.set);
+            Assert.AreSame(Episode.Sim, _root.ActiveSim);
+            Assert.IsNotNull(Cards.Panel.GetComponentInChildren<RawImage>().texture);
+            yield return CheckLayout();
+            Episode.SkipOpening();
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
+            Episode.StartCut();
+            yield return Ready();
+            yield return CheckLayout();
+            foreach (var still in Cards.Panel.GetComponentsInChildren<RawImage>().Where(i => i.name == "Station still"))
+                Assert.IsNotNull(still.texture);
+        }
+
+        [UnityTest]
+        public IEnumerator KeysChooseAPlaceAndFreePlayStillStartsInTheStudio()
+        {
+            yield return Tap(Key.Digit4);
+            yield return Tap(Key.RightArrow);
+            yield return Tap(Key.Enter);
+            Assert.AreEqual("story_room", _root.Sets.ActiveSetId);
+            yield return Scene();
+            yield return Tap(Key.Digit2);
+            Press(_root.Shell.FreePlayButton);
+            Assert.AreEqual("studio", _root.Sets.ActiveSetId);
+            Assert.IsFalse(_root.Episode.Running);
+        }
+
+        [UnityTest, Timeout(240000)]
         public IEnumerator Pictures()
         {
             string folder = Environment.GetEnvironmentVariable("APHAE_VENUE_SHOTS");
             if (string.IsNullOrEmpty(folder)) Assert.Ignore("Set APHAE_VENUE_SHOTS to take pictures");
             Directory.CreateDirectory(folder);
-            yield return new WaitForSecondsRealtime(0.45f);
-            yield return Shoot("title");
-            _root.Episode.Begin();
-            yield return Ready();
-            yield return Shoot("opening");
-            Episode.SkipOpening();
-            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Choice);
-            Episode.Answer(2);
-            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
-            Episode.StartCut();
-            yield return Ready();
-            yield return Shoot("desk");
+            foreach (var id in new[] { "studio", "velvet", "arcade", "pool", "story_room" })
+            {
+                if (id != "studio") yield return Scene();
+                yield return new WaitForSecondsRealtime(0.45f);
+                Press(Location(id));
+                if (id == "studio") yield return Shoot("title");
+                Press(_root.Shell.EpisodeButton);
+                yield return Ready();
+                yield return Shoot(id + "-opening");
+                Episode.SkipOpening();
+                if (id == "velvet")
+                {
+                    Episode.Sim.Clock.SetSpeed(0);
+                    yield return null;
+                    yield return null;
+                    Press(_root.Hud.transform.Find("DuetButton").GetComponent<Button>());
+                    RunTo(() => Episode.Sim.Duet.Singing || AtChoice());
+                    if (Episode.Sim.Duet.Singing)
+                    {
+                        RunTo(() => Episode.Sim.Duet.Beat >= 9 || !Episode.Sim.Duet.Singing);
+                        yield return Shoot("velvet-stage");
+                        RunTo(() => Episode.LiveExchange?.Kind == "duet" || AtChoice());
+                        yield return null;
+                        yield return null;
+                        if (Episode.LiveExchange?.Kind == "duet")
+                            yield return Tap(Key.J);
+                    }
+                }
+                RunTo(AtChoice);
+                Episode.Answer(2);
+                RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
+                Episode.StartCut();
+                yield return Ready();
+                yield return Shoot(id + "-desk");
+            }
+
+            bool AtChoice() => Episode.Card?.Kind == EpisodeCardKind.Choice;
 
             IEnumerator Shoot(string name)
             {
@@ -45,12 +113,13 @@ namespace Aphae.Tests
             if (string.IsNullOrEmpty(folder)) Assert.Ignore("Set APHAE_VENUE_SHOTS for location photographs");
             Directory.CreateDirectory(folder);
             _root.Loop.StartRun();
+            if (!_root.Hud.TryGetComponent<CanvasGroup>(out var hud)) hud = _root.Hud.gameObject.AddComponent<CanvasGroup>();
             yield return new WaitForSecondsRealtime(0.5f);
             foreach (var id in new[] { "studio", "velvet", "arcade", "pool", "story_room" })
             {
                 _root.Sets.Activate(id);
                 _root.ActiveSim.Clock.SetSpeed(0);
-                _root.Hud.Canvas.enabled = false;
+                hud.alpha = 0f;
                 yield return new WaitForSecondsRealtime(0.25f);
                 yield return Take(Path.Combine(folder, id + ".png"), new Vector2Int(1024, 768));
             }

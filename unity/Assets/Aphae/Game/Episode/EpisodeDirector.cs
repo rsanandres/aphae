@@ -226,7 +226,7 @@ namespace Aphae.Game
             var card = Running ? Episode.Card : null;
             if (card != null && _root.CloseUp != null)
                 _root.CloseUp.Leave();
-            _cards.Show(card, card != null && Episode.Phase == EpisodePhase.Opening ? Episode.Words.Say("button_skip") : "");
+            _cards.Show(card, card != null && Episode.Phase == EpisodePhase.Opening ? Episode.Words.Say("button_skip") : "", Episode?.Sim.SetId);
             _bar.Show(Running ? Episode.Status() : "");
             // The wrap turns the HUD off. Drop the line first, or Keep watching puts it back up.
             if (card != null && card.Kind == EpisodeCardKind.Wrap)

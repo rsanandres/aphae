@@ -22,7 +22,7 @@ namespace Aphae.Game
 
         // Regions use the top-left coordinates of Tools/EpisodeCut.svg. Only the
         // decoration stretches. The text, buttons and their state tints stay live.
-        Texture2D _cutArt;
+        Texture2D _cutArt, _stills;
 
         RectTransform Art(string name, RectTransform parent, float x, float y, float w, float h, Color? tint = null)
         {
@@ -163,14 +163,30 @@ namespace Aphae.Game
                 (picked ? $" {Tint(Heading)}{card.Places[moment.Place].ToUpperInvariant()}</color>" : ""), SmallSize, Body, TextAlignmentOptions.TopLeft);
             head.fontStyle = FontStyles.Bold;
             float y = 4f + Fit(head, inset + 14f, 3f, inner - 14f - (moment.Starred ? 15f : check ? 12f : 0f));
+            float textLeft = inset;
+            if (moment.Still > 0)
+            {
+                int shot = moment.Still - 1;
+                float h = Mathf.Min(36, height - y - 4);
+                float w = Mathf.Floor(h * 4 / 3);
+                if (_stills == null) _stills = Resources.Load<Texture2D>("StationStills");
+                var still = UiKit.MakeRect("Station still", rect);
+                Place(still, inset, y + 1, w, h);
+                var image = still.gameObject.AddComponent<RawImage>();
+                image.texture = _stills;
+                image.raycastTarget = false;
+                image.uvRect = new Rect(shot % 5 * 0.2f, 0.5f - shot / 5 * 0.5f, 0.2f, 0.5f);
+                textLeft += w + 5;
+                inner -= w + 5;
+            }
             var caption = UiKit.MakeText("Caption", rect, moment.Caption, SmallSize, Body, TextAlignmentOptions.TopLeft);
             caption.fontStyle = FontStyles.Bold;
-            y += Fit(caption, inset, y, inner) + 1f;
+            y += Fit(caption, textLeft, y, inner) + 1f;
             var line = UiKit.MakeText("Line", rect, "", SmallSize, Quote, TextAlignmentOptions.TopLeft);
-            Shorten(line, moment.Line, inner, height - y - 2f);
-            Fit(line, inset, y, inner);
+            Shorten(line, moment.Line, inner, height - y - 2f, quoted: moment.Still == 0);
+            Fit(line, textLeft, y, inner);
 
-            string whole = $"{Tint(Quote)}\"{moment.Line}\"</color>";
+            string whole = moment.Still > 0 ? moment.Line : $"{Tint(Quote)}\"{moment.Line}\"</color>";
             Hover(button, () => _reading.text = whole, () => _reading.text = how);
         }
 

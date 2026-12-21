@@ -20,6 +20,7 @@ namespace Aphae.Game
         string _loadedAsset = "";
         bool _paper;
 
+        internal ArcadeProps Arcade { get; private set; }
         public string SetId => _def != null ? _def.id : "";
 
         public static PlayableSetStage Create(Transform parent, PlayableSetDefinition def, Camera camera, StyleAssets assets)
@@ -209,6 +210,8 @@ namespace Aphae.Game
                 if (hidden != null)
                     hidden.gameObject.SetActive(false);
             }
+            if (SetId == "arcade")
+                Arcade = new ArcadeProps(_room.transform);
         }
 
         // Rebuilt with the room, because the Paper model brings its own materials.

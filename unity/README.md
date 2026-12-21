@@ -716,9 +716,15 @@ winner and the loser both remember the last match with each other, unless their
 memory is full and nothing in it is fainter than the score; a score never pushes
 out a memory that came out of a secret. Two people
 danced together when their dances overlapped by five minutes. A shy person does
-not set off for the floor while more than one other is near it. Its photo booth
-and snack bar are plain boxes for now, and players use the poses the other sets
-already had.
+not set off for the floor while more than one other is near it.
+
+At each cabinet one hand steers and the other taps a button.
+At the table both players track the puck and return it with their paddles.
+The puck waits at centre until both places are occupied. On the lit tiles
+Peel takes quick steps, Dot shuffles and Boo floats. These movements read
+the interaction timers, so pausing, switching sets and loading a save keep
+the same beat. The sim still decides who wins. Only the playable room lowers
+the controls and table to fit the cast. See the [game frames](docs/screenshots/arcade-acting/README.md).
 
 At the Pool people float in the two swim rings, dip their feet from the edge,
 lie on the loungers, drink at the little table or the bar and confess in the
@@ -780,8 +786,8 @@ A set's data can also use these:
   confession. 0, the default, keeps the usual six hours.
 - `floorZones`: how high the floor is. Velvet's round stage is one zone per row.
 - `pose` on a station: `Type`, `Sit`, `Sip`, `Perch` (a high stool), `Play`
-  (at the piano) or `Sing`. For the seated ones the use point is the hips,
-  for the others the feet.
+  (at the piano), `Sing`, `Cabinet`, `Hockey` or `Dance`. For the seated ones
+  the use point is the hips, for the others the feet.
 - `place`: the kind of place this is, from `Resources/Data/places.json`. That
   file marks the lines and secrets that only make sense in an office, and
   gives a place lines and secrets of its own, shared and per person. A set

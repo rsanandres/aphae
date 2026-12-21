@@ -176,7 +176,10 @@ namespace Aphae.Game
             float lids = 1, shield = 0;
             if (pool)
                 PoolPose(gameDelta, breath, ref body, ref offset, ref head, out leftHand, out rightHand, out lids, out shield);
-            Move("Body", body, offset, ease: seated && !pool ? 1f : -1f);
+            bool arcade = _arcade != null && _pose is CharacterPose.Cabinet or CharacterPose.Hockey or CharacterPose.Dance;
+            if (arcade)
+                ArcadePose(ref body, ref offset, ref head, out leftHand, out rightHand);
+            Move("Body", body, offset, ease: arcade || (seated && !pool) ? 1f : -1f);
             float arm = (AgentId == "bob" ? 18 : 32) * wave * _gait;
             float gesture = speech * (AgentId == "clara" ? 30 : AgentId == "bob" ? 6 : 18);
             float lift = _speaking ? -25 : -happy * 8 + sad * 12;
@@ -238,6 +241,7 @@ namespace Aphae.Game
             Move("Loafer.001", Vector3.zero, planted, ease: plant);
             Move("Boot", Vector3.zero, planted, ease: plant);
             Move("Boot.001", Vector3.zero, planted, ease: plant);
+            if (arcade) PlantArcadeFeet();
             Move("Head", head);
             // Authored eyes, brows and mouths move, rather than replacing the original face.
             float blink = Mathf.Repeat(_clock + AgentId.Length * .31f, 4.7f) > 4.56f ? .12f : 1;
@@ -268,6 +272,7 @@ namespace Aphae.Game
             }
             // glTF mirrors X. ArmLeft sits on the positive side of the imported rig.
             if (pool) _contacts.HoldBoth(rightHand, leftHand, Mathf.Lerp(_ease, 1, shield));
+            else if (arcade) _contacts.HoldBoth(rightHand, leftHand, 1f, arcade: true);
             else _contacts.Tick(_pose, _clock, _ease);
             // The Head pivot is the neck. ArmRight sits on the speaker's left, so the hand stays on that side of the mouth.
             // Boo's hand is large enough to cross the gap, so hers sits further aside and a little back.

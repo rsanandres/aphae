@@ -200,12 +200,15 @@ namespace Aphae.Tests
             Assert.AreEqual(model.z - 0.10f, booth.useWorldZ, 0.001f);
         }
 
-        /// <summary>No microphone and no piano in here: a player keeps a hand on the controls and does not sing at the screen.</summary>
-        [Test]
-        public void NobodySingsAtAGame()
+        [TestCase(OfficeObject.Cabinet, "Cabinet", 5)]
+        [TestCase(OfficeObject.AirHockey, "Hockey", 2)]
+        [TestCase(OfficeObject.DanceFloor, "Dance", 4)]
+        public void EachActivityHasItsOwnPose(string kind, string pose, int count)
         {
-            foreach (var station in Arcade().stations.Where(s => s.kind == OfficeObject.Cabinet || s.kind == OfficeObject.AirHockey))
-                Assert.AreEqual("Sip", station.pose, station.id);
+            var stations = Arcade().stations.Where(s => s.kind == kind).ToArray();
+            Assert.AreEqual(count, stations.Length);
+            foreach (var station in stations)
+                Assert.AreEqual(pose, station.pose, station.id);
         }
 
         [Test]

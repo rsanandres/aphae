@@ -190,6 +190,7 @@ namespace Aphae.Game
                 StoryPose(gameDelta, ref body, ref offset, ref head, ref lids);
                 if (wallWhisper) (body, offset, head) = (lean, retreat, gaze);
             }
+            if (!hush) DuetPose(ref body, ref head);
             Move("Body", body, offset, ease: arcade || (seated && !pool && !story) ? 1f : -1f);
             float arm = (AgentId == "bob" ? 18 : 32) * wave * _gait;
             float gesture = speech * (AgentId == "clara" ? 30 : AgentId == "bob" ? 6 : 18);
@@ -303,10 +304,11 @@ namespace Aphae.Game
                 else _contacts.Whisper(beside, _ease);
             }
             // glTF mirrors X. ArmLeft sits on the positive side of the imported rig.
+            else if (Reaction != VelvetReaction.None) AudienceHands();
             else if (pool) _contacts.HoldBoth(rightHand, leftHand, Mathf.Lerp(_ease, 1, shield));
             else if (arcade) _contacts.HoldBoth(rightHand, leftHand, 1f, arcade: true);
             else if (!story || !StoryHands())
-                _contacts.Tick(_pose, _clock, _ease);
+                _contacts.Tick(_pose, _clock, _ease, _harmony);
             UpdateStoryProps(realDelta);
             if (_voice != null)
             {

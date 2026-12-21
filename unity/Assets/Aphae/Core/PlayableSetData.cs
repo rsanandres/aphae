@@ -340,6 +340,8 @@ namespace Aphae.Core
         public float useWorldX;
         public float useWorldY;
         public float useWorldZ;
+        /// <summary>Visual seat adjustment inside an existing station, leaving the floor and private area intact.</summary>
+        public float seatOffsetX, seatOffsetZ;
         public float facingX;
         public float facingZ = -1f;
         public float durationMinutes;

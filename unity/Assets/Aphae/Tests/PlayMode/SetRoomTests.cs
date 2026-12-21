@@ -186,7 +186,7 @@ namespace Aphae.Tests
         // --- The booth ---
 
         /// <summary>The close-up with the others where they would be in the way: the whole of one person, with no side in front and nobody else.</summary>
-        protected IEnumerator CloseUpShowsOnly(string id, int fromCol, int fromRow, string named)
+        protected IEnumerator CloseUpShowsOnly(string id, int fromCol, int fromRow, string named, Vector2? blocker = null)
         {
             Open();
             _root.CloseUp.Mode = ConfessionCamera.Always;
@@ -195,6 +195,7 @@ namespace Aphae.Tests
             var others = Sim.Agents.Where(a => a != self).ToArray();
             foreach (var other in others)
                 other.Position = Sim.Space.ClearSpot(other, booth.UsePoint);
+            if (blocker.HasValue) others[0].Position = blocker.Value;
             Assert.IsTrue(others.Any(a => BoothPrivacy.AreaOf(booth).Contains(a.Position)), "somebody has to be in the way for this to show anything");
             self.Position = PlayableSetDefinition.Load(SetId).CellToSim(fromCol, fromRow);
             self.Execute(Decision.GoTo(booth));

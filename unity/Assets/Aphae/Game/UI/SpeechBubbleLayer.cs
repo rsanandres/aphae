@@ -28,7 +28,7 @@ namespace Aphae.Game
             public readonly BubbleLayout.Item Spot = new BubbleLayout.Item();
         }
 
-        static readonly string[] Panels = { "StatusBar", EpisodeBar.Name, EpisodeNote.Name, "SetButton", "AgentInspector/Panel", "Confession/ConfessionPrompt", "Confession/ConfessionCaption", "Producer/ProducerButton", "Producer/ProducerWindow", "Producer/Result" };
+        static readonly string[] Panels = { "StatusBar", EpisodeBar.Name, EpisodeNote.Name, "SetButton", "DuetButton", "AgentInspector/Panel", "Confession/ConfessionPrompt", "Confession/ConfessionCaption", "Producer/ProducerButton", "Producer/ProducerWindow", "Producer/Result" };
 
         Simulation _sim;
         Camera _camera;
@@ -249,6 +249,7 @@ namespace Aphae.Game
             DropBelow(EpisodeBar.Name, bubble);
             DropBelow(EpisodeNote.Name, bubble);
             DropBelow("SetButton", bubble);
+            DropBelow("DuetButton", bubble);
             local = bubble.Frame.anchoredPosition;
             local.y = Mathf.Clamp(local.y, -half.y + BottomMargin, half.y - TopMargin - size.y);
             bubble.Frame.anchoredPosition = local;

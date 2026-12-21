@@ -240,8 +240,10 @@ namespace Aphae.Core
                         Add(BitConverter.SingleToInt32Bits(point.x));
                         Add(BitConverter.SingleToInt32Bits(point.y));
                     }
+                    // The invitation-only harmony mic shares the piano approach and
+                    // adds no obstacle. An older Velvet save can keep everyone seated.
                     foreach (var obj in _objects)
-                        if (!obj.IsMovable)
+                        if (!obj.IsMovable && obj.Type != "harmony")
                         {
                             foreach (char c in obj.Id ?? "")
                                 Add(c);

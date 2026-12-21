@@ -29,6 +29,8 @@ jobs:
           dotnet-version: "10.0.x"
       - name: Check Boo clearance against the exported Arcade booth
         run: python3 unity/Tools/arcade-props/check_clearance.py
+      - name: Check the Story booth opening, curtains and seat
+        run: python3 unity/Tools/story-props/check_clearance.py
       - name: Check the Pool cabin opening, walls and bench against the shipped model
         run: python3 unity/Tools/pool-props/check_clearance.py
       # Release, because the tests play hundreds of game days and Debug takes over three times as long.

@@ -6,7 +6,7 @@ namespace Aphae.Game
     public sealed partial class VelvetCharacter
     {
         ArcadeProps _arcade;
-        Vector3 _station;
+        Vector3 _arcadeStation;
         float _time, _step;
 
         internal void ReadArcade(ArcadeProps arcade, Simulation sim, AgentSim agent, Vector3 at)
@@ -17,7 +17,7 @@ namespace Aphae.Game
             // Arrive before reaching, especially when a view has just been rebuilt.
             if ((transform.position - at).sqrMagnitude > .04f)
                 _arcade = null;
-            _station = at;
+            _arcadeStation = at;
             _time = agent.InteractTimer;
         }
 
@@ -31,7 +31,7 @@ namespace Aphae.Game
             _step = 0;
             if (_pose == CharacterPose.Cabinet)
             {
-                _arcade.Controls(_station.x, _time, out left, out right);
+                _arcade.Controls(_arcadeStation.x, _time, out left, out right);
                 left -= Vector3.forward * (palm + .045f);
                 right += Vector3.up * (.05f + palm + .09f * Mathf.Max(0, -Mathf.Sin(_time * 12)));
                 head.x -= 12;
@@ -40,11 +40,11 @@ namespace Aphae.Game
             }
             if (_pose == CharacterPose.Hockey)
             {
-                left = _arcade.Grip(_station.x);
-                float stroke = (Mathf.Abs(left.x - _station.x) - 1.18f) * 6;
+                left = _arcade.Grip(_arcadeStation.x);
+                float stroke = (Mathf.Abs(left.x - _arcadeStation.x) - 1.18f) * 6;
                 left += Vector3.up * (.10f + palm * .5f) - transform.forward * palm;
-                right = _station + transform.forward * .8f + transform.right * .38f + Vector3.up * (.85f + palm);
-                float aim = Mathf.Clamp((_arcade.Puck.z - _station.z) * transform.forward.x * -18, -20, 20);
+                right = _arcadeStation + transform.forward * .8f + transform.right * .38f + Vector3.up * (.85f + palm);
+                float aim = Mathf.Clamp((_arcade.Puck.z - _arcadeStation.z) * transform.forward.x * -18, -20, 20);
                 head += new Vector3(11, aim, 0);
                 body = new Vector3(ghost ? -3 : 2 + stroke * 4, 14 * stroke + aim * .45f, -6 * stroke);
                 return;
@@ -61,7 +61,7 @@ namespace Aphae.Game
             offset += Vector3.up * (ghost ? .14f * bounce : cat ? .02f * bounce : .045f * bounce);
             head += new Vector3(8 * Mathf.Cos(beat * 2), -12 * swing, 8 * swing);
             float lift = AgentId == "clara" ? .29f * bounce : 0;
-            Vector3 centre = _station + Vector3.up * (.8f + lift) + transform.forward * .25f;
+            Vector3 centre = _arcadeStation + Vector3.up * (.8f + lift) + transform.forward * .25f;
             Vector3 reach = transform.right * (ghost ? .84f : .66f) + Vector3.up * (.47f * energy * swing);
             left = centre - reach;
             right = centre + reach;

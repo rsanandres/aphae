@@ -744,7 +744,12 @@ before one comes back. On the wall they pin cards, put them back and move each
 other's, which the owner may notice and a rival may mind until the card is back.
 `Core/CardWall.cs` has the cards, at most two each in twelve places, and
 `Game/Sets/CardWallView.cs` only draws them. At a desk they write alone, or get
-stuck and go once to the wall or the table for help. The booth is plain shapes.
+stuck and go once to the wall or the table for help.
+`VelvetCharacter.Story.cs` follows the speaker, answer, writing state and
+card placement events. A telescoping picker carries the sheet to the new
+slot. The confession booth, picker and latte come from
+[StoryProps.blend](Tools/story-props/README.md). See the
+[cast and camera comparisons](docs/screenshots/story-acting/README.md).
 
 A set that names a `place` in its data is not an office, so no reason there
 mentions work, unless the place is marked `work` in `places.json`, as the Story

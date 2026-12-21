@@ -43,9 +43,11 @@ namespace Aphae.Core
                     break;
                 case "cold": case "row": case "accuse": case "side_unkind": case "visit_unkind":
                 case "told": case "out": case "rumour": case "grumble": case "left_out":
+                case "refusal": case "confront": case "sat_cold": case "last_word_down":
                     voice = "rough";
                     break;
                 case "kind": case "side_kind": case "visit_kind": case "praise": case "thanks":
+                case "star": case "made_up": case "last_word_up":
                     voice = "kind";
                     break;
                 case "intro":
@@ -114,7 +116,7 @@ namespace Aphae.Core
                 var before = past.Agents.Single(a => a.Id == agent.Id);
                 agent.Memories = before.Memories;
                 agent.Relationships = before.Relationships;
-                next.Producer.SetTrust(agent, past.Producer.TrustOf(before));
+                next.Producer.CarryStanding(agent, past.Producer, before);
             }
             var episode = new Episode(next);
             episode.SkipOpening();

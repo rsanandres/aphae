@@ -144,6 +144,41 @@ namespace Aphae.Tests
             Assert.IsTrue(log.Beats.Where(b => b.Kind == "whisper").All(b => !b.Observed && b.PublicAt == null));
         }
 
+        [Test]
+        public void RefusalSurvivesTheMoveAndContinueWithoutAnotherChargeOrPrivateEvidence()
+        {
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                var e = Open(seed, "studio");
+                var who = e.Sim.Agents[0];
+                var desk = e.Sim.Producer;
+                if (desk.CallToBooth(who, BoothQuestion.Bluff).Outcome != ProducerOutcome.Waiting) continue;
+                EpisodeStage.Until(e, () => desk.Notes.Last().Outcome != ProducerOutcome.Waiting, "booth response");
+                if (desk.Notes.Last().Outcome != ProducerOutcome.Refused) continue;
+                Assert.IsTrue(who.Memories.All.Any(m => m.Kind == MemoryKind.ProducerRefused));
+                var aired = Screen(Reload(e), EpisodeChoice.Air, true);
+                float trust = aired.Desk.TrustOf(aired.Sim.Agents.Single(a => a.Id == who.Id));
+                var tomorrow = Reload(Reload(Move(aired, "story_room")));
+                var person = tomorrow.Sim.Agents.Single(a => a.Id == who.Id);
+                Assert.AreEqual(trust, tomorrow.Desk.TrustOf(person));
+                Assert.AreEqual(2, tomorrow.Desk.MovesLeft);
+                Assert.IsEmpty(tomorrow.Desk.Deeds);
+                Assert.AreEqual(1, person.Memories.All.Count(m => m.Kind == MemoryKind.ProducerRefused));
+                var sim = tomorrow.Sim;
+                Assert.IsTrue(sim.Witnesses.Beats.Any(b => b.Kind == "whisper"));
+                foreach (var a in sim.Agents)
+                    foreach (var question in new[] { BoothQuestion.Ask, BoothQuestion.Press })
+                        foreach (var beat in sim.Producer.EvidenceFor(a, question))
+                        {
+                            Assert.IsTrue(beat.Observed);
+                            Assert.AreSame(beat, sim.Witnesses.Find(beat.Id));
+                            CollectionAssert.DoesNotContain(new[] { "whisper", "confession", "reveal", "told", "confide" }, beat.Kind);
+                        }
+                return;
+            }
+            Assert.Fail("No refusal in seeds 1 to 20");
+        }
+
         [Test, Explicit("Three days through each rotation of the venues")]
         public void ThreeDaySoak()
         {

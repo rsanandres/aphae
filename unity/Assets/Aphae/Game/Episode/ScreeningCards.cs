@@ -60,17 +60,22 @@ namespace Aphae.Game
             int day = Screening.Week.Count;
             var show = Screening.Week[day - 1];
             var (beat, line, turns) = Screening.Reply();
-            string name = CastNames.Of(beat.Who);
             Type("LAST TIME", 16, 10, 156, 32, 21, Heading);
             Type($"DAY {day}    /    {EpisodeCallSheet.NameOf(show.Venue).ToUpperInvariant()}", 174, 12, 202, 28, 11, Quote);
+            ActionKey(0, NextKey, "Week board", 366, 260, 150, true);
+            ActionKey(2, WatchKey, "Leave for free play", 16, 260, 144);
+            if (beat == null)
+            {
+                Type("Closing shot unavailable", 280, 97, 223, 91, 13, Palette.Outline);
+                return;
+            }
+            string name = CastNames.Of(beat.Who);
             Print("Screening cart", Resources.Load<Texture2D>("Screening/" + name + (turns ? "Away" : "Watch")), 16, 58, 234, 175.5f);
             Type($"DAY {day + 1}    /    08:00", 266, 48, 249, 15, 10, Heading);
             Type(name + " answers the cut", 266, 63, 249, 24, 15, Palette.White);
             Type(line, 280, 97, 223, 91, 13, Palette.Outline, false);
             Type($"CLOSING SHOT    /    {EpisodeData.Time(beat.Minutes)}", 266, 202, 249, 14, 9, Heading);
             Type(name + "   /   " + Subject(beat), 266, 218, 249, 22, 11, Body);
-            ActionKey(0, NextKey, "Week board", 366, 260, 150, true);
-            ActionKey(2, WatchKey, "Leave for free play", 16, 260, 144);
         }
 
         // One contact print for each of the three slots. A handoff gets a
@@ -83,6 +88,17 @@ namespace Aphae.Game
             "answer_warn" => "A warning",
             "answer_bury" => "Tape buried",
             "told" or "out" or "out_own" or "confide_told" => "A handoff",
+            "confide" => "In confidence",
+            "talk" => "A chat",
+            "owns_up" => "Owning up",
+            "ask" => "A question",
+            "confront" => "A confrontation",
+            "comes_back" => "A return",
+            "made_up" => "Making up",
+            "left_out" => "Left out",
+            "star" => "In the spotlight",
+            "sat_cold" => "A frosty meeting",
+            "last_word_up" or "last_word_same" or "last_word_down" => "A last word",
             "kind" or "side_kind" or "visit_kind" => "Kind words",
             "cold" or "visit_unkind" or "side_unkind" => "A cold word",
             "row" => "A falling out",

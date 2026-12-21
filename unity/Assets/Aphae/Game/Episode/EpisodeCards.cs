@@ -283,7 +283,7 @@ namespace Aphae.Game
             {
                 var button = MakeButton("Option " + i, i);
                 var rect = (RectTransform)button.transform;
-                var label = UiKit.MakeText("Label", rect, WithKey(KeyOf(card, i), grades && i == 2 ? "Free play" : card.Options[i].Label), BodySize, Heading, TextAlignmentOptions.TopLeft);
+                var label = UiKit.MakeText("Label", rect, WithKey(KeyOf(card, i), card.Options[i].Label), BodySize, Heading, TextAlignmentOptions.TopLeft);
                 label.fontStyle = FontStyles.Bold;
                 float labelHeight = Fit(label, OptionPadding, OptionPadding, inner);
                 var body = UiKit.MakeText("Body", rect, card.Options[i].Body, NoteSize, Body, TextAlignmentOptions.TopLeft);
@@ -313,7 +313,7 @@ namespace Aphae.Game
             {
                 bool first = i == 0 && KeyOf(card, i) == NextKey && card.Options.Count > 1;
                 var button = MakeButton("Option " + i, i, first ? Palette.Teal : Palette.DarkGray); // the one that Enter presses
-                float width = Mathf.Max(ButtonWidth, Label(button, WithKey(KeyOf(card, i), card.Options[i].Label)) + OptionPadding * 2f);
+                float width = Mathf.Max(ButtonWidth, Label(button, WithKey(KeyOf(card, i), grades && i == 2 ? "Free play" : card.Options[i].Label)) + OptionPadding * 2f);
                 Place((RectTransform)button.transform, right - width, _y, width, ButtonHeight);
                 right -= width + OptionGap;
             }

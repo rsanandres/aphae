@@ -462,7 +462,10 @@ namespace Aphae.Core
             Card = null;
             _owed = 0;
             if (Phase == EpisodePhase.Opening)
+            {
+                Recorder.EnsureRecorded();
                 Phase = EpisodePhase.Morning;
+            }
             Sim.Clock.SetSpeed(_speedBefore);
             CardChanged?.Invoke();
         }
@@ -651,7 +654,12 @@ namespace Aphae.Core
         /// <summary>Everything in here has just been filled in from a save. The constructor has it listening, which by the night is over.</summary>
         internal void Loaded()
         {
-            Recorder.Restore();
+            if (Phase != EpisodePhase.Opening)
+                Recorder.EnsureRecorded();
+            else if (Card?.Kind == EpisodeCardKind.Intro)
+                Recorder.SawIntro(Card.Who.Id);
+            if (Choice == EpisodeChoice.Air && Tape != null)
+                Sim.Witnesses.PlayTape(Tape.Secret, ChoiceMinutes);
             if (Phase != EpisodePhase.Night)
                 return;
             Recorder.Stop();

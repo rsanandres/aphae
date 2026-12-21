@@ -12,7 +12,7 @@ namespace Aphae.Core
     {
         /// <summary>Its place in the day's footage.</summary>
         public int id;
-        /// <summary>In Simulation.Witnesses, or -1 if the player skipped the introduction.</summary>
+        /// <summary>In Simulation.Witnesses, or -1 for an introduction still waiting to play.</summary>
         public int beatId = -1;
         /// <summary>One of the kinds in cut.json.</summary>
         public string kind = "";

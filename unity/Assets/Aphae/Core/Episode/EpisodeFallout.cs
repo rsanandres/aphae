@@ -209,6 +209,7 @@ namespace Aphae.Core
                 kind.Add(isKind);
                 tips.Add(Decisive(agent, without => roll < KindChance(agent, without) != isKind));
             }
+            _sim.Witnesses.PlayTape(Secret, Now);
             _sim.Secrets.Air(Secret);
             _episode.NoteTellings();
             int visits = 0;

@@ -14,9 +14,11 @@ namespace Aphae.Core
         public string Kind { get; internal set; }
         public string Who { get; internal set; }
         public string Other { get; internal set; }
+        /// <summary>A third person named by the observation. This does not make them a witness.</summary>
+        public string About { get; internal set; } = "";
         public string ObservedLine { get; internal set; }
         /// <summary>True only if the player heard words that this beat can quote.</summary>
-        public bool Observed => ObservedLine.Length != 0;
+        public bool Observed => !string.IsNullOrEmpty(ObservedLine);
         /// <summary>When it was public, independent of the time the player heard it.</summary>
         public float? PublicAt { get; internal set; }
         public IReadOnlyList<string> Witnesses => _witnesses.AsReadOnly();
@@ -34,7 +36,7 @@ namespace Aphae.Core
     {
         readonly List<WitnessBeat> _beats = new List<WitnessBeat>();
         public IReadOnlyList<WitnessBeat> Beats => _beats.AsReadOnly();
-        public WitnessBeat Find(int id) => id >= 0 && id < _beats.Count ? _beats[id] : null;
+        public WitnessBeat Find(int id) => id >= 0 && id < _beats.Count && _beats[id].Id == id ? _beats[id] : null;
 
         WitnessBeat Add(string kind, float minutes, string who, string other, string line, Secret subject = null)
         {
@@ -48,11 +50,12 @@ namespace Aphae.Core
             return beat;
         }
 
-        // Screening makes the selected observation public, never the whispered words.
+        // The cast can see an intro the player skipped. This never changes what
+        // the player heard and never makes a whisper into a quote.
         internal void Screen(int id, float minutes)
         {
             var beat = Find(id);
-            if (beat != null && beat.Observed)
+            if (beat != null && (beat.Observed || beat.Kind == "intro"))
                 beat.PublicAt ??= minutes;
         }
 
@@ -74,9 +77,15 @@ namespace Aphae.Core
             foreach (var telling in secret.Tellings)
                 beat._witnesses.Add(telling.To);
             beat.PublicAt = minutes;
-            foreach (var earlier in _beats)
-                if (earlier.Subject == secret && earlier.Kind == "confession")
-                    earlier.PublicAt = minutes;
+        }
+
+        // Only playing this recording publishes its words. News of the same
+        // secret getting out does not publish the booth or related conversations.
+        internal void PlayTape(Secret secret, float minutes)
+        {
+            var admission = _beats.FindLast(b => b.Kind == "confession" && b.Subject == secret);
+            if (admission != null)
+                admission.PublicAt ??= minutes;
         }
 
         internal void Admission(Confession confession, bool warm)
@@ -84,12 +93,11 @@ namespace Aphae.Core
             var secret = confession.Secret;
             var beat = Add(secret != null ? "confession" : warm ? "booth_warm" : "booth_sore",
                 confession.Minutes, confession.Agent.Id, "", confession.Text, secret);
-            if (secret?.Exposed == true)
-                beat.PublicAt = Revelation(secret)?.Minutes;
+            beat.About = secret?.About ?? confession.Memory?.Who ?? "";
         }
 
         // An admission already has its identity by the time the footage listener runs.
-        internal int Record(FootageClip clip)
+        internal int Record(FootageClip clip, bool observed = true)
         {
             if (clip.kind == "confession" || clip.kind == "booth_warm" || clip.kind == "booth_sore")
             {
@@ -97,9 +105,12 @@ namespace Aphae.Core
                 if (admission != null)
                     return admission.Id;
             }
-            var beat = Add(clip.kind, clip.minutes, clip.who, clip.other, clip.line);
-            if (clip.kind != "confide" && clip.kind != "told" && clip.kind != "confession" &&
-                clip.kind != "booth_warm" && clip.kind != "booth_sore")
+            var beat = Add(clip.kind, clip.minutes, clip.who, clip.other, observed ? clip.line : "");
+            if (observed)
+                beat.About = clip.about;
+            // Only these reactions are said to the whole room. The player can
+            // hear two-person exchanges and camera lines before the cast does.
+            if (clip.kind == "side_kind" || clip.kind == "side_unkind")
                 beat.PublicAt = clip.minutes;
             return beat.Id;
         }

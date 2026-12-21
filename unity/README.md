@@ -350,8 +350,12 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
   original participant ids, absolute game minutes, the observed words and
   a nullable `PublicAt`. Use `Observed` for quotable material. Whisper and
   reveal records have no quote, even after disclosure. Count only `reveal`
-  beats for distinct disclosures. A booth admission can be heard before it
-  is public. Old saves recover available observations and start unstarred.
+  beats for distinct disclosures. An observed third party goes in `About`
+  and need not have witnessed the exchange. Room announcements, played tapes
+  and screened clips get a public time. Learning the same secret elsewhere
+  leaves the words of a private exchange private. A skipped intro can be
+  screened and still have no observed words. Old saves recover available
+  observations and start unstarred.
 - **The grades** (`CutScreening.cs`) come from the cut alone. The same footage
   and the same cut always get the same two letters. The Blankets like kindness
   and count the ending twice. The Keyholes like secrets and trouble and count

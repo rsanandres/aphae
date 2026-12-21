@@ -52,7 +52,7 @@ namespace Aphae.Core
                 .Calls("Brain AgentStateChanged ActionStarted InteractionStarted InteractionFinished InteractionCancelled Remembered")
                 .IsSound = o => ((Simulation)o).HasSoundTurns;
             Made<WitnessLog>("witness log").Saves("_beats");
-            Made<WitnessBeat>("beat").Saves("Id Minutes Kind Who Other ObservedLine PublicAt? _witnesses Subject?");
+            Made<WitnessBeat>("beat").Saves("Id Minutes Kind Who Other ObservedLine PublicAt? _witnesses Subject?").Added("About");
             Part<RunRandom>("random").Saves("_numbers _at _behind").IsSound = o => ((RunRandom)o).IsSound;
             Part<GameClock>("clock")
                 .Saves("GameMinutes SpeedIndex _accumulator _lastDay")

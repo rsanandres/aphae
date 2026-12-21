@@ -69,17 +69,19 @@ namespace Aphae.Core
             return true;
         }
 
-        public void Restore()
+        // At the end of the opening, and after loading older footage. Unseen
+        // intro cards still have film that can be screened on a quiet day.
+        public void EnsureRecorded()
         {
             foreach (var clip in _all)
-                if (clip.beatId < 0 && clip.kind != "intro")
-                    clip.beatId = Log.Record(clip);
+                if (clip.beatId < 0)
+                    clip.beatId = Log.Record(clip, observed: clip.kind != "intro");
         }
 
         public void SawIntro(string who)
         {
             var clip = _all.Find(c => c.kind == "intro" && c.who == who);
-            if (clip != null)
+            if (clip != null && clip.beatId < 0)
                 clip.beatId = Log.Record(clip);
         }
 

@@ -7,9 +7,10 @@ using UnityEngine.UI;
 
 namespace Aphae.Game
 {
-    /// <summary>One strip of film at the foot of the room. The visible beat is the click target.</summary>
+    /// <summary>One strip of film at the foot of the room. Only the buttons act on a click.</summary>
     sealed class LiveStarTab
     {
+        public const string PanelName = "Live exchange";
         readonly GameRoot _root;
         readonly RectTransform _tab;
         readonly TMP_Text _headline, _line, _action;
@@ -22,7 +23,8 @@ namespace Aphae.Game
         public LiveStarTab(GameRoot root)
         {
             _root = root;
-            _tab = UiKit.MakePanel("Live exchange", root.Hud.transform, Palette.Outline);
+            _tab = UiKit.MakePanel(PanelName, root.Hud.transform, Palette.Outline);
+            _tab.GetComponent<Image>().raycastTarget = true; // keep the whole strip off the room behind it
             Place(_tab, 6, 6, 305, 40);
             Place(UiKit.MakePanel("Film edge", _tab, Palette.WarmYellow), 0, 0, 8, 40);
             for (int i = 0; i < 5; i++)

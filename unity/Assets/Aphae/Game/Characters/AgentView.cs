@@ -114,6 +114,7 @@ namespace Aphae.Game
             if (Visual is VelvetCharacter velvet)
             {
                 velvet.ReadMood(Agent);
+                velvet.ReadInterview(_sim, Agent);
                 velvet.ReadDuet(_sim.Duet, Agent);
                 velvet.ReadArcade((_placement as PlayableSetStage)?.Arcade, _sim, Agent, position);
                 if (_placement is PlayableSetStage room && room.SetId == PlayableSetController.StoryRoomSetId)

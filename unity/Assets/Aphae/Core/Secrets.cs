@@ -373,6 +373,14 @@ namespace Aphae.Core
             var file = FileOf(agent);
             var plan = file.Plan;
             file.Plan = default;
+            var interview = _sim.Producer?.InterviewAt(agent, obj);
+            if (interview != null)
+            {
+                _inBooth.Add(interview);
+                ConfessionStarted?.Invoke(interview);
+                BoothLine?.Invoke(interview, _sim.Producer.CurrentLine(interview), Confession.OpenerSeconds);
+                return;
+            }
             // What they came to say, unless it has been forgotten or become a secret on the way.
             if (plan.secret == null && (plan.memory == null || file.Used.Contains(plan.memory) || !Remembers(agent, plan.memory)))
                 plan = Unsaid(file, _sim.Clock.GameMinutes);
@@ -433,6 +441,8 @@ namespace Aphae.Core
                     continue;
                 if (!confession.Speaking)
                 {
+                    if (confession.Question != BoothQuestion.None)
+                        _sim.Producer.AnswerQuestion(confession);
                     confession.Speaking = true;
                     confession.Timer += Confession.AdmissionSeconds;
                     BoothLine?.Invoke(confession, confession.Text, Confession.AdmissionSeconds);
@@ -450,6 +460,11 @@ namespace Aphae.Core
             var file = FileOf(confession.Agent);
             confession.Said = true;
             confession.Minutes = _sim.Clock.GameMinutes;
+            if (confession.Question != BoothQuestion.None)
+            {
+                _sim.Producer.FinishInterview(confession);
+                return;
+            }
             file.NextVisit = confession.Minutes + BoothRestMinutes;
             if (confession.Secret != null)
                 confession.Secret.Admitted = true;

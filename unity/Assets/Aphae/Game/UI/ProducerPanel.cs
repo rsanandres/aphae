@@ -9,10 +9,9 @@ using UnityEngine.UI;
 namespace Aphae.Game
 {
     /// <summary>
-    /// The producer's three moves. The whole look lives in this file: the button,
-    /// the panel, and the stand-in place card, note and star. Mr UI restyles it here.
+    /// Producer moves, their forecasts and the result strip. Booth questions have their own page.
     /// </summary>
-    public sealed class ProducerPanel : MonoBehaviour
+    public sealed partial class ProducerPanel : MonoBehaviour
     {
         // --- Look. Sizes are in the 640x360 HUD space. ---
 
@@ -91,6 +90,7 @@ namespace Aphae.Game
             _sim = sim;
             _a = null;
             _b = null;
+            ResetQuestion();
             DismissResult();
             RebuildPeople();
             Refresh();
@@ -108,7 +108,8 @@ namespace Aphae.Game
         public void Choose(ProducerMove move)
         {
             _move = move;
-            if (move == ProducerMove.PickStar)
+            ResetQuestion();
+            if (move == ProducerMove.PickStar || move == ProducerMove.Booth)
                 _b = null;
             Refresh();
         }
@@ -117,8 +118,10 @@ namespace Aphae.Game
         {
             if (agent == null || _sim == null || !InCast(agent))
                 return;
-            if (_move == ProducerMove.PickStar)
+            if (_move == ProducerMove.PickStar || _move == ProducerMove.Booth)
             {
+                _selected = null;
+                _logSize = -1;
                 _a = _a == agent ? null : agent;
                 _b = null;
             }
@@ -137,6 +140,11 @@ namespace Aphae.Game
                 return;
             if (_a == null)
                 return;
+            if (_move == ProducerMove.Booth)
+            {
+                Call();
+                return;
+            }
             if (_move != ProducerMove.PickStar && _b == null)
                 return;
             int before = _sim.Producer.Notes.Count;
@@ -162,7 +170,7 @@ namespace Aphae.Game
         {
             if (_turns.Count > 0 && ProducerReadable())
             {
-                if (Open)
+                if (Open && _history.gameObject.activeSelf)
                     ReadHistory(Time.unscaledDeltaTime);
                 else if (_result.gameObject.activeSelf)
                     _turns[0].Strip.Advance(Time.unscaledDeltaTime, true);
@@ -215,6 +223,7 @@ namespace Aphae.Game
             AddMove(ProducerMove.SeatRivals, "Rivals", 0, PlaceCard);
             AddMove(ProducerMove.PlantRumour, "Rumour", 1, Note);
             AddMove(ProducerMove.PickStar, "Star", 2, StarMark);
+            AddMove(ProducerMove.Booth, "Booth", 3, BoothMark);
 
             _peopleRoot = UiKit.MakeRect("People", _window);
             UiKit.Anchor(_peopleRoot, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
@@ -236,13 +245,14 @@ namespace Aphae.Game
             UiKit.Stretch(cancelLabel.rectTransform, 2f, 0f, 2f, 0f);
             Wire(_cancelRect, CancelMove);
 
-            var last = UiKit.MakeText("LastHeading", _window, "Last", 8f, Palette.UiTextDim, TextAlignmentOptions.MidlineLeft);
-            Place(last.rectTransform, 8f, -190f, 80f, 12f);
+            _last = UiKit.MakeText("LastHeading", _window, "Last", 8f, Palette.UiTextDim, TextAlignmentOptions.MidlineLeft);
+            Place(_last.rectTransform, 8f, -190f, 80f, 12f);
             _history = UiKit.MakeText("History", _window, "", 7f, Palette.UiText, TextAlignmentOptions.TopLeft);
             _history.textWrappingMode = TextWrappingModes.Normal;
             _history.overflowMode = TextOverflowModes.Truncate;
             Place(_history.rectTransform, 8f, -204f, PanelW - 16f, 74f);
 
+            BuildQuestions();
             RebuildPeople();
             DismissResult();
             Refresh();
@@ -252,7 +262,7 @@ namespace Aphae.Game
         void AddMove(ProducerMove move, string word, int index, System.Action<RectTransform> icon)
         {
             var face = Face("Move" + move, _window, MoveOff, true);
-            Place(face, 8f + index * 72f, -26f, 68f, 36f);
+            Place(face, 8f + index * 54f, -26f, 50f, 36f);
             icon(face);
             var label = UiKit.MakeText("Label", face, word, 8f, Palette.UiText, TextAlignmentOptions.Bottom);
             UiKit.Stretch(label.rectTransform, 2f, 2f, 2f, 2f);
@@ -328,7 +338,8 @@ namespace Aphae.Game
             if (_moves == null || _sim == null || _sim.Producer == null)
                 return;
             _moves.text = _sim.Producer.MovesLeft + " left today";
-            _forecast.text = _sim.Producer.Forecast(_move, _a, _b);
+            if (_move != ProducerMove.Booth)
+                _forecast.text = _sim.Producer.Forecast(_move, _a, _b);
             var notes = _sim.Producer.Notes;
             UpdateTurns(notes, acknowledged);
             foreach (var turn in _turns)
@@ -358,6 +369,7 @@ namespace Aphae.Game
                 chip.Face.color = first ? PersonA : second ? PersonB : PersonOff;
                 chip.Label.color = first || second ? Ink : Palette.UiText;
             }
+            RefreshQuestions();
             PaintLive(_askRect, _sim.Producer.MovesLeft > 0, Palette.WarmYellow, Ink);
             PaintLive(_cancelRect, _sim.Producer.WaitingCount > 0, Palette.UiPanel, Palette.UiText);
         }

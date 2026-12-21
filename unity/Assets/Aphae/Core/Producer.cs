@@ -9,6 +9,7 @@ namespace Aphae.Core
         SeatRivals,
         PlantRumour,
         PickStar,
+        Booth,
     }
 
     public enum ProducerOutcome
@@ -21,6 +22,7 @@ namespace Aphae.Core
         Unavailable,
         Returned,
         Expired,
+        Dodged,
     }
 
     /// <summary>What the player is told about one attempt, and the memory that decided it, if a single one did.</summary>
@@ -43,6 +45,8 @@ namespace Aphae.Core
         /// <summary>What Who said about it, as it stands in the text. Empty if nobody said anything.</summary>
         public string Said { get; internal set; } = "";
 
+        internal WitnessBeat Rumour;
+
         public ProducerNote(ProducerOutcome outcome, string text, float minutes, Memory memory, AgentSim who)
         {
             Outcome = outcome;
@@ -54,13 +58,13 @@ namespace Aphae.Core
     }
 
     /// <summary>
-    /// The player's three moves. Anyone can refuse, and any move can backfire.
+    /// The player's moves. Anyone can refuse, and any move can backfire.
     /// Trust in the producer is separate from trust between people. Rolls come
     /// from this object's own random numbers, so a seed with no moves plays out
     /// as it does without a producer at all.
     /// A rumour is invented. It never copies a secret and never changes who knows one.
     /// </summary>
-    public sealed class Producer
+    public sealed partial class Producer
     {
         internal sealed class Standing
         {
@@ -195,6 +199,8 @@ namespace Aphae.Core
         /// </summary>
         public string Forecast(ProducerMove move, AgentSim a, AgentSim b)
         {
+            if (move == ProducerMove.Booth)
+                return BoothBlock(a) ?? "Choose a question.";
             if (move == ProducerMove.SeatRivals && !SeatRivalsAvailable)
                 return _data.noNeighbouringSeats;
             if (a == null || (NeedsTwo(move) && b == null))
@@ -237,6 +243,8 @@ namespace Aphae.Core
 
         public ProducerNote Issue(ProducerMove move, AgentSim a, AgentSim b)
         {
+            if (move == ProducerMove.Booth)
+                return Note(ProducerOutcome.Unavailable, "Choose a question.", null, null);
             if (a == null || (NeedsTwo(move) && b == null))
                 return Note(ProducerOutcome.Unavailable, NeedsTwo(move) ? _data.pickTwo : _data.pickOne, null, null);
             if (NeedsTwo(move) && a == b)
@@ -287,6 +295,7 @@ namespace Aphae.Core
         {
             if (simDelta < 0f)
                 return;
+            CheckInterview();
             for (int i = 0; i < _queued.Count;)
             {
                 var queued = _queued[i];
@@ -536,6 +545,10 @@ namespace Aphae.Core
                 string text = Quote(third != null ? "Believed, and passed on once." : "Believed it.", listener, lineKey, decisive);
                 var note = Note(outcome, text, decisive, listener);
                 note.PassedTo = third;
+                // The producer hears this now. The wrap reuses the same observation.
+                int id = _sim.Witnesses.Record(new FootageClip { kind = "rumour", minutes = Now,
+                    who = listener.Id, about = subject.Id, line = note.Said });
+                note.Rumour = _sim.Witnesses.Find(id);
                 return note;
             }
             if (outcome == ProducerOutcome.Refused)
@@ -864,7 +877,7 @@ namespace Aphae.Core
 
         // --- Small helpers ---
 
-        static bool NeedsTwo(ProducerMove move) => move != ProducerMove.PickStar;
+        static bool NeedsTwo(ProducerMove move) => move == ProducerMove.SeatRivals || move == ProducerMove.PlantRumour;
 
         IEnumerable<AgentSim> Candidates(ProducerMove move, AgentSim a, AgentSim b)
         {

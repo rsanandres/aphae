@@ -17,6 +17,7 @@ namespace Aphae.Game
         const float FaceBelowAnchor = 0.45f; // middle of the face
         const float FrameHeight = 1.3f;      // lap to just over the hair
         const float FrameWidth = 1.1f;       // what a narrow window must still hold
+        const float InterviewWidth = 1.9f;  // include the cue cards and the outer edge of the viewer
         const float FaceAboveMiddle = 0.14f; // leaves the bottom of the picture to the caption
         const float ReachInFront = 0.5f;     // knees, hands and chair arms belong to the shot
 
@@ -26,16 +27,23 @@ namespace Aphae.Game
         public readonly float Size;
         readonly float _distance;
 
-        public CloseUpShot(Vector3 anchor, Vector3 forward, float size, float aspect)
+        public CloseUpShot(Vector3 anchor, Vector3 forward, float size, float aspect, bool interview = false)
         {
             Size = Mathf.Max(size, 0.01f);
             forward.y = 0f;
             forward = forward.sqrMagnitude > 1e-6f ? forward.normalized : Vector3.back;
             Face = anchor + Vector3.down * (Size * FaceBelowAnchor);
-            float height = Mathf.Max(FrameHeight, FrameWidth / Mathf.Max(aspect, 0.1f)) * Size;
+            float width = interview ? InterviewWidth : FrameWidth;
+            float height = Mathf.Max(FrameHeight, width / Mathf.Max(aspect, 0.1f)) * Size;
             _distance = height * 0.5f / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad);
             Position = Face + forward * _distance + Vector3.down * (Size * FaceAboveMiddle);
             Rotation = Quaternion.LookRotation(-forward, Vector3.up);
+            if (interview)
+            {
+                // Look over the cards, leaving the near edge clear of the caption.
+                Position = Face + forward * _distance + Vector3.up * (Size * .34f);
+                Rotation = Quaternion.LookRotation(Face - Vector3.up * (Size * .29f) - Position, Vector3.up);
+            }
         }
 
         public static CloseUpShot Of(AgentView view, float aspect)

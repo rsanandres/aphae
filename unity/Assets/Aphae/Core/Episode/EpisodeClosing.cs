@@ -244,6 +244,8 @@ namespace Aphae.Core
         EpisodeLine TheMove(EpisodeRecord record)
         {
             var deed = record.Deed;
+            if (deed.Move == ProducerMove.Booth)
+                return new EpisodeLine(Time(record) + "  " + deed.Text, new List<EpisodeRecord> { record });
             string move = deed.Move == ProducerMove.SeatRivals ? "seat" : deed.Move == ProducerMove.PlantRumour ? "rumour" : "star";
             string came;
             switch (deed.Outcome)

@@ -89,7 +89,14 @@ namespace Aphae.Tests
                     RunTo(() => Episode.Sim.Duet.Singing || AtChoice());
                     if (Episode.Sim.Duet.Singing)
                     {
-                        RunTo(() => Episode.Sim.Duet.Beat >= 9 || !Episode.Sim.Duet.Singing);
+                        // Use the stage view and let the song play in real frames
+                        // so the singers animate and earlier speech can clear.
+                        _root.CameraRig.Model.SetView(0, 21, 11, new Vector3(-5.7f, 1.8f, 1.12f));
+                        _root.CameraRig.Model.Snap();
+                        Episode.Sim.Clock.SetSpeed(3);
+                        while (Episode.Sim.Duet.Singing && Episode.Sim.Duet.Beat < 9 && Episode.Card == null)
+                            yield return null;
+                        Episode.Sim.Clock.SetSpeed(0);
                         yield return Shoot("velvet-stage");
                         RunTo(() => Episode.LiveExchange?.Kind == "duet" || AtChoice());
                         yield return null;

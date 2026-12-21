@@ -248,6 +248,9 @@ The check takes the first three moments on offer, gets both grades and
 compares the episode state with a second run loaded at the choice. Each
 step also checks for a walk without movement for 15 game minutes, or a walk
 lasting 15 game minutes overall (30 for the Pool and Story room, as in their
-set tests). The longest walk was 15.52 minutes at the Pool. Separate tests
-hold everyone idle to check the call time, and check a saved star at the
-desk and after the cast watches the cut.
+set tests). The counts and tape times above matched in .NET 10 and Unity
+6000.3.29f1 EditMode. Save parity compares each run with its reload in
+the same runtime. The longest walk was at the Pool in both runs, 15.52
+minutes in .NET and 14.82 in Unity. Separate tests hold everyone idle to
+check the call time, interrupt an occupied booth before a second call,
+and check a saved star at the desk and after the cast watches the cut.

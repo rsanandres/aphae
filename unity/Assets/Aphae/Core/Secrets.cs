@@ -226,6 +226,7 @@ namespace Aphae.Core
             float now = _sim.Clock.GameMinutes;
             bool own = teller.Id == secret.Owner;
             secret.Told(teller.Id, listener.Id, now);
+            _sim.Witnesses.Whisper(secret, secret.Tellings[secret.Tellings.Count - 1]);
             if (own)
                 SocialMemory.Remember(_sim, listener, teller, MemoryKind.TrustedMe, TrustedMe, over: secret);
             teller.Reasons.Add(new Reason((own ? "Trusting a secret to " : "Passing on a secret to ") + CastNames.Of(listener), now));
@@ -246,6 +247,7 @@ namespace Aphae.Core
             if (secret.Exposed)
                 return;
             secret.Exposed = true;
+            _sim.Witnesses.Reveal(secret, _sim.Clock.GameMinutes);
             var owner = AgentOf(secret.Owner);
             FileOf(owner).Hidden = null;
 
@@ -454,6 +456,7 @@ namespace Aphae.Core
             else
                 file.Used.Add(confession.Memory);
             _admissions.Add(confession);
+            _sim.Witnesses.Admission(confession, confession.Secret == null && IsFond(confession.Memory));
             Admitted?.Invoke(confession);
         }
     }

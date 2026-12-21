@@ -28,7 +28,7 @@ namespace Aphae.Game
             public readonly BubbleLayout.Item Spot = new BubbleLayout.Item();
         }
 
-        static readonly string[] Panels = { "StatusBar", EpisodeBar.Name, EpisodeNote.Name, "SetButton", "DuetButton", "AgentInspector/Panel", "Confession/ConfessionPrompt", "Confession/ConfessionCaption", "Producer/ProducerButton", "Producer/ProducerWindow", "Producer/Result" };
+        static readonly string[] Panels = { "StatusBar", EpisodeBar.Name, EpisodeNote.Name, LiveStarTab.PanelName, "SetButton", "DuetButton", "AgentInspector/Panel", "Confession/ConfessionPrompt", "Confession/ConfessionCaption", "Producer/ProducerButton", "Producer/ProducerWindow", "Producer/Result" };
 
         Simulation _sim;
         Camera _camera;
@@ -251,7 +251,18 @@ namespace Aphae.Game
             DropBelow("SetButton", bubble);
             DropBelow("DuetButton", bubble);
             local = bubble.Frame.anchoredPosition;
-            local.y = Mathf.Clamp(local.y, -half.y + BottomMargin, half.y - TopMargin - size.y);
+            // Layout protects panels when moving bubbles. Keep even a single
+            // bubble's initial position clear of the tab at the foot of the HUD.
+            float floor = -half.y + BottomMargin;
+            var tab = _rect.parent?.Find(LiveStarTab.PanelName) as RectTransform;
+            if (tab != null && tab.gameObject.activeInHierarchy)
+            {
+                tab.GetWorldCorners(_corners);
+                Vector2 right = _rect.InverseTransformPoint(_corners[2]);
+                if (local.x - size.x * 0.5f < right.x)
+                    floor = Mathf.Max(floor, right.y + BubbleLayout.Gap);
+            }
+            local.y = Mathf.Clamp(local.y, floor, half.y - TopMargin - size.y);
             bubble.Frame.anchoredPosition = local;
         }
 

@@ -148,7 +148,12 @@ namespace Aphae.Game
             var kind = Kind(moment.Tag);
             const float inset = 11f;
             Icon(rect, kind.slot, inset, 2.5f, 11f);
-            bool check = picked && width >= 180f;
+            if (moment.Starred)
+            {
+                Place(UiKit.MakePanel("Star tab", rect, Palette.WarmYellow), width - 18f, -1f, 17f, 16f);
+                Place(PencilStar.Draw(rect, 13f), width - 16f, 0.5f, 13f, 13f);
+            }
+            bool check = picked && width >= 180f && !moment.Starred;
             if (check)
                 Icon(rect, 11, width - 15f, 2.5f, 11f);
 
@@ -157,7 +162,7 @@ namespace Aphae.Game
             var head = UiKit.MakeText("Head", rect, $"{Tint(metadata)}{index + 1}</color> {Tint(kind.ink)}{moment.TagWord}</color> {Tint(metadata)}{moment.Time}</color>" +
                 (picked ? $" {Tint(Heading)}{card.Places[moment.Place].ToUpperInvariant()}</color>" : ""), SmallSize, Body, TextAlignmentOptions.TopLeft);
             head.fontStyle = FontStyles.Bold;
-            float y = 4f + Fit(head, inset + 14f, 3f, inner - 14f - (check ? 12f : 0f));
+            float y = 4f + Fit(head, inset + 14f, 3f, inner - 14f - (moment.Starred ? 15f : check ? 12f : 0f));
             var caption = UiKit.MakeText("Caption", rect, moment.Caption, SmallSize, Body, TextAlignmentOptions.TopLeft);
             caption.fontStyle = FontStyles.Bold;
             y += Fit(caption, inset, y, inner) + 1f;

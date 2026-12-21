@@ -32,6 +32,7 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | 1, 2 or 3 on the choice | Pick that one |
 | X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |
 | Enter or Space on the closing card | Cut the episode |
+| J or the star on the film tab | Keep one exchange for today's edit desk. Press J again on a later exchange, then Y to replace or N to keep the old star. Both answers are clickable |
 | At the edit desk | 1 to 9: put a moment in, or take it out. N, M: swap the first two, or the last two. Backspace: take the last one out. Enter: show it. B: back. All of it works with the mouse too |
 | C on the grades | Go back and change the cut |
 | O | Switch between the Studio and the test office. Not during an episode |
@@ -339,6 +340,22 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
   same kind or with the same tag is worth less, so they get mixed. No rule
   stops one from being more than half of them, but over the 1,200 days that
   were measured none ever was.
+- **The star** keeps the latest eligible joke, kindness, row, cold remark,
+  praise or grumble on the desk. It lasts for the episode day. The tab waits
+  for the next exchange and shows who spoke, when and a line from the talk.
+  A star takes the last ranked slot if the desk is full. It never picks a
+  place in the cut. The producer's Pick a Star move is independent.
+- **Witnesses** live in each saved place. Read `Simulation.Witnesses.Beats`
+  or `Find(id)` with a clip's `beatId`. Each beat has a stable local id,
+  original participant ids, absolute game minutes, the observed words and
+  a nullable `PublicAt`. Use `Observed` for quotable material. Whisper and
+  reveal records have no quote, even after disclosure. Count only `reveal`
+  beats for distinct disclosures. An observed third party goes in `About`
+  and need not have witnessed the exchange. Room announcements, played tapes
+  and screened clips get a public time. Learning the same secret elsewhere
+  leaves the words of a private exchange private. A skipped intro can be
+  screened and still have no observed words. Old saves recover available
+  observations and start unstarred.
 - **The grades** (`CutScreening.cs`) come from the cut alone. The same footage
   and the same cut always get the same two letters. The Blankets like kindness
   and count the ending twice. The Keyholes like secrets and trouble and count

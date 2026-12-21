@@ -7,6 +7,7 @@ namespace Aphae.Core
     public sealed class CutMoment
     {
         public int Id { get; internal set; }
+        public bool Starred { get; internal set; }
         public string Tag { get; internal set; }
         public string TagWord { get; internal set; }
         public string Time { get; internal set; }
@@ -167,7 +168,10 @@ namespace Aphae.Core
         List<CutMoment> Moments() => Cut.footage.ConvertAll(clip => new CutMoment
         {
             Id = clip.id, Tag = Data.Of(clip.kind).tag, TagWord = Words.Say("cut_tag_" + Data.Of(clip.kind).tag), Time = EpisodeData.Time(clip.minutes),
-            Caption = Capital(Noun(clip)), Line = clip.line, Who = Agent(clip.who), Place = Cut.PlaceOf(clip.id),
+            Starred = _episode.Starred?.Id == clip.beatId,
+            Caption = Capital(Noun(clip)), Who = Agent(clip.who), Place = Cut.PlaceOf(clip.id),
+            // The desk can preview the film even if its intro card was skipped.
+            Line = _episode.Sim.Witnesses.Find(clip.beatId) is WitnessBeat beat && beat.Observed ? beat.ObservedLine : clip.line,
         });
 
         // --- Words ---

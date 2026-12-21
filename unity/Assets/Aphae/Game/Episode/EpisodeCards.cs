@@ -305,7 +305,7 @@ namespace Aphae.Game
             if (grades)
             {
                 var air = MakeButton("Broadcast", 3, Palette.Teal);
-                Label(air, WithKey("N", Screening?.Week.Count == 2 ? "Final verdict" : "Next day"));
+                Label(air, Screening?.Week.Count == 2 ? "N    Final verdict" : "N    Next day");
                 Place((RectTransform)air.transform, right - ButtonWidth, _y, ButtonWidth, ButtonHeight);
                 right -= ButtonWidth + OptionGap;
             }

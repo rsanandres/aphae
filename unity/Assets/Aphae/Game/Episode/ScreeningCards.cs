@@ -16,6 +16,7 @@ namespace Aphae.Game
         {
             int top = kind == EpisodeCardKind.LastTime ? 0 : kind == EpisodeCardKind.Week ? 300 : 634;
             int height = top == 0 ? 298 : top == 300 ? 332 : 296;
+            UiKit.Stretch(_panel);
             _y = height - Padding;
             if (_stock == null) _stock = Resources.Load<Texture2D>("Screening/Cards");
             var backdrop = Print("Card stock", _stock, 0, 0, 532, height);
@@ -52,7 +53,7 @@ namespace Aphae.Game
         {
             var button = MakeButton(text, index, primary ? Palette.Teal : Palette.DarkGray);
             Place((RectTransform)button.transform, x, y, w, 24);
-            Label(button, WithKey(key, text));
+            Label(button, $"{key}    {text}");
         }
 
         void LastTime()

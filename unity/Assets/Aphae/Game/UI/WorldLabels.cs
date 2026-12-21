@@ -62,7 +62,6 @@ namespace Aphae.Game
                 var label = UiKit.MakeText("Label " + view.Agent.Name, transform, VelvetCharacter.DisplayName(view.Agent), 8f, Palette.UiText, TextAlignmentOptions.Center);
                 label.rectTransform.sizeDelta = new Vector2(90f, 12f);
                 var row = new LabelRow(view, label);
-
                 _labels.Add(row);
             }
             SetNoir(false);

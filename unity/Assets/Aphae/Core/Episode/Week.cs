@@ -50,6 +50,9 @@ namespace Aphae.Core
                 case "star": case "made_up": case "last_word_up":
                     voice = "kind";
                     break;
+                case "answer_air": case "answer_bury": case "answer_warn":
+                    voice = beat.Kind;
+                    break;
                 case "intro":
                     voice = "intro";
                     break;

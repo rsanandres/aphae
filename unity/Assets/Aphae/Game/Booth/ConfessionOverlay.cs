@@ -20,7 +20,7 @@ namespace Aphae.Game
         static Color CaptionFill => Palette.WithAlpha(Palette.Outline, 0.88f);
 
         RectTransform _rect, _prompt, _caption;
-        TMP_Text _name, _line;
+        TMP_Text _name, _line, _promptLabel;
         float _shownWidth;
 
         public event Action PromptClicked;
@@ -53,8 +53,8 @@ namespace Aphae.Game
             _prompt.sizeDelta = PromptSize;
             var image = _prompt.GetComponent<Image>();
             image.raycastTarget = true; // a click on the button is not a click on the room
-            var promptLabel = UiKit.MakeText("Label", _prompt, PromptText, PromptTextSize, Palette.WarmYellow, TextAlignmentOptions.Center);
-            UiKit.Stretch(promptLabel.rectTransform, 4f, 0f, 4f, 0f);
+            _promptLabel = UiKit.MakeText("Label", _prompt, PromptText, PromptTextSize, Palette.WarmYellow, TextAlignmentOptions.Center);
+            UiKit.Stretch(_promptLabel.rectTransform, 4f, 0f, 4f, 0f);
             var button = _prompt.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -85,6 +85,9 @@ namespace Aphae.Game
             rect.offsetMin = new Vector2(Padding, -Padding * 0.5f - HeaderHeight);
             rect.offsetMax = new Vector2(-Padding, -Padding * 0.5f);
         }
+
+        internal void SetInterview(bool interview) =>
+            _promptLabel.text = interview ? "Watch booth interview" : PromptText;
 
         public void ShowPrompt(bool show)
         {

@@ -378,7 +378,7 @@ namespace Aphae.Core
             {
                 _inBooth.Add(interview);
                 ConfessionStarted?.Invoke(interview);
-                BoothLine?.Invoke(interview, _sim.Producer.Opener(interview), Confession.OpenerSeconds);
+                BoothLine?.Invoke(interview, _sim.Producer.CurrentLine(interview), Confession.OpenerSeconds);
                 return;
             }
             // What they came to say, unless it has been forgotten or become a secret on the way.

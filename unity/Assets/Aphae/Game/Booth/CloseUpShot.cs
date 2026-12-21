@@ -26,7 +26,7 @@ namespace Aphae.Game
         public readonly float Size;
         readonly float _distance;
 
-        public CloseUpShot(Vector3 anchor, Vector3 forward, float size, float aspect)
+        public CloseUpShot(Vector3 anchor, Vector3 forward, float size, float aspect, bool interview = false)
         {
             Size = Mathf.Max(size, 0.01f);
             forward.y = 0f;
@@ -36,6 +36,12 @@ namespace Aphae.Game
             _distance = height * 0.5f / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad);
             Position = Face + forward * _distance + Vector3.down * (Size * FaceAboveMiddle);
             Rotation = Quaternion.LookRotation(-forward, Vector3.up);
+            if (interview)
+            {
+                // Look over the cards, leaving the near edge clear of the caption.
+                Position = Face + forward * _distance + Vector3.up * (Size * .34f);
+                Rotation = Quaternion.LookRotation(Face - Vector3.up * (Size * .29f) - Position, Vector3.up);
+            }
         }
 
         public static CloseUpShot Of(AgentView view, float aspect)

@@ -139,7 +139,16 @@ namespace Aphae.Game
             _visits.RemoveAll(visit => Holds(sim.Agents, visit.Confession.Agent) && !Holds(sim.Secrets.InBooth, visit.Confession));
             foreach (var confession in sim.Secrets.InBooth)
                 if (!_visits.Exists(visit => visit.Confession == confession))
-                    _visits.Add(new Visit { Confession = confession });
+                {
+                    var loaded = new Visit { Confession = confession };
+                    if (confession.Question != BoothQuestion.None && !confession.Said)
+                    {
+                        loaded.Line = sim.Producer.CurrentLine(confession);
+                        loaded.LineLeft = confession.SecondsLeft;
+                        loaded.Admission = confession.Speaking;
+                    }
+                    _visits.Add(loaded);
+                }
             Refresh();
         }
 
@@ -230,6 +239,7 @@ namespace Aphae.Game
                 CutTo(visit);
                 visit = null;
             }
+            _overlay.SetInterview(visit != null && visit.Confession.Question != BoothQuestion.None);
             _overlay.ShowPrompt(visit != null && _mode != ConfessionCamera.Never && _root.Loop.State != RunState.Title && !BehindACard);
             ShowCaption();
         }
@@ -276,7 +286,7 @@ namespace Aphae.Game
         {
             var camera = _root.CameraRig.Camera;
             // The head is where it was when they sat down: a nod must not shake the camera.
-            var shot = new CloseUpShot(_anchor, _forward, _size, camera.aspect);
+            var shot = new CloseUpShot(_anchor, _forward, _size, camera.aspect, _shown.Confession.Question != BoothQuestion.None);
             transform.SetPositionAndRotation(shot.Position, shot.Rotation);
             camera.transform.SetPositionAndRotation(shot.Position, shot.Rotation);
             camera.fieldOfView = CloseUpShot.FieldOfView;

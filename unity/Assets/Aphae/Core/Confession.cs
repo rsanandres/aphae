@@ -28,6 +28,7 @@ namespace Aphae.Core
         /// <summary>When it was said, in game minutes.</summary>
         public float Minutes { get; internal set; }
 
+        public float SecondsLeft => Timer;
         internal float Timer = OpenerSeconds;
 
         internal Confession(AgentSim agent, OfficeObject booth, Secret secret, Memory memory, string text)

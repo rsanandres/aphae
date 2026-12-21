@@ -52,7 +52,8 @@ namespace Aphae.Core
                 return "Someone has the booth.";
             foreach (var person in _sim.Agents)
                 if (_sim.Privacy.IsConfessing(person)) return "Someone has the booth.";
-            if ((!who.CanThink && who.State != AgentState.Walking) || who.OffTheFloor || Held(who) || IsOnTheWayToSit(who))
+            if ((!who.CanThink && who.State != AgentState.Walking) || who.KeepsToThemselves ||
+                who.OffTheFloor || Held(who) || IsOnTheWayToSit(who))
                 return CastNames.Of(who) + " is busy.";
             var booth = OpenBooth(who);
             if (booth == null) return "No private booth available.";
@@ -115,8 +116,11 @@ namespace Aphae.Core
                 ProducerMove.Booth, who, null);
         }
 
-        internal string Opener(Confession visit)
+        // The camera can pick up the current line after a load, never a later one.
+        public string CurrentLine(Confession visit)
         {
+            if (visit != _interview || visit == null || visit.Agent.UsingObject != visit.Booth) return "";
+            if (visit.Speaking) return visit.Text;
             if (!Usable(visit.Agent, visit.Question, visit.Evidence))
                 return "What did you want to ask me?";
             switch (visit.Question)

@@ -139,6 +139,16 @@ namespace Aphae.Tests
             SetStage.Run(live, after);
             var copy = SaveStage.Load(SaveStage.Save("studio", live)).Sim;
             copy.Brain = _ => Decision.Idle;
+            if (after == 2 || after == 6)
+            {
+                var visit = copy.Secrets.InBooth.Single();
+                var current = copy.Producer.CurrentLine(visit);
+                Assert.AreEqual(live.Producer.CurrentLine(live.Secrets.InBooth.Single()), current);
+                Assert.IsNotEmpty(current);
+                Assert.AreEqual(after == 6, visit.Speaking);
+                if (visit.Speaking) Assert.AreEqual(visit.Text, current);
+                else Assert.IsEmpty(visit.Text);
+            }
             var expected = Finish(live);
             var actual = Finish(copy);
             Assert.AreEqual(expected.Outcome, actual.Outcome);

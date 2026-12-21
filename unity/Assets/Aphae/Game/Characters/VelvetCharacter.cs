@@ -161,6 +161,12 @@ namespace Aphae.Game
             float moodPitch = hush ? 0f : (sad * 12f - smug * 5f);
             Vector3 body = new Vector3(moodPitch + _gait * 4 + whisper, 0, roll + jitter + performance * Mathf.Sin(_clock * 1.6f) * 5);
             if (!hush) DuetPose(ref body, ref head);
+            var interview = InterviewPose();
+            if (interview != null)
+            {
+                body = interview.Body + Vector3.right * breath;
+                head = interview.Head + Vector3.right * (speech * 3f + breath);
+            }
             // Peel's head pivot swings the stem, so her nod stays small.
             if (AgentId == "emma") head *= .15f;
             if (AgentId == "alice")
@@ -180,7 +186,13 @@ namespace Aphae.Game
             bool arcade = _arcade != null && _pose is CharacterPose.Cabinet or CharacterPose.Hockey or CharacterPose.Dance;
             if (arcade)
                 ArcadePose(ref body, ref offset, ref head, out leftHand, out rightHand);
-            bool story = _station != null;
+            if (interview != null)
+            {
+                var hip = Vector3.up * HipHeight;
+                offset = hip - Quaternion.Euler(body) * hip;
+                if (_visit.Question == BoothQuestion.Bluff) lids = .72f;
+            }
+            bool story = _station != null && interview == null;
             bool wallWhisper = hush && _station == OfficeObject.CardWall;
             if (story)
             {
@@ -218,8 +230,8 @@ namespace Aphae.Game
                 else if (smug > 0) armZ = 0f;
             }
             float rightYaw = -performance * 25 - piano * Mathf.Sin(_clock * 1.4f) * 7;
-            Move("ArmLeft", new Vector3(left, piano * Mathf.Sin(_clock * 1.2f) * 7, -armZ));
-            Move("ArmRight", new Vector3(right, rightYaw, armZ));
+            Move("ArmLeft", interview?.ArmLeft ?? new Vector3(left, piano * Mathf.Sin(_clock * 1.2f) * 7, -armZ));
+            Move("ArmRight", interview?.ArmRight ?? new Vector3(right, rightYaw, armZ));
             // A human knee bend lifts these feet off the footrest: the claws, loafers and
             // boots are authored forward, so perched and piano poses keep them flat and
             // set them down on the rest instead.

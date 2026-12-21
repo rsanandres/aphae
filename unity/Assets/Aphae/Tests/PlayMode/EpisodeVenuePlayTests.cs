@@ -33,12 +33,24 @@ namespace Aphae.Tests
             Assert.IsNotNull(Cards.Panel.GetComponentInChildren<RawImage>().texture);
             yield return CheckLayout();
             Episode.SkipOpening();
+            if (place == "velvet") yield return RequestDuet();
             RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
             Episode.StartCut();
             yield return Ready();
             yield return CheckLayout();
-            foreach (var still in Cards.Panel.GetComponentsInChildren<RawImage>().Where(i => i.name == "Station still"))
-                Assert.IsNotNull(still.texture);
+            var stills = Cards.Panel.GetComponentsInChildren<RawImage>().Where(i => i.name == "Station still").ToArray();
+            Assert.AreEqual(Episode.Card.Moments.Count(m => m.Still > 0), stills.Length);
+            foreach (var still in stills) Assert.IsNotNull(still.texture);
+        }
+
+        IEnumerator RequestDuet()
+        {
+            Episode.Sim.Clock.SetSpeed(0);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(Episode.Sim.Duet.CanAsk);
+            Press(_root.Hud.transform.Find("DuetButton").GetComponent<Button>());
+            Assert.IsFalse(Episode.Sim.Duet.CanAsk);
         }
 
         [UnityTest]
@@ -73,10 +85,7 @@ namespace Aphae.Tests
                 Episode.SkipOpening();
                 if (id == "velvet")
                 {
-                    Episode.Sim.Clock.SetSpeed(0);
-                    yield return null;
-                    yield return null;
-                    Press(_root.Hud.transform.Find("DuetButton").GetComponent<Button>());
+                    yield return RequestDuet();
                     RunTo(() => Episode.Sim.Duet.Singing || AtChoice());
                     if (Episode.Sim.Duet.Singing)
                     {
@@ -88,6 +97,7 @@ namespace Aphae.Tests
                         if (Episode.LiveExchange?.Kind == "duet")
                             yield return Tap(Key.J);
                     }
+                    if (_root.RunSeed == 3) Assert.AreEqual("duet", Episode.Starred?.Kind);
                 }
                 RunTo(AtChoice);
                 Episode.Answer(2);

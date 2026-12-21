@@ -159,14 +159,15 @@ namespace Aphae.Game
             _right.Hold(right, ease, _floating, _wing, carried, arcade);
         }
 
-        public void Tick(CharacterPose pose,float clock,float ease)
+        public void Tick(CharacterPose pose,float clock,float ease, bool harmony = false)
         {
             bool performing=pose==CharacterPose.Play || pose==CharacterPose.Sing;
             if(!performing) _target=null;
-            else if(_pose!=pose || _target==null)
+            else if(_pose!=pose || _target==null || !_target.gameObject.activeInHierarchy ||
+                (pose == CharacterPose.Sing && harmony != (_target.name == "Harmony stand")))
             {
                 var stage=Object.FindFirstObjectByType<PlayableSetStage>();
-                string name=pose==CharacterPose.Play ? "Keyboard" : "Microphone stand";
+                string name=pose==CharacterPose.Play ? "Keyboard" : harmony ? "Harmony stand" : "Microphone stand";
                 _target=stage==null?null:stage.GetComponentsInChildren<Renderer>().FirstOrDefault(r=>r.name==name);
             }
             _pose=pose;

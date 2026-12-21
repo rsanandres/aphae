@@ -97,7 +97,7 @@ namespace Aphae.Core
 
         public static readonly string[] KnownTypes =
         {
-            "desk", "couch", "coffee_machine", ConfessionBooth, Cabinet, AirHockey, DanceFloor, SwimRing, PoolEdge, DrinkTable, PitchTable, CardWall,
+            "desk", "harmony", "couch", "coffee_machine", ConfessionBooth, Cabinet, AirHockey, DanceFloor, SwimRing, PoolEdge, DrinkTable, PitchTable, CardWall,
         };
 
         /// <summary>Build an object of a known type, or null for an unknown one.</summary>
@@ -106,6 +106,10 @@ namespace Aphae.Core
             OfficeObject obj;
             switch (type)
             {
+                case "harmony": // Invitation only. The shared chorus awards the needs.
+                    obj = new OfficeObject("harmony", "Harmony microphone", new Vector2Int(8, 8), 60f, 1,
+                        new Dictionary<NeedType, float>());
+                    break;
                 case "desk": // an hour of work
                     obj = new OfficeObject("desk", "Desk", new Vector2Int(24, 16), 60f, 1,
                         new Dictionary<NeedType, float> { { NeedType.Productivity, 35f }, { NeedType.Energy, -5f } });

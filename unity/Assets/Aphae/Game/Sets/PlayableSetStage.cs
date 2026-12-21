@@ -105,7 +105,7 @@ namespace Aphae.Game
             if (data == null)
                 return false;
             // The room mesh is mirrored in X from the sim. Seats are stored in sim space.
-            Vector3 placed = Present(new Vector3(data.useWorldX, data.useWorldY, data.useWorldZ));
+            Vector3 placed = Present(new Vector3(data.useWorldX + data.seatOffsetX, data.useWorldY, data.useWorldZ + data.seatOffsetZ));
             position = placed;
             forward = Present(new Vector3(data.facingX, 0f, data.facingZ));
             if (forward.sqrMagnitude < 1e-6f)

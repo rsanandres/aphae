@@ -302,7 +302,7 @@ namespace Aphae.Tests
                     if (pose == CharacterPose.Play)
                         Assert.IsTrue(HandIsOver(view, "Keyboard"), what + ": hands off the keys");
                     if (pose == CharacterPose.Sing)
-                        Assert.Less(Nearest(view, "Microphone stand"), 0.1f, what + ": no hand at the microphone");
+                        Assert.Less(Nearest(view, station.Id == "harmony" ? "Harmony stand" : "Microphone stand"), 0.1f, what + ": no hand at the microphone");
                     view.Agent.Execute(Decision.Idle);
                     yield return null;
                 }

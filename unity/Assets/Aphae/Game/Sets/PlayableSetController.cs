@@ -27,6 +27,7 @@ namespace Aphae.Game
         PlayableSetStage _stage;
         PlayableSetDefinition _definition;
         Simulation _activitiesSim;
+        DuetButton _duetButton;
         bool _paper, _officeVisited;
         readonly Dictionary<string, Simulation> _sims = new Dictionary<string, Simulation>();
 
@@ -67,6 +68,11 @@ namespace Aphae.Game
             if (_officeVisited)
                 places.Add(new SavedGame.PlayedPlace(OfficeSetId, _root.Sim));
             return places;
+        }
+
+        void LateUpdate()
+        {
+            if (_duetButton != null) _duetButton.Refresh();
         }
 
         public void Toggle()
@@ -337,7 +343,15 @@ namespace Aphae.Game
         {
             if (_activitiesSim != null && _activitiesSim.Activities != null)
                 _activitiesSim.Activities.Remarked -= OnActivityRemark;
+            if (_activitiesSim?.Duet != null)
+                _activitiesSim.Duet.Remarked -= OnActivityRemark;
             _activitiesSim = sim;
+            if (sim?.Duet != null)
+            {
+                sim.Duet.Remarked += OnActivityRemark;
+                if (_duetButton == null && _root.Hud != null)
+                    _duetButton = DuetButton.Create(_root);
+            }
             if (_activitiesSim != null && _activitiesSim.Activities != null)
                 _activitiesSim.Activities.Remarked += OnActivityRemark;
         }

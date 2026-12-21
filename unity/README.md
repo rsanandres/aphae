@@ -712,6 +712,17 @@ Office and round again: every playable set that has
 data, by its `order`, then the test office. Each set keeps the look last picked
 for it, Night or Paper.
 
+In Velvet free play, choose **Ask for duet** beside the set button. A soloist
+can invite a guest. If nobody is singing, the most outgoing free performer
+takes the lead. The nearest free guest can decline from fatigue, shyness,
+distrust or rivalry. The request waits up to an hour of game time for two
+available performers. Nobody is called out of a conversation or the booth.
+After eight minutes of harmony, listeners clap or heckle. After fourteen,
+both singers gain company, the guest gains stage presence and the lead
+continues the solo. A save keeps the invitation, singers and audience.
+See the [Velvet props](Tools/velvet-props/README.md) and
+[matched game frames](docs/screenshots/velvet-duet/README.md).
+
 In the Arcade people play the cabinets, dance, and play air hockey, which takes
 two. `Core/RoomActivities.cs` runs that, and only for a set with those stations.
 Someone at the table waits for an opponent for 15 game minutes and asks whoever
@@ -773,7 +784,6 @@ A set's data can also use these:
 - `props` adds scenery in station coordinates. A `Box`, `Cylinder` or
   `Sphere` uses its centre as the origin and borrows the material of a
   named room part, so it follows the room's Night and Paper materials.
-  Velvet's booth, stage step and footrests use these shapes.
   For a model, set `model` to a path relative to Resources without the
   extension, such as `Props/PhotoBooth`. Place the model's floor origin at
   `x`, `y`, `z` and author it in the room's orientation. The stage applies
@@ -781,6 +791,9 @@ A set's data can also use these:
   Arcade's booth faces Blender −Y and sits at (8.25, 0, 3.6) in set data.
   Models keep their own materials under both Night and Paper lighting.
   Changing to a `paperVisualAsset` only swaps the room's materials.
+- `seatOffsetX` and `seatOffsetZ` move a station's visible seat in set units.
+  Velvet's alcove uses them to clear Boo's gestures while retaining the
+  original walk target, private area and saved positions.
 - `blockedRows`: the floor as rows of `#` and `.`, for rooms that rectangles
   describe badly. X runs opposite to the picture when the room is turned 180.
 - `personalSpace`: how much more room people keep than in the office. The

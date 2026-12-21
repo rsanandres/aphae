@@ -45,7 +45,7 @@ namespace Aphae.Core
 
             Part<Simulation>("place")
                 .Saves("_thinkTimer _thinkIndex ThinkCount EarlySocialHook _stepRemainder")
-                .Has("_rng Clock Nav Office _agents Conversations Secrets Producer Activities Seats Pace")
+                .Has("_rng Clock Nav Office _agents Conversations Secrets Producer Activities Seats Pace Duet")
                 .Built("Seed _startingTrust Pathfinder Space Privacy")
                 .Without("nothing is saved during a step", "IsStepping")
                 .Calls("Brain AgentStateChanged ActionStarted InteractionStarted InteractionFinished InteractionCancelled Remembered")
@@ -117,6 +117,11 @@ namespace Aphae.Core
 
             // --- What there is to do ---
 
+            var duet = Part<VelvetDuet>("duet")
+                .Built("_sim _mic _harmony").Calls("Remarked _brain")
+                .Saves("_lead? _guest? _declined? _audience _wait _beat _rest Completed Refused");
+            duet.MayBeNew = true;
+            duet.IsSound = o => ((VelvetDuet)o).IsSound;
             Part<RoomActivities>("activities")
                 .Saves("_noSoloWaitUntil _restedAt _shyDanceCooldownUntil _nextWatchAt _commented _watches _sessions " +
                     "MatchesCompleted MatchesTimedOut CabinetComments ShyDanceDeclines")

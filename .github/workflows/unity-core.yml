@@ -33,6 +33,8 @@ jobs:
         run: python3 unity/Tools/story-props/check_clearance.py
       - name: Check the Pool cabin opening, walls and bench against the shipped model
         run: python3 unity/Tools/pool-props/check_clearance.py
+      - name: Check the Velvet stage, bar, microphones and booth
+        run: python3 unity/Tools/velvet-props/check_clearance.py
       # Release, because the tests play hundreds of game days and Debug takes over three times as long.
       - name: Core tests
         run: dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName!~Aphae.Tests.SaveTests"

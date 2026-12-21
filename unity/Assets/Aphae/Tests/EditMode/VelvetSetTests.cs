@@ -37,6 +37,11 @@ namespace Aphae.Tests
             Assert.AreEqual(set.stations.Length, office.Objects.Count, "every station is of a kind the sim knows");
             string[] Of(string type) => office.Objects.Where(o => o.Type == type).Select(o => o.Id).ToArray();
             CollectionAssert.AreEquivalent(new[] { "microphone", "piano" }, Of("desk"));
+            CollectionAssert.AreEqual(new[] { "harmony" }, Of("harmony"));
+            var harmony = set.FindStation("harmony");
+            var piano = set.FindStation("piano");
+            Assert.AreEqual("Sing", harmony.pose);
+            Assert.AreEqual((piano.approachCol, piano.approachRow), (harmony.approachCol, harmony.approachRow));
             Assert.AreEqual(4, Of("coffee_machine").Length, "two bar stools at each end, with standing room between them");
             Assert.AreEqual(6, Of("couch").Length, "two stools at each of three tables");
             Assert.AreEqual(1, Of(OfficeObject.ConfessionBooth).Length);
@@ -186,26 +191,6 @@ namespace Aphae.Tests
             CollectionAssert.AreEquivalent(new[] { "bar_stool_5", "bar_stool_6", "table_3b" }, near.ToArray());
         }
 
-        /// <summary>The close-up shows the whole of their hair, not a curtain through it.</summary>
-        [Test]
-        public void TheWidestHairFitsBetweenTheCurtains()
-        {
-            var set = Velvet();
-            var seat = set.FindStation("confession_booth");
-            float hair = 0.35f * set.primitiveCharacterScale;
-            foreach (var drape in set.props.Where(p => p.name.StartsWith("Booth drape")))
-                Assert.Greater(Mathf.Abs(drape.x - seat.useWorldX) - drape.size[0] * 0.5f, hair + 0.03f, drape.name);
-            // The front curtains are nearer the camera, so what they leave open looks wider.
-            // CloseUpShot films from 2.33 in front of someone drawn at scale 1.
-            float camera = 2.33f * set.primitiveCharacterScale;
-            foreach (var drape in set.props.Where(p => p.name.StartsWith("Booth front drape")))
-            {
-                float nearer = seat.useWorldZ - drape.z;
-                float gap = Mathf.Abs(drape.x - seat.useWorldX) - drape.size[0] * 0.5f;
-                Assert.Greater(gap * camera / (camera - nearer), hair, drape.name);
-            }
-        }
-
         /// <summary>The booth is tall and near the front. Whoever stopped right behind it could not be seen at all.</summary>
         [Test]
         public void NobodyCanStandOutOfSightBehindTheBooth()
@@ -214,10 +199,8 @@ namespace Aphae.Tests
             var office = PlayableSetBuilder.CreateOffice(set);
             var grid = new NavGrid(office.Bounds);
             grid.Rebuild(office.Obstacles(), office.StaticBlockedCells);
-            var walls = set.props.Where(p => p.name == "Booth back" || p.name == "Booth roof" || p.name == "Booth floor").ToArray();
-            float left = walls.Min(p => p.x - p.size[0] / 2f), right = walls.Max(p => p.x + p.size[0] / 2f);
-            float front = walls.Min(p => p.z - p.size[2] / 2f), back = walls.Max(p => p.z + p.size[2] / 2f);
-            float top = walls.Max(p => p.y + p.size[1] / 2f);
+            // Outer envelope of the imported booth, checked against the renderers in Play Mode.
+            const float left = -10.52f, right = -7.64f, front = -4.65f, back = -2.72f, top = 3.75f;
             var cam = set.camera;
             double pitch = cam.defaultPitch * Math.PI / 180.0;
             float eyeX = -cam.focusX, eyeY = cam.focusY + cam.defaultDistance * (float)Math.Sin(pitch), eyeZ = cam.focusZ - cam.defaultDistance * (float)Math.Cos(pitch);
@@ -591,6 +574,9 @@ namespace Aphae.Tests
             Assert.AreEqual(0f, cam.defaultYaw);
             double pitch = cam.defaultPitch * Math.PI / 180.0;
             float half = (float)Math.Tan(cam.fieldOfView * Math.PI / 360.0), cos = (float)Math.Cos(pitch), sin = (float)Math.Sin(pitch);
+            // Project the upper corner of the new cantilevered booth as well as the room.
+            float boothDepth = cam.defaultDistance + (-4.65f - cam.focusZ) * cos - (3.45f - cam.focusY) * sin;
+            Assert.Less((10.52f - cam.focusX) / (boothDepth * half * aspect), .98f);
             foreach (float x in new[] { -9.69f, 9.69f })
             {
                 foreach (var (y, z) in new[] { (-0.7f, -5.32f), (0.47f, -5.18f), (4.08f, 5.22f), (0f, 5f) })

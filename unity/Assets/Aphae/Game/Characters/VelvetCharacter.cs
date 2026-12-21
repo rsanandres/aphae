@@ -156,12 +156,13 @@ namespace Aphae.Game
                 targetYaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -40, 40);
             }
             _yaw = Mathf.Lerp(_yaw, targetYaw, 1 - Mathf.Exp(-6 * realDelta));
-            // Peel's head pivot swings the stem, so her nod stays small.
             Vector3 head = new Vector3(sad * 15 - smug * 9 + speech * 4, _yaw + annoyed * 9, smug * -9 + nervous * 5);
-            if (AgentId == "emma") head *= .15f;
             // A smug or sad pitch shares this axis. While they whisper, the small tilt is the one that shows.
             float moodPitch = hush ? 0f : (sad * 12f - smug * 5f);
             Vector3 body = new Vector3(moodPitch + _gait * 4 + whisper, 0, roll + jitter + performance * Mathf.Sin(_clock * 1.6f) * 5);
+            if (!hush) DuetPose(ref body, ref head);
+            // Peel's head pivot swings the stem, so her nod stays small.
+            if (AgentId == "emma") head *= .15f;
             if (AgentId == "alice")
             {
                 // The sheet is one mesh, dome and body together. A look turns the whole ghost.
@@ -303,10 +304,11 @@ namespace Aphae.Game
                 else _contacts.Whisper(beside, _ease);
             }
             // glTF mirrors X. ArmLeft sits on the positive side of the imported rig.
+            else if (Reaction != VelvetReaction.None) AudienceHands();
             else if (pool) _contacts.HoldBoth(rightHand, leftHand, Mathf.Lerp(_ease, 1, shield));
             else if (arcade) _contacts.HoldBoth(rightHand, leftHand, 1f, arcade: true);
             else if (!story || !StoryHands())
-                _contacts.Tick(_pose, _clock, _ease);
+                _contacts.Tick(_pose, _clock, _ease, _harmony);
             UpdateStoryProps(realDelta);
             if (_voice != null)
             {

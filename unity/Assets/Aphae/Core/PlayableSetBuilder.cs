@@ -105,6 +105,8 @@ namespace Aphae.Core
                 sim.AddAgent(profile, set.CellToSim(spawn.col, spawn.row));
             }
             sim.Activities?.OpenTheRoom();
+            if (set.id == "velvet")
+                VelvetDuet.Attach(sim);
             return sim;
         }
 

@@ -385,6 +385,54 @@ namespace Aphae.Tests
             Assert.IsTrue(Directory.GetFiles(_folder, "game 2*older.save").Any(f => File.ReadAllBytes(f).SequenceEqual(Older(good))));
         }
 
+        [UnityTest, Timeout(60000)]
+        public IEnumerator TheTitleFitsWhenOnlyTheStudioSurvivesInTheBackup()
+        {
+            var places = Places.Select(id => new SavedGame.PlayedPlace(id, id == SavedGame.TestOffice
+                ? new Simulation(7) : PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load(id), 7))).ToArray();
+            places[0].Sim.Clock.SetTimeOfDay(14, 5);
+            byte[] all = SavedGame.Write("studio", 7, places);
+            Put(SaveFile.Name, Newer(all));
+
+            // Velvet changed, then the backup was cut short after Velvet.
+            byte[] backup = Older(all, 1);
+            int end = 16;
+            for (int i = 0; i < 3; i++) // header, Studio, Velvet
+                end += 36 + BitConverter.ToInt32(backup, end);
+            Put(SaveFile.BackupName, backup.Take(end).ToArray());
+            yield return StartAgain();
+            Assert.AreEqual(5, Saves.Game.StartFresh.Count);
+            StringAssert.Contains("Day 1, 14:05, the Studio", Title(_root));
+            StringAssert.Contains(SaveLines.OneBeforeNewer, _root.Shell.SaveText);
+            StringAssert.Contains("Velvet has changed", _root.Shell.SaveText);
+            StringAssert.Contains("The Arcade, the Pool, the Story room and the Office couldn't be read", _root.Shell.SaveText);
+
+            string folder = Environment.GetEnvironmentVariable("APHAE_SAVE_SHOTS");
+            if (!string.IsNullOrEmpty(folder))
+            {
+                Directory.CreateDirectory(folder);
+                foreach (var size in new[] { new Vector2Int(1024, 768), new Vector2Int(1280, 720) })
+                    yield return Take(Path.Combine(folder, $"recovery-{size.x}x{size.y}.png"), size);
+            }
+            CheckTitleFits("partial backup");
+            yield return Continue();
+            Assert.AreEqual("studio", _root.Sets.ActiveSetId);
+            Assert.AreEqual("14:05", Sim.Clock.TimeString);
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ALongListOfMissingPlacesIsCountedOnTheTitle()
+        {
+            var studio = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("studio"), 7);
+            var places = new List<SavedGame.PlayedPlace> { new SavedGame.PlayedPlace("studio", studio) };
+            for (int i = 0; i < 20; i++)
+                places.Add(new SavedGame.PlayedPlace($"missing_set_{i}", studio));
+            Put(SaveFile.Name, SavedGame.Write("studio", 7, places));
+            yield return StartAgain();
+            Assert.AreEqual("20 places have changed and will start fresh.", _root.Shell.SaveText);
+            CheckTitleFits("missing places");
+        }
+
         SaveFile Again()
         {
             var file = new SaveFile(_folder);

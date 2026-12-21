@@ -134,7 +134,7 @@ namespace Aphae.Game
             }
             SaveText = saves.File != null ? string.Join("\n", SaveLines.About(saves.File.Found, left)) : "";
             if (SaveText.Length > 0)
-                MakeSaveText(root);
+                MakeSaveText(root, saves.File);
 
             var backing = UiKit.MakePanel("Prompt Band", root, Palette.Outline);
             _prompt = UiKit.MakeText("Prompt", backing, left != null ? SaveLines.Replaces : words.Say("title_keys"), 10f, Palette.White, TextAlignmentOptions.Center);
@@ -154,13 +154,19 @@ namespace Aphae.Game
         static string WithKey(SavedGame left, string key, string label) =>
             left == null ? label : $"<color=#{ColorUtility.ToHtmlStringRGB(Palette.UiTextDim)}>{key}</color>  {label}";
 
-        // What became of the last save. It hangs from its place, so that one line or four all fit below the rest.
-        void MakeSaveText(RectTransform root)
+        // What became of the last save. It hangs from its place, so that it grows down below the buttons.
+        void MakeSaveText(RectTransform root, SaveFile file)
         {
             var panel = UiKit.MakePanel("Save Text", root, Palette.WithAlpha(Palette.Outline, 0.85f));
             var text = UiKit.MakeText("Label", panel, SaveText, 10f, Palette.WarmYellow, TextAlignmentOptions.Center);
             text.textWrappingMode = TextWrappingModes.Normal;
             var size = text.GetPreferredValues(SaveText, SaveTextWidth, 0f);
+            // A save from another version may list many more places than today's six.
+            if (size.y + 8f > SaveTextAt * Hud.ReferenceHeight)
+            {
+                text.text = SaveText = string.Join("\n", SaveLines.About(file.Found, file.Game, countsOnly: true));
+                size = text.GetPreferredValues(SaveText, SaveTextWidth, 0f);
+            }
             PlaceCentred(panel, SaveTextAt, Vector2.zero, new Vector2(Mathf.Min(size.x, SaveTextWidth) + 16f, size.y + 8f));
             panel.pivot = new Vector2(0.5f, 1f);
             UiKit.Stretch(text.rectTransform, 8f, 4f, 8f, 4f);

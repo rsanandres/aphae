@@ -88,6 +88,7 @@ namespace Aphae.Tests
             CheckBoard();
             Assert.IsFalse(Shows("RUMOUR"));
             Assert.IsFalse(sim.Witnesses.Beats.Any(b => b.Kind == "rumour_pass"));
+            Assert.IsFalse(Board.GetComponentsInChildren<Button>().Any(b => b.name == "Told"));
             yield return Capture("before");
             Press(Control("Esc   Back"));
             yield return null;
@@ -110,6 +111,10 @@ namespace Aphae.Tests
             yield return Tap(Key.RightArrow);
             Assert.IsFalse(Shows("RUMOUR"));
             Press(Control("<  Prev"));
+            Assert.IsTrue(Shows("RUMOUR"));
+            yield return Tap(Key.LeftArrow);
+            Assert.IsFalse(Shows("RUMOUR"));
+            Press(Control("Told"));
             Assert.IsTrue(Shows("RUMOUR"));
             yield return Tap(Key.B);
             Assert.IsTrue(_root.Shell.PauseVisible);

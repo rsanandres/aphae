@@ -3,12 +3,12 @@ guid: 52e27cdc58974569ad3121cae70c9e3d
 TextureImporter:
   serializedVersion: 13
   mipmaps:
-    enableMipMap: 1
+    enableMipMap: 0
   textureSettings:
     serializedVersion: 2
     filterMode: 1
-    wrapU: 0
-    wrapV: 0
+    wrapU: 1
+    wrapV: 1
   nPOTScale: 0
   alphaIsTransparency: 1
   platformSettings:

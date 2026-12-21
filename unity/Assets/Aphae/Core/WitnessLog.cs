@@ -36,6 +36,20 @@ namespace Aphae.Core
     /// </summary>
     public sealed class WitnessLog
     {
+        readonly List<Broadcast> _broadcasts = new List<Broadcast>();
+        public IReadOnlyList<Broadcast> Broadcasts => _broadcasts.AsReadOnly();
+
+        internal void Watched(string venue, EpisodeCut cut)
+        {
+            _broadcasts.Add(new Broadcast
+            {
+                Venue = venue,
+                Frames = new[] { cut.At(0).beatId, cut.At(1).beatId, cut.At(2).beatId },
+                Blankets = cut.grades.Find(g => g.audience == "blankets").letter,
+                Keyholes = cut.grades.Find(g => g.audience == "keyholes").letter,
+            });
+        }
+
         readonly List<WitnessBeat> _beats = new List<WitnessBeat>();
         public IReadOnlyList<WitnessBeat> Beats => _beats.AsReadOnly();
         public WitnessBeat Find(int id) => id >= 0 && id < _beats.Count && _beats[id].Id == id ? _beats[id] : null;

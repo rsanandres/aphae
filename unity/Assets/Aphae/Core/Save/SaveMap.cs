@@ -51,7 +51,9 @@ namespace Aphae.Core
                 .Without("nothing is saved during a step", "IsStepping")
                 .Calls("Brain AgentStateChanged ActionStarted InteractionStarted InteractionFinished InteractionCancelled Remembered")
                 .IsSound = o => ((Simulation)o).HasSoundTurns;
-            Made<WitnessLog>("witness log").Saves("_beats");
+            Made<WitnessLog>("witness log").Saves("_beats").Added("_broadcasts");
+            Made<Broadcast>("broadcast").Saves("Venue Frames Blankets Keyholes")
+                .IsSound = o => ((Broadcast)o).IsSound;
             Made<WitnessBeat>("beat").Saves("Id Minutes Kind Who Other ObservedLine PublicAt? _witnesses Subject?").Added("About");
             Part<RunRandom>("random").Saves("_numbers _at _behind").IsSound = o => ((RunRandom)o).IsSound;
             Part<GameClock>("clock")
@@ -157,6 +159,7 @@ namespace Aphae.Core
             Part<Episode>("episode")
                 .Saves("_records _out _trustAtStart _cards _dayStart _owed _outNoted _minute _tellingsSeen _speedBefore _wrap? " +
                     "Phase Card? Steps Tape? WasKnown Choice ChoiceMinutes Ending TapeWasSent SentAgain TimesSent")
+                .Added("_broadcasting")
                 .Has("_call Words Rng Fallout Recorder _cutRoom")
                 .Built("Sim Data Desk _cutData")
                 .Without("nothing is saved during a step", "IsStepping")

@@ -189,6 +189,7 @@ namespace Aphae.Game
             if (Selection != null)
                 Selection.Deselect();
             Labels?.Rebuild(_agentViews, setId == PlayableSetController.PoolSetId);
+            Labels?.SetNoir(setId != PlayableSetController.OfficeSetId && Sets?.CurrentLookName == "Noir");
             Bubbles?.Rebind(ActiveSim);
             Hud?.Rebind(ActiveSim);
             Producer?.Rebind(ActiveSim);

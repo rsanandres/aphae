@@ -161,6 +161,7 @@ namespace Aphae.Game
             CurrentLookName = name;
             _stage.SetLook(name, _root.AgentViews);
             _root.Hud?.SetLook(name);
+            _root.Labels?.SetNoir(name == "Noir");
             _root.Shell?.RefreshLook();
             if (!preview)
             {
@@ -221,6 +222,7 @@ namespace Aphae.Game
             RebuildViews(sim, _stage, scale);
             ShowDataPresentation();
             _root.Hud?.SetLook(CurrentLookName);
+            _root.Labels?.SetNoir(CurrentLookName == "Noir");
             ApplySavedView(snapCamera);
         }
 

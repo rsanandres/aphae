@@ -66,6 +66,12 @@ namespace Aphae.Core
             return ticks;
         }
 
+        internal void StartDay(int day)
+        {
+            _lastDay = day;
+            GameMinutes = (day - 1) * 1440f + StartMinutes;
+        }
+
         /// <summary>
         /// Jump to a time of day on the current day (for comparison shots and
         /// tests). No ticks are raised for the minutes skipped.

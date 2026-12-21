@@ -85,7 +85,15 @@ namespace Aphae.Game
 
         void Follow(Episode episode)
         {
+            if (Episode != null)
+            {
+                Episode.CardChanged -= ShowCard;
+                Episode.Said -= OnSaid;
+                Episode.Told -= OnTold;
+                Episode.Morning -= OnMorning;
+            }
             Episode = episode;
+            _minute = _movesLeft = -1;
             Episode.CardChanged += ShowCard;
             Episode.Said += OnSaid;
             Episode.Told += OnTold;
@@ -140,7 +148,17 @@ namespace Aphae.Game
                 case EpisodeCardKind.Grades:
                     if (option == 0) Episode.StartCut();
                     else if (option == 1) _root.NewDay(episode: true);
+                    else KeepWatching(option == 3);
+                    break;
+                case EpisodeCardKind.LastTime:
+                case EpisodeCardKind.Verdict:
+                    if (option == 0) Episode.ShowWeek();
+                    else if (option == 1) _root.NewDay(episode: true);
                     else KeepWatching();
+                    break;
+                case EpisodeCardKind.Week:
+                    if (option == 0) Episode.ReviewScreening();
+                    else BeginDay(option - 1);
                     break;
                 default:
                     Episode.Answer(option);
@@ -171,9 +189,23 @@ namespace Aphae.Game
             Episode.SkipOpening();
         }
 
-        void KeepWatching()
+        void BeginDay(int index)
         {
-            Episode.KeepWatching();
+            var venues = EpisodeCallSheet.Sets;
+            if (index < 0 || index >= venues.Length) return;
+            var next = Episode.NextDay(PlayableSetDefinition.Load(venues[index]));
+            if (next == null) return;
+            Follow(next);
+            _root.Sets.Show(next.Sim.SetId, next.Sim);
+            _root.Hud.ShowSetButton(false);
+            ShowCard();
+            _root.Audio?.PlaySting();
+        }
+
+        void KeepWatching(bool broadcast = false)
+        {
+            if (broadcast) Episode.BroadcastCut();
+            else Episode.KeepWatching();
             _note.Clear();
             _bar.Show("");
             if (!Running)
@@ -224,6 +256,9 @@ namespace Aphae.Game
         void ShowCard()
         {
             var card = Running ? Episode.Card : null;
+            if (Episode?.Phase == EpisodePhase.Screening && _root.Hushed)
+                _root.Hush(false);
+            _cards.Screening = Episode;
             if (card != null && _root.CloseUp != null)
                 _root.CloseUp.Leave();
             _cards.Show(card, card != null && Episode.Phase == EpisodePhase.Opening ? Episode.Words.Say("button_skip") : "", Episode?.Sim.SetId);
@@ -338,8 +373,22 @@ namespace Aphae.Game
                     if (GoesOn(keyboard)) option = 0;
                     else if (keyboard.bKey.wasPressedThisFrame) option = 1;
                     break;
+                case EpisodeCardKind.Week:
+                    if (keyboard.bKey.wasPressedThisFrame) option = 0;
+                    else if (Episode.Week.Count < Episode.Days)
+                        for (int i = 0; i < EpisodeCallSheet.Sets.Length; i++)
+                            if (keyboard[Key.Digit1 + i].wasPressedThisFrame || keyboard[Key.Numpad1 + i].wasPressedThisFrame)
+                                option = i + 1;
+                    break;
+                case EpisodeCardKind.LastTime:
+                case EpisodeCardKind.Verdict:
+                    if (GoesOn(keyboard)) option = 0;
+                    else if (keyboard.kKey.wasPressedThisFrame) option = 2;
+                    else if (Episode.Card.Kind == EpisodeCardKind.Verdict && keyboard.pKey.wasPressedThisFrame) option = 1;
+                    break;
                 case EpisodeCardKind.Grades: // Enter does not leave it at this cut by mistake
-                    if (keyboard.cKey.wasPressedThisFrame) option = 0;
+                    if (keyboard.nKey.wasPressedThisFrame) option = 3;
+                    else if (keyboard.cKey.wasPressedThisFrame) option = 0;
                     else if (keyboard.pKey.wasPressedThisFrame) option = 1;
                     else if (keyboard.kKey.wasPressedThisFrame) option = 2;
                     break;

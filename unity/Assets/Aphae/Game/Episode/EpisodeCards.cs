@@ -40,6 +40,9 @@ namespace Aphae.Game
                 case EpisodeCardKind.Cut:
                 case EpisodeCardKind.Grades: return 620f;
                 case EpisodeCardKind.Night: return 300f;
+                case EpisodeCardKind.LastTime:
+                case EpisodeCardKind.Week:
+                case EpisodeCardKind.Verdict: return 532f;
                 case EpisodeCardKind.Headline: return 460f;
                 default: return 400f;
             }
@@ -172,7 +175,7 @@ namespace Aphae.Game
             Place(UiKit.MakePanel("Print", _panel, Palette.Cream), _left + width - 120, top, 120, 69);
             Place(EpisodeCallSheet.Photo(_panel, _venue), _left + width - 118, top + 2, 116, 65);
             _width -= 132;
-            Put("ON LOCATION    /    " + place.ToUpperInvariant(), SmallSize, Quote, 5, bold: true);
+            Put("DAY 1 OF 3    /    " + place.ToUpperInvariant(), SmallSize, Quote, 5, bold: true);
             Put(title, 21, Heading, 4, bold: true);
             Put("08:00     CALL        22:00     ON AIR", NoteSize, Body, 0, bold: true);
             _width = width;
@@ -225,6 +228,11 @@ namespace Aphae.Game
                 case EpisodeCardKind.Grades:
                     Grades(card);
                     return;
+                case EpisodeCardKind.LastTime:
+                case EpisodeCardKind.Week:
+                case EpisodeCardKind.Verdict:
+                    ScreeningCard(card.Kind);
+                    return;
                 case EpisodeCardKind.Night:
                     Night(card);
                     return;
@@ -275,7 +283,7 @@ namespace Aphae.Game
             {
                 var button = MakeButton("Option " + i, i);
                 var rect = (RectTransform)button.transform;
-                var label = UiKit.MakeText("Label", rect, WithKey(KeyOf(card, i), card.Options[i].Label), BodySize, Heading, TextAlignmentOptions.TopLeft);
+                var label = UiKit.MakeText("Label", rect, WithKey(KeyOf(card, i), grades && i == 2 ? "Free play" : card.Options[i].Label), BodySize, Heading, TextAlignmentOptions.TopLeft);
                 label.fontStyle = FontStyles.Bold;
                 float labelHeight = Fit(label, OptionPadding, OptionPadding, inner);
                 var body = UiKit.MakeText("Body", rect, card.Options[i].Body, NoteSize, Body, TextAlignmentOptions.TopLeft);
@@ -292,6 +300,15 @@ namespace Aphae.Game
         void Row(EpisodeCard card, string skip)
         {
             float right = _left + _width;
+            // A pre-week save can open directly on grades with its original three options.
+            bool grades = card.Kind == EpisodeCardKind.Grades;
+            if (grades)
+            {
+                var air = MakeButton("Broadcast", 3, Palette.Teal);
+                Label(air, WithKey("N", Screening?.Week.Count == 2 ? "Final verdict" : "Next day"));
+                Place((RectTransform)air.transform, right - ButtonWidth, _y, ButtonWidth, ButtonHeight);
+                right -= ButtonWidth + OptionGap;
+            }
             for (int i = card.Options.Count - 1; i >= 0; i--)
             {
                 bool first = i == 0 && KeyOf(card, i) == NextKey && card.Options.Count > 1;

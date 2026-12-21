@@ -27,7 +27,7 @@
     {"key": "cut_clip_veto", "say": ["{who} turning {other} down"]},
     {"key": "still_veto", "say": ["A pitch hits the floor."]},
     {"key": "opening_how", "say": ["Someone will sit in the confession booth this morning and say something they haven't told the others. At {choice} you decide what to do with the tape."]},
-    {"key": "opening_moves", "say": ["You also have two moves to use on them today. The Producer button has the list, and they can say no."]},
+    {"key": "opening_moves", "say": ["You have two Producer moves today. They can say no. Cut three moments tonight to take this cast into tomorrow."]},
     {"key": "button_next", "say": ["Next"]},
     {"key": "button_again", "say": ["Play again"]},
     {"key": "button_watch", "say": ["Keep watching"]},
@@ -205,7 +205,7 @@
     {"key": "cut_tag_laugh", "say": ["LAUGH"]},
     {"key": "cut_tag_show", "say": ["SHOW"]},
     {"key": "cut_grades_heading", "say": ["What they thought"]},
-    {"key": "cut_gets_out", "say": ["{who}'s secret about {secret} isn't out yet. Keep watching, and everyone knows by tomorrow."]},
+    {"key": "cut_gets_out", "say": ["{who}'s secret about {secret} isn't out yet. If this cut airs, everyone knows by tomorrow."]},
     {"key": "cut_nobody_minds", "say": ["The cast watches it at {when} tomorrow. Nobody is shown up by it."]},
     {"key": "cut_one_minds", "say": ["The cast watches it at {when} tomorrow. {names} will hold it against you."]},
     {"key": "cut_some_mind", "say": ["The cast watches it at {when} tomorrow. {names} will hold it against you."]},
@@ -321,6 +321,12 @@
   ],
   "people": [
     {"id": "alice", "lines": [
+      {"key": "screen_booth", "say": ["The booth tape was for your records. Why was it the closing statement?"]},
+      {"key": "screen_rough", "say": ["I'd like to amend the record. That was one bad minute of my day."]},
+      {"key": "screen_kind", "say": ["You kept the nice bit for last. Good. Put that in the minutes."]},
+      {"key": "screen_action", "say": ["My turn in the spotlight, right at the end. I can work with that."]},
+      {"key": "screen_intro", "say": ["My introduction went last. I'll send you the running order again."]},
+      {"key": "screen_closing", "say": ["I had the last word. For once, nobody asked for a follow up."]},
       {"key": "intro_velvet", "say": ["I made a list of songs we can all sing. It's very short."]},
       {"key": "intro_arcade", "say": ["One game each, in order. I've got a timer."]},
       {"key": "intro_pool", "say": ["I have a towel for each of us. Please keep to your colour."]},
@@ -379,6 +385,12 @@
       {"key": "cut_heard", "say": ["I saw what {other} said. I've made a note of the time.", "{other} has views on me, apparently. I'd have liked them in writing."]}
     ]},
     {"id": "bob", "lines": [
+      {"key": "screen_booth", "say": ["So the booth door works. Just the camera I should've worried about."]},
+      {"key": "screen_rough", "say": ["You cut to black right there? Great. I'll wear the hat lower today."]},
+      {"key": "screen_kind", "say": ["Ending on my good side. Didn't know you got that on camera."]},
+      {"key": "screen_action", "say": ["No lines. Still got the ending. That's a pretty good gig."]},
+      {"key": "screen_intro", "say": ["You made me say hello just as everyone was leaving."]},
+      {"key": "screen_closing", "say": ["You let me close the show. Was going to ask for that bit."]},
       {"key": "intro_velvet", "say": ["I can play the piano. As long as nobody asks for a second song."]},
       {"key": "intro_arcade", "say": ["If you see DOT on the high score list, that's a coincidence."]},
       {"key": "intro_pool", "say": ["The hat stays on. Even in the water."]},
@@ -437,6 +449,12 @@
       {"key": "cut_heard", "say": ["So {other} said that. Out loud. Okay.", "I didn't know {other} thought that. I kind of liked not knowing."]}
     ]},
     {"id": "clara", "lines": [
+      {"key": "screen_booth", "say": ["I told a camera. You made it the finale! How do I go out there now?"]},
+      {"key": "screen_rough", "say": ["Please tell me I get a nicer ending tomorrow. Please?"]},
+      {"key": "screen_kind", "say": ["That's how I wanted them to remember me! Can we watch it again?"]},
+      {"key": "screen_action", "say": ["The very last shot was me! Can we put a little music under it?"]},
+      {"key": "screen_intro", "say": ["My hello was the goodbye! Was that on purpose? I loved it!"]},
+      {"key": "screen_closing", "say": ["You gave me the last line! I keep waiting for the applause."]},
       {"key": "intro_velvet", "say": ["Two mics! Oh, I hope somebody knows the harmony!"]},
       {"key": "intro_arcade", "say": ["I can do the whole dance! Just give me a second to find the beat!"]},
       {"key": "intro_pool", "say": ["I want that ring! It goes with my cheeks!"]},
@@ -495,6 +513,12 @@
       {"key": "cut_heard", "say": ["I heard what {other} said! I've gone a funny colour!", "{other} said that about me, and I'd just done {other.him} a drawing!"]}
     ]},
     {"id": "dave", "lines": [
+      {"key": "screen_booth", "say": ["You ended on my booth tape. I'd like to see the consent form again."]},
+      {"key": "screen_rough", "say": ["You found my least flattering moment and put it just before the credits."]},
+      {"key": "screen_kind", "say": ["Surprising choice to end on my softer side. I approve."]},
+      {"key": "screen_action", "say": ["Ending on me in action. At least nobody can misquote that."]},
+      {"key": "screen_intro", "say": ["My introduction at the end. A novel approach to chronology."]},
+      {"key": "screen_closing", "say": ["My words, then the credits. I'll take that as a vote of confidence."]},
       {"key": "intro_velvet", "say": ["I take requests. So far I've declined all of them."]},
       {"key": "intro_arcade", "say": ["Air hockey is a game of patience. Mostly waiting for the puck to come back."]},
       {"key": "intro_pool", "say": ["I'm here for the shade. The water is incidental."]},
@@ -553,6 +577,12 @@
       {"key": "cut_heard", "say": ["{other} said that on camera. I've added it to the file.", "I've now heard {other}'s opinion of me. It contained errors."]}
     ]},
     {"id": "emma", "lines": [
+      {"key": "screen_booth", "say": ["Oh! Everyone saw my booth tape? Even people who only caught the end?"]},
+      {"key": "screen_rough", "say": ["Is that how I came across? Sorry! Can I have another go at the ending?"]},
+      {"key": "screen_kind", "say": ["You ended on a nice bit of me! My mum stays up for the credits!"]},
+      {"key": "screen_action", "say": ["That was me in the last shot! Sorry, I know you know. You put me there!"]},
+      {"key": "screen_intro", "say": ["Did I say hello too late? I thought you filmed that first!"]},
+      {"key": "screen_closing", "say": ["I got the last word! I wrote it down so I can tell everyone."]},
       {"key": "intro_velvet", "say": ["If I clap too soon, is it okay to just keep going?"]},
       {"key": "intro_arcade", "say": ["Is there a practice button? Oh. That was start."]},
       {"key": "intro_pool", "say": ["Sorry in advance about the splashing!"]},
@@ -611,6 +641,12 @@
       {"key": "cut_heard", "say": ["Did {other} mean that? Should I ask? I'm not going to ask!", "I thought {other} liked me! Sorry! Is that a silly thing to think?"]}
     ]},
     {"id": "*", "lines": [
+      {"key": "screen_booth", "say": ["You ended with what I said in the booth. I wasn't ready for that."]},
+      {"key": "screen_rough", "say": ["Was that really the last thing you wanted them to see of me?"]},
+      {"key": "screen_kind", "say": ["Thanks for leaving them with my kind side."]},
+      {"key": "screen_action", "say": ["You let me close the show without saying a word."]},
+      {"key": "screen_intro", "say": ["You signed off with my introduction."]},
+      {"key": "screen_closing", "say": ["You gave me the last word. It sounds different when nobody answers."]},
       {"key": "intro_velvet", "say": ["I know the chorus."]},
       {"key": "intro_arcade", "say": ["I've got one token left."]},
       {"key": "intro_pool", "say": ["I brought my own towel."]},

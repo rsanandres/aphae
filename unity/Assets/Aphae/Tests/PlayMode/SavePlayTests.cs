@@ -109,6 +109,34 @@ namespace Aphae.Tests
 
         static string Title(GameRoot root) => string.Join("|", root.Shell.GetComponentsInChildren<TMP_Text>().Select(t => Regex.Replace(t.text, "<[^>]+>", "")));
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator WeekContinuesFromThePreFeaturePlayer()
+        {
+            yield return StartAgain();
+            Assert.IsNull(Saves.Game, "a fresh launch");
+            Assert.IsNull(_root.Shell.ContinueButton);
+            string path = Path.Combine(Application.dataPath, "Aphae/Tests/EditMode/SampleSaves/pre-week-dc021ed.save");
+            Put(SaveFile.Name, File.ReadAllBytes(path));
+            yield return StartAgain();
+            Assert.AreEqual(6, Saves.Game.Places.Count);
+            yield return Continue();
+            Assert.IsEmpty(Episode.Week);
+            Assert.AreEqual("studio", Sim.SetId);
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
+            Episode.StartCut();
+            foreach (var clip in Episode.Cut.footage.Take(3)) Episode.PickMoment(clip.id);
+            Episode.ShowCut();
+            yield return Ready();
+            Press(Cards.Buttons[3]);
+            while (Episode.Phase == EpisodePhase.Night) yield return null;
+            yield return SaveAndGoOn(EpisodeCardKind.LastTime);
+            Assert.AreEqual(1, Episode.Week.Count);
+            Assert.IsNotNull(Episode.Reply().beat);
+            Episode.ShowWeek();
+            yield return SaveAndGoOn(EpisodeCardKind.Week);
+            Assert.AreEqual(1, Episode.Week.Count);
+        }
+
         // --- Going on ---
 
         [UnityTest, Timeout(120000)]

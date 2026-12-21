@@ -44,7 +44,8 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | Home | Back to the whole room |
 | Left-click an agent | Follow them and open their inspector (click them again to pick the follow back up after a pan) |
 | Space, `,` and `.` | Pause time, slower, faster |
-| 1, 2 or Tab in the Studio | 1 is Night, 2 is Paper, Tab switches between them |
+| 1, 2, 3, 4 or Tab in a playable set | Night, Paper, Noir, Pixel or cycle to the next look |
+| Esc → Settings → Compare | Try looks on the paused scene. Keep saves the choice for this room. Cancel or Esc restores the previous look. |
 | 1 2 3 4 or Tab, test office only | Pick one of the four looks, or go to the next one |
 | Left-drag furniture, test office only | Move it (green ghost: allowed, red: not) |
 | Escape | Leave a confession close-up, let go of the selected agent, then the pause menu. New day there is another episode during an episode, and Title goes back to the title |
@@ -631,9 +632,9 @@ for it.
 - the prefab's Animator, if it has one, is driven through three
   parameters: float `Speed`, int `Pose` (the `CharacterPose` value) and
   bool `Speaking`; a child named `BubbleAnchor` marks the top of the head
-- an imported model keeps its own materials: the looks' lighting,
-  outlines and post-processing still apply to it, but its meshes and
-  colours do not change with the look
+- the test office, Night and Paper keep imported character materials.
+  Noir and Pixel swap materials on the live models. The same meshes,
+  rig, poses and picking targets stay in place.
 
 `ICharacterVisual` (in `Game/Characters`) is the whole contract.
 
@@ -727,7 +728,17 @@ station in that file: someone sits in the red chair, facing the room, and
 confesses. O, or the set button, goes Studio, Velvet, Arcade, Pool, Story room,
 Office and round again: every playable set that has
 data, by its `order`, then the test office. Each set keeps the look last picked
-for it, Night or Paper.
+for it in its own setting. The gallery and the test office have separate controls.
+
+**Noir** gives the room a low side light, deep ink outlines, silver faces and
+spots of red. **Pixel** uses three bands of light and a reduced palette.
+It renders the world at the nearest whole-number scale to 225 lines, then
+enlarges it with point sampling. The HUD stays at window resolution.
+
+In **Settings**, **Compare** moves the four choices to the bottom of the
+screen and leaves the room paused. Use the buttons, number keys or Tab.
+**Keep** saves that look for the room. **Cancel** or Escape puts the old
+one back. Both return to Settings.
 
 In Velvet free play, choose **Ask for duet** beside the set button. A soloist
 can invite a guest. If nobody is singing, the most outgoing free performer

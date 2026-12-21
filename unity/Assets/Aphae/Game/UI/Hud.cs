@@ -23,6 +23,8 @@ namespace Aphae.Game
         RectTransform _lookPill;
         TMP_Text _lookLabel;
         TMP_Text _setLabel;
+        Image _status, _setButton;
+        Color _speedColor = Palette.WarmYellow;
         float _lookPillUntil;
 
         public event Action SetToggleRequested;
@@ -41,6 +43,32 @@ namespace Aphae.Game
             _lookLabel.text = text;
             _lookPill.gameObject.SetActive(true);
             _lookPillUntil = Time.unscaledTime + 2f;
+        }
+
+        public void SetLook(string look)
+        {
+            bool noir = look == "Noir", pixel = look == "Pixel";
+            Color background = noir ? Palette.NoirBlack : pixel ? Palette.PixelShadow : Palette.UiPanel;
+            _speedColor = noir ? Palette.NoirSilver : pixel ? Palette.PixelMint : Palette.WarmYellow;
+            _status.color = _setButton.color = _lookPill.GetComponent<Image>().color = background;
+            _lookLabel.color = _setLabel.color = noir || pixel ? _speedColor : Palette.UiText;
+            foreach (var stripe in _stripes)
+            {
+                stripe.color = noir ? Palette.NoirRed : Palette.PixelMint;
+                stripe.enabled = noir || pixel;
+            }
+            _shownSpeed = -1;
+            Refresh();
+        }
+
+        readonly System.Collections.Generic.List<Image> _stripes = new();
+
+        void AddStripe(RectTransform panel)
+        {
+            var edge = UiKit.MakePanel("Accent", panel, Palette.Clear);
+            UiKit.Anchor(edge, Vector2.zero, Vector2.right, Vector2.zero);
+            edge.sizeDelta = new Vector2(0, 1.5f);
+            _stripes.Add(edge.GetComponent<Image>());
         }
 
         public void SetActiveSetName(string name)
@@ -100,6 +128,11 @@ namespace Aphae.Game
             setButton.sizeDelta = new Vector2(88f, 18f);
             _setLabel = UiKit.MakeText("SetLabel", setButton, "Set", 10f, Palette.UiText, TextAlignmentOptions.Center);
             UiKit.Stretch(_setLabel.rectTransform, 4f, 0f, 4f, 0f);
+            _status = bar.GetComponent<Image>();
+            _setButton = setButton.GetComponent<Image>();
+            AddStripe(bar);
+            AddStripe(setButton);
+            AddStripe(_lookPill);
             var button = setButton.gameObject.AddComponent<Button>();
             button.targetGraphic = setButton.GetComponent<Image>();
             button.onClick.AddListener(() => SetToggleRequested?.Invoke());
@@ -127,7 +160,7 @@ namespace Aphae.Game
             {
                 _shownSpeed = clock.SpeedIndex;
                 _speedLabel.text = clock.SpeedLabel;
-                _speedLabel.color = clock.IsPaused ? Palette.Red : Palette.WarmYellow;
+                _speedLabel.color = clock.IsPaused ? Palette.Red : _speedColor;
             }
         }
     }

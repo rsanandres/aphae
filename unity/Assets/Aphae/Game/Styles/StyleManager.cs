@@ -44,7 +44,7 @@ namespace Aphae.Game
             new Dictionary<(int, SurfaceKind, Color, float), Material>();
         VolumeProfile[] _profiles;
         DepthOfField[] _depthOfField;
-        int _pixelViewHeight = -1;
+        int _pixelViewHeight = -1, _pixelTarget;
         Color _tint = Palette.NoTint;
         float _darkness;
 
@@ -188,8 +188,7 @@ namespace Aphae.Game
             _assets.quantizeFeature.SetActive(look.Pixelated && look.Quantize);
             _assets.ambientOcclusionFeature.SetActive(look.AmbientOcclusion);
             _assets.pipeline.msaaSampleCount = look.Msaa;
-            _pixelViewHeight = -1;
-            ApplyResolution();
+            SetResolution(look.Pixelated ? look.PixelHeight : 0);
 
             Shader.SetGlobalVector(OutlineColorId, ((Color)Palette.Outline).linear);
             Shader.SetGlobalFloat(OutlineThicknessId, look.OutlineThickness);
@@ -273,11 +272,18 @@ namespace Aphae.Game
                 dof.focusDistance.value = Mathf.Max(0.5f, Vector3.Distance(_camera.transform.position, FocusPoint));
         }
 
+        // Remember the active scene's target across resizes, independently of the office preset.
+        internal void SetResolution(int targetHeight)
+        {
+            _pixelTarget = targetHeight;
+            _pixelViewHeight = -1;
+            ApplyResolution();
+        }
+
         /// <summary>The pixelated look renders at a whole-number fraction of the view.</summary>
         void ApplyResolution()
         {
-            var look = Current;
-            if (!look.Pixelated)
+            if (_pixelTarget == 0)
             {
                 if (_pixelViewHeight != 0)
                 {
@@ -292,7 +298,7 @@ namespace Aphae.Game
             if (height == _pixelViewHeight)
                 return;
             _pixelViewHeight = height;
-            _assets.pipeline.renderScale = 1f / StylePreset.PixelScale(height, look.PixelHeight);
+            _assets.pipeline.renderScale = 1f / StylePreset.PixelScale(height, _pixelTarget);
             _assets.pipeline.upscalingFilter = UpscalingFilterSelection.Point;
         }
 

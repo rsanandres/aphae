@@ -50,6 +50,7 @@ namespace Aphae.Game
         public Camera Camera { get; private set; }
         /// <summary>Set false to ignore mouse and keyboard (menus, comparison shots).</summary>
         public bool InputEnabled = true;
+        internal bool HoldView;
         /// <summary>When the player last moved the camera by hand, in game-loop seconds.</summary>
         public float SteeredAt { get; private set; } = float.NegativeInfinity;
         bool _readingInput;
@@ -128,7 +129,8 @@ namespace Aphae.Game
             if (InputEnabled)
                 ReadInput();
             _readingInput = false;
-            Model.Tick(Time.unscaledDeltaTime);
+            if (!HoldView)
+                Model.Tick(Time.unscaledDeltaTime);
             Apply();
         }
 

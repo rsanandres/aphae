@@ -7,7 +7,7 @@
   "roomRotationY": 180,
   "allowFurnitureDrag": false,
   "defaultLook": "Night",
-  "supportedLooks": ["Night", "Paper"],
+  "supportedLooks": ["Night", "Paper", "Noir", "Pixel"],
   "primitiveCharacterScale": 1.45,
   "hiddenPreviewGroups": [],
   "grid": {

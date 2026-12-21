@@ -13,7 +13,7 @@ namespace Aphae.Core
     /// whispered secret but the one on the tape: only those get a line on
     /// screen that says who told whom.
     /// </summary>
-    sealed class EpisodeFootage
+    sealed partial class EpisodeFootage
     {
         internal sealed class Spoken
         {
@@ -90,6 +90,7 @@ namespace Aphae.Core
             _episode = episode;
             _data = data;
             var sim = episode.Sim;
+            WatchStations(sim);
             sim.Secrets.Admitted += OnAdmitted;
             sim.Conversations.LineSpoken += OnLine;
             sim.Conversations.Ended += OnTalkEnded;
@@ -98,6 +99,7 @@ namespace Aphae.Core
         public void Stop()
         {
             var sim = _episode.Sim;
+            LeaveStations(sim);
             sim.Secrets.Admitted -= OnAdmitted;
             sim.Conversations.LineSpoken -= OnLine;
             sim.Conversations.Ended -= OnTalkEnded;

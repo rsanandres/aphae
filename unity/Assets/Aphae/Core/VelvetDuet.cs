@@ -20,6 +20,7 @@ namespace Aphae.Core
         public int Completed { get; private set; }
         public int Refused { get; private set; }
         public event Action<AgentSim, string, string> Remarked;
+        public event Action<AgentSim, AgentSim> Sung;
 
         internal static void Attach(Simulation sim)
         {
@@ -202,6 +203,7 @@ namespace Aphae.Core
             }
             if (_beat < ChorusMinutes) return;
             if (Completed < int.MaxValue) Completed++;
+            Sung?.Invoke(_lead, _guest);
             _lead.Needs.Restore(NeedType.Social, 10);
             _guest.Needs.Restore(NeedType.Social, 10);
             _guest.Needs.Restore(NeedType.Productivity, 15);

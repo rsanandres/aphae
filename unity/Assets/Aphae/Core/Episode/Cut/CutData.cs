@@ -16,6 +16,7 @@ namespace Aphae.Core
         public sealed class Kind
         {
             public string id;
+            public bool still;
             /// <summary>What it says on the moment: secret, gossip, row, kind, laugh or show.</summary>
             public string tag;
             /// <summary>What there is in it for an audience, 0 to 3.</summary>

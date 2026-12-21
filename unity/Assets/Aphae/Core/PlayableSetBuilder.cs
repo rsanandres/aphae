@@ -73,7 +73,7 @@ namespace Aphae.Core
         {
             var office = CreateOffice(set);
             var place = PlaceLines.Load(set.place);
-            var sim = new Simulation(seed, office, spawnCast: false, secrets: SecretPool.Load().At(place));
+            var sim = new Simulation(seed, office, spawnCast: false, secrets: SecretPool.Load().At(place)) { SetId = set.id };
             sim.Conversations.Lines = sim.Conversations.Lines.At(place);
             if (sim.Producer != null)
                 sim.Producer.Place = place;

@@ -108,7 +108,7 @@ namespace Aphae.Core
         public Episode(Simulation sim, EpisodeData data = null, IProducerDesk desk = null)
         {
             Sim = sim;
-            Data = data ?? EpisodeData.Load();
+            Data = data ?? EpisodeData.ForSet(sim.SetId);
             Desk = desk ?? new ProducerDesk(sim.Producer);
             Words = EpisodeWords.Load(sim.Seed);
             // Not the stream of Secrets, the producer or the words.
@@ -420,7 +420,7 @@ namespace Aphae.Core
         {
             Kind = EpisodeCardKind.Title,
             Heading = Words.Say("title"),
-            Lines = new[] { new EpisodeLine(Words.Say("opening"), new EpisodeRecord[0]), new EpisodeLine(Words.Say("opening_how"), new EpisodeRecord[0]), new EpisodeLine(Words.Say("opening_moves"), new EpisodeRecord[0]) },
+            Lines = new[] { new EpisodeLine(Words.Say(Words.Knows("opening_" + Sim.SetId) ? "opening_" + Sim.SetId : "opening"), new EpisodeRecord[0]), new EpisodeLine(Words.Say("opening_how"), new EpisodeRecord[0]), new EpisodeLine(Words.Say("opening_moves"), new EpisodeRecord[0]) },
             Options = new[] { new EpisodeOption(Words.Say("button_next")) },
         };
 

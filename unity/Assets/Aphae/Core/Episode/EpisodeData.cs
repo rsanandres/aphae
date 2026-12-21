@@ -163,6 +163,22 @@ namespace Aphae.Core
         /// <summary>Trust in the producer has to move this much since the morning to be called a change.</summary>
         public float feelChange = 4f;
 
+        // A long route out of the pool or a two-player game can keep a caller
+        // busy. Give the cast time to finish before the ordinary Studio call.
+        internal static EpisodeData ForSet(string id)
+        {
+            var data = Load();
+            if (!string.IsNullOrEmpty(id)) data.set = id;
+            switch (id)
+            {
+                case "velvet": data.call.first = "10:15"; break;
+                case "arcade": data.call.first = "10:10"; break;
+                case "pool": data.call.first = "10:00"; break;
+                case "story_room": data.call.first = "10:20"; break;
+            }
+            return data;
+        }
+
         public static EpisodeData Load()
         {
             var asset = Resources.Load<TextAsset>("Data/episode");

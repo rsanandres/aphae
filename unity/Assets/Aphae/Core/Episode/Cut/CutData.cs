@@ -97,6 +97,15 @@ namespace Aphae.Core
         public Kind Of(string id) => Array.Find(kinds, kind => kind.id == id) ?? throw new InvalidOperationException($"cut.json has no kind '{id}'");
         public Audience Watching(string id) => Array.Find(audiences, audience => audience.id == id);
 
+        // The two rows of StationStills.svg, counted from one. Zero is speech.
+        static readonly string[] Frames =
+        {
+            "piano", "duet", "hockey", "cabinet", "dance",
+            "float", "splash", "pin", "build", "veto",
+        };
+
+        public static int StationFrame(string kind) => Array.IndexOf(Frames, kind) + 1;
+
         public static CutData Load()
         {
             var asset = Resources.Load<TextAsset>("Data/cut");

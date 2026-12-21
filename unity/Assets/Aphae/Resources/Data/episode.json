@@ -1,5 +1,11 @@
 {
   "set": "studio",
+  "venues": [
+    {"id": "velvet", "first": "10:15"},
+    {"id": "arcade", "first": "10:10"},
+    {"id": "pool", "first": "10:00"},
+    {"id": "story_room", "first": "10:20"}
+  ],
   "choice": "15:00",
   "end": "22:00",
   "call": { "first": "10:30", "second": "13:40", "leaveSeated": "14:30", "latest": "20:00", "grace": 15, "retryMinutes": 4 },

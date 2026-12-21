@@ -20,6 +20,7 @@ namespace Aphae.Game
 
         GameRoot _root;
         GameLoop _loop;
+        EpisodeCallSheet _sheet;
         CanvasGroup _title, _pause, _settings, _dim;
         RectTransform _settingsBody;
         TMP_Text _prompt, _seedLabel, _notice;
@@ -126,19 +127,25 @@ namespace Aphae.Game
             var words = EpisodeWords.Load(_root.RunSeed);
             var saves = _root.Saves;
             var left = saves.Game;
-            float newGames = left != null ? SavedNewGamesAt : NewGamesAt;
-            EpisodeButton = MakeTitleButton(root, WithKey(left, "E", words.Say("button_play")), -70f, newGames, () => _root.Episode.Begin());
-            FreePlayButton = MakeTitleButton(root, WithKey(left, "F", words.Say("button_free")), 70f, newGames, () => _loop.StartRun());
-            if (left != null)
+            SaveText = saves.File != null ? string.Join("\n", SaveLines.About(saves.File.Found, left)) : "";
+            float bottom = SaveText.Length > 0 ? SaveTextAt : 0;
+            _sheet = new EpisodeCallSheet(_root, root, bottom, left == null ? 63 : 74);
+            float y = left == null ? 42 : 49;
+            EpisodeButton = MakeTitleButton(root, WithKey(left, "E", words.Say("button_play")), bottom,
+                left == null ? -121 : 39, y, left == null ? 234 : 138, left == null ? 29 : 38, () => _root.Episode.Begin(_sheet.Selected));
+            FreePlayButton = MakeTitleButton(root, WithKey(left, "F", words.Say("button_free")), bottom,
+                left == null ? 121 : 177, y, left == null ? 234 : 122, left == null ? 29 : 38, () => _loop.StartRun());
+            if (left == null)
+                EpisodeButton.GetComponent<UnityEngine.UI.Image>().color = Palette.Teal;
+            else
             {
-                ContinueButton = MakeTitleButton(root, WithKey(left, "ENTER", SaveLines.Continue), 0f, ContinueAt, () => _root.Continue());
-                ((RectTransform)ContinueButton.transform).sizeDelta = new Vector2(200f, 38f);
+                ContinueButton = MakeTitleButton(root, WithKey(left, "ENTER", SaveLines.Continue), bottom,
+                    -138, y, 200, 38, () => _root.Continue());
                 ContinueButton.GetComponent<UnityEngine.UI.Image>().color = Palette.Teal; // the one that Enter presses
                 UiKit.Stretch(ContinueButton.GetComponentInChildren<TMP_Text>().rectTransform, 4f, 4f, 4f, 16f);
                 var where = UiKit.MakeText("Where", ContinueButton.transform, SaveLines.Left(left), 9f, Palette.UiText, TextAlignmentOptions.Center);
                 UiKit.Stretch(where.rectTransform, 4f, 20f, 4f, 4f);
             }
-            SaveText = saves.File != null ? string.Join("\n", SaveLines.About(saves.File.Found, left)) : "";
             if (SaveText.Length > 0)
                 MakeSaveText(root, saves.File);
 
@@ -146,13 +153,10 @@ namespace Aphae.Game
             _prompt = UiKit.MakeText("Prompt", backing, left != null ? SaveLines.Replaces : words.Say("title_keys"), 10f, Palette.White, TextAlignmentOptions.Center);
             _prompt.characterSpacing = 4f;
             _prompt.fontStyle = FontStyles.Bold;
-            PlaceCentred(backing, left != null ? SavedPromptAt : PromptAt, Vector2.zero, new Vector2(_prompt.preferredWidth + 20f, 18f));
+            PlaceCentred(backing, bottom, new Vector2(0, 14), new Vector2(_prompt.preferredWidth + 20f, 18f));
             UiKit.Stretch(_prompt.rectTransform);
         }
 
-        // Where things are on the title, as parts of its height: without a save, and with one.
-        const float NewGamesAt = 0.33f, PromptAt = 0.25f;
-        const float ContinueAt = 0.365f, SavedNewGamesAt = 0.255f, SavedPromptAt = 0.18f;
         const float SaveTextAt = 0.14f, SaveTextWidth = 500f;
         const float NoticeWidth = 350f;
 
@@ -220,12 +224,12 @@ namespace Aphae.Game
             _noticePanel.anchoredPosition = new Vector2(-reserve / 2f, 6f);
         }
 
-        UnityEngine.UI.Button MakeTitleButton(RectTransform root, string label, float x, float height, UnityEngine.Events.UnityAction onClick)
+        UnityEngine.UI.Button MakeTitleButton(RectTransform root, string label, float bottom, float x, float y, float width, float height, UnityEngine.Events.UnityAction onClick)
         {
             var button = MakeSmallButton(root, label, Vector2.zero, Vector2.zero, onClick);
             button.name = "Button " + label.Substring(label.LastIndexOf('>') + 1).Trim();
             button.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None }; // Enter is read below
-            PlaceCentred((RectTransform)button.transform, height, new Vector2(x, 0f), new Vector2(130f, 24f));
+            PlaceCentred((RectTransform)button.transform, bottom, new Vector2(x, y), new Vector2(width, height));
             return button;
         }
 
@@ -670,23 +674,23 @@ namespace Aphae.Game
                 _noticePanel.gameObject.SetActive(false);
             if (_loop.State == RunState.Title)
             {
-                // A click goes to one of the two buttons.
                 var keys = Keyboard.current;
                 if (keys == null || UiKit.HasModifier(keys))
                     return;
+                _sheet.Keys(keys);
                 bool enter = keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame;
                 if (ContinueButton != null)
                 {
-                    // Nothing else does anything, so that no key replaces a save by mistake.
+                    // Only E or F can replace a save.
                     if (enter)
                         _root.Continue();
                     else if (keys.eKey.wasPressedThisFrame)
-                        _root.Episode.Begin();
+                        _root.Episode.Begin(_sheet.Selected);
                     else if (keys.fKey.wasPressedThisFrame)
                         _loop.StartRun();
                 }
                 else if (enter)
-                    _root.Episode.Begin();
+                    _root.Episode.Begin(_sheet.Selected);
                 else if (keys.spaceKey.wasPressedThisFrame || LetterPressed(keys))
                     _loop.StartRun();
                 return;

@@ -221,3 +221,36 @@ were both run on seeds 3001 to 3500:
 - Most of it is in Air: 10.6 points against nothing there, and 1.2 in Bury.
 - The star was only counted for information. It was not part of the pass
   mark.
+
+## Booth calls in the five rooms
+
+Measured with the shared witness log. To repeat the check from the repository root, run
+
+```
+dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName~VenueSoak" --logger "console;verbosity=detailed"
+```
+
+Seeds 1 through 50 in each room, with a duet request at the start in Velvet.
+Each day uses one choice, cycling through Bury, Warn and Air. "Called" counts
+tapes made by someone the show sent to the booth. "Latest" is the latest
+time a tape used for the choice was made. A call can wait for a conversation,
+an occupied booth or a station to finish.
+
+| Room | First call | Called | Latest | 15:00 choice | Ending and graded cut | Matched after load | Stuck | Desks with stills |
+|---|---|---:|---|---:|---:|---:|---:|---:|
+| Studio | 10:30 | 1 | 10:45 | 50 | 50 | 50 | 0 | 0 |
+| Velvet | 10:15 | 2 | 10:31 | 50 | 50 | 50 | 0 | 50 |
+| Arcade | 10:10 | 3 | 10:57 | 50 | 50 | 50 | 0 | 50 |
+| Pool | 10:00 | 6 | 10:29 | 50 | 50 | 50 | 0 | 50 |
+| Story room | 10:20 | 2 | 10:36 | 50 | 50 | 50 | 0 | 50 |
+
+The check takes the first three moments on offer, gets both grades and
+compares the episode state with a second run loaded at the choice. Each
+step also checks for a walk without movement for 15 game minutes, or a walk
+lasting 15 game minutes overall (30 for the Pool and Story room, as in their
+set tests). The counts and tape times above matched in .NET 10 and Unity
+6000.3.29f1 EditMode. Save parity compares each run with its reload in
+the same runtime. The longest walk was at the Pool in both runs, 15.52
+minutes in .NET and 14.82 in Unity. Separate tests hold everyone idle to
+check the call time, interrupt an occupied booth before a second call,
+and check a saved star at the desk and after the cast watches the cut.

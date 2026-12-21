@@ -8,9 +8,10 @@ Play starts in the Studio with five characters. The older test office has
 three agents and four looks, and O switches to it. Both have needs, the
 heuristic brain, conversations, memories and secrets.
 
-The title has two buttons. **Play the episode** is one day in the Studio
-with a start, a choice and an ending, about a quarter of an hour long.
-**Free play** just lets it run. See [The episode](#the-episode).
+Pick the Studio, Velvet, Arcade, Pool or Story room on the call sheet.
+**Play the episode** spends one day there, about a quarter of an hour,
+with a start, a choice and an ending. **Free play** starts in the Studio.
+**Continue** returns to the saved place. See [The episode](#the-episode).
 
 Still only in Godot: two of the producer tools (nudge and interview), goals,
 life events, seasons and the LLM brain.
@@ -26,13 +27,14 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 
 | Input | Does |
 |---|---|
+| 1 to 5 or left and right on the title | Select a location for Play the episode. You can also click the photo. Play again and New day during the episode keep that location. |
 | Enter on the title | Play the episode (Space or a letter: free play) |
-| With a save, on the title | Enter: continue. E: a new episode. F: new free play. No other key does anything |
+| With a save, on the title | Enter: continue. E: a new episode. F: new free play. Choosing an episode location leaves Continue alone |
 | Enter or Space on a card | Next. Neither one makes a choice |
 | 1, 2 or 3 on the choice | Pick that one |
 | X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |
 | Enter or Space on the closing card | Cut the episode |
-| J or the star on the film tab | Keep one exchange for today's edit desk. Press J again on a later exchange, then Y to replace or N to keep the old star. Both answers are clickable |
+| J or the star on the film tab | Keep one exchange or station action for today's edit desk. Press J again on a later moment, then Y to replace or N to keep the old star. Both answers are clickable |
 | At the edit desk | 1 to 9: put a moment in, or take it out. N, M: swap the first two, or the last two. Backspace: take the last one out. Enter: show it. B: back. All of it works with the mouse too |
 | C on the grades | Go back and change the cut |
 | O | Switch between the Studio and the test office. Not during an episode |
@@ -238,8 +240,10 @@ One day, 08:00 to 22:00, on top of an ordinary simulation. The rules are in
 
 1. Title card, then one card for each of the five. The clock is held while
    any card is up.
-2. The first secret admitted in the booth is the tape. If nobody has gone
-   by 10:30, someone is sent, and then someone else, until there is one.
+2. The first secret admitted in the booth is the tape. If nobody has gone,
+   someone is sent, and then someone else, until there is one. The first
+   call is at 10:30 in the Studio, 10:15 in Velvet, 10:10 in the Arcade,
+   10:00 at the Pool and 10:20 in the Story room.
 3. At 15:00 a card asks what to do with it. Each option says what is likely,
    read from the same chances the outcome is rolled from.
    - **Air**: everybody knows at once. Each of the others takes a side.
@@ -334,6 +338,12 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
   ids, times and the line that was said. It only listens. It takes no random
   numbers and changes nothing, so the day is the one it would have been
   without it.
+- The desk can also offer illustrated stills of things that happened in the
+  room. Velvet has the piano and a **completed** duet. The Arcade has
+  air hockey, watching a cabinet and dancing together. The Pool has
+  floats and splashes. In the Story room someone pins a card, builds on
+  a pitch or shoots it down. A caption describes the action. Nobody is
+  quoted, and no secret travels with the still.
 - Nothing is footage that the player could not have seen or heard. The booth
   is, as they heard it. A secret whispered to somebody is not, except the one
   on the tape, because only that one gets a line by the clock.
@@ -342,14 +352,15 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
   stops one from being more than half of them, but over the 1,200 days that
   were measured none ever was.
 - **The star** keeps the latest eligible joke, kindness, row, cold remark,
-  praise or grumble on the desk. It lasts for the episode day. The tab waits
-  for the next exchange and shows who spoke, when and a line from the talk.
+  praise, grumble or station action on the desk. It lasts for the episode day.
+  The tab shows a time, the cast involved and a quote or action caption.
   A star takes the last ranked slot if the desk is full. It never picks a
   place in the cut. The producer's Pick a Star move is independent.
 - **Witnesses** live in each saved place. Read `Simulation.Witnesses.Beats`
   or `Find(id)` with a clip's `beatId`. Each beat has a stable local id,
   original participant ids, absolute game minutes, the observed words and
-  a nullable `PublicAt`. Use `Observed` for quotable material. Whisper and
+  a nullable `PublicAt`. A positive `Still` identifies the frame of a station
+  action, which has no spoken line. Use `Observed` for quotable material. Whisper and
   reveal records have no quote, even after disclosure. Count only `reveal`
   beats for distinct disclosures. An observed third party goes in `About`
   and need not have witnessed the exchange. Room announcements, played tapes

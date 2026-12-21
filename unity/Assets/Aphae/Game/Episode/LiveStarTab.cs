@@ -130,14 +130,19 @@ namespace Aphae.Game
             Draw();
         }
 
-        static string Name(WitnessBeat beat) =>
-            $"{EpisodeData.Time(beat.Minutes)}   {CastNames.Of(beat.Who)} to {CastNames.Of(beat.Other)}";
+        static string Name(WitnessBeat beat)
+        {
+            string name = $"{EpisodeData.Time(beat.Minutes)}   {CastNames.Of(beat.Who)}";
+            if (beat.Other == "") return name;
+            return name + (beat.Still > 0 ? " + " : " to ") + CastNames.Of(beat.Other);
+        }
 
         void Draw()
         {
             bool kept = _shown == _marked;
             _headline.text = _prompt ? "Replace " + Name(_marked) + "?" : Name(_shown);
-            _line.text = _prompt ? "With " + Name(_shown) : _shown.ObservedLine;
+            _line.text = _prompt ? "With " + Name(_shown) :
+                _shown.Still > 0 ? _root.Episode.Episode.Words.Say("still_" + _shown.Kind, 0) : _shown.ObservedLine;
             _star.gameObject.SetActive(!_prompt);
             _star.interactable = !kept;
             _action.text = kept ? "On the desk" : _marked == null ? "J   Star\nfor desk" : "J   Move star";

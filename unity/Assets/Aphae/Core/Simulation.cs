@@ -19,6 +19,7 @@ namespace Aphae.Core
         int _thinkIndex;
 
         public int Seed { get; }
+        public string SetId { get; internal set; }
         public GameClock Clock { get; } = new GameClock();
         public Office Office { get; }
         public NavGrid Nav { get; }

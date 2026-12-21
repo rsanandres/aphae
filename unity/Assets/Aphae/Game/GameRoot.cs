@@ -56,14 +56,15 @@ namespace Aphae.Game
         // Carried across a scene reload so "New day" goes straight back into play.
         // Reset at startup because the Editor does not reload the domain between runs.
         static bool s_skipTitle;
-        static bool s_playEpisode; // and that day is another episode
+        static string s_replaySet; // only Play again and New day during an episode
         static bool s_restarted; // the command line had its say when the game started
         static SaveFile s_continue; // the save that the next scene goes on from
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            s_skipTitle = s_playEpisode = s_restarted = false;
+            s_skipTitle = s_restarted = false;
+            s_replaySet = null;
             s_continue = null;
         }
 
@@ -129,7 +130,7 @@ namespace Aphae.Game
                 if (from == RunState.Title)
                     _titleDismissedFrame = Time.frameCount;
             };
-            if (s_skipTitle && !s_playEpisode && saved == null)
+            if (s_skipTitle && s_replaySet == null && saved == null)
             {
                 // A new day has just begun.
                 Audio.PlaySting();
@@ -147,9 +148,9 @@ namespace Aphae.Game
             // Create refreshes while this property is still empty, so the title still thinks it is the office.
             Shell.Refresh(instant: true);
 
-            if (s_playEpisode || (!s_restarted && HasArgument("--episode")))
-                Episode.Begin();
-            s_playEpisode = false;
+            if (s_replaySet != null || (!s_restarted && HasArgument("--episode")))
+                Episode.Begin(s_replaySet);
+            s_replaySet = null;
             // A new day, a smoke test or --skip-title goes straight into the run.
             string smokeFolder = SmokeTest.RequestedFolder();
             string checkFolder = SmokeTest.RequestedBuildCheckFolder();
@@ -369,11 +370,11 @@ namespace Aphae.Game
             Restart(skipTitle: false, episode: false);
         }
 
-        static void Restart(bool skipTitle, bool episode)
+        void Restart(bool skipTitle, bool episode)
         {
             s_restarted = true;
             s_skipTitle = skipTitle;
-            s_playEpisode = episode;
+            s_replaySet = episode ? Episode.Episode?.Sim.SetId ?? PlayableSetController.DefaultSetId : null;
             Time.timeScale = 1f;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }

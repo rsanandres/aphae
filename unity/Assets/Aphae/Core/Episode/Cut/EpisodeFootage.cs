@@ -13,7 +13,7 @@ namespace Aphae.Core
     /// whispered secret but the one on the tape: only those get a line on
     /// screen that says who told whom.
     /// </summary>
-    sealed class EpisodeFootage
+    sealed partial class EpisodeFootage
     {
         internal sealed class Spoken
         {
@@ -38,7 +38,7 @@ namespace Aphae.Core
         public WitnessBeat Starred => _star != null && (int)(_star.minutes / 1440f) + 1 == _episode.Sim.Clock.Day
             ? Log.Find(_star.beatId) : null;
 
-        // Only audible room exchanges. No tape, private asides, booth,
+        // Audible room exchanges and station actions. No tape, private asides, booth,
         // cards or producer moves. Keep the last one until a new one lands.
         FootageClip Latest()
         {
@@ -49,6 +49,8 @@ namespace Aphae.Core
                 var clip = _all[i];
                 if ((int)(clip.minutes / 1440f) + 1 != _episode.Sim.Clock.Day)
                     continue;
+                if (Log.Find(clip.beatId)?.Still > 0)
+                    return clip;
                 switch (clip.kind)
                 {
                     case "kind": case "joke": case "row": case "cold": case "grumble": case "praise":
@@ -90,6 +92,7 @@ namespace Aphae.Core
             _episode = episode;
             _data = data;
             var sim = episode.Sim;
+            WatchStations(sim);
             sim.Secrets.Admitted += OnAdmitted;
             sim.Conversations.LineSpoken += OnLine;
             sim.Conversations.Ended += OnTalkEnded;
@@ -98,6 +101,7 @@ namespace Aphae.Core
         public void Stop()
         {
             var sim = _episode.Sim;
+            LeaveStations(sim);
             sim.Secrets.Admitted -= OnAdmitted;
             sim.Conversations.LineSpoken -= OnLine;
             sim.Conversations.Ended -= OnTalkEnded;

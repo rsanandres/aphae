@@ -47,7 +47,7 @@ namespace Aphae.Core
                 .Saves("_thinkTimer _thinkIndex ThinkCount EarlySocialHook _stepRemainder")
                 .Added("Witnesses")
                 .Has("_rng Clock Nav Office _agents Conversations Secrets Producer Activities Seats Pace Duet")
-                .Built("Seed _startingTrust Pathfinder Space Privacy")
+                .Built("Seed SetId _startingTrust Pathfinder Space Privacy")
                 .Without("nothing is saved during a step", "IsStepping")
                 .Calls("Brain AgentStateChanged ActionStarted InteractionStarted InteractionFinished InteractionCancelled Remembered")
                 .IsSound = o => ((Simulation)o).HasSoundTurns;
@@ -121,7 +121,7 @@ namespace Aphae.Core
             // --- What there is to do ---
 
             var duet = Part<VelvetDuet>("duet")
-                .Built("_sim _mic _harmony").Calls("Remarked _brain")
+                .Built("_sim _mic _harmony").Calls("Remarked Sung _brain")
                 .Saves("_lead? _guest? _declined? _audience _wait _beat _rest Completed Refused");
             duet.MayBeNew = true;
             duet.IsSound = o => ((VelvetDuet)o).IsSound;
@@ -189,7 +189,7 @@ namespace Aphae.Core
             Made<CutReason>("cut reason").Saves("what clip second who worth weak");
             Made<CutMark>("mark").Saves("who why about clip");
             Made<CutSecret>("cut secret").Saves("secret owner since");
-            Made<CutMoment>("moment").Saves("Id Tag TagWord Time Caption Line Who Place").Added("Starred");
+            Made<CutMoment>("moment").Saves("Id Tag TagWord Time Caption Line Who Place").Added("Starred Still");
             Made<CutAudience>("audience").Saves("Id Name Taste? Letter Summary Comments");
 
             // --- Not in a save ---

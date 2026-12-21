@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace Aphae.Game
 {
-    /// <summary>A free-play request. The singers decide whether to take it.</summary>
+    /// <summary>A Velvet request. The singers decide whether to take it.</summary>
     public sealed class DuetButton : MonoBehaviour
     {
         GameRoot _root;
@@ -36,11 +36,14 @@ namespace Aphae.Game
             if (Available) _root.ActiveSim.Duet.Request();
         }
 
-        bool Available => _root.Loop.IsPlaying && !_root.Hushed && _root.Episode?.Running != true &&
+        bool Available => _root.Loop.IsPlaying && !_root.Hushed && _root.Episode?.HoldsKeys != true &&
             _root.Producer?.Open != true && _root.CloseUp?.Active != true && _root.ActiveSim.Duet != null;
 
         public void Refresh()
         {
+            // During an episode the set switch is gone and the episode bar
+            // needs the space to its left.
+            ((RectTransform)transform).anchoredPosition = new Vector2(_root.Episode?.Running == true ? -6 : -98, -6);
             gameObject.SetActive(Available);
             if (!gameObject.activeSelf) return;
             var duet = _root.ActiveSim.Duet;

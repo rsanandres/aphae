@@ -119,7 +119,9 @@ namespace Aphae.Game
                 Vector3 head = _camera.WorldToScreenPoint(view.Visual.BubbleAnchor.position);
                 if (head.z <= 0f)
                     continue;
-                float scale = label.canvas.scaleFactor;
+                // The wrap and edit desk disable the HUD canvas. The Pool still
+                // checks its parasol against the cast behind the card.
+                float scale = label.canvas != null ? label.canvas.scaleFactor : 1f;
                 float halfName = (label.preferredWidth + 4f) * scale / 2f;
                 float top = head.y + (PoolLift + label.rectTransform.rect.height / 2f) * scale;
                 Vector3 foot = _camera.WorldToScreenPoint(view.transform.position);

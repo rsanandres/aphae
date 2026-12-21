@@ -179,6 +179,34 @@ namespace Aphae.Tests
             Assert.IsTrue(expected.SequenceEqual(actual), "it became another day");
         }
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ContinueAndPlayAgainKeepTheVenue([Values("velvet", "arcade", "pool", "story_room")] string place)
+        {
+            yield return StartAgain();
+            _root.Episode.Begin(place);
+            yield return Ready();
+            Episode.SkipOpening();
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Choice);
+            yield return SaveAndGoOn(EpisodeCardKind.Choice);
+            Assert.AreEqual(place, _root.Sets.ActiveSetId);
+            Assert.AreSame(Sim, Episode.Sim);
+            Assert.AreEqual(place, Episode.Data.set);
+            Episode.Answer(1);
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
+            Episode.StartCut();
+            yield return SaveAndGoOn(EpisodeCardKind.Cut);
+            Episode.LeaveCut();
+            yield return Ready();
+            var last = _root;
+            Press(Cards.Buttons[1]);
+            yield return NextScene(last);
+            Assert.AreEqual(place, _root.Sets.ActiveSetId);
+            Assert.AreEqual(place, Episode.Data.set);
+            Assert.AreEqual(EpisodeCardKind.Title, Cards.Shown.Kind);
+            Assert.IsNull(Episode.Cut);
+            Assert.IsNull(Episode.Starred);
+        }
+
         [UnityTest, Timeout(300000)]
         public IEnumerator AnEpisodeGoesOnAtEveryCard()
         {

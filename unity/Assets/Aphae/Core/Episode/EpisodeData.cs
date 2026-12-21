@@ -147,6 +147,13 @@ namespace Aphae.Core
             public int newsTimes = 2;
         }
 
+        [Serializable]
+        public sealed class Venue
+        {
+            public string id, first;
+        }
+
+        public Venue[] venues = Array.Empty<Venue>();
         public string set = "studio";
         public string choice = "15:00", end = "22:00";
         public Call call = new Call();
@@ -162,6 +169,17 @@ namespace Aphae.Core
         public float trustWeight = 0.2f;
         /// <summary>Trust in the producer has to move this much since the morning to be called a change.</summary>
         public float feelChange = 4f;
+
+        // A long route out of the pool or a two-player game can keep a caller
+        // busy. Give the cast time to finish before the ordinary Studio call.
+        internal static EpisodeData ForSet(string id)
+        {
+            var data = Load();
+            if (!string.IsNullOrEmpty(id)) data.set = id;
+            var venue = Array.Find(data.venues, v => v.id == id);
+            if (venue != null) data.call.first = venue.first;
+            return data;
+        }
 
         public static EpisodeData Load()
         {

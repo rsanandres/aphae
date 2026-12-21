@@ -170,6 +170,11 @@ namespace Aphae.Tests
                 // The Producer button is 78 wide, 6 from the corner.
                 Assert.LessOrEqual(card.xMax, screen.xMax - 84f, $"{where}: the card touches the Producer button");
             }
+            foreach (var art in Cards.GetComponentsInChildren<RawImage>())
+            {
+                Assert.IsNotNull(art.texture, $"{where}: missing art for {art.name}");
+                Assert.IsFalse(art.raycastTarget, $"{where}: {art.name} blocks the mouse");
+            }
             var labels = Cards.GetComponentsInChildren<TMP_Text>();
             foreach (var label in labels)
             {
@@ -178,6 +183,8 @@ namespace Aphae.Tests
                 Assert.GreaterOrEqual(label.fontSize * Cards.Panel.localScale.x, 9f, $"{where} is too small to read: {label.text}"); // 18 pixels at 1280x720
                 Assert.LessOrEqual(label.textBounds.size.y, label.rectTransform.rect.height + 2f, $"{where} runs on: {label.text}");
                 Inside(In(label.rectTransform), card, 0f, label.text);
+                if (label.transform.parent.TryGetComponent<Button>(out var button))
+                    Inside(In(label.rectTransform), In((RectTransform)button.transform), -0.01f, label.text);
                 foreach (var other in labels)
                     Assert.IsTrue(other == label || !In(other.rectTransform).Overlaps(In(label.rectTransform)), $"{where}: \"{label.text}\" is over \"{other.text}\"");
             }

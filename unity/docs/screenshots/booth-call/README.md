@@ -40,7 +40,19 @@ The original panel has Rumour selected and Pip enters for a normal visit.
 The Blender [source and export notes](../../../Tools/booth/README.md)
 describe the table, cards, film viewer and three poses.
 
-| Size | Producer before | Booth before |
+For the after shots, select **Booth → Pip → Press** and call Pip. The
+cards show the same line the player just heard. The cut at 08:02 shows the
+startled pose. At 08:07 Pip leans in to answer. Choosing Bluff instead
+shows the trust warning and the scoff pose without the film viewer.
+
+| Scene | Before | After |
 | --- | --- | --- |
-| 1024 × 768 | ![Original panel](before/panel-1024x768.png) | ![Original close-up](before/booth-1024x768.png) |
-| 1280 × 720 | ![Original panel](before/panel-1280x720.png) | ![Original close-up](before/booth-1280x720.png) |
+| Producer · 1024 × 768 | ![Rumour selected](before/panel-1024x768.png) | ![Press with Pip’s quote](after/panel-1024x768.png) |
+| Booth · 1024 × 768 | ![Normal visit](before/booth-1024x768.png) | ![Pip reacts to the viewer](after/booth-1024x768.png) |
+| Producer · 1280 × 720 | ![Rumour selected](before/panel-1280x720.png) | ![Press with Pip’s quote](after/panel-1280x720.png) |
+| Booth · 1280 × 720 | ![Normal visit](before/booth-1280x720.png) | ![Pip reacts to the viewer](after/booth-1280x720.png) |
+
+| Listening and replying | Bluff warning | Scoff |
+| --- | --- | --- |
+| ![Pip answers](after/reply-1024x768.png) | ![The warning before calling](after/bluff-panel-1024x768.png) | ![Pip calls the bluff](after/scoff-1024x768.png) |
+| ![Pip answers](after/reply-1280x720.png) | ![The warning before calling](after/bluff-panel-1280x720.png) | ![Pip calls the bluff](after/scoff-1280x720.png) |

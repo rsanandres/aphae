@@ -111,6 +111,26 @@ namespace Aphae.Tests
             Assert.IsTrue(_root.CloseUp.Active);
             Assert.AreSame(view, _root.CloseUp.Subject);
             Assert.IsFalse(table.GetComponent<Renderer>().forceRenderingOff);
+            if (question == BoothQuestion.Press)
+            {
+                var camera = _root.CameraRig.Camera;
+                var frame = viewer.GetComponentsInChildren<Renderer>().Single(r => r.name.StartsWith("Frame rail"));
+                foreach (float aspect in new[] { 4f / 3f, 16f / 9f })
+                {
+                    camera.aspect = aspect;
+                    yield return null;
+                    var box = frame.localBounds;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var corner = new Vector3((i & 1) == 0 ? box.min.x : box.max.x,
+                            (i & 2) == 0 ? box.min.y : box.max.y, (i & 4) == 0 ? box.min.z : box.max.z);
+                        var point = camera.WorldToViewportPoint(frame.transform.TransformPoint(corner));
+                        Assert.That(point.x, Is.InRange(0f, 1f), $"viewer clipped at aspect {aspect}");
+                        Assert.That(point.y, Is.InRange(.18f, 1f), "viewer must clear the caption");
+                    }
+                }
+                camera.ResetAspect();
+            }
             _sim.Clock.SetSpeed(1);
             for (int i = 0; i < 1000; i++) _sim.Tick(1f / 60);
             _sim.Clock.SetSpeed(0);

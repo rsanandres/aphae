@@ -25,8 +25,8 @@ namespace Aphae.Core
         public static string Left(SavedGame game) =>
             $"Day {game.Sim.Clock.Day}, {game.Sim.Clock.TimeString}, {Place(game.Place)}";
 
-        /// <summary>What the title says about what was found: one line each, or none.</summary>
-        public static IReadOnlyList<string> About(SaveFound found, SavedGame game)
+        /// <summary>What the title says about what was found: one line per problem, or none.</summary>
+        public static IReadOnlyList<string> About(SaveFound found, SavedGame game, bool countsOnly = false)
         {
             var lines = new List<string>();
             switch (found)
@@ -39,9 +39,28 @@ namespace Aphae.Core
                 case SaveFound.Newer: lines.Add(Newer); break;
             }
             if (game != null)
-                foreach (string place in game.StartFresh)
-                    lines.Add(Sentence(Place(place)) + (game.DamagedPlaces.Contains(place) ? " couldn't be read from your save, so it starts fresh." : " has changed since your save, so it starts fresh."));
+            {
+                // Leave room for the backup warning above both reasons for starting fresh.
+                AddPlaces(lines, game.StartFresh.Except(game.DamagedPlaces), false, countsOnly);
+                AddPlaces(lines, game.DamagedPlaces, true, countsOnly);
+            }
             return lines;
+        }
+
+        static void AddPlaces(List<string> lines, IEnumerable<string> places, bool damaged, bool countsOnly)
+        {
+            var names = places.Select(Place).ToArray();
+            if (names.Length == 0)
+                return;
+            if (names.Length == 1)
+            {
+                lines.Add(Sentence(names[0]) + (damaged ? " couldn't be read from your save, so it starts fresh." : " has changed since your save, so it starts fresh."));
+                return;
+            }
+
+            string subject = countsOnly ? $"{names.Length} places"
+                : Sentence(string.Join(", ", names.Take(names.Length - 1)) + " and " + names.Last());
+            lines.Add(subject + (damaged ? " couldn't be read and will start fresh." : " have changed and will start fresh."));
         }
 
         static string Sentence(string words) => char.ToUpperInvariant(words[0]) + words.Substring(1);

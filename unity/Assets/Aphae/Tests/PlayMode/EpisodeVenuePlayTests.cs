@@ -91,6 +91,28 @@ namespace Aphae.Tests
             Blocked("wrap");
             Episode.StartCut();
             Blocked("cut");
+            foreach (var clip in Episode.Cut.footage.Take(3)) Episode.PickMoment(clip.id);
+            Episode.ShowCut();
+            yield return Ready();
+            Press(Cards.Buttons[3]);
+            Blocked("night");
+            while (Episode.Phase == EpisodePhase.Night) yield return null;
+            yield return Ready();
+            Assert.AreEqual(EpisodeCardKind.LastTime, Episode.Card.Kind);
+            Assert.IsNotEmpty(Episode.Reply().line);
+            Blocked("screening");
+            Press(Cards.Buttons[0]);
+            yield return Ready();
+            Assert.AreEqual(EpisodeCardKind.Week, Episode.Card.Kind);
+            Blocked("week");
+            Press(Cards.Buttons[2]);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(2, Episode.Sim.Clock.Day);
+            Assert.AreEqual("velvet", Episode.Sim.SetId);
+            Assert.IsTrue(ask.isActiveAndEnabled && ask.interactable);
+            Press(ask);
+            Assert.IsFalse(Episode.Sim.Duet.CanAsk);
         }
 
         IEnumerator RequestDuet()

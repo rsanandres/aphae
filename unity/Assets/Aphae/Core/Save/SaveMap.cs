@@ -45,11 +45,14 @@ namespace Aphae.Core
 
             Part<Simulation>("place")
                 .Saves("_thinkTimer _thinkIndex ThinkCount EarlySocialHook _stepRemainder")
+                .Added("Witnesses")
                 .Has("_rng Clock Nav Office _agents Conversations Secrets Producer Activities Seats Pace Duet")
                 .Built("Seed _startingTrust Pathfinder Space Privacy")
                 .Without("nothing is saved during a step", "IsStepping")
                 .Calls("Brain AgentStateChanged ActionStarted InteractionStarted InteractionFinished InteractionCancelled Remembered")
                 .IsSound = o => ((Simulation)o).HasSoundTurns;
+            Made<WitnessLog>("witness log").Saves("_beats");
+            Made<WitnessBeat>("beat").Saves("Id Minutes Kind Who Other ObservedLine PublicAt? _witnesses Subject?");
             Part<RunRandom>("random").Saves("_numbers _at _behind").IsSound = o => ((RunRandom)o).IsSound;
             Part<GameClock>("clock")
                 .Saves("GameMinutes SpeedIndex _accumulator _lastDay")
@@ -176,9 +179,9 @@ namespace Aphae.Core
 
             // --- Cutting it ---
 
-            Part<EpisodeFootage>("footage").Saves("_all _talks").Built("_episode _data");
+            Part<EpisodeFootage>("footage").Saves("_all _talks").Added("_star?").Built("_episode _data");
             Made<EpisodeFootage.Spoken>("spoken").Saves("Who Line Kind Minutes IsNews");
-            Made<FootageClip>("clip").Saves("id kind minutes who other about line secret owner since");
+            Made<FootageClip>("clip").Saves("id kind minutes who other about line secret owner since").Added("beatId");
             Part<CutRoom>("cut room").Has("Cut").Built("_episode Data")
                 .Make = episode => new CutRoom((Episode)episode, CutData.Load(), new List<FootageClip>());
             Part<EpisodeCut>("cut").Saves("seed footage picks grades marks spoken letsOut due watched").IsSound = o => ((EpisodeCut)o).IsSound;
@@ -186,7 +189,7 @@ namespace Aphae.Core
             Made<CutReason>("cut reason").Saves("what clip second who worth weak");
             Made<CutMark>("mark").Saves("who why about clip");
             Made<CutSecret>("cut secret").Saves("secret owner since");
-            Made<CutMoment>("moment").Saves("Id Tag TagWord Time Caption Line Who Place");
+            Made<CutMoment>("moment").Saves("Id Tag TagWord Time Caption Line Who Place").Added("Starred");
             Made<CutAudience>("audience").Saves("Id Name Taste? Letter Summary Comments");
 
             // --- Not in a save ---

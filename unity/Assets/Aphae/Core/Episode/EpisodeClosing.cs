@@ -272,14 +272,8 @@ namespace Aphae.Core
         }
 
         // That they passed it on then, to that person, and not another secret before it.
-        bool WasAboutTheTape(EpisodeRecord talked)
-        {
-            if (_episode.Tape != null)
-                foreach (var telling in _episode.Tape.Secret.Tellings)
-                    if (telling.From == talked.Who.Id && telling.To == talked.Other.Id && Mathf.Abs(telling.Minutes - talked.Minutes) < 0.01f)
-                        return true;
-            return false;
-        }
+        bool WasAboutTheTape(EpisodeRecord talked) => _episode.Tape != null &&
+            _episode.Sim.Witnesses.WasTold(_episode.Tape.Secret, talked.Who.Id, talked.Other.Id, talked.Minutes);
 
         // A move writes its memories in the same moment as its note.
         static bool IsOf(ProducerNote deed, Memory memory)

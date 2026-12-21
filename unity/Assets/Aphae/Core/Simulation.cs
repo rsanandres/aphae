@@ -30,6 +30,7 @@ namespace Aphae.Core
         public BoothPrivacy Privacy { get; }
         /// <summary>Who is hiding what, who has been told, and the confession booth.</summary>
         public Secrets Secrets { get; }
+        public WitnessLog Witnesses { get; } = new WitnessLog();
         /// <summary>The player's moves. Null only in a test that asked for the sim without them. Its own random numbers; it never draws from <see cref="Value"/>.</summary>
         public Producer Producer { get; }
         /// <summary>Optional room activities (cabinets, two-player matches, dance floor). Null on sets without them.</summary>
@@ -228,6 +229,7 @@ namespace Aphae.Core
         /// <summary>Everything in here has just been filled in from a save.</summary>
         internal void Loaded(bool sameLayout)
         {
+            Witnesses.Restore(Secrets);
             Nav.RebuildAsLoaded(Office.Obstacles(), Office.StaticBlockedCells);
             if (!sameLayout)
                 foreach (var agent in _agents)

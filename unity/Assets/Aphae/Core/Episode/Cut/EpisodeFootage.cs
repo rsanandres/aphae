@@ -32,6 +32,57 @@ namespace Aphae.Core
         /// <summary>Everything that was recorded, in the order it happened.</summary>
         public IReadOnlyList<FootageClip> All => _all;
 
+        FootageClip _star;
+        WitnessLog Log => _episode.Sim.Witnesses;
+
+        public WitnessBeat Starred => _star != null && (int)(_star.minutes / 1440f) + 1 == _episode.Sim.Clock.Day
+            ? Log.Find(_star.beatId) : null;
+
+        // Only audible room exchanges. No tape, private asides, booth,
+        // cards or producer moves. Keep the last one until a new one lands.
+        FootageClip Latest()
+        {
+            if (_episode.Card != null || !_episode.IsRunning || _episode.Phase == EpisodePhase.Closing)
+                return null;
+            for (int i = _all.Count - 1; i >= 0; i--)
+            {
+                var clip = _all[i];
+                if ((int)(clip.minutes / 1440f) + 1 != _episode.Sim.Clock.Day)
+                    continue;
+                switch (clip.kind)
+                {
+                    case "kind": case "joke": case "row": case "cold": case "grumble": case "praise":
+                        return clip;
+                }
+            }
+            return null;
+        }
+
+        public WitnessBeat Live => Log.Find(Latest()?.beatId ?? -1);
+
+        public bool TryStar(int beatId, bool replace)
+        {
+            var clip = Latest();
+            if (clip == null || clip.beatId != beatId || beatId < 0 || Starred != null && !replace)
+                return false;
+            _star = clip;
+            return true;
+        }
+
+        public void Restore()
+        {
+            foreach (var clip in _all)
+                if (clip.beatId < 0 && clip.kind != "intro")
+                    clip.beatId = Log.Record(clip);
+        }
+
+        public void SawIntro(string who)
+        {
+            var clip = _all.Find(c => c.kind == "intro" && c.who == who);
+            if (clip != null)
+                clip.beatId = Log.Record(clip);
+        }
+
         public EpisodeFootage(Episode episode, CutData data)
         {
             _episode = episode;
@@ -51,7 +102,7 @@ namespace Aphae.Core
             _talks.Clear();
         }
 
-        void Add(string kind, float minutes, AgentSim who, AgentSim other, string line, string about = "", Secret secret = null)
+        void Add(string kind, float minutes, AgentSim who, AgentSim other, string line, string about = "", Secret secret = null, int sameBeat = -1)
         {
             if (string.IsNullOrEmpty(line) || who == null)
                 return;
@@ -63,6 +114,8 @@ namespace Aphae.Core
                 clip.owner = secret.Owner;
                 clip.since = secret.Minutes;
             }
+            if (kind != "intro") // intros are made in advance and can be skipped
+                clip.beatId = sameBeat >= 0 ? sameBeat : Log.Record(clip);
             _all.Add(clip);
         }
 
@@ -204,9 +257,10 @@ namespace Aphae.Core
             }
             if (coldA + coldB > 0)
                 return;
+            Spoken best = null;
             if (said.FindAll(s => s.Kind == "positive").Count >= 2)
             {
-                var best = Longest(said, "positive");
+                best = Longest(said, "positive");
                 if (best != null)
                     Add("kind", best.Minutes, best.Who, best.Who == talk.A ? talk.B : talk.A, best.Line);
             }
@@ -214,7 +268,9 @@ namespace Aphae.Core
             for (int i = 0; i + 1 < said.Count; i++)
                 if (CutData.StartsLikeOneOf(said[i].Line, _data.jokes))
                 {
-                    Add("joke", said[i].Minutes, said[i].Who, said[i + 1].Who, said[i].Line);
+                    // Two tags for the same utterance share one identity. A repeated quote does not.
+                    int same = said[i] == best ? _all[_all.Count - 1].beatId : -1;
+                    Add("joke", said[i].Minutes, said[i].Who, said[i + 1].Who, said[i].Line, sameBeat: same);
                     return;
                 }
         }
@@ -256,6 +312,24 @@ namespace Aphae.Core
                     break;
                 offer.Add(best);
                 left.Remove(best);
+            }
+            // Preserve the ranked offer exactly unless a star needs a seat.
+            // If one line qualified twice, keep the actual frame the player saw.
+            if (Starred != null)
+            {
+                offer.RemoveAll(c => c.beatId == _star.beatId);
+                left.RemoveAll(c => c.beatId == _star.beatId);
+                if (offer.Count >= _data.most)
+                {
+                    left.Add(offer[offer.Count - 1]);
+                    offer.RemoveAt(offer.Count - 1);
+                }
+                offer.Add(_star);
+                if (offer.Count < _data.least && left.Count > 0)
+                {
+                    offer.Add(left[0]);
+                    left.RemoveAt(0);
+                }
             }
             // Both audiences have to be able to get something out of it, if the day had it.
             MakeRoomFor(offer, left, kind => kind.warm >= 2f, _data.leastWarm);
@@ -300,7 +374,9 @@ namespace Aphae.Core
                     return;
                 if (offer.Count >= _data.most)
                 {
-                    int last = offer.FindLastIndex(clip => !Is(clip));
+                    int last = offer.FindLastIndex(clip => clip != _star && !Is(clip));
+                    if (last < 0)
+                        return;
                     left.Add(offer[last]);
                     offer.RemoveAt(last);
                 }

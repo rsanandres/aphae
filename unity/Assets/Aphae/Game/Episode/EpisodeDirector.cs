@@ -18,6 +18,7 @@ namespace Aphae.Game
         EpisodeCards _cards;
         EpisodeBar _bar;
         EpisodeNote _note;
+        LiveStarTab _star;
         const float WhisperSeconds = 3f;
         // How close an introduction looks, and how far below the person: the card is under them.
         const float IntroDistance = 11f, IntroDrop = 0.9f;
@@ -40,7 +41,7 @@ namespace Aphae.Game
         public bool Running => Episode != null && Episode.IsRunning;
         public bool CardUp => Running && Episode.Card != null;
         /// <summary>The keys are a card's: one is up, or was until this frame's press closed it.</summary>
-        public bool HoldsKeys => CardUp || _tookKeyAt == Time.frameCount;
+        public bool HoldsKeys => CardUp || _star.Asking || _tookKeyAt == Time.frameCount;
 
         public static EpisodeDirector Create(GameRoot root)
         {
@@ -55,6 +56,7 @@ namespace Aphae.Game
             director._cards.SwapPicked += director.Swap;
             director._bar = EpisodeBar.Create(root.Hud.transform);
             director._note = EpisodeNote.Create(root.Hud.transform);
+            director._star = new LiveStarTab(root);
             return director;
         }
 
@@ -110,6 +112,8 @@ namespace Aphae.Game
                 RunNight();
                 return true;
             }
+            if (_star.Asking)
+                return true; // hold the exchange until the player answers
             Episode.Advance(realDelta);
             int minute = (int)Episode.Sim.Clock.GameMinutes;
             if (minute != _minute)
@@ -293,7 +297,11 @@ namespace Aphae.Game
                 _bar.Show(Episode.Status());
             }
             if (!CardUp)
+            {
+                if (Running && NoteIsReadable())
+                    _star.Keys(Keyboard.current);
                 return;
+            }
             HoldInput(true);
             var keyboard = Keyboard.current;
             if (keyboard != null && _root.Loop.IsPlaying && _cards.Ready && !UiKit.HasModifier(keyboard))
@@ -301,7 +309,12 @@ namespace Aphae.Game
         }
 
         // After everything that can open a menu or cut to the booth this frame.
-        void LateUpdate() => _note.Tick(Time.unscaledDeltaTime, NoteIsReadable());
+        void LateUpdate()
+        {
+            bool readable = NoteIsReadable();
+            _note.Tick(Time.unscaledDeltaTime, readable);
+            _star.Refresh(readable && Running ? Episode : null);
+        }
 
         // The keys written on the buttons. Enter and Space go on from a card with one way on, and never choose.
         void TakeKeys(Keyboard keyboard)

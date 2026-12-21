@@ -91,6 +91,8 @@ namespace Aphae.Core
         public static List<(AgentSim who, string line)> Watch(Episode episode, CutData data, EpisodeCut cut)
         {
             var sim = episode.Sim;
+            for (int i = 0; i < EpisodeCut.Places; i++)
+                sim.Witnesses.Screen(cut.At(i).beatId, sim.Clock.GameMinutes);
             // If one got out in the night, this tells whoever had not heard, and nothing else comes of it.
             foreach (var secret in cut.letsOut)
                 sim.Secrets.Air(Find(episode, secret.secret, secret.owner, secret.since));

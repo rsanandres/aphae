@@ -62,6 +62,12 @@ namespace Aphae.Core
         internal EpisodeFootage Recorder { get; }
         /// <summary>Everything that happened so far that the player saw or heard, in order. The edit desk offers some of it.</summary>
         public IReadOnlyList<FootageClip> Footage => Recorder.All;
+        /// <summary>Most recent star-eligible exchange while the room is live.</summary>
+        public WitnessBeat LiveExchange => Recorder.Live;
+        public WitnessBeat Starred => Recorder.Starred;
+        /// <summary>Reject stale clicks, and require explicit consent to replace today's one star.</summary>
+        public bool TryStar(int beatId, bool replace = false) => Recorder.TryStar(beatId, replace);
+
         readonly CutData _cutData = CutData.Load();
         CutRoom _cutRoom;
         EpisodeCard _wrap;
@@ -336,11 +342,14 @@ namespace Aphae.Core
                 var telling = tellings[_tellingsSeen];
                 _records.Add(new EpisodeRecord { Kind = RecordKind.Telling, Minutes = telling.Minutes, Who = Agent(telling.From), Other = Agent(telling.To) });
             }
-            if (_outNoted || !Tape.Secret.Exposed || tellings.Count == 0)
+            if (_outNoted || tellings.Count == 0 || !Tape.Secret.Exposed)
+                return;
+            var reveal = Sim.Witnesses.Revelation(Tape.Secret);
+            if (reveal == null)
                 return;
             _outNoted = true;
             var last = tellings[Math.Min(Secrets.ExposureCount, tellings.Count) - 1];
-            _records.Add(new EpisodeRecord { Kind = RecordKind.Out, Minutes = last.Minutes, Who = Agent(last.From), Other = Agent(last.To) });
+            _records.Add(new EpisodeRecord { Kind = RecordKind.Out, Minutes = reveal.Minutes, Who = Agent(last.From), Other = Agent(last.To) });
         }
 
         // --- The choice ---
@@ -435,6 +444,8 @@ namespace Aphae.Core
             if (Card == null && !Sim.Clock.IsPaused)
                 _speedBefore = Sim.Clock.SpeedIndex;
             Card = card;
+            if (card.Kind == EpisodeCardKind.Intro)
+                Recorder.SawIntro(card.Who.Id);
             if (card.Kind == EpisodeCardKind.Exchange)
                 Fallout.Spoken(); // what the producer says lands now, not when the button was pressed
             Sim.Clock.SetSpeed(0);
@@ -640,6 +651,7 @@ namespace Aphae.Core
         /// <summary>Everything in here has just been filled in from a save. The constructor has it listening, which by the night is over.</summary>
         internal void Loaded()
         {
+            Recorder.Restore();
             if (Phase != EpisodePhase.Night)
                 return;
             Recorder.Stop();

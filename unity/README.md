@@ -9,8 +9,9 @@ three agents and four looks, and O switches to it. Both have needs, the
 heuristic brain, conversations, memories and secrets.
 
 Pick the Studio, Velvet, Arcade, Pool or Story room on the call sheet.
-**Play the episode** spends one day there, about a quarter of an hour,
-with a start, a choice and an ending. **Free play** starts in the Studio.
+**Play the episode** opens a [three-day run](#three-days) with the same five
+cast members. Each day lasts about a quarter of an hour at normal speed.
+Pick the location again after each broadcast. **Free play** starts in the Studio.
 **Continue** returns to the saved place. See [The episode](#the-episode).
 
 Still only in Godot: two of the producer tools (nudge and interview), goals,
@@ -36,7 +37,9 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | Enter or Space on the closing card | Cut the episode |
 | J or the star on the film tab | Keep one exchange or station action for today's edit desk. Press J again on a later moment, then Y to replace or N to keep the old star. Both answers are clickable |
 | At the edit desk | 1 to 9: put a moment in, or take it out. N, M: swap the first two, or the last two. Backspace: take the last one out. Enter: show it. B: back. All of it works with the mouse too |
-| C on the grades | Go back and change the cut |
+| On the grades | C to recut. N to air it and continue the run. K to air it and leave for free play. P to start over |
+| On Last time or Final verdict | Enter or Space to see the week board. K to leave for free play. P starts a new run after the verdict |
+| On the week board | Click a location or press 1 to 5 to start the next episode. B to see the reply or verdict again |
 | O | Switch between the Studio and the test office. Not during an episode |
 | G during free play | Step through the five gallery sets, then back to the game |
 | Tab / Escape in gallery | Toggle Night and Paper / return immediately |
@@ -389,11 +392,11 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
   the grade, the biggest first. Only the wording depends on what was said
   about the cut before.
 - A secret that is still in gets out if a moment in the cut gives it away. The
-  grades name each one, and the player can go back and change the cut. Keep
-  watching settles the list. If one of them gets out by itself in the night,
+  grades name each one, and the player can go back and change the cut. N or
+  K settles the list. If one of them gets out by itself in the night,
   whoever has not heard it still does at 08:00.
-- **The night** runs after Keep watching, and only after a cut: the same
-  simulation from 22:00 to 08:00, in the steps the day is made of, a few
+- **The night** runs after N or K on the grades, and only after a cut.
+  The same simulation runs from 22:00 to 08:00, in the steps the day is made of, a few
   milliseconds a frame behind a card. Nothing of it is shown or heard
   (`GameRoot.Hush`). Without a cut, free play goes on at 22:00.
 - **The morning** (`CutMorning.cs`): everyone watches it at 08:00. Somebody
@@ -419,6 +422,35 @@ A build can play one by itself and save a picture of every card:
 `air` or `bury` for the other choices, `--speed 3` to hurry and `--moves` to
 make both moves on the way. At the end it cuts the episode, with a booth
 moment first, and sleeps on it.
+
+### Three days
+
+**N** on the grades keeps the run going. The cast watches at 08:00. On the
+second and third mornings the person in the closing shot answers the way
+you showed them. Change the ending on the desk to give someone else the
+last word. A day without a tape still has a cut.
+
+The **week board** shows the three moments in order, their times, the location
+and both grades. Pick a venue for the new day, including the one you just
+left. Trust, relationships, grudges, secrets and their tellings follow the
+cast. A refusal can leave a reminder the next morning without charging trust
+again. Everyone gets a fresh start at the new stations. The producer gets
+two moves and a new star to use. **K** leaves the run for free play.
+
+After the third cut the **final verdict** counts A and B grades for each
+audience. Two or more win that audience. The number of public reveals
+counts each disclosed secret once, even if its tape also airs.
+
+- `Core/Episode/Week.cs` stores a venue, three witness ids and the two
+  original grades per broadcast in the saved witness log. A draft adds
+  nothing. Reopening a reply never rerolls a line or plays the cut again.
+- The person, time and subject on the cards come from screened witness
+  records. A still can show an action without a quote. A handoff never
+  supplies the words of a whisper. Booth evidence follows the same cast
+  across locations with its original participants.
+- `Game/Episode/ScreeningCards.cs` lays out the cards. See the
+  [matched frames and save checks](docs/screenshots/week/README.md) and
+  [art sources](Tools/screening/README.md).
 
 ## Saves
 

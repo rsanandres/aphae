@@ -60,6 +60,24 @@ namespace Aphae.Tests
         }
 
         [UnityTest]
+        public IEnumerator AQueuedClickDoesNotFollowTheButtonToAnotherSimulation()
+        {
+            Open();
+            yield return Frames(3);
+            var ask = _root.Hud.transform.Find("DuetButton").GetComponent<Button>();
+            Assert.IsTrue(ask.isActiveAndEnabled && ask.interactable);
+            var previous = Sim;
+            _root.Sets.Show(SetId, PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load(SetId), 8));
+            Assert.AreNotSame(previous, Sim);
+            ask.onClick.Invoke();
+            Assert.IsTrue(Sim.Duet.CanAsk);
+            Assert.IsTrue(previous.Duet.CanAsk);
+            yield return Frames(2);
+            ask.onClick.Invoke();
+            Assert.IsFalse(Sim.Duet.CanAsk);
+        }
+
+        [UnityTest]
         public IEnumerator ABoothCallBlocksDuetsFromTheFirstStep()
         {
             Open();

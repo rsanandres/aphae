@@ -48,7 +48,9 @@ namespace Aphae.Game
                 var sim = _root.ActiveSim;
                 if (sim?.Duet == null || sim.Clock.IsPaused || !_root.Loop.IsPlaying || _root.Hushed ||
                     !_root.Hud.Canvas.isActiveAndEnabled || _root.Shell?.MenuUp == true ||
-                    _root.Episode?.HoldsKeys == true || _root.Producer?.Open == true || _root.CloseUp?.Active == true)
+                    _root.Shell?.TitleVisible == true || _root.Episode?.HoldsKeys == true ||
+                    _root.Producer?.Open == true || _root.Inspector?.Visible == true || _root.CloseUp?.Active == true ||
+                    _root.CloseUp?.Overlay?.PromptVisible == true || _root.CloseUp?.Overlay?.CaptionVisible == true)
                     return false;
                 // A call starts with the walk, before the close-up or the first line.
                 for (int i = 0; i < sim.Agents.Count; i++)

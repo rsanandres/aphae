@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Aphae.Core;
 using TMPro;
 using UnityEngine;
@@ -10,7 +11,7 @@ namespace Aphae.Game
     /// <summary>Choose where to shoot. No simulation changes until Play the episode.</summary>
     sealed class EpisodeCallSheet
     {
-        static readonly System.Collections.Generic.IReadOnlyList<string> Sets = PlayableSetDefinition.EpisodeSets;
+        internal static readonly IReadOnlyList<string> Sets = PlayableSetDefinition.EpisodeSets;
         readonly Image[] _frames = new Image[Sets.Count];
         readonly TMP_Text[] _labels = new TMP_Text[Sets.Count];
         readonly GameRoot _root;

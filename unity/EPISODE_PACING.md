@@ -227,7 +227,7 @@ were both run on seeds 3001 to 3500:
 Measured with the shared witness log. To repeat the check from the repository root, run
 
 ```
-dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName~VenueSoak" --logger "console;verbosity=detailed"
+dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName=Aphae.Tests.EpisodeVenueTests.VenueSoak" --logger "console;verbosity=detailed"
 ```
 
 Seeds 1 through 50 in each room, with a duet request at the start in Velvet.

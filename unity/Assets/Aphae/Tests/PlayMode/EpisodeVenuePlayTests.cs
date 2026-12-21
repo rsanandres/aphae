@@ -22,7 +22,10 @@ namespace Aphae.Tests
         {
             yield return null;
             var before = _root.ActiveSim;
-            Press(Location(place));
+            var location = Location(place);
+            var set = PlayableSetDefinition.Load(place);
+            Assert.AreEqual($"{set.order}   {set.displayName}", location.GetComponentInChildren<TMPro.TMP_Text>().text);
+            Press(location);
             Assert.AreSame(before, _root.ActiveSim);
             Assert.AreEqual(RunState.Title, _root.Loop.State);
             Press(_root.Shell.EpisodeButton);
@@ -67,6 +70,9 @@ namespace Aphae.Tests
             sim.Clock.SetSpeed(0);
             Blocked("clock paused");
             sim.Clock.SetSpeed(1);
+            _root.Inspector.Show(sim.Agents[0]);
+            Blocked("inspector");
+            _root.Inspector.Show(null);
             _root.Producer.SetOpen(true);
             Blocked("producer");
             _root.Producer.SetOpen(false);
@@ -90,9 +96,13 @@ namespace Aphae.Tests
         IEnumerator RequestDuet()
         {
             var ask = _root.Hud.transform.Find("DuetButton").GetComponent<Button>();
+            // Let the HUD settle without changing the seeded opening before the request.
+            Episode.Sim.Clock.SetSpeed(0);
+            yield return null;
+            yield return null;
             Episode.Sim.Clock.SetSpeed(1);
-            yield return null;
-            yield return null;
+            ask.GetComponent<DuetButton>().Refresh();
+            Canvas.ForceUpdateCanvases();
             Assert.IsTrue(Episode.Sim.Duet.CanAsk);
             Assert.IsTrue(ask.isActiveAndEnabled && ask.interactable);
             Press(ask);

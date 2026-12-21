@@ -48,6 +48,7 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | Esc → Settings → Compare | Try looks on the paused scene. Keep saves the choice for this room. Cancel or Esc restores the previous look. |
 | 1 2 3 4 or Tab, test office only | Pick one of the four looks, or go to the next one |
 | Left-drag furniture, test office only | Move it (green ghost: allowed, red: not) |
+| B on the pause menu | Open the witness board. Click a photo or press its number to cycle through that person’s links. Click a symbol or use the left and right arrows to read the evidence. B or Escape returns to pause |
 | Escape | Leave a confession close-up, let go of the selected agent, then the pause menu. New day there is another episode during an episode, and Title goes back to the title |
 
 ## The four office looks
@@ -357,6 +358,18 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
   leaves the words of a private exchange private. A skipped intro can be
   screened and still have no observed words. Old saves recover available
   observations and start unstarred.
+- **The witness board** reads the current place’s saved observations when
+  opened. The five numbered prints use the same cast models as the room.
+  Friends and Rivals mark an exchange of kind words or a two-sided row.
+  A joke, a cold remark or gossip about a third person is insufficient.
+  Crush points one way and requires Pip’s explicit spoken declaration.
+  Told follows a named handoff, never the subject of a rumour. A planted
+  rumour links two cast members only once the wrap names its recipient.
+  Private words stay off the board, even after a public reveal.
+  The latest example of each kind and direction gets a note. Pairs share a
+  string, so step through the notes to see each direction or kind. Blank
+  space means there is no such evidence. The board never reads relationship
+  scores, changes play or saves its own history.
 - **The grades** (`CutScreening.cs`) come from the cut alone. The same footage
   and the same cut always get the same two letters. The Blankets like kindness
   and count the ending twice. The Keyholes like secrets and trouble and count

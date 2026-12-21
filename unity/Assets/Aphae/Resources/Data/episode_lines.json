@@ -411,7 +411,7 @@
       {"key": "answer_tell", "say": ["Okay! Okay. I'll tell them, I'll do it fast, I'll start with whoever has the kindest face!", "No, I want to. I'll draw them a picture first!"]},
       {"key": "answer_blame", "say": ["It was {other}! I knew it, {other} had a face on at lunch!", "{other}. I painted {other} a birthday card!"]},
       {"key": "answer_quiet", "say": ["I need to go and be near a wall.", "Oh. Okay. I don't think I can do people right now."]},
-      {"key": "kind", "say": ["Oh, {owner}! I want to knit something!", "I love {owner} more now! Is that allowed?", "I had a little cry, but for {owner}, not about {owner}!"]},
+      {"key": "kind", "say": ["Oh, {owner}! I want to knit something!", "I have a crush on {owner}! Is that allowed?", "I had a little cry, but for {owner}, not about {owner}!"]},
       {"key": "unkind", "say": ["I can't look at {owner}. It's clashing with everything I thought!", "And I let {owner} water my fern!", "Oh, {owner}. I'd drawn such a nice one of {owner}."]},
       {"key": "visit_kind", "say": ["I made you a card! It's just a colour. It's a really good colour!", "Come and sit by the big plant with me. You don't have to talk!", "I've put a blanket on your chair! It's the mustard one, so you know I mean it!"]},
       {"key": "visit_kind_reply", "say": ["Don't be nice, I'll go again!", "That's so kind, I'm going to need a minute and possibly a towel!"]},

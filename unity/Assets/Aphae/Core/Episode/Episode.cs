@@ -456,7 +456,12 @@ namespace Aphae.Core
         {
             if (_cards.Count > 0)
             {
-                Show(_cards.Dequeue());
+                var next = _cards.Dequeue();
+                // Only the wrap names the recipient of a planted rumour.
+                // Leaving the desk re-shows the same card without dequeuing it.
+                if (next.Kind == EpisodeCardKind.Wrap)
+                    Sim.Witnesses.SawWrap(next, Now);
+                Show(next);
                 return;
             }
             Card = null;

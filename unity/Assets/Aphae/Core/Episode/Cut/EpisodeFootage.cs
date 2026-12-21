@@ -137,7 +137,11 @@ namespace Aphae.Core
             if (secret.Exposed)
                 Add(teller.Id == secret.Owner ? "out_own" : "out", _episode.Now, teller, listener, line, teller.Id == secret.Owner ? "" : secret.Owner, secret);
             else if (teller.Id == secret.Owner)
-                Add("confide", _episode.Now, teller, listener, line);
+            {
+                if (!string.IsNullOrEmpty(line))
+                    Add("confide", _episode.Now, teller, listener, line,
+                        sameBeat: Log.OwnerHandoff(_episode.Now, teller.Id, listener.Id, line));
+            }
             else
                 Add("told", _episode.Now, teller, listener, line, secret.Owner, secret);
         }

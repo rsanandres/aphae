@@ -37,6 +37,11 @@ namespace Aphae.Tests
             Assert.AreEqual(set.stations.Length, office.Objects.Count, "every station is of a kind the sim knows");
             string[] Of(string type) => office.Objects.Where(o => o.Type == type).Select(o => o.Id).ToArray();
             CollectionAssert.AreEquivalent(new[] { "microphone", "piano" }, Of("desk"));
+            CollectionAssert.AreEqual(new[] { "harmony" }, Of("harmony"));
+            var harmony = set.FindStation("harmony");
+            var piano = set.FindStation("piano");
+            Assert.AreEqual("Sing", harmony.pose);
+            Assert.AreEqual((piano.approachCol, piano.approachRow), (harmony.approachCol, harmony.approachRow));
             Assert.AreEqual(4, Of("coffee_machine").Length, "two bar stools at each end, with standing room between them");
             Assert.AreEqual(6, Of("couch").Length, "two stools at each of three tables");
             Assert.AreEqual(1, Of(OfficeObject.ConfessionBooth).Length);

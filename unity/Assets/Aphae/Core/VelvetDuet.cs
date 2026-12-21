@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Aphae.Core
 {
@@ -9,7 +10,7 @@ namespace Aphae.Core
     /// The normal station walks and interaction timers remain authoritative.</summary>
     public sealed class VelvetDuet
     {
-        const float RequestMinutes = 60, RefusalMinutes = 6, ApplauseAt = 8, ChorusMinutes = 14;
+        const float RequestMinutes = 60, RefusalMinutes = 6, IntermissionMinutes = 4, ApplauseAt = 8, ChorusMinutes = 14;
         readonly Simulation _sim;
         readonly OfficeObject _mic, _harmony;
         readonly Func<AgentSim, Decision> _brain;
@@ -38,14 +39,59 @@ namespace Aphae.Core
             _mic = mic;
             _harmony = harmony;
             _brain = sim.Brain;
-            sim.Brain = who => Reaction(who) != VelvetReaction.None ? Decision.Idle.Because("Listening to the song") : _brain(who);
+            sim.Brain = who => Reaction(who) is VelvetReaction.Clap or VelvetReaction.Heckle
+                ? Decision.Idle.Because("Listening to the song") : _brain(who);
+            // Producer orders can interrupt a walk or a song while paused, just
+            // before a save. During a step Tick already handles interruptions.
+            sim.AgentStateChanged += (who, from, to) => CheckInterruption(who);
+            sim.ActionStarted += (who, decision) => CheckInterruption(who);
         }
 
-        // A save may predate this activity. If present, both roles must be
-        // assigned together, even while the singers are still walking.
-        internal bool IsSound => (_lead == null) == (_guest == null) &&
-            (_lead == null || _lead != _guest) && _beat >= 0 && _beat < ChorusMinutes &&
-            _wait <= RequestMinutes && _rest <= RefusalMinutes && Completed >= 0 && Refused >= 0;
+        void CheckInterruption(AgentSim who)
+        {
+            if (_sim.IsStepping || (who != _lead && who != _guest)) return;
+            if (!AtOrGoing(_lead, _mic) || !AtOrGoing(_guest, _harmony) || (_beat > 0 && !Singing))
+                End();
+        }
+
+        // The reader checks this after restoring the entire cast and their stations.
+        internal bool IsSound
+        {
+            get
+            {
+                if (!(_wait >= 0 && _wait <= RequestMinutes && _rest >= 0 && _rest <= RefusalMinutes &&
+                    _beat >= 0 && _beat < ChorusMinutes) || Completed < 0 || Refused < 0)
+                    return false;
+
+                // The second mic is invitation-only, including the walk to it.
+                if (_sim.Agents.Any(a => a != _guest && AtOrGoing(a, _harmony)) ||
+                    _harmony.OccupantCount != (_guest?.UsingObject == _harmony ? 1 : 0))
+                    return false;
+
+                if (_lead == null)
+                {
+                    if (_guest != null || _beat != 0 || _audience.Count != 0 || (_wait > 0 && _rest > 0))
+                        return false;
+                    return _declined == null ? _rest <= IntermissionMinutes :
+                        _rest > 0 && Refused > 0 && _sim.Agents.Contains(_declined);
+                }
+
+                if (_wait != 0 || _rest != 0 || _declined != null || _lead == _guest ||
+                    !Performer(_lead, _mic) || !Performer(_guest, _harmony) || (_beat > 0 && !Singing))
+                    return false;
+
+                // Eligibility is a snapshot. A listener may have moved since the applause.
+                foreach (var pair in _audience)
+                    if (_beat < ApplauseAt || pair.Key == _lead || pair.Key == _guest ||
+                        !_sim.Agents.Contains(pair.Key) || !(pair.Value is VelvetReaction.Clap or VelvetReaction.Heckle))
+                        return false;
+                return true;
+            }
+        }
+
+        bool Performer(AgentSim who, OfficeObject station) =>
+            who != null && _sim.Agents.Contains(who) && AtOrGoing(who, station) &&
+            (who.UsingObject == null || station.IsOccupiedBy(who));
 
         public float Beat => _declined != null ? RefusalMinutes - _rest : _beat;
         public bool Singing => _lead?.UsingObject == _mic && _guest?.UsingObject == _harmony;
@@ -59,7 +105,7 @@ namespace Aphae.Core
         }
 
         bool Free(AgentSim who) => who.CanThink && !who.KeepsToThemselves &&
-            !_sim.Privacy.IsOffLimits(who, who.Position);
+            _sim.Producer?.IsOnTheWayToSit(who) != true && !_sim.Privacy.IsOffLimits(who, who.Position);
 
         bool CanWatch(AgentSim who) => Free(who) || who.UsingObject?.Type == "couch" ||
             who.UsingObject?.Type == "coffee_machine";
@@ -105,7 +151,7 @@ namespace Aphae.Core
                 lead.Execute(Decision.GoTo(_mic).Because("Taking the lead at the microphone"));
             if (tired || shy || feelings.Affinity < -5 || feelings.Trust < 25)
             {
-                Refused++;
+                if (Refused < int.MaxValue) Refused++;
                 _declined = guest;
                 _rest = RefusalMinutes;
                 Remarked?.Invoke(guest, tired ? "Too tired. Sing without me." : shy ? "I'll sit this one out." : "With you? No thanks.", "");
@@ -121,7 +167,7 @@ namespace Aphae.Core
         {
             if (_rest > 0)
             {
-                _rest -= delta;
+                _rest = Math.Max(0, _rest - delta);
                 if (_rest <= 0)
                 {
                     _declined = null;
@@ -131,7 +177,7 @@ namespace Aphae.Core
             if (_wait > 0)
             {
                 Invite();
-                if (_wait > 0) _wait -= delta;
+                if (_wait > 0) _wait = Math.Max(0, _wait - delta);
             }
             if (_lead == null) return;
             if (!AtOrGoing(_lead, _mic) || !AtOrGoing(_guest, _harmony))
@@ -155,7 +201,7 @@ namespace Aphae.Core
                 }
             }
             if (_beat < ChorusMinutes) return;
-            Completed++;
+            if (Completed < int.MaxValue) Completed++;
             _lead.Needs.Restore(NeedType.Social, 10);
             _guest.Needs.Restore(NeedType.Social, 10);
             _guest.Needs.Restore(NeedType.Productivity, 15);
@@ -164,11 +210,12 @@ namespace Aphae.Core
 
         void End()
         {
-            if (AtOrGoing(_guest, _harmony)) _guest.Execute(Decision.Idle);
+            var guest = _guest;
             _lead = _guest = null;
             _beat = 0;
-            _rest = 4;
+            _rest = IntermissionMinutes;
             _audience.Clear();
+            if (AtOrGoing(guest, _harmony)) guest.Execute(Decision.Idle);
         }
     }
 }

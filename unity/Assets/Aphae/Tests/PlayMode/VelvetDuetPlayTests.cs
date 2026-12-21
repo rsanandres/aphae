@@ -67,6 +67,113 @@ namespace Aphae.Tests
             ask.onClick.Invoke();
         }
 
+        IEnumerator Audience(int affinity)
+        {
+            Open();
+            (Who("emma").Position, Who("dave").Position) = (Who("dave").Position, Who("emma").Position);
+            yield return Use("clara", "microphone");
+            Who("dave").Relationships.With(Who("clara").Name).Trust = 70;
+            foreach (string id in new[] { "alice", "emma" })
+                Who(id).Relationships.With(Who("clara").Name).Affinity = affinity;
+            Sim.Duet.Request();
+            yield return Until(() => Sim.Duet.Singing, 25, "No chorus");
+            Assert.AreEqual("harmony", Who("dave").UsingObject?.Id);
+        }
+
+        [UnityTest]
+        public IEnumerator HecklePictures()
+        {
+            AskForAFolder();
+            yield return Audience(-12);
+            yield return Until(() => Sim.Duet.Beat >= 10.6f, 20, "No heckle");
+            Sim.Clock.SetSpeed(0);
+            // Line up the two reacting views for the same front-on close-up.
+            // Keep the actual animated pose and both simulation positions intact.
+            foreach (var (id, x) in new[] { ("emma", -4.5f), ("alice", -1.9f) })
+            {
+                var view = ViewOf(id);
+                Assert.AreEqual(VelvetReaction.Heckle, ((VelvetCharacter)view.Visual).Reaction);
+                view.enabled = false;
+                view.transform.SetPositionAndRotation(new Vector3(x, 0, -4.55f), Quaternion.Euler(0, 180, 0));
+            }
+            yield return Look(new Vector3(-3.2f, 1.23f, -4.55f), 0, 10, 6.6f);
+            foreach (var (w, h) in new[] { (1024, 768), (1280, 720) })
+            {
+                View.targetTexture = null;
+                _target.Release();
+                _target = new RenderTexture(w, h, 24);
+                View.targetTexture = _target;
+                yield return Shoot($"heckle-{w}x{h}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AudienceFeaturesStayAttached([Values(-12, 12)] int affinity)
+        {
+            yield return Audience(affinity);
+            yield return CheckFeatures(affinity < 0 ? VelvetReaction.Heckle : VelvetReaction.Clap);
+        }
+
+        [UnityTest]
+        public IEnumerator FeaturesStayAttachedOnStageAndWhenDeclining([Values("alice", "emma")] string guest)
+        {
+            Open();
+            var lead = guest == "alice" ? "emma" : "alice";
+            (Who(guest).Position, Who("clara").Position) = (Who("clara").Position, Who(guest).Position);
+            yield return Use(lead, "microphone");
+            Who(guest).Needs.Set(NeedType.Energy, 15);
+            Sim.Duet.Request();
+            yield return Until(() => Sim.Duet.Refused == 1, 2, "No refusal");
+            yield return CheckFeatures(VelvetReaction.Refuse, guest);
+            Who(guest).Needs.Set(NeedType.Energy, 90);
+            Who(guest).Relationships.With(Who(lead).Name).Trust = 70;
+            Sim.Duet.Request();
+            yield return Until(() => Sim.Duet.Singing, 25, "No duet after resting");
+            Assert.AreEqual("harmony", Who(guest).UsingObject?.Id);
+            yield return CheckFeatures(VelvetReaction.None);
+        }
+
+        IEnumerator CheckFeatures(VelvetReaction expected, string guest = null)
+        {
+            var peel = (VelvetCharacter)ViewOf("emma").Visual;
+            var boo = (VelvetCharacter)ViewOf("alice").Visual;
+            var banana = peel.GetComponentsInChildren<Transform>().Single(t => t.name == "Banana");
+            var stem = peel.GetComponentsInChildren<Transform>().Single(t => t.name == "Tube.019");
+            var sheet = boo.GetComponentsInChildren<Transform>().Single(t => t.name == "Sheet");
+            var face = boo.GetComponentsInChildren<Transform>()
+                .Where(t => t.name is "Eye.006" or "Eye.007" or "Mouth")
+                .ToDictionary(t => t, t => sheet.InverseTransformPoint(t.position));
+            Assert.AreEqual(3, face.Count);
+            var start = banana.InverseTransformPoint(stem.position);
+            int reacting = 0;
+            float stemDrift = 0, faceDrift = 0;
+            int seconds = expected == VelvetReaction.Refuse ? 7 : 16;
+            for (int i = 0; i < seconds * 60; i++)
+            {
+                yield return null;
+                if (expected == VelvetReaction.None)
+                {
+                    if (Sim.Duet.Singing && peel.Pose == CharacterPose.Sing && boo.Pose == CharacterPose.Sing)
+                        reacting++;
+                }
+                else if (peel.Reaction != VelvetReaction.None || boo.Reaction != VelvetReaction.None)
+                {
+                    Assert.AreEqual(guest == "alice" ? VelvetReaction.None : expected, peel.Reaction);
+                    Assert.AreEqual(guest == "emma" ? VelvetReaction.None : expected, boo.Reaction);
+                    reacting++;
+                }
+                stemDrift = Mathf.Max(stemDrift, Vector3.Distance(start, banana.InverseTransformPoint(stem.position)));
+                foreach (var part in face)
+                    faceDrift = Mathf.Max(faceDrift, Vector3.Distance(part.Value, sheet.InverseTransformPoint(part.Key.position)));
+            }
+            Assert.Greater(reacting, 300);
+            Assert.AreEqual(VelvetReaction.None, boo.Reaction);
+            Assert.AreEqual(VelvetReaction.None, peel.Reaction);
+            Debug.Log($"Velvet reaction {expected}: stem {stemDrift}, face {faceDrift}");
+            Assert.Less(stemDrift, .035f);
+            Assert.Less(faceDrift, .001f);
+        }
+
         [UnityTest]
         public IEnumerator DuetContactsAndAudience()
         {

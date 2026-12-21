@@ -55,7 +55,13 @@ namespace Aphae.Game
             else if (Reaction == VelvetReaction.Heckle)
             {
                 left = new Vector3(.33f, .98f + .09f * Mathf.Sin(_songTime * 9), .24f);
-                right = new Vector3(-.18f, .71f, .34f);
+                // Keep the lower hand clear of Peel's eyes and outside Boo's sheet.
+                right = AgentId switch
+                {
+                    "alice" => new Vector3(-.40f, .59f, .45f),
+                    "emma" => new Vector3(-.34f, .59f, .34f),
+                    _ => new Vector3(-.18f, .71f, .34f)
+                };
             }
             else
             {

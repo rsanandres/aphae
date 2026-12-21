@@ -74,6 +74,7 @@ namespace Aphae.Game
         void Listen(Simulation sim)
         {
             _listened = sim;
+            sim.InteractionStarted += OnInteractionStarted;
             sim.InteractionFinished += OnInteractionFinished;
             sim.Conversations.Started += OnConversationStarted;
             sim.Conversations.Ended += OnConversationEnded;
@@ -91,6 +92,7 @@ namespace Aphae.Game
         {
             if (_listened == null)
                 return;
+            _listened.InteractionStarted -= OnInteractionStarted;
             _listened.InteractionFinished -= OnInteractionFinished;
             _listened.Conversations.Started -= OnConversationStarted;
             _listened.Conversations.Ended -= OnConversationEnded;
@@ -113,6 +115,7 @@ namespace Aphae.Game
 
         void OnCardPlaced(AgentSim who, Card card, bool pin)
         {
+            if (pin) _audio.Station("card");
             var actor = Performer(who);
             if (actor != null && card != null)
                 FindFirstObjectByType<CardWallView>()?.Carry(actor, card, pin);
@@ -151,7 +154,7 @@ namespace Aphae.Game
             towards.Normalize();
             _vfx.Splash(OnTheWater(wet) + towards * 0.8f);
             _vfx.Ripple(OnTheWater(dry) - towards * 0.8f);
-            if (funny) _audio.PlayBlip(); else _audio.PlayThud();
+            _audio.Station("splash");
         }
 
         static Vector3 OnTheWater(AgentView view) => new Vector3(view.transform.position.x, WaterLevel, view.transform.position.z);
@@ -160,6 +163,26 @@ namespace Aphae.Game
         {
             if (!_root.Hushed)
                 _audio.PlayClick();
+        }
+
+        void OnInteractionStarted(AgentSim agent, OfficeObject obj)
+        {
+            if (_root.Sets.IsOffice) return;
+            string cue = obj.Id switch
+            {
+                "piano" => "piano",
+                "microphone" => null, // also a desk in the sim
+                _ => obj.Type switch
+                {
+                    "desk" => "keys",
+                    "coffee_machine" => "cup",
+                    "cabinet" => "credit",
+                    "air_hockey" => "puck",
+                    "swim_ring" or "pool_edge" => "splash",
+                    _ => null
+                }
+            };
+            if (cue != null) _audio.Station(cue);
         }
 
         void OnInteractionFinished(AgentSim agent, OfficeObject obj)

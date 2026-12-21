@@ -28,6 +28,7 @@ namespace Aphae.Tests
             _input = new GameObject("Test Keyboard").AddComponent<GalleryKeyboard>();
             _input.Device = InputSystem.AddDevice<Keyboard>();
             _root = Object.FindFirstObjectByType<GameRoot>();
+            _root.Audio.AmbienceMuted = false;
             _gallery = Object.FindFirstObjectByType<SetGallery>();
             _look = _root.Styles.CurrentIndex;
             Assert.AreEqual(RunState.Title, _root.Loop.State);

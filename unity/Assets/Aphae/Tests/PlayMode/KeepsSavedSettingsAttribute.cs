@@ -37,7 +37,7 @@ namespace Aphae.Tests
     public sealed class SavedSettings
     {
         /// <summary>Everything the game saves with PlayerPrefs, and the look of each playable set on top of that.</summary>
-        static readonly string[] Ints = { "aphae.look", "aphae.confession_camera" };
+        static readonly string[] Ints = { "aphae.look", "aphae.confession_camera", "aphae.ambience.muted" };
         static readonly string[] Floats = { "aphae.volume.music", "aphae.volume.sfx" };
 
         readonly List<Action> _putBack = new List<Action>();

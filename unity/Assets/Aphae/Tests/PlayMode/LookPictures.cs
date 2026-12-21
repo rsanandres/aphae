@@ -25,24 +25,24 @@ namespace Aphae.Tests
             {
                 var data = PlayableSetDefinition.Load(room);
                 _root.Sets.Show(room, PlayableSetBuilder.CreateSimulation(data, 7));
-                // Clear the Studio monitor and the Story room tripod. Same free cells on both builds.
-                if (room == "studio")
-                    Who("emma").Position = data.CellToSim(50, 10);
-                if (room == "story_room")
-                {
-                    Who("clara").Position = data.CellToSim(46, 17);
-                    Who("alice").Position = data.CellToSim(41, 23);
-                    Who("emma").Position = data.CellToSim(35, 18);
-                    Who("bob").Position = data.CellToSim(30, 25);
-                    Who("dave").Position = data.CellToSim(25, 17);
-                }
-                foreach (var view in _root.AgentViews)
-                    view.Snap();
                 Sim.EarlySocialHook = false;
                 Sim.Brain = _ => Decision.Idle;
                 Time.timeScale = 1;
                 yield return Frames(40);
                 Time.timeScale = 0;
+                // Clear the Studio monitor and the Story room tripod. Same free cells on both builds.
+                if (room == "studio")
+                    Who("emma").Position = data.CellToSim(50, 10);
+                if (room == "story_room")
+                {
+                    Who("clara").Position = data.CellToSim(46, 19);
+                    Who("alice").Position = data.CellToSim(41, 23);
+                    Who("emma").Position = data.CellToSim(35, 18);
+                    Who("bob").Position = data.CellToSim(30, 25);
+                    Who("dave").Position = data.CellToSim(25, 18);
+                }
+                foreach (var view in _root.AgentViews)
+                    view.Snap();
                 foreach (int width in new[] { 1024, 1280 })
                 {
                     int height = width == 1024 ? 768 : 720;
@@ -75,11 +75,11 @@ namespace Aphae.Tests
             // Use the same marks and camera as the Studio wide shot.
             var studio = PlayableSetDefinition.Load(SetId);
             _root.Sets.Show(SetId, PlayableSetBuilder.CreateSimulation(studio, 7));
-            Who("emma").Position = studio.CellToSim(50, 10);
-            ViewOf("emma").Snap();
             Sim.EarlySocialHook = false;
             Sim.Brain = _ => Decision.Idle;
             yield return Frames(40);
+            Who("emma").Position = studio.CellToSim(50, 10);
+            ViewOf("emma").Snap();
             _root.Sets.ApplySavedView(true);
             var shell = _root.Shell;
             var canvas = shell.GetComponent<Canvas>();

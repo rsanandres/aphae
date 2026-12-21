@@ -59,6 +59,22 @@ namespace Aphae.Tests
             yield return CloseUpShowsOnly(id, 19, 23, "Booth", PlayableSetDefinition.Load(SetId).CellToSim(5, 27));
         }
 
+        [UnityTest]
+        public IEnumerator ABoothCallBlocksDuetsFromTheFirstStep()
+        {
+            Open();
+            yield return Frames(3);
+            var ask = _root.Hud.transform.Find("DuetButton").GetComponent<Button>();
+            Assert.IsTrue(ask.isActiveAndEnabled && ask.interactable);
+            var who = Sim.Agents.First(a => Sim.Producer.BoothBlock(a) == null);
+            Assert.AreEqual(ProducerOutcome.Waiting, Sim.Producer.CallToBooth(who, BoothQuestion.Bluff).Outcome);
+            Assert.IsTrue(Sim.Privacy.IsConfessing(who));
+            ask.onClick.Invoke();
+            Assert.IsTrue(Sim.Duet.CanAsk);
+            yield return Frames(2);
+            Assert.IsFalse(ask.isActiveAndEnabled);
+        }
+
         IEnumerator Request()
         {
             yield return Frames(3);

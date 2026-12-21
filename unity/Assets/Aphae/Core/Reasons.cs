@@ -86,7 +86,7 @@ namespace Aphae.Core
             }
             switch (decision.Object.Id)
             {
-                case "piano":
+                case OfficeObject.PianoId:
                     return badly ? "Itching to play: going to the piano" : "In the mood to play: going to the piano";
                 case "microphone":
                     return badly ? "Itching to sing: going to the microphone" : "In the mood for a song: going to the microphone";

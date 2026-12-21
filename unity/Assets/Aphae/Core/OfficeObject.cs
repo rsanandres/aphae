@@ -83,6 +83,7 @@ namespace Aphae.Core
 
         public float EffectOn(NeedType need) => NeedEffects.TryGetValue(need, out float v) ? v : 0f;
 
+        public const string PianoId = "piano"; // a station id, not its object type
         public const string ConfessionBooth = "confession_booth";
         public const string Cabinet = "cabinet";
         public const string AirHockey = "air_hockey";

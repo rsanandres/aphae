@@ -1,3 +1,4 @@
+using System.Reflection;
 using Aphae.Game;
 using NUnit.Framework;
 using UnityEngine;
@@ -7,6 +8,27 @@ namespace Aphae.Tests
     [KeepsSavedSettings]
     public class FeelAudioTests
     {
+        [Test]
+        public void MissingCardOrSetDoesNotStartAStationCue()
+        {
+            // Before the set and audio are wired, either callback reaching audio would throw.
+            var host = new GameObject("Unbound feel");
+            host.SetActive(false);
+            try
+            {
+                var root = host.AddComponent<GameRoot>();
+                var feel = host.AddComponent<FeelDirector>();
+                const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+                typeof(FeelDirector).GetField("_root", hidden).SetValue(feel, root);
+                typeof(FeelDirector).GetMethod("OnCardPlaced", hidden).Invoke(feel, new object[] { null, null, true });
+                typeof(FeelDirector).GetMethod("OnInteractionStarted", hidden).Invoke(feel, new object[] { null, null });
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
         [Test]
         public void EasingCurvesStartAtZeroAndEndAtOne()
         {

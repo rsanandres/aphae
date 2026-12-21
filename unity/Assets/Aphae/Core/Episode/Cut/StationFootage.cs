@@ -6,7 +6,7 @@ namespace Aphae.Core
         {
             if (sim.Duet != null)
                 sim.Duet.Sung += Duet;
-            if (sim.Duet != null || sim.SetId == "pool")
+            if (sim.Duet != null || sim.SetId == PlayableSetDefinition.Pool)
                 sim.InteractionFinished += Finished;
             var room = sim.Activities;
             if (room == null) return;
@@ -40,7 +40,7 @@ namespace Aphae.Core
 
         void Finished(AgentSim who, OfficeObject station)
         {
-            if (station.Id == "piano") Still("piano", who);
+            if (station.Id == OfficeObject.PianoId) Still("piano", who);
             if (station.Type == OfficeObject.SwimRing) Still("float", who);
         }
 

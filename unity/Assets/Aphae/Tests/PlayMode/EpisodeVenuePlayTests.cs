@@ -43,14 +43,61 @@ namespace Aphae.Tests
             foreach (var still in stills) Assert.IsNotNull(still.texture);
         }
 
+        [UnityTest, Timeout(90000)]
+        public IEnumerator DuetOnlyTakesLiveVelvetRequests()
+        {
+            _root.Episode.Begin("velvet");
+            var sim = Episode.Sim;
+            var ask = _root.Hud.transform.Find("DuetButton").GetComponent<Button>();
+            void Blocked(string reason)
+            {
+                Assert.IsTrue(sim.Duet.CanAsk, reason);
+                ask.onClick.Invoke(); // include a click already queued before Refresh
+                Assert.IsTrue(sim.Duet.CanAsk, reason);
+                ask.GetComponent<DuetButton>().Refresh();
+                Assert.IsFalse(ask.gameObject.activeSelf, reason);
+            }
+
+            yield return Ready();
+            Blocked("opening");
+            Episode.SkipOpening();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(ask.isActiveAndEnabled);
+            sim.Clock.SetSpeed(0);
+            Blocked("clock paused");
+            sim.Clock.SetSpeed(1);
+            _root.Producer.SetOpen(true);
+            Blocked("producer");
+            _root.Producer.SetOpen(false);
+            _root.Loop.Pause();
+            yield return new WaitForSecondsRealtime(.4f);
+            Blocked("pause");
+            _root.Loop.Resume();
+            Blocked("menu fading");
+            yield return new WaitForSecondsRealtime(.4f);
+            Assert.IsTrue(ask.isActiveAndEnabled);
+
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Choice);
+            Blocked("choice");
+            Episode.Answer(0);
+            RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
+            Blocked("wrap");
+            Episode.StartCut();
+            Blocked("cut");
+        }
+
         IEnumerator RequestDuet()
         {
-            Episode.Sim.Clock.SetSpeed(0);
+            var ask = _root.Hud.transform.Find("DuetButton").GetComponent<Button>();
+            Episode.Sim.Clock.SetSpeed(1);
             yield return null;
             yield return null;
             Assert.IsTrue(Episode.Sim.Duet.CanAsk);
-            Press(_root.Hud.transform.Find("DuetButton").GetComponent<Button>());
+            Assert.IsTrue(ask.isActiveAndEnabled && ask.interactable);
+            Press(ask);
             Assert.IsFalse(Episode.Sim.Duet.CanAsk);
+            Episode.Sim.Clock.SetSpeed(0);
         }
 
         [UnityTest]

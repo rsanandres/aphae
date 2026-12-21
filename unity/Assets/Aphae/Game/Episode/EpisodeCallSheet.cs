@@ -1,3 +1,4 @@
+using Aphae.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -9,10 +10,9 @@ namespace Aphae.Game
     /// <summary>Choose where to shoot. No simulation changes until Play the episode.</summary>
     sealed class EpisodeCallSheet
     {
-        internal static readonly string[] Sets = { "studio", "velvet", "arcade", "pool", "story_room" };
-        static readonly string[] Names = { "Studio", "Velvet", "Arcade", "Pool", "Story room" };
-        readonly Image[] _frames = new Image[Sets.Length];
-        readonly TMP_Text[] _labels = new TMP_Text[Sets.Length];
+        static readonly System.Collections.Generic.IReadOnlyList<string> Sets = PlayableSetDefinition.EpisodeSets;
+        readonly Image[] _frames = new Image[Sets.Count];
+        readonly TMP_Text[] _labels = new TMP_Text[Sets.Count];
         readonly GameRoot _root;
         int _selected;
 
@@ -34,7 +34,7 @@ namespace Aphae.Game
             var hint = UiKit.MakeText("Keys", sheet, "Choose a place   1 - 5", 9.5f, Palette.Cream, TextAlignmentOptions.MidlineRight);
             At(hint.rectTransform, 348, 2, 120, 16);
 
-            for (int i = 0; i < Sets.Length; i++)
+            for (int i = 0; i < Sets.Count; i++)
             {
                 int slot = i;
                 var frame = UiKit.MakePanel(Sets[i], sheet, Palette.DarkGray);
@@ -46,7 +46,7 @@ namespace Aphae.Game
                 button.navigation = new Navigation { mode = Navigation.Mode.None };
                 button.onClick.AddListener(() => Select(slot));
                 At(Photo(frame, Sets[i]), 2, 2, 84, 43);
-                _labels[i] = UiKit.MakeText("Place", frame, $"{i + 1}   {Names[i]}", 10, Palette.White, TextAlignmentOptions.Center);
+                _labels[i] = UiKit.MakeText("Place", frame, $"{i + 1}   {NameOf(Sets[i])}", 10, Palette.White, TextAlignmentOptions.Center);
                 _labels[i].fontStyle = FontStyles.Bold;
                 At(_labels[i].rectTransform, 0, 45, 88, 15);
             }
@@ -55,8 +55,7 @@ namespace Aphae.Game
 
         public static string NameOf(string set)
         {
-            int index = System.Array.IndexOf(Sets, set);
-            return index >= 0 ? Names[index] : "";
+            return PlayableSetDefinition.Load(set)?.displayName ?? "";
         }
 
         public static RectTransform Photo(RectTransform parent, string set)
@@ -77,7 +76,7 @@ namespace Aphae.Game
 
         void Highlight()
         {
-            for (int i = 0; i < Sets.Length; i++)
+            for (int i = 0; i < Sets.Count; i++)
             {
                 _frames[i].color = i == _selected ? Palette.WarmYellow : Palette.DarkGray;
                 _labels[i].color = i == _selected ? Palette.Outline : Palette.White;
@@ -95,11 +94,11 @@ namespace Aphae.Game
 
         public void Keys(Keyboard keys)
         {
-            for (int i = 0; i < Sets.Length; i++)
+            for (int i = 0; i < Sets.Count; i++)
                 if (keys[Key.Digit1 + i].wasPressedThisFrame || keys[Key.Numpad1 + i].wasPressedThisFrame)
                     Select(i);
-            if (keys.leftArrowKey.wasPressedThisFrame) Select((_selected + Sets.Length - 1) % Sets.Length);
-            if (keys.rightArrowKey.wasPressedThisFrame) Select((_selected + 1) % Sets.Length);
+            if (keys.leftArrowKey.wasPressedThisFrame) Select((_selected + Sets.Count - 1) % Sets.Count);
+            if (keys.rightArrowKey.wasPressedThisFrame) Select((_selected + 1) % Sets.Count);
         }
     }
 }

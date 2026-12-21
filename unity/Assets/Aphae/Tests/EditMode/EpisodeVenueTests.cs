@@ -240,6 +240,8 @@ namespace Aphae.Tests
         [Test, Explicit("Five places, fifty full episodes each")]
         public void VenueSoak()
         {
+            CollectionAssert.AreEqual(SaveStage.Sets, PlayableSetDefinition.EpisodeSets);
+            Assert.AreEqual(5, SaveStage.Sets.Distinct().Count());
             foreach (var place in SaveStage.Sets)
             {
                 int latest = 0, sent = 0, longest = 0, stuck = 0, late = 0, valid = 0, shots = 0;

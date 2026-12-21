@@ -51,6 +51,27 @@ jobs:
       - name: Save tests
         run: dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName~Aphae.Tests.SaveTests"
 
+  venue-soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: Play 50 episodes in each of five venues and verify reload parity
+        run: |
+          dotnet test unity/CoreTests/Aphae.Tests -c Release \
+            --filter "FullyQualifiedName=Aphae.Tests.EpisodeVenueTests.VenueSoak" \
+            --logger "console;verbosity=detailed" --logger "trx;LogFileName=venue.trx" --results-directory results
+          # The adapter can report an Explicit test as skipped. Require exactly one pass.
+          python3 - <<'PYTHON'
+          import xml.etree.ElementTree as ET
+          results = ET.parse("results/venue.trx").findall(".//{*}UnitTestResult")
+          if len(results) != 1 or results[0].get("outcome") != "Passed" or results[0].get("testName") != "VenueSoak":
+              raise SystemExit(f"Expected one passing VenueSoak, got {[r.attrib for r in results]}")
+          PYTHON
+
   dialogue-in-sync:
     runs-on: ubuntu-latest
     timeout-minutes: 5

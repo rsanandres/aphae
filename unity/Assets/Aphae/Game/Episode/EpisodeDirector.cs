@@ -192,7 +192,7 @@ namespace Aphae.Game
         void BeginDay(int index)
         {
             var venues = EpisodeCallSheet.Sets;
-            if (index < 0 || index >= venues.Length) return;
+            if (index < 0 || index >= venues.Count) return;
             var next = Episode.NextDay(PlayableSetDefinition.Load(venues[index]));
             if (next == null) return;
             Follow(next);
@@ -376,7 +376,7 @@ namespace Aphae.Game
                 case EpisodeCardKind.Week:
                     if (keyboard.bKey.wasPressedThisFrame) option = 0;
                     else if (Episode.Week.Count < Episode.Days)
-                        for (int i = 0; i < EpisodeCallSheet.Sets.Length; i++)
+                        for (int i = 0; i < EpisodeCallSheet.Sets.Count; i++)
                             if (keyboard[Key.Digit1 + i].wasPressedThisFrame || keyboard[Key.Numpad1 + i].wasPressedThisFrame)
                                 option = i + 1;
                     break;

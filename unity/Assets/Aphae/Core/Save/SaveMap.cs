@@ -111,7 +111,7 @@ namespace Aphae.Core
 
             // --- The producer ---
 
-            Part<Producer>("producer").Saves("_trust _queued _notes _sceneSeats _used _quoted").Added("_interview?").Has("_rng").Built("_sim _data Place Show");
+            Part<Producer>("producer").Saves("_trust _queued _notes _sceneSeats _used _quoted").Added("_interview?").Has("_rng").Built("_sim _data Place").Calls("InterviewDeadline");
             Made<Producer.Standing>("standing").Saves("Trust Baseline");
             Made<Producer.Queued>("move").Saves("Move A B? Day ToSit Agreed SeatA? SeatB? FocusId? Decisive? SeenA SeenB BoothBlocked")
                 .Without("the result strip starts empty after loading", "Waits");

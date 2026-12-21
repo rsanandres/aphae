@@ -98,8 +98,8 @@ for obj in dst.objects:
 # Additive local rotations at the actor's existing pivots. Map Z-up to Unity Y-up.
 poses = {
     "listening": [(6, -3, 1), (3, 11, -12), (-59, 0, -9), (-30, 0, 8)],
-    "startled": [(-8, 0, -2), (-6, -4, 3), (-97, 0, -34), (-107, 0, 27)],
-    "scoff": [(-4, 12, -5), (-8, 16, 10), (-28, 0, -12), (-111, -12, 15)],
+    "startled": [(-8, 0, -2), (-6, -4, 3), (-48, -10, 24), (12, -14, -3)],
+    "scoff": [(-4, 12, -5), (-8, 16, 10), (-56, -13, 8), (38, -37, 7)],
 }
 names = ("Body", "Head", "ArmLeft", "ArmRight")
 data = {}
@@ -108,7 +108,7 @@ for frame, (pose, channels) in enumerate(poses.items()):
     data[pose] = {}
     for name, (x, y, z) in zip(names, channels):
         pivot = bpy.data.objects[name]
-        pivot.rotation_mode = "XZY"
+        pivot.rotation_mode = "YXZ"
         pivot.rotation_euler = tuple(map(radians, (x, -z, y)))
         pivot.keyframe_insert(data_path="rotation_euler", frame=frame*20+1)
         data[pose][name] = dict(x=x, y=y, z=z)

@@ -8,7 +8,7 @@ namespace Aphae.Core
     public sealed partial class Producer
     {
         public const int BluffCost = 12;
-        internal Episode Show;
+        internal System.Func<float> InterviewDeadline;
         Confession _interview;
 
         // A reference into this place's log, never a bare clip index from a different stage.
@@ -52,20 +52,30 @@ namespace Aphae.Core
                 return "Someone has the booth.";
             foreach (var person in _sim.Agents)
                 if (_sim.Privacy.IsConfessing(person)) return "Someone has the booth.";
-            if (Show != null && Show.IsRunning)
-            {
-                // Leave time to walk in, answer and vacate the booth before the scheduled call or card.
-                const float visit = 25f;
-                if (Show.Card != null || Now + visit >= Show.At(Show.Data.end))
-                    return "No time for a call now.";
-                if (Show.Phase == EpisodePhase.Morning && Now + visit >= Show.At(Show.Data.call.first))
-                    return "The booth is held for the tape.";
-                if (Show.Phase == EpisodePhase.Midday && Now + visit >= Show.At(Show.Data.choice))
-                    return "Decide on the tape first.";
-            }
             if ((!who.CanThink && who.State != AgentState.Walking) || who.OffTheFloor || Held(who) || IsOnTheWayToSit(who))
                 return CastNames.Of(who) + " is busy.";
-            return OpenBooth(who) == null ? "No private booth available." : null;
+            var booth = OpenBooth(who);
+            if (booth == null) return "No private booth available.";
+            return FitsBeforeDeadline(booth, 0) ? null : "The booth is held for the episode.";
+        }
+
+        // The clock is rounded down to whole minutes. Leave the partial minute
+        // clear as well as the whole visit, including the pause after the line.
+        bool FitsBeforeDeadline(OfficeObject booth, float travel) =>
+            InterviewDeadline == null || Now + 1f + travel + booth.InteractionDuration < InterviewDeadline();
+
+        bool CanReachInTime(AgentSim who, OfficeObject booth)
+        {
+            var start = who.Position;
+            var path = _sim.Space.WayTo(who, start, booth.UsePoint);
+            if (path == null || path.Count == 0) return false;
+            float length = 0;
+            foreach (var point in path)
+            {
+                length += Vector2.Distance(start, point);
+                start = point;
+            }
+            return FitsBeforeDeadline(booth, length / Config.AgentMoveSpeed);
         }
 
         public ProducerNote CallToBooth(AgentSim who, BoothQuestion question, WitnessBeat beat = null)
@@ -76,6 +86,8 @@ namespace Aphae.Core
             if (!Usable(who, question, beat))
                 return Note(ProducerOutcome.Unavailable, "Choose a moment you heard with them.", null, null);
             var booth = OpenBooth(who);
+            if (!CanReachInTime(who, booth))
+                return Note(ProducerOutcome.Unavailable, "They can’t reach the booth in time.", null, null);
             who.Execute(Decision.GoTo(booth).Because("Called to the " + booth.DisplayName.ToLowerInvariant()));
             if (BoothPrivacy.BoothOf(who) != booth)
                 return Note(ProducerOutcome.Unavailable, "No way to the booth.", null, null);
@@ -90,9 +102,14 @@ namespace Aphae.Core
 
         void CheckInterview()
         {
-            if (_interview == null || BoothPrivacy.BoothOf(_interview.Agent) == _interview.Booth)
-                return;
+            if (_interview == null) return;
             var who = _interview.Agent;
+            if (BoothPrivacy.BoothOf(who) == _interview.Booth)
+            {
+                // A detour or a newly exposed tape can bring the deadline forward.
+                if (who.UsingObject != null || FitsBeforeDeadline(_interview.Booth, 0)) return;
+                who.Halt();
+            }
             _interview = null;
             About(Note(ProducerOutcome.Expired, CastNames.Of(who) + " left before the interview finished.", null, who),
                 ProducerMove.Booth, who, null);

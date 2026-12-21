@@ -108,7 +108,6 @@ namespace Aphae.Core
         public Episode(Simulation sim, EpisodeData data = null, IProducerDesk desk = null)
         {
             Sim = sim;
-            if (sim.Producer != null) sim.Producer.Show = this;
             Data = data ?? EpisodeData.ForSet(sim.SetId);
             Desk = desk ?? new ProducerDesk(sim.Producer);
             Words = EpisodeWords.Load(sim.Seed);
@@ -126,6 +125,8 @@ namespace Aphae.Core
             _brain = sim.Brain;
             sim.Secrets.NobodyPassesOn = true;
             sim.Secrets.HasUnknownTeller = Fallout.Spread.HasUnknownTeller;
+            if (sim.Producer != null)
+                sim.Producer.InterviewDeadline = InterviewDeadline;
             sim.Secrets.WasTold += OnTold;
             sim.Brain = Think;
             sim.Secrets.Admitted += OnAdmitted;
@@ -250,6 +251,19 @@ namespace Aphae.Core
         }
 
         // --- The tape ---
+
+        // The next time the episode needs an empty booth. A tape that got out
+        // leaves us waiting for the second call, even between two minute ticks.
+        float InterviewDeadline()
+        {
+            if (Card != null || Phase == EpisodePhase.Closing)
+                return Now;
+            if (Phase == EpisodePhase.Evening)
+                return At(Data.end);
+            if (UsableTape() != null)
+                return At(Data.choice);
+            return At(LastOut() != null ? Data.call.second : Data.call.first);
+        }
 
         void WatchForTape()
         {
@@ -649,6 +663,8 @@ namespace Aphae.Core
         {
             Sim.Brain = _brain;
             Sim.Secrets.HasUnknownTeller = null;
+            if (Sim.Producer != null)
+                Sim.Producer.InterviewDeadline = null;
             Sim.Secrets.WasTold -= OnTold;
             Sim.Secrets.Admitted -= OnAdmitted;
             Sim.Secrets.Exposed -= OnExposed;

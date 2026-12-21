@@ -91,7 +91,7 @@ namespace Aphae.Tests
             var who = sim.Agents[0];
             var foreign = Hear(Ready());
             foreach (var bad in new[] { foreign, Hear(sim, "row", false), Hear(sim, "intro", false),
-                Hear(sim, "whisper"), Hear(sim, "confide"), Hear(sim, "told"), Hear(sim, "confession"), null })
+                Hear(sim, "whisper"), Hear(sim, "confide"), Hear(sim, "confide_told"), Hear(sim, "told"), Hear(sim, "confession"), null })
                 Assert.AreEqual(ProducerOutcome.Unavailable, Call(sim, BoothQuestion.Press, bad).Outcome);
             Assert.IsEmpty(sim.Producer.EvidenceFor(who, BoothQuestion.Press));
             var real = Hear(sim);
@@ -158,6 +158,90 @@ namespace Aphae.Tests
             episode.Sim.Clock.SetTimeOfDay(10, 24);
             Assert.AreEqual(ProducerOutcome.Unavailable, Call(episode.Sim, BoothQuestion.Bluff).Outcome);
             Assert.AreEqual(2, episode.Sim.Producer.MovesLeft);
+        }
+
+        static Episode Reload(Episode episode) =>
+            SaveStage.Load(SaveStage.Save(episode.Data.set, episode.Sim, episode)).Episode;
+
+        [Test]
+        public void AWhisperStaysOffTheCardsAfterTheOnePublicRevealAndReload()
+        {
+            var episode = EpisodeTests.Known(17);
+            episode.Answer((int)EpisodeChoice.Air - 1);
+            episode = Reload(Reload(episode));
+            var sim = episode.Sim;
+            var beats = sim.Witnesses.Beats;
+            Assert.AreEqual(1, beats.Count(b => b.Kind == "reveal" && b.Who == episode.Owner.Id));
+            Assert.IsTrue(beats.Any(b => b.Kind == "whisper"));
+            foreach (var whisper in beats.Where(b => b.Kind == "whisper"))
+            {
+                Assert.IsFalse(whisper.Observed);
+                Assert.IsNull(whisper.PublicAt);
+            }
+            foreach (var agent in sim.Agents)
+                foreach (var question in new[] { BoothQuestion.Ask, BoothQuestion.Press })
+                    foreach (var beat in sim.Producer.EvidenceFor(agent, question))
+                    {
+                        Assert.IsTrue(beat.Observed);
+                        CollectionAssert.DoesNotContain(new[] { "whisper", "confession", "reveal", "told", "confide" }, beat.Kind);
+                    }
+        }
+
+        [Test]
+        public void TheRouteMustFitBeforeTheScheduledCallEvenAfterReload()
+        {
+            var episode = EpisodeTests.Still(32);
+            episode.SkipOpening();
+            episode = Reload(episode);
+            var sim = episode.Sim;
+            var booth = SetStage.At(sim, "confession_booth");
+            var far = sim.Agents.OrderByDescending(a => (a.Position - booth.UsePoint).sqrMagnitude).First();
+            var deadline = EpisodeData.Minutes(episode.Data.call.first);
+            int leave = (int)(deadline - booth.InteractionDuration - 2);
+            sim.Clock.SetTimeOfDay(leave / 60, leave % 60);
+            Assert.AreEqual(ProducerOutcome.Unavailable, sim.Producer.CallToBooth(far, BoothQuestion.Bluff).Outcome);
+            Assert.AreEqual(2, sim.Producer.MovesLeft);
+            far.Position = booth.UsePoint;
+            Assert.AreEqual(ProducerOutcome.Waiting, sim.Producer.CallToBooth(far, BoothQuestion.Bluff).Outcome);
+            EpisodeStage.Until(episode, () => sim.Clock.GameMinutes >= deadline, "the scheduled call");
+            Assert.IsTrue(sim.Secrets.InBooth.All(c => c.Question == BoothQuestion.None));
+            Assert.AreEqual(1, episode.TimesSent);
+            Assert.IsNull(episode.Tape);
+            EpisodeTests.AtChoice(episode);
+            Assert.IsTrue(episode.TapeWasSent);
+            Assert.IsNotNull(episode.Tape.Secret);
+        }
+
+        [Test]
+        public void SomeoneTalkingInTheDoorwayOrAlreadyWalkingInHasPriority()
+        {
+            var sim = Ready();
+            var booth = SetStage.At(sim, "confession_booth");
+            var other = sim.Agents[1];
+            other.Position = booth.UsePoint;
+            other.EnterTalking(sim.Agents[2]);
+            Assert.AreEqual(ProducerOutcome.Unavailable, Call(sim, BoothQuestion.Bluff).Outcome);
+            other.ExitTalking();
+            other.Execute(Decision.GoTo(booth));
+            Assert.AreEqual(ProducerOutcome.Unavailable, Call(sim, BoothQuestion.Bluff).Outcome);
+            Assert.AreEqual(2, sim.Producer.MovesLeft);
+        }
+
+        [Test]
+        public void ReloadDuringABluffChargesTrustExactlyOnce()
+        {
+            var sim = Ready(8);
+            var before = sim.Producer.TrustOf(sim.Agents[0]);
+            Call(sim, BoothQuestion.Bluff);
+            SetStage.Run(sim, 6);
+            var copy = SaveStage.Load(SaveStage.Save("studio", sim)).Sim;
+            copy.Brain = _ => Decision.Idle;
+            var result = Finish(copy);
+            Assert.AreEqual(Finish(sim).Said, result.Said);
+            Assert.AreEqual(before - Producer.BluffCost, copy.Producer.TrustOf(copy.Agents[0]), .1f);
+            Assert.AreEqual(1, copy.Producer.MovesLeft);
+            Assert.AreEqual(1, new ProducerDesk(copy.Producer).Deeds.Count);
+            Assert.IsEmpty(copy.Witnesses.Beats);
         }
 
         [Test]

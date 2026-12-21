@@ -136,6 +136,7 @@ namespace Aphae.Game
         void ApplyLook()
         {
             _assets.pipeline.renderScale = 1;
+            _assets.pipeline.upscalingFilter = UnityEngine.Rendering.Universal.UpscalingFilterSelection.Auto;
             _assets.pipeline.msaaSampleCount = 4;
             // The office depth outline catches floor gaps and small facial features.
             _assets.outlineFeature.SetActive(false);

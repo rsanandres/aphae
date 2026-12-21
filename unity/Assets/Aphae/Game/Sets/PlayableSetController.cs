@@ -28,14 +28,14 @@ namespace Aphae.Game
         PlayableSetDefinition _definition;
         Simulation _activitiesSim;
         DuetButton _duetButton;
-        bool _paper, _officeVisited;
+        bool _officeVisited;
         readonly Dictionary<string, Simulation> _sims = new Dictionary<string, Simulation>();
 
         public string ActiveSetId { get; private set; } = OfficeSetId;
         public bool IsOffice => ActiveSetId == OfficeSetId;
         public bool AllowFurnitureDrag => IsOffice || (_definition != null && _definition.allowFurnitureDrag);
         public PlayableSetDefinition ActiveDefinition => _definition;
-        public string CurrentLookName => _paper ? "Paper" : "Night";
+        public string CurrentLookName { get; private set; } = "Night";
 
         public static PlayableSetController Create(GameRoot root, StyleAssets assets, VisualLibrary visuals, Light sun, Volume volume, SavedGame saved = null)
         {
@@ -125,7 +125,7 @@ namespace Aphae.Game
                 ShowDataPresentation();
         }
 
-        public void HandleLookKeys(Keyboard keyboard)
+        public void HandleLookKeys(Keyboard keyboard, bool preview = false)
         {
             if (_definition?.supportedLooks == null || keyboard == null)
                 return;
@@ -135,55 +135,38 @@ namespace Aphae.Game
                 if (looks.Length == 0)
                     return;
                 int next = (LookIndex() + 1) % looks.Length;
-                SelectLook(looks[next]);
+                ApplyLook(looks[next], preview);
                 return;
             }
             if (keyboard.digit1Key.wasPressedThisFrame)
-                SelectLookAt(0);
+                SelectLookAt(0, preview);
             else if (keyboard.digit2Key.wasPressedThisFrame)
-                SelectLookAt(1);
+                SelectLookAt(1, preview);
+            else if (keyboard.digit3Key.wasPressedThisFrame)
+                SelectLookAt(2, preview);
+            else if (keyboard.digit4Key.wasPressedThisFrame)
+                SelectLookAt(3, preview);
         }
 
-        public void SelectLook(string name)
-        {
-            if (_definition?.supportedLooks == null || string.IsNullOrEmpty(name))
-                return;
-            bool listed = false;
-            foreach (string look in _definition.supportedLooks)
-                if (look == name)
-                    listed = true;
-            if (!listed)
-                return;
-            if (name == "Paper")
-                _paper = true;
-            else if (name == "Night")
-                _paper = false;
-            else
-                return;
-            PlayerPrefs.SetString(LookKey(_definition), name);
-            _stage?.SetPaper(_paper);
-            _root.Hud?.ShowBanner(name);
-            _root.Shell?.RefreshLook();
-        }
+        public void SelectLook(string name) => ApplyLook(name, preview: false);
 
         /// <summary>Show a listed look without writing the saved one.</summary>
-        public void PreviewLook(string name)
+        public void PreviewLook(string name) => ApplyLook(name, preview: true);
+
+        void ApplyLook(string name, bool preview)
         {
-            if (_definition?.supportedLooks == null || string.IsNullOrEmpty(name))
+            if (_definition?.supportedLooks == null || string.IsNullOrEmpty(name) ||
+                Array.IndexOf(_definition.supportedLooks, name) < 0)
                 return;
-            bool listed = false;
-            foreach (string look in _definition.supportedLooks)
-                if (look == name)
-                    listed = true;
-            if (!listed)
-                return;
-            if (name == "Paper")
-                _paper = true;
-            else if (name == "Night")
-                _paper = false;
-            else
-                return;
-            _stage?.SetPaper(_paper);
+            CurrentLookName = name;
+            _stage.SetLook(name, _root.AgentViews);
+            _root.Hud?.SetLook(name);
+            _root.Shell?.RefreshLook();
+            if (!preview)
+            {
+                PlayerPrefs.SetString(LookKey(_definition), name);
+                _root.Hud?.ShowBanner(name);
+            }
         }
 
         /// <summary>Play, Home, and a return to this set all use the camera saved in its data.</summary>
@@ -226,7 +209,7 @@ namespace Aphae.Game
             }
             ActiveSetId = setId;
             _definition = def;
-            _paper = SavedLook(def) == "Paper";
+            CurrentLookName = SavedLook(def);
             if (!_sims.TryGetValue(setId, out var sim))
             {
                 sim = PlayableSetBuilder.CreateSimulation(def, _root.RunSeed);
@@ -234,18 +217,19 @@ namespace Aphae.Game
             }
             EnsureStage(def);
             _stage.ShowCards(sim.Activities?.Cards);
-            ShowDataPresentation();
             float scale = def.primitiveCharacterScale > 0f ? def.primitiveCharacterScale : 1f;
             RebuildViews(sim, _stage, scale);
+            ShowDataPresentation();
+            _root.Hud?.SetLook(CurrentLookName);
             ApplySavedView(snapCamera);
         }
 
-        void SelectLookAt(int index)
+        void SelectLookAt(int index, bool preview)
         {
             var looks = _definition.supportedLooks;
             if (looks == null || index < 0 || index >= looks.Length)
                 return;
-            SelectLook(looks[index]);
+            ApplyLook(looks[index], preview);
         }
 
         int LookIndex()
@@ -290,13 +274,14 @@ namespace Aphae.Game
             if (_stage != null && _stage.SetId == def.id)
             {
                 _stage.gameObject.SetActive(true);
-                _stage.SetPaper(_paper);
                 return;
             }
             if (_stage != null)
+            {
+                _stage.gameObject.SetActive(false);
                 Destroy(_stage.gameObject);
+            }
             _stage = PlayableSetStage.Create(transform, def, _root.CameraRig.Camera, _assets);
-            _stage.SetPaper(_paper);
         }
 
         void ShowOfficePresentation()
@@ -306,6 +291,7 @@ namespace Aphae.Game
             if (_volume != null)
                 _volume.enabled = true;
             _root.Office.gameObject.SetActive(true);
+            _root.Hud?.SetLook(null);
             _root.Styles.Apply(_root.Styles.CurrentIndex);
         }
 
@@ -317,7 +303,7 @@ namespace Aphae.Game
             if (_volume != null)
                 _volume.enabled = false;
             _stage.gameObject.SetActive(true);
-            _stage.ApplyLook();
+            _stage.SetLook(CurrentLookName, _root.AgentViews);
         }
 
         void RebuildViews(Simulation sim, IStationPlacement placement, float scale)

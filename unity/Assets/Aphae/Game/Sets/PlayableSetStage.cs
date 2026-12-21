@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Aphae.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -5,7 +6,7 @@ using UnityEngine.Rendering;
 namespace Aphae.Game
 {
     /// <summary>
-    /// The visible set: the gallery model, Night or Paper light, and the
+    /// The visible set: the gallery model, the selected light, and the
     /// floor mapping agents stand on. It does not change the saved office look.
     /// </summary>
     public sealed class PlayableSetStage : MonoBehaviour, IStationPlacement
@@ -19,6 +20,7 @@ namespace Aphae.Game
         CardWall _cards;
         string _loadedAsset = "";
         bool _paper;
+        readonly SetMaterials _materials = new();
 
         internal ArcadeProps Arcade { get; private set; }
         public string SetId => _def != null ? _def.id : "";
@@ -34,7 +36,6 @@ namespace Aphae.Game
             stage._paper = def.defaultLook == "Paper";
             stage.BuildLights();
             stage.LoadRoom();
-            stage.ApplyLook();
             return stage;
         }
 
@@ -51,25 +52,39 @@ namespace Aphae.Game
                 CardWallView.Create(_room.transform, _cards);
         }
 
-        public void SetPaper(bool paper)
+        public void SetLook(string name, IReadOnlyList<AgentView> cast)
         {
-            _paper = paper;
-            string next = AssetFor(paper);
-            if (next != _loadedAsset)
+            _paper = name == "Paper";
+            if (AssetFor(_paper) != _loadedAsset)
                 LoadRoom();
-            ApplyLook();
-        }
+            _materials.Dress(_room, _assets, name);
+            _materials.Dress(_props, _assets, name);
+            foreach (var view in cast)
+            {
+                _materials.Dress(view.gameObject, _assets, name, actor: true);
+                if (SetId == PlayableSetController.StoryRoomSetId && view.Visual is VelvetCharacter character)
+                    character.DressStoryProp = prop => _materials.Dress(prop, _assets, name, actor: true);
+            }
 
-        public void ApplyLook()
-        {
             var look = _paper ? _def.paperLook : _def.nightLook;
+            bool noir = name == "Noir", pixel = name == "Pixel";
+            GetComponentInParent<GameRoot>().Styles.SetResolution(pixel ? 225 : 0);
+            if (_camera != null)
+                _camera.allowMSAA = !pixel;
             if (_assets != null && _assets.pipeline != null)
             {
-                _assets.pipeline.renderScale = 1f;
-                _assets.pipeline.msaaSampleCount = 4;
-                _assets.outlineFeature?.SetActive(false);
+                _assets.pipeline.msaaSampleCount = pixel ? 1 : 4;
+                _assets.outlineFeature?.SetActive(noir);
                 _assets.quantizeFeature?.SetActive(false);
-                _assets.ambientOcclusionFeature?.SetActive(true);
+                _assets.ambientOcclusionFeature?.SetActive(!pixel && !noir);
+                if (noir)
+                {
+                    // Strong silhouettes, but skip shallow creases on faces and floorboards.
+                    Shader.SetGlobalVector("_AphaeOutlineColor", Palette.NoirBlack.linear);
+                    Shader.SetGlobalFloat("_AphaeOutlineThickness", 2f);
+                    Shader.SetGlobalFloat("_AphaeOutlineDepth", .027f);
+                    Shader.SetGlobalFloat("_AphaeOutlineNormal", 1.55f);
+                }
             }
             RenderSettings.fog = false;
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -94,6 +109,18 @@ namespace Aphae.Game
             }
             PlaceFill(_warm, look.warmPosition, look.warmColor, look.warmIntensity, look.warmRange, new Color(1f, 0.86f, 0.7f));
             PlaceFill(_cool, look.coolPosition, look.coolColor, look.coolIntensity, look.coolRange, new Color(0.52f, 0.73f, 1f));
+            if (noir || pixel)
+            {
+                if (_camera != null)
+                    _camera.backgroundColor = noir ? Palette.NoirBackdrop : Palette.PixelShadow;
+                _key.transform.rotation = noir ? Quaternion.Euler(31, -56, 0) : Quaternion.Euler(54, 24, 0);
+                _key.color = noir ? Palette.NoirSilver : Palette.KeyLight;
+                _key.shadowStrength = noir ? 1f : .78f;
+                _warm.color = noir ? Palette.NoirSilver : Palette.WarmYellow;
+                _cool.color = noir ? Palette.LightGray : Palette.PixelMint;
+                _warm.intensity = noir ? 2f : 5f;
+                _cool.intensity = noir ? 3f : 7f;
+            }
         }
 
         public bool TryGetUsePose(OfficeObject station, out Vector3 position, out Vector3 forward, out CharacterPose pose)
@@ -252,7 +279,11 @@ namespace Aphae.Game
             }
         }
 
-        void OnDestroy() => _shapes.Dispose();
+        void OnDestroy()
+        {
+            _materials.Dispose();
+            _shapes.Dispose();
+        }
 
         static Transform FindNamed(Transform root, string name)
         {

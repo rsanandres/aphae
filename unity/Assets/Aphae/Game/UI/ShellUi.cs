@@ -30,6 +30,11 @@ namespace Aphae.Game
         string _lookKey = "";
         Coroutine _fade;
         bool _settingsOpen;
+        UnityEngine.UI.Button _compare;
+        RectTransform _strip;
+        readonly List<UnityEngine.UI.Image> _swatches = new();
+        string _before, _comparingSet;
+        public bool Comparing => _before != null;
 
         /// <summary>Only there when the title found a save to go on from.</summary>
         public UnityEngine.UI.Button ContinueButton { get; private set; }
@@ -49,7 +54,7 @@ namespace Aphae.Game
         public bool PauseVisible => _pause.gameObject.activeSelf && _pause.alpha > 0.5f;
         public bool SettingsVisible => _settings.gameObject.activeSelf && _settings.alpha > 0.5f;
         /// <summary>The pause menu or the settings are up, or still fading.</summary>
-        public bool MenuUp => _pause.gameObject.activeSelf || _settings.gameObject.activeSelf;
+        public bool MenuUp => Comparing || _pause.gameObject.activeSelf || _settings.gameObject.activeSelf;
         public string TitleText { get; private set; }
         public string PromptText => _prompt.text;
         /// <summary>What the title says about the save it found, or "".</summary>
@@ -257,6 +262,7 @@ namespace Aphae.Game
             });
 
             MakeLabel(panel, "Look", 118f);
+            _compare = MakeSmallButton(panel, "Compare", new Vector2(12, 138), new Vector2(47, 18), Compare);
             _settingsBody = panel;
             _root.Styles.StyleChanged += _ => HighlightLook();
             SyncLookChoices();
@@ -402,6 +408,53 @@ namespace Aphae.Game
             rect.sizeDelta = size;
         }
 
+        // Keep the pause and its input shield. Move only the look choices into the margin.
+        void Compare()
+        {
+            if (!_settingsOpen || _root.Sets.IsOffice)
+                return;
+            _before = _root.Sets.CurrentLookName;
+            _comparingSet = _root.Sets.ActiveSetId;
+            _root.CameraRig.HoldView = true;
+            Refresh(instant: true);
+        }
+
+        void EndComparison(bool keep)
+        {
+            if (!Comparing)
+                return;
+            string original = _before;
+            _before = null;
+            _root.CameraRig.HoldView = false;
+            if (_comparingSet == _root.Sets.ActiveSetId)
+            {
+                if (keep)
+                    _root.Sets.SelectLook(_root.Sets.CurrentLookName);
+                else
+                    _root.Sets.PreviewLook(original);
+            }
+            Refresh(instant: true);
+        }
+
+        void BuildComparison(string[] looks)
+        {
+            _strip = UiKit.MakePanel("Compare looks", transform, Palette.Outline);
+            UiKit.Anchor(_strip, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(.5f, 0));
+            _strip.anchoredPosition = new Vector2(0, 5);
+            float actions = 12 + looks.Length * 59;
+            _strip.sizeDelta = new Vector2(actions + 109, 26);
+            _strip.gameObject.SetActive(false);
+            for (int i = 0; i < looks.Length; i++)
+            {
+                string name = looks[i];
+                var button = MakeSmallButton(_strip, $"{i + 1}  {name}", new Vector2(4 + i * 59, 4), new Vector2(56, 18),
+                    () => _root.Sets.PreviewLook(name));
+                _swatches.Add(button.GetComponent<UnityEngine.UI.Image>());
+            }
+            MakeSmallButton(_strip, "Keep", new Vector2(actions, 4), new Vector2(47, 18), () => EndComparison(true));
+            MakeSmallButton(_strip, "Cancel", new Vector2(actions + 50, 4), new Vector2(55, 18), () => EndComparison(false));
+        }
+
         public void RefreshLook() => HighlightLook();
 
         void SyncLookChoices()
@@ -418,11 +471,16 @@ namespace Aphae.Game
                     Destroy(_lookButtons[i].gameObject);
             }
             _lookButtons.Clear();
+            if (_strip != null)
+                Destroy(_strip.gameObject);
+            _swatches.Clear();
 
             bool dataSet = _root.Sets != null && !_root.Sets.IsOffice && _root.Sets.ActiveDefinition != null;
+            _compare.gameObject.SetActive(dataSet);
             if (dataSet)
             {
                 var looks = _root.Sets.ActiveDefinition.supportedLooks;
+                BuildComparison(looks);
                 for (int i = 0; i < looks.Length; i++)
                 {
                     string name = looks[i];
@@ -459,8 +517,18 @@ namespace Aphae.Game
             {
                 var looks = _root.Sets.ActiveDefinition.supportedLooks;
                 string current = _root.Sets.CurrentLookName;
+                Color selected = current == "Noir" ? Palette.Darkened(Palette.NoirRed, .23f)
+                    : current == "Pixel" ? Palette.AlicePrimary : Palette.Teal;
+                if (_strip != null)
+                    _strip.GetComponent<UnityEngine.UI.Image>().color = current == "Noir" ? Palette.NoirBlack
+                        : current == "Pixel" ? Palette.PixelShadow : Palette.Outline;
                 for (int i = 0; i < _lookButtons.Count; i++)
-                    _lookButtons[i].color = i < looks.Length && looks[i] == current ? Palette.Teal : Palette.DarkGray;
+                {
+                    Color color = i < looks.Length && looks[i] == current ? selected : Palette.DarkGray;
+                    _lookButtons[i].color = color;
+                    if (i < _swatches.Count)
+                        _swatches[i].color = color;
+                }
                 return;
             }
             for (int i = 0; i < _lookButtons.Count; i++)
@@ -499,6 +567,12 @@ namespace Aphae.Game
             if (state != RunState.Paused)
                 _settingsOpen = false;
 
+            if (Comparing && (!_settingsOpen || _root.Sets.ActiveSetId != _comparingSet))
+            {
+                EndComparison(false);
+                return;
+            }
+
             Time.timeScale = state == RunState.Paused ? 0f : 1f;
             bool playing = state == RunState.Playing;
             bool card = _root.Episode != null && _root.Episode.CardUp; // an episode's card keeps the room behind it still
@@ -515,6 +589,9 @@ namespace Aphae.Game
                     _root.CameraRig.GoTo(new CameraBookmark("title", home.Yaw, TitlePitch, home.Distance, home.Focus), snap: true);
             }
             SyncLookChoices();
+            HighlightLook();
+            if (_strip != null)
+                _strip.gameObject.SetActive(Comparing);
             HighlightConfessionCamera();
             _dim.blocksRaycasts = state == RunState.Paused;
             if (_root.Drag != null)
@@ -529,8 +606,8 @@ namespace Aphae.Game
 
             float title = state == RunState.Title ? 1f : 0f;
             float pause = state == RunState.Paused && !_settingsOpen ? 1f : 0f;
-            float settings = state == RunState.Paused && _settingsOpen ? 1f : 0f;
-            float dim = state == RunState.Paused ? DimAlpha : state == RunState.Title ? 0.25f : 0f;
+            float settings = state == RunState.Paused && _settingsOpen && !Comparing ? 1f : 0f;
+            float dim = Comparing ? 0f : state == RunState.Paused ? DimAlpha : state == RunState.Title ? 0.25f : 0f;
 
             if (_fade != null)
                 StopCoroutine(_fade);
@@ -616,6 +693,14 @@ namespace Aphae.Game
             }
 
             var keyboard = Keyboard.current;
+            if (Comparing && keyboard != null)
+            {
+                if (keyboard.escapeKey.wasPressedThisFrame)
+                    EndComparison(false);
+                else if (!UiKit.HasModifier(keyboard))
+                    _root.Sets.HandleLookKeys(keyboard, preview: true);
+                return;
+            }
             if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame)
                 return;
             if (_settingsOpen)

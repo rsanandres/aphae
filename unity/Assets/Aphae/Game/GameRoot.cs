@@ -438,7 +438,7 @@ namespace Aphae.Game
             if (keyboard.oKey.wasPressedThisFrame && Sets != null)
                 Sets.Toggle();
 
-            // A data set has Night and Paper. The four office looks stay with the office.
+            // The office and the playable rooms have separate looks.
             if (Sets != null && !Sets.IsOffice)
             {
                 Sets.HandleLookKeys(keyboard);

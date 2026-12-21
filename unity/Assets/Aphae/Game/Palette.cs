@@ -83,6 +83,38 @@ namespace Aphae.Game
         public static readonly Color EmmaSecondary = Teal;
         public static readonly Color EmmaHair = Outline;
 
+        // Playable sets. Noir reserves its spot colour for vermilion, pink and cherry
+        // surfaces. Wood stays silver. Give the five faces distinct values against the set.
+        public static readonly Color NoirBlack = Hex("#100f19");
+        public static readonly Color NoirBackdrop = Hex("#514e62");
+        public static readonly Color NoirRed = Hex("#ed2343");
+        public static readonly Color NoirSilver = Hex("#e7e5ee");
+        public static readonly Color PixelShadow = Hex("#271b51");
+        public static readonly Color PixelMint = Hex("#6affdd");
+
+        public static Color Noir(Color c, bool actor)
+        {
+            if (c.r > .54f && c.g < .63f && c.r - c.g > .29f && c.b > .26f)
+                return NoirRed;
+            if (actor && c.r > .9f && c.g < .65f && c.b < .29f)
+                return NoirRed; // Mona
+            float value = Mathf.InverseLerp(.17f, .94f, c.grayscale);
+            if (actor && value > .1f)
+                value = .25f + value * .75f;
+            return Color.Lerp(NoirBlack, NoirSilver, value);
+        }
+
+        // Eight stops per channel, before the shadow and lamp bands.
+        public static Color Pixel(Color c)
+        {
+            if (c.maxColorComponent < .25f)
+                return Outline;
+            Color.RGBToHSV(c, out float h, out float s, out float v);
+            var vivid = Color.HSVToRGB(h, Mathf.Clamp01(s * 1.18f), Mathf.Min(1, v * 1.12f));
+            float Step(float channel) => Mathf.Round(channel * 7f) / 7f;
+            return new Color(Step(vivid.r), Step(vivid.g), Step(vivid.b));
+        }
+
         // UI
         public static readonly Color UiPanel = new Color(Outline.r, Outline.g, Outline.b, 0.82f);
         public static readonly Color UiText = White;

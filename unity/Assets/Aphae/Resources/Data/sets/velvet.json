@@ -8,7 +8,7 @@
   "roomRotationY": 180,
   "allowFurnitureDrag": false,
   "defaultLook": "Night",
-  "supportedLooks": ["Night", "Paper"],
+  "supportedLooks": ["Night", "Paper", "Noir", "Pixel"],
   "primitiveCharacterScale": 2.0,
   "personalSpace": 1.26,
   "seatsPassedOver": 2,

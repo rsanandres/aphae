@@ -93,6 +93,123 @@ namespace Aphae.Tests
 
         // --- Bodies and furniture ---
 
+        [UnityTest]
+        public IEnumerator AllFivePlayTheirOwnCabinetAndLetGo()
+        {
+            Open();
+            var sticks = Stage.GetComponentsInChildren<Renderer>().Where(r => r.name.StartsWith("Globe")).OrderBy(r => r.bounds.center.x).ToArray();
+            Assert.AreEqual(5, sticks.Length);
+            var rest = sticks.Select(s => s.transform.position).ToArray();
+            var players = _root.AgentViews.ToArray();
+            for (int i = 0; i < players.Length; i++)
+                yield return Use(players[i].Agent.Id, "cabinet_" + (i + 1));
+            yield return Frames(40);
+            for (int i = 0; i < players.Length; i++)
+            {
+                var actor = (VelvetCharacter)players[i].Visual;
+                var button = sticks[i].transform.parent.GetComponentsInChildren<Renderer>().First(r => r.name.StartsWith("Button"));
+                Assert.AreEqual(CharacterPose.Cabinet, actor.Pose);
+                float travel = 0, press = 1;
+                for (int frame = 0; frame < 30; frame++)
+                {
+                    yield return null;
+                    travel = Mathf.Max(travel, Vector3.Distance(rest[i], sticks[i].transform.position));
+                    Assert.Less(sticks[i].bounds.SqrDistance(actor.RightHandPoint), .035f, actor.AgentId + " stick");
+                    press = Mathf.Min(press, button.bounds.SqrDistance(actor.LeftHandPoint));
+                }
+                Assert.Greater(travel, .08f);
+                Assert.Less(press, .026f, actor.AgentId + " button");
+                players[i].Agent.Execute(Decision.Idle);
+                yield return Frames(2);
+                Assert.AreEqual(rest[i], sticks[i].transform.position);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TwoHandsFollowTheirPaddlesOnlyDuringTheMatch(
+            [ValueSource(typeof(PersonalityProfile), nameof(PersonalityProfile.CastIds))] string id)
+        {
+            Open();
+            string opponent = id == "emma" ? "bob" : "emma";
+            var parts = Stage.GetComponentsInChildren<Renderer>();
+            var puck = parts.Single(r => r.name == "Puck");
+            var ice = parts.Single(r => r.name == "Ice");
+            var grips = parts.Where(r => r.name.StartsWith("Grip")).OrderBy(r => r.bounds.center.x).ToArray();
+            var paddles = parts.Where(r => r.name.StartsWith("Paddle")).OrderBy(r => r.bounds.center.x).ToArray();
+            var centre = puck.transform.position;
+            yield return Use(id, "air_hockey_left");
+            yield return Frames(40);
+            Assert.AreEqual(centre, puck.transform.position);
+            yield return Use(opponent, "air_hockey_right");
+            yield return Frames(40);
+            var players = new[] { (VelvetCharacter)ViewOf(id).Visual, (VelvetCharacter)ViewOf(opponent).Visual };
+            var hands = players.Select(p => p.RightHandPoint).ToArray();
+            var travel = new float[2];
+            float low = 0, high = 0;
+            var closest = new[] { float.MaxValue, float.MaxValue };
+            for (int frame = 0; frame < 110; frame++)
+            {
+                yield return null;
+                Vector3 at = puck.transform.position - ice.bounds.center;
+                low = Mathf.Min(at.x, low);
+                high = Mathf.Max(at.x, high);
+                Assert.Less(Mathf.Abs(at.z) + puck.bounds.extents.z, ice.bounds.extents.z);
+                for (int i = 0; i < 2; i++)
+                {
+                    Vector3 gap = puck.bounds.center - paddles[i].bounds.center;
+                    float clearance = new Vector2(gap.x, gap.z).magnitude - puck.bounds.extents.x - paddles[i].bounds.extents.x;
+                    Assert.Greater(clearance, -.01f, "puck through paddle");
+                    closest[i] = Mathf.Min(closest[i], clearance);
+                    Vector3 hand = players[i].RightHandPoint;
+                    Assert.Less(grips[i].bounds.SqrDistance(hand), .012f, players[i].AgentId);
+                    travel[i] = Mathf.Max(travel[i], Vector3.Distance(hands[i], hand));
+                }
+            }
+            Assert.Less(low, -1.3f);
+            Assert.Greater(high, 1.3f);
+            Assert.Less(closest.Max(), .08f, "both paddles return the puck");
+            Assert.Greater(travel.Min(), .25f);
+            Sim.Clock.SetSpeed(0);
+            yield return Frames(2);
+            Vector3 stopped = puck.transform.position;
+            yield return Frames(10);
+            Assert.AreEqual(stopped, puck.transform.position);
+            Who(id).Execute(Decision.Idle);
+            yield return Frames(2);
+            Assert.AreEqual(centre, puck.transform.position);
+        }
+
+        [UnityTest]
+        public IEnumerator DancersShiftWeightWithOneShoeOnTheTiles()
+        {
+            Open();
+            foreach (string id in PersonalityProfile.CastIds)
+            {
+                yield return Use(id, "dance_1");
+                yield return Frames(40);
+                var actor = (VelvetCharacter)ViewOf(id).Visual;
+                var shoes = actor.GetComponentsInChildren<Renderer>().Where(r => r.name.StartsWith("Feet") ||
+                    r.name.StartsWith("Boot") || r.name.StartsWith("Loafer")).ToArray();
+                var body = actor.GetComponentsInChildren<Transform>().Single(t => t.name == "Body");
+                Quaternion rest = body.rotation;
+                float turn = 0, high = 0;
+                for (int frame = 0; frame < 60; frame++)
+                {
+                    yield return null;
+                    turn = Mathf.Max(turn, Quaternion.Angle(rest, body.rotation));
+                    if (id == "alice" || id == "dave") continue;
+                    Assert.AreEqual(2, shoes.Length);
+                    Assert.AreEqual(.12f, shoes.Min(r => r.bounds.min.y), .025f, id);
+                    high = Mathf.Max(high, shoes.Max(r => r.bounds.min.y));
+                }
+                Assert.Greater(turn, 20, id);
+                if (shoes.Length > 0) Assert.Greater(high, .17f, id);
+                Who(id).Execute(Decision.Idle);
+                yield return Frames(2);
+                Assert.AreNotEqual(CharacterPose.Dance, actor.Pose);
+            }
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator EverybodyStandsOrSitsProperlyAtEveryStation()
         {
@@ -199,6 +316,35 @@ namespace Aphae.Tests
         }
 
         // --- Pictures to look at, only when a folder is given ---
+
+        [UnityTest]
+        public IEnumerator TakeArcadeActingFrames()
+        {
+            AskForAFolder();
+            Open();
+            yield return Use("clara", "cabinet_3");
+            yield return Use("alice", "air_hockey_left");
+            yield return Use("dave", "air_hockey_right");
+            yield return Use("emma", "dance_1");
+            yield return Use("bob", "dance_4");
+            yield return Frames(60);
+            _root.Sets.ApplySavedView(true);
+            yield return Shoot("room");
+            yield return Look(ViewOf("clara").FocusPoint + Vector3.up * .4f, 60f, 24f, 6f);
+            yield return Shoot("cabinet");
+            yield return Look((ViewOf("alice").FocusPoint + ViewOf("dave").FocusPoint) / 2f, 0f, 35f, 12f);
+            for (int i = 0; i < 3; i++)
+            {
+                yield return Frames(16);
+                yield return Shoot("hockey-" + i);
+            }
+            yield return Look((ViewOf("emma").FocusPoint + ViewOf("bob").FocusPoint) / 2f, 25f, 27f, 8f);
+            for (int i = 0; i < 3; i++)
+            {
+                yield return Frames(15);
+                yield return Shoot("dance-" + i);
+            }
+        }
 
         // Use the same framing and a clear aisle to compare the props across set revisions.
         [UnityTest, Timeout(120000)]

@@ -13,6 +13,9 @@ namespace Aphae.Game
         Perch, // on a high stool with a drink, feet on the footrest
         Play,  // on the bench at the piano
         Sing,  // standing at the microphone
+        Cabinet,
+        Hockey,
+        Dance,
     }
 
     public static class CharacterPoses

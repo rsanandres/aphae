@@ -114,6 +114,7 @@ namespace Aphae.Game
             if (Visual is VelvetCharacter velvet)
             {
                 velvet.ReadMood(Agent);
+                velvet.ReadArcade((_placement as PlayableSetStage)?.Arcade, _sim, Agent, position);
                 if (_placement is PlayableSetStage room && room.SetId == PlayableSetController.StoryRoomSetId)
                     velvet.ReadStory(Agent.UsingObject, _sim.Activities?.IsStuck(Agent) == true);
                 else

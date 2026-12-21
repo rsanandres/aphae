@@ -15,12 +15,13 @@ namespace Aphae.Game
             Vector3 _baseScale, _target;
             float _weight;
             Transform _sleeve;
-            bool _poolContact, _checkedSleeve;
+            bool _poolContact, _checkedSleeve, _arcade;
             Vector3 _poolPoint, _releasePoint;
             readonly Vector3 _restTip, _wingTip;
 
-            public void Hold(Vector3 world, float ease, bool floating, bool wing, bool carried = false)
+            public void Hold(Vector3 world, float ease, bool floating, bool wing, bool carried = false, bool arcade = false)
             {
+                _arcade = arcade;
                 // The source tubes run diagonally in arm space. Align an extra
                 // pivot with the reach to preserve thickness across long strokes.
                 if (!floating && !wing && !_checkedSleeve)
@@ -55,6 +56,7 @@ namespace Aphae.Game
             {
                 Tip = _restTip;
                 _poolContact = false;
+                _arcade = false;
                 if (_sleeve != null) _sleeve.localScale = Vector3.one;
             }
 
@@ -107,7 +109,9 @@ namespace Aphae.Game
                     return;
                 }
                 float length=Vector3.Scale(Tip,ArmScale).magnitude;
-                float stretch=Mathf.Clamp(target.magnitude/Mathf.Max(.01f,length),.5f,wing && _poolContact ? 1.7f : 3f);
+                float limit = wing && _poolContact ? 1.7f : 3f;
+                if (_arcade) limit = wing ? 3f : 4.5f;
+                float stretch = Mathf.Clamp(target.magnitude / Mathf.Max(.01f, length), .5f, limit);
                 Vector3 size = ArmScale * stretch;
                 // Dot's wing has no separate hand. Reach with the lower tip and
                 // extend only along its long axis so it never balloons.
@@ -149,10 +153,10 @@ namespace Aphae.Game
             _left.Blend(null, ease, _floating, _wing);
             _right.Hold(world, ease, _floating, _wing, carried: true);
         }
-        public void HoldBoth(Vector3 left, Vector3 right, float ease, bool carried = false)
+        public void HoldBoth(Vector3 left, Vector3 right, float ease, bool carried = false, bool arcade = false)
         {
-            _left.Hold(left, ease, _floating, _wing, carried);
-            _right.Hold(right, ease, _floating, _wing, carried);
+            _left.Hold(left, ease, _floating, _wing, carried, arcade);
+            _right.Hold(right, ease, _floating, _wing, carried, arcade);
         }
 
         public void Tick(CharacterPose pose,float clock,float ease)

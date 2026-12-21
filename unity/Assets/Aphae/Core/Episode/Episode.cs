@@ -62,7 +62,7 @@ namespace Aphae.Core
         internal EpisodeFootage Recorder { get; }
         /// <summary>Everything that happened so far that the player saw or heard, in order. The edit desk offers some of it.</summary>
         public IReadOnlyList<FootageClip> Footage => Recorder.All;
-        /// <summary>Most recent star-eligible exchange while the room is live.</summary>
+        /// <summary>Most recent star-eligible exchange or station action while the room is live.</summary>
         public WitnessBeat LiveExchange => Recorder.Live;
         public WitnessBeat Starred => Recorder.Starred;
         /// <summary>Reject stale clicks, and require explicit consent to replace today's one star.</summary>

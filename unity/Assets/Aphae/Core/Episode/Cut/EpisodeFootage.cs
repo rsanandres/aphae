@@ -38,7 +38,7 @@ namespace Aphae.Core
         public WitnessBeat Starred => _star != null && (int)(_star.minutes / 1440f) + 1 == _episode.Sim.Clock.Day
             ? Log.Find(_star.beatId) : null;
 
-        // Only audible room exchanges. No tape, private asides, booth,
+        // Audible room exchanges and station actions. No tape, private asides, booth,
         // cards or producer moves. Keep the last one until a new one lands.
         FootageClip Latest()
         {
@@ -49,6 +49,8 @@ namespace Aphae.Core
                 var clip = _all[i];
                 if ((int)(clip.minutes / 1440f) + 1 != _episode.Sim.Clock.Day)
                     continue;
+                if (Log.Find(clip.beatId)?.Still > 0)
+                    return clip;
                 switch (clip.kind)
                 {
                     case "kind": case "joke": case "row": case "cold": case "grumble": case "praise":

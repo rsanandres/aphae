@@ -16,6 +16,8 @@ namespace Aphae.Core
         public string Other { get; internal set; }
         /// <summary>A third person named by the observation. This does not make them a witness.</summary>
         public string About { get; internal set; } = "";
+        /// <summary>Visible station action. Its caption is not a line anyone said.</summary>
+        public int Still => CutData.StationFrame(Kind);
         public string ObservedLine { get; internal set; }
         /// <summary>True only if the player heard words that this beat can quote.</summary>
         public bool Observed => !string.IsNullOrEmpty(ObservedLine);
@@ -55,7 +57,7 @@ namespace Aphae.Core
         internal void Screen(int id, float minutes)
         {
             var beat = Find(id);
-            if (beat != null && (beat.Observed || beat.Kind == "intro"))
+            if (beat != null && (beat.Observed || beat.Kind == "intro" || beat.Still > 0))
                 beat.PublicAt ??= minutes;
         }
 
@@ -105,6 +107,8 @@ namespace Aphae.Core
                 if (admission != null)
                     return admission.Id;
             }
+            if (CutData.StationFrame(clip.kind) > 0)
+                observed = false;
             var beat = Add(clip.kind, clip.minutes, clip.who, clip.other, observed ? clip.line : "");
             if (observed)
                 beat.About = clip.about;

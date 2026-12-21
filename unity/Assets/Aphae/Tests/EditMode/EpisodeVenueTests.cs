@@ -122,7 +122,7 @@ namespace Aphae.Tests
                         };
                     }
                     EpisodeStage.Play(e, EpisodeChoice.Bury);
-                    var shots = e.Footage.Where(c => data.Of(c.kind).still).ToList();
+                    var shots = e.Footage.Where(c => CutData.StationFrame(c.kind) > 0).ToList();
                     CollectionAssert.AreEqual(expected, shots.Select(c => (c.kind, c.minutes, c.who, c.other)), place);
                     Assert.AreEqual(sim.Duet?.Completed ?? 0, shots.Count(c => c.kind == "duet"));
                     foreach (var c in shots)
@@ -132,16 +132,87 @@ namespace Aphae.Tests
                         Assert.AreEqual(e.Words.Say("still_" + c.kind), c.line);
                     }
                     e.StartCut();
-                    Assert.AreEqual(place != "studio", e.Cut.footage.Any(c => data.Of(c.kind).still), place);
+                    Assert.AreEqual(place != "studio", e.Cut.footage.Any(c => CutData.StationFrame(c.kind) > 0), place);
                 }
             }
-            CollectionAssert.AreEquivalent(data.kinds.Where(k => k.still).Select(k => k.id), seen);
+            CollectionAssert.AreEquivalent(data.kinds.Where(k => CutData.StationFrame(k.id) > 0).Select(k => k.id), seen);
+        }
+
+        [Test]
+        public void AStarKeepsOneBeatThroughTheDeskAndScreening([ValueSource(typeof(SaveStage), nameof(SaveStage.Sets))] string place)
+        {
+            Episode Reload(Episode day) => SaveStage.Load(SaveStage.Save(place, day.Sim, day)).Episode;
+            var e = Start(place, 3);
+            bool Target() => e.LiveExchange != null && (place == "studio" ||
+                (place == "velvet" ? e.LiveExchange.Kind == "duet" : e.LiveExchange.Still > 0));
+            EpisodeStage.Until(e, Target, "a moment to star");
+            var original = e.LiveExchange;
+            Assert.IsTrue(e.TryStar(original.Id));
+            e = Reload(e);
+            Assert.AreSame(e.Sim.Witnesses.Find(original.Id), e.Starred);
+            Assert.IsNull(e.Starred.PublicAt);
+            EpisodeStage.Play(e, EpisodeChoice.Air);
+            e.StartCut();
+            e = Reload(e);
+            var moment = e.Card.Moments.Single(m => m.Starred);
+            Assert.AreEqual(moment.Id, e.Cut.footage.Single(c => c.beatId == original.Id).id);
+            Assert.AreEqual(original.Still, moment.Still);
+            if (place != "studio")
+            {
+                Assert.IsFalse(e.Starred.Observed);
+                Assert.AreEqual(e.Words.Say("still_" + original.Kind), moment.Line);
+            }
+            e.PickMoment(moment.Id);
+            foreach (var clip in e.Cut.footage.Where(c => c.id != moment.Id).Take(2))
+                e.PickMoment(clip.id);
+            e.ShowCut();
+            var picked = e.Cut.picks.Select(id => e.Cut.Clip(id).beatId).ToArray();
+            e.KeepWatching();
+            e = Reload(e);
+            Assert.IsNull(e.Sim.Witnesses.Find(original.Id).PublicAt);
+            int count = e.Sim.Witnesses.Beats.Count;
+            while (e.RunNight(4096)) { }
+            var sim = SaveStage.Load(SaveStage.Save(place, e.Sim)).Sim;
+            var screened = sim.Witnesses.Find(original.Id);
+            Assert.AreEqual(sim.Clock.GameMinutes, screened.PublicAt);
+            Assert.AreEqual(original.ObservedLine, screened.ObservedLine);
+            CollectionAssert.AreEqual(original.Witnesses, screened.Witnesses);
+            Assert.AreEqual(1, sim.Witnesses.Beats.Count(b => b.Id == original.Id));
+            foreach (var beat in sim.Witnesses.Beats.Where(b => b.Still > 0))
+            {
+                Assert.Less(beat.Id, count, "the night kept recording");
+                Assert.AreEqual("", beat.ObservedLine);
+                Assert.AreEqual(picked.Contains(beat.Id), beat.PublicAt.HasValue);
+            }
+        }
+
+        [Test]
+        public void WhispersStayPrivateAfterDisclosureAndReload([ValueSource(typeof(SaveStage), nameof(SaveStage.Sets))] string place)
+        {
+            var e = Start(place, 3);
+            for (int i = 1; i <= Secrets.ExposureCount; i++)
+            {
+                var secret = e.Sim.Secrets.HiddenBy(e.Sim.Agents[0]);
+                EpisodeTests.Confide(e, secret, e.Sim.Agents[i]);
+                e = SaveStage.Load(SaveStage.Save(place, e.Sim, e)).Episode;
+                var beats = e.Sim.Witnesses.Beats;
+                Assert.AreEqual(i == Secrets.ExposureCount ? 1 : 0, beats.Count(b => b.Kind == "reveal"));
+                Assert.AreEqual(i, beats.Count(b => b.Kind == "whisper"));
+                foreach (var beat in beats.Where(b => b.Kind == "whisper" || b.Kind == "reveal"))
+                {
+                    Assert.IsFalse(beat.Observed);
+                    Assert.IsFalse(e.TryStar(beat.Id));
+                    if (beat.Kind == "whisper") Assert.IsNull(beat.PublicAt);
+                }
+            }
+            EpisodeStage.Play(e, EpisodeChoice.Bury);
+            e.StartCut();
+            Assert.IsFalse(e.Cut.footage.Any(c => e.Sim.Witnesses.Find(c.beatId).Kind == "whisper"));
         }
 
         [Test, Explicit("Five places, fifty full episodes each")]
         public void VenueSoak()
         {
-            var data = CutData.Load();
             foreach (var place in SaveStage.Sets)
             {
                 int latest = 0, sent = 0, longest = 0, stuck = 0, late = 0, valid = 0, shots = 0;
@@ -184,8 +255,8 @@ namespace Aphae.Tests
                     Grade(replay);
                     StateOf.AreSame(e, replay, $"{place}, seed {seed}, grades after Continue");
                     if (e.Ending != EpisodeEnding.NoTape) valid++;
-                    if (e.Cut.footage.Any(c => data.Of(c.kind).still)) shots++;
-                    foreach (var c in e.Footage.Where(c => data.Of(c.kind).still)) seen.Add(c.kind);
+                    if (e.Cut.footage.Any(c => CutData.StationFrame(c.kind) > 0)) shots++;
+                    foreach (var c in e.Footage.Where(c => CutData.StationFrame(c.kind) > 0)) seen.Add(c.kind);
                 }
                 Console.WriteLine($"{place} sent {sent}, latest {latest}, late {late}, valid {valid}, longest {longest * Episode.StepMinutes}, stuck {stuck}, stills {shots}: {string.Join(", ", seen)}");
                 Assert.AreEqual(50, valid);

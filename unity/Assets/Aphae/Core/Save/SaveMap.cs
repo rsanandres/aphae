@@ -189,7 +189,7 @@ namespace Aphae.Core
             Made<CutReason>("cut reason").Saves("what clip second who worth weak");
             Made<CutMark>("mark").Saves("who why about clip");
             Made<CutSecret>("cut secret").Saves("secret owner since");
-            Made<CutMoment>("moment").Saves("Id Tag TagWord Time Caption Line Who Place").Added("Starred");
+            Made<CutMoment>("moment").Saves("Id Tag TagWord Time Caption Line Who Place").Added("Starred Still");
             Made<CutAudience>("audience").Saves("Id Name Taste? Letter Summary Comments");
 
             // --- Not in a save ---

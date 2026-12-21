@@ -16,7 +16,6 @@ namespace Aphae.Core
         public sealed class Kind
         {
             public string id;
-            public bool still;
             /// <summary>What it says on the moment: secret, gossip, row, kind, laugh or show.</summary>
             public string tag;
             /// <summary>What there is in it for an audience, 0 to 3.</summary>
@@ -97,6 +96,15 @@ namespace Aphae.Core
 
         public Kind Of(string id) => Array.Find(kinds, kind => kind.id == id) ?? throw new InvalidOperationException($"cut.json has no kind '{id}'");
         public Audience Watching(string id) => Array.Find(audiences, audience => audience.id == id);
+
+        // The two rows of StationStills.svg, counted from one. Zero is speech.
+        static readonly string[] Frames =
+        {
+            "piano", "duet", "hockey", "cabinet", "dance",
+            "float", "splash", "pin", "build", "veto",
+        };
+
+        public static int StationFrame(string kind) => Array.IndexOf(Frames, kind) + 1;
 
         public static CutData Load()
         {

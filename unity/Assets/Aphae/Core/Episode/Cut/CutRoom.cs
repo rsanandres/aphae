@@ -7,6 +7,7 @@ namespace Aphae.Core
     public sealed class CutMoment
     {
         public int Id { get; internal set; }
+        public int Still { get; internal set; }
         public bool Starred { get; internal set; }
         public string Tag { get; internal set; }
         public string TagWord { get; internal set; }
@@ -165,13 +166,20 @@ namespace Aphae.Core
 
         string[] Places() => new[] { Words.Say("cut_opening"), Words.Say("cut_middle"), Words.Say("cut_ending") };
 
-        List<CutMoment> Moments() => Cut.footage.ConvertAll(clip => new CutMoment
+        List<CutMoment> Moments() => Cut.footage.ConvertAll(clip =>
         {
-            Id = clip.id, Tag = Data.Of(clip.kind).tag, TagWord = Words.Say("cut_tag_" + Data.Of(clip.kind).tag), Time = EpisodeData.Time(clip.minutes),
-            Starred = _episode.Starred?.Id == clip.beatId,
-            Caption = Capital(Noun(clip)), Who = Agent(clip.who), Place = Cut.PlaceOf(clip.id),
-            // The desk can preview the film even if its intro card was skipped.
-            Line = _episode.Sim.Witnesses.Find(clip.beatId) is WitnessBeat beat && beat.Observed ? beat.ObservedLine : clip.line,
+            var beat = _episode.Sim.Witnesses.Find(clip.beatId);
+            var tag = Data.Of(clip.kind).tag;
+            return new CutMoment
+            {
+                Id = clip.id, Tag = tag, TagWord = Words.Say("cut_tag_" + tag), Time = EpisodeData.Time(clip.minutes),
+                Starred = _episode.Starred?.Id == clip.beatId, Still = beat?.Still ?? 0,
+                Caption = Capital(Noun(clip)), Who = Agent(clip.who), Place = Cut.PlaceOf(clip.id),
+                // A still describes a visible action, with no transcript. Skipped intros
+                // still have their original film even if the words went unheard.
+                Line = beat?.Still > 0 ? Words.Say("still_" + beat.Kind, 0) :
+                    beat != null && beat.Observed ? beat.ObservedLine : clip.line,
+            };
         });
 
         // --- Words ---

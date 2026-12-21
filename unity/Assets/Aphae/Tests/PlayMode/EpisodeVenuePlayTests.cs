@@ -96,13 +96,8 @@ namespace Aphae.Tests
         IEnumerator RequestDuet()
         {
             var ask = _root.Hud.transform.Find("DuetButton").GetComponent<Button>();
-            // Let the HUD settle without changing the seeded opening before the request.
-            Episode.Sim.Clock.SetSpeed(0);
             yield return null;
             yield return null;
-            Episode.Sim.Clock.SetSpeed(1);
-            ask.GetComponent<DuetButton>().Refresh();
-            Canvas.ForceUpdateCanvases();
             Assert.IsTrue(Episode.Sim.Duet.CanAsk);
             Assert.IsTrue(ask.isActiveAndEnabled && ask.interactable);
             Press(ask);
@@ -113,6 +108,12 @@ namespace Aphae.Tests
         [UnityTest]
         public IEnumerator KeysChooseAPlaceAndFreePlayStillStartsInTheStudio()
         {
+            for (int i = 0; i < PlayableSetDefinition.EpisodeSets.Count; i++)
+            {
+                yield return Tap(Key.Digit1 + i);
+                var selected = Location(PlayableSetDefinition.EpisodeSets[i]);
+                Assert.AreEqual(Palette.WarmYellow, selected.GetComponent<Image>().color);
+            }
             yield return Tap(Key.Digit4);
             yield return Tap(Key.RightArrow);
             yield return Tap(Key.Enter);

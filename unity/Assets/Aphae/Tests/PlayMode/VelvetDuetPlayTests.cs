@@ -84,7 +84,9 @@ namespace Aphae.Tests
             yield return Frames(3);
             var ask = _root.Hud.transform.Find("DuetButton").GetComponent<Button>();
             Assert.IsTrue(ask.isActiveAndEnabled && ask.interactable);
-            var who = Sim.Agents.First(a => Sim.Producer.BoothBlock(a) == null);
+            var who = Who("clara");
+            who.Needs.Set(NeedType.Hunger, 90); // Open keeps everyone too hungry for producer moves.
+            Assert.IsNull(Sim.Producer.BoothBlock(who));
             Assert.AreEqual(ProducerOutcome.Waiting, Sim.Producer.CallToBooth(who, BoothQuestion.Bluff).Outcome);
             Assert.IsTrue(Sim.Privacy.IsConfessing(who));
             ask.onClick.Invoke();

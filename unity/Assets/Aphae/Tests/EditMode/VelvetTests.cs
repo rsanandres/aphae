@@ -235,13 +235,21 @@ namespace Aphae.Tests
                 right.SetMood(VelvetMood.Annoyed);
                 left.SetPose(CharacterPose.Idle);
                 right.SetPose(CharacterPose.Idle);
+                float minimum = float.PositiveInfinity;
                 left.SetWhispering(true);
                 right.SetWhispering(true);
                 for (int n = 0; n < 90; n++)
                 {
                     left.Tick(1f / 60f, 1f / 60f);
                     right.Tick(1f / 60f, 1f / 60f);
+                    if (i == 0 && j == 1)
+                    {
+                        float clearance = HandFaceGap(left, right) / left.transform.lossyScale.y;
+                        Assert.Greater(clearance, .14f, $"Boo to Dot, frame {n}");
+                        minimum = Mathf.Min(minimum, clearance);
+                    }
                 }
+                if (i == 0 && j == 1) TestContext.WriteLine($"Minimum Boo to Dot over 90 frames: {minimum:F5}");
                 Assert.AreEqual(Vector3.zero, left.Root.position, ids[i]);
                 Assert.AreEqual(new Vector3(apart, 0f, 0f), right.Root.position, ids[j]);
                 float gap = Front(right, torso, -1f) - Front(left, torso, 1f);
@@ -262,7 +270,7 @@ namespace Aphae.Tests
                 Assert.Greater(rightGap, 0.02f, ids[j] + " hand off " + ids[i]);
                 if (ids[i] == "bob" && ids[j] == "dave") SavePair("whisper-dot-mona.png", left, right);
                 if (ids[i] == "alice" && ids[j] == "clara") SavePair("whisper-boo-pip.png", left, right);
-                if (ids[i] == "alice" && ids[j] == "bob") SavePair("whisper-boo-dot.png", left, right, 0.8f, 0.9f); // from the side their hand and Dot's beak overlap in the picture
+                if (ids[i] == "alice" && ids[j] == "bob") SavePair("whisper-boo-dot.png", left, right, 0.8f, 0.9f);
                 Object.DestroyImmediate(left.gameObject);
                 Object.DestroyImmediate(right.gameObject);
             }

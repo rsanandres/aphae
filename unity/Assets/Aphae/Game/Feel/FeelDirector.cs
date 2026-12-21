@@ -79,7 +79,12 @@ namespace Aphae.Game
             sim.Conversations.Ended += OnConversationEnded;
             sim.Clock.SpeedChanged += OnSpeedChanged;
             if (sim.Activities != null)
+            {
                 sim.Activities.Splashed += OnSplashed;
+                sim.Activities.Pitched += OnPitched;
+                sim.Activities.PitchAnswered += OnPitchAnswered;
+                sim.Activities.CardPlaced += OnCardPlaced;
+            }
         }
 
         void Unlisten()
@@ -91,8 +96,26 @@ namespace Aphae.Game
             _listened.Conversations.Ended -= OnConversationEnded;
             _listened.Clock.SpeedChanged -= OnSpeedChanged;
             if (_listened.Activities != null)
+            {
                 _listened.Activities.Splashed -= OnSplashed;
+                _listened.Activities.Pitched -= OnPitched;
+                _listened.Activities.PitchAnswered -= OnPitchAnswered;
+                _listened.Activities.CardPlaced -= OnCardPlaced;
+            }
             _listened = null;
+        }
+
+        VelvetCharacter Performer(AgentSim who) => _root.ViewOf(who)?.Visual as VelvetCharacter;
+
+        void OnPitched(AgentSim who) => Performer(who)?.Pitch();
+
+        void OnPitchAnswered(AgentSim pitcher, AgentSim who, PitchAnswer answer) => Performer(who)?.Answer(answer);
+
+        void OnCardPlaced(AgentSim who, Card card, bool pin)
+        {
+            var actor = Performer(who);
+            if (actor != null && card != null)
+                FindFirstObjectByType<CardWallView>()?.Carry(actor, card, pin);
         }
 
         void OnConversationStarted(Conversation _) => _audio.SetMurmur(!_root.Hushed);

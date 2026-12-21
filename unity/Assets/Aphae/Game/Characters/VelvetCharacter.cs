@@ -171,12 +171,23 @@ namespace Aphae.Game
                 head = Vector3.zero;
             }
             bool pool = _pool != PoolAction.None;
-            Vector3 offset = new Vector3(0, bob + breath * .007f - sad * .025f, hush ? -.12f : 0f);
+            Vector3 offset = new Vector3(0, bob + breath * .007f - sad * .025f, hush ? (AgentId == "alice" ? -.245f : -.12f) : 0f);
             Vector3 leftHand = default, rightHand = default;
             float lids = 1, shield = 0;
             if (pool)
                 PoolPose(gameDelta, breath, ref body, ref offset, ref head, out leftHand, out rightHand, out lids, out shield);
-            Move("Body", body, offset, ease: seated && !pool ? 1f : -1f);
+            bool story = _station != null;
+            bool wallWhisper = hush && _station == OfficeObject.CardWall;
+            if (story)
+            {
+                // Keep advancing the stroke, but let a whisper own the lean and gaze.
+                var lean = body;
+                var retreat = offset;
+                var gaze = head;
+                StoryPose(gameDelta, ref body, ref offset, ref head, ref lids);
+                if (wallWhisper) (body, offset, head) = (lean, retreat, gaze);
+            }
+            Move("Body", body, offset, ease: seated && !pool && !story ? 1f : -1f);
             float arm = (AgentId == "bob" ? 18 : 32) * wave * _gait;
             float gesture = speech * (AgentId == "clara" ? 30 : AgentId == "bob" ? 6 : 18);
             float lift = _speaking ? -25 : -happy * 8 + sad * 12;
@@ -266,9 +277,6 @@ namespace Aphae.Game
                 rightHand = Vector3.Lerp(rightHand, _parts[_eyes[0]].Transform.position + guard, shield);
                 leftHand = Vector3.Lerp(leftHand, _parts[_eyes[1]].Transform.position + guard, shield);
             }
-            // glTF mirrors X. ArmLeft sits on the positive side of the imported rig.
-            if (pool) _contacts.HoldBoth(rightHand, leftHand, Mathf.Lerp(_ease, 1, shield));
-            else _contacts.Tick(_pose, _clock, _ease);
             // The Head pivot is the neck. ArmRight sits on the speaker's left, so the hand stays on that side of the mouth.
             // Boo's hand is large enough to cross the gap, so hers sits further aside and a little back.
             if (hush && _parts.TryGetValue(mouth, out var lips))
@@ -282,11 +290,19 @@ namespace Aphae.Game
                     if (other != null) at = (at + other.bounds.center) * 0.5f;
                 }
                 float s = Mathf.Abs(transform.lossyScale.x);
-                float ahead = AgentId == "alice" ? -0.05f : 0.035f;
-                float side = AgentId == "alice" ? -0.30f : -0.05f;
+                float ahead = AgentId == "alice" ? -.117f : .035f;
+                float side = AgentId == "alice" ? -.329f : -.05f;
+                if (AgentId == "alice") at -= Vector3.up * (.075f * s);
+                if (wallWhisper) side *= PickerSide;
                 Vector3 beside = at + transform.forward * (ahead * s) + transform.right * (side * s);
-                _contacts.HoldRight(beside, 1f);
+                if (wallWhisper) StoryHands(beside);
+                else _contacts.Whisper(beside, _ease);
             }
+            // glTF mirrors X. ArmLeft sits on the positive side of the imported rig.
+            else if (pool) _contacts.HoldBoth(rightHand, leftHand, Mathf.Lerp(_ease, 1, shield));
+            else if (!story || !StoryHands())
+                _contacts.Tick(_pose, _clock, _ease);
+            UpdateStoryProps(realDelta);
             if (_voice != null)
             {
                 _voice.volume = .22f * (_audio != null ? _audio.SfxVolume : .8f);

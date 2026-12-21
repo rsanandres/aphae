@@ -114,6 +114,10 @@ namespace Aphae.Game
             if (Visual is VelvetCharacter velvet)
             {
                 velvet.ReadMood(Agent);
+                if (_placement is PlayableSetStage room && room.SetId == PlayableSetController.StoryRoomSetId)
+                    velvet.ReadStory(Agent.UsingObject, _sim.Activities?.IsStuck(Agent) == true);
+                else
+                    velvet.ReadStory(null, false);
                 velvet.ReadPool(Agent, _placement is PlayableSetStage stage && stage.SetId == PlayableSetController.PoolSetId, position);
             }
             Visual.SetPose(pose);

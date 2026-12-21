@@ -25,6 +25,40 @@ namespace Aphae.Tests
         public void EverythingInTheSimIsInTheSaveMap() => CollectionAssert.IsEmpty(SaveMap.Problems(),
             "Something in Core is new. Name it in Core/Save/SaveMap.cs: saved, or left out and why. See \"Saves\" in unity/README.md.\n" + string.Join("\n", SaveMap.Problems()));
 
+        [Test]
+        public void TheMovedCardIsSavedButItsListenerIsNot()
+        {
+            const string place = "story_room";
+            var sim = SetStage.Quiet(place);
+            Card moved = null;
+            void OnPlaced(AgentSim who, Card card, bool pin)
+            {
+                if (!pin && card.MovedBy == who.Id)
+                    moved = card;
+            }
+
+            sim.Activities.CardPlaced += OnPlaced;
+            for (int visit = 0; visit < 30 && moved == null; visit++)
+            {
+                SetStage.Use(sim, sim.Agents[0], "wall_left");
+                for (int frame = 0; frame < 9 * SetStage.Minute && moved == null; frame++)
+                    sim.Tick(SetStage.Frame);
+            }
+            Assert.IsNotNull(moved, "somebody moved a card");
+            Assert.AreNotEqual(moved.Home, moved.Place);
+
+            var save = SaveStage.Save(place, sim);
+            sim.Activities.CardPlaced -= OnPlaced;
+            CollectionAssert.AreEqual(save, SaveStage.Save(place, sim));
+
+            var loaded = SaveStage.Load(save).Sim.Activities.Cards.At(moved.Place);
+            Assert.IsNotNull(loaded);
+            Assert.AreEqual(moved.Number, loaded.Number);
+            Assert.AreEqual(moved.Owner, loaded.Owner);
+            Assert.AreEqual(moved.Home, loaded.Home);
+            Assert.AreEqual(moved.MovedBy, loaded.MovedBy);
+        }
+
         // --- It goes on as if nothing had happened ---
 
         [Test]

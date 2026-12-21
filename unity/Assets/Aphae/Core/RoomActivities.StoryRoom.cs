@@ -91,6 +91,8 @@ namespace Aphae.Core
         public int PitchesNobodyCameFor { get; private set; }
         public int PitchesShotDown { get; private set; }
         public int CardGrudges { get; private set; }
+        public bool IsStuck(AgentSim agent) => _writing.TryGetValue(agent, out var writing) && writing.IsStuck;
+        public event Action<AgentSim, Card, bool> CardPlaced;
         public int TimesStuck { get; private set; }
 
         /// <summary>Somebody at the round table said an idea.</summary>
@@ -478,6 +480,7 @@ namespace Aphae.Core
                 {
                     PutRight(astray);
                     Cards.PutBack(astray);
+                    CardPlaced?.Invoke(agent, astray, false);
                     agent.Reasons.Add(new Reason($"Put {NameOf(astray.Owner)}'s card back", now));
                     SayFresh(agent, "putBack", NameOf(astray.Owner), "");
                     return;
@@ -491,7 +494,8 @@ namespace Aphae.Core
                     PutRight(old);
                     Cards.TakeDown(old);
                 }
-                Cards.Pin(agent.Id, _rng);
+                var pinned = Cards.Pin(agent.Id, _rng);
+                CardPlaced?.Invoke(agent, pinned, true);
                 agent.Reasons.Add(new Reason("Pinned a card on the wall", now));
                 SayFresh(agent, "pin", "", "");
                 return;
@@ -502,6 +506,7 @@ namespace Aphae.Core
                 if (card != null)
                 {
                     Cards.Move(card, agent.Id, _rng);
+                    CardPlaced?.Invoke(agent, card, false);
                     agent.Reasons.Add(new Reason($"Moved {NameOf(card.Owner)}'s card", now));
                     SayFresh(agent, "moveCard", NameOf(card.Owner), "");
                     return;

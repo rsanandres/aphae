@@ -254,7 +254,7 @@ namespace Aphae.Game
                 var drop = _drops[i];
                 // Leave beads on the wet guest. Rain and party spray taper out.
                 bool wet = (sulk || wake || play) && i < 6;
-                float size = tap ? 1 : wet ? 1.55f * result : sulk ? shake :
+                float size = tap ? 1 : wet ? 1.15f * result : sulk ? shake :
                     party ? Mathf.Clamp01(CornerRhythm.BallSeconds - t) : 0;
                 drop.gameObject.SetActive(size > 0);
                 if (!drop.gameObject.activeSelf) continue;
@@ -264,7 +264,7 @@ namespace Aphae.Game
                 if (tap)
                     drop.position = Arc(_splash, _splash + side * 1.6f, since / 1.15f, 1 + .6f * (i % 3));
                 else if (wet)
-                    drop.position = b + new Vector3((i % 2 == 0 ? -1 : 1) * (.7f + .12f * (i / 2)),
+                    drop.position = b + new Vector3((i % 2 == 0 ? -1 : 1) * (.43f + .07f * (i / 2)),
                         1.55f - .37f * (i / 2), -.55f);
                 else if (sulk)
                     drop.position = _cloud.position + side * .62f - Vector3.up * (.32f + Mathf.Repeat(t * 3 + i * .29f, 1.65f));

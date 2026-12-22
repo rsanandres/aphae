@@ -3,7 +3,7 @@ namespace Aphae.Core
     public enum PoolTopic
     {
         Fine, Habit, Friend, Wary, Nearby, Threw, Hit, TooMuch, Stung, Spilled, Soaked,
-        Woke, Woken, Towel, Landed, Visitor, Left, Rejected, Truce, Busy, Cross, Sleep, Drink, Rival, Serve, Catch, Party, Poked, Bottle
+        Woke, Woken, Towel, Landed, Visitor, Left, Rejected, Truce, Busy, Cross, Sleep, Drink, Rival, Serve, Catch, Party, Poked, Bottle, Picture, ShyPicture
     }
 
     // Only literal words. No dialogue, memories or confession text enter the caption.
@@ -83,10 +83,22 @@ namespace Aphae.Core
                     "I got a whole mouthful!|Even my toes got a drink!",
                     "I usually serve that in a glass.|Got some in my ear.",
                     "It got in my eyes! Both of them!|Was I supposed to catch that?"),
+                PoolTopic.Picture => Pick(
+                    "Look at us, dear.|Leave it there a little longer.",
+                    "Huh. I'd keep it.|Got my good side.",
+                    "Can we take another?|Oh, I want that one!",
+                    "That one can stay.|Hang it over the bar.",
+                    "Look! There I am!|Can I show everybody?"),
+                PoolTopic.ShyPicture => Pick(
+                    "Could we turn it over, dear?|I'd sooner see the other one.",
+                    "Can we skip that one?|Yeah, I've seen it.",
+                    "Oh, don't show that one!|Please, can we try again?",
+                    "Turn it round.|Take it down a minute.",
+                    "Did everybody see that?|Can I hide behind you?"),
                 PoolTopic.Bottle => Pick(
                     "Would you kindly get this off my head?|Could somebody please take this bottle?",
                     "Bottle's getting heavy.|A little help up top?",
-                    "It's dripping down my nose!|Help! It's still pouring!",
+                    "How do I bow with this on?|Is it sitting straight?",
                     "Get this bottle off me.|You can take the bottle back.",
                     "Do I take it off myself?|If I move, will it fall?"),
                 PoolTopic.Woke => Pick(
@@ -164,8 +176,8 @@ namespace Aphae.Core
                 PoolTopic.Rival => Pick(
                     "I'd have been happy to share.|I thought they'd saved it for me.",
                     "I wanted that last sip.|I got a little grabby.",
-                    "Wait! I wanted a sip too!|It looked so good!",
-                    "I was thirsty too.|Next time I'm bringing my own.",
+                    "I got it! Want a sip?|It looked so good!",
+                    "I was thirsty too.|My turn to drink one.",
                     "I only wanted a sip!|Should I have let go?"),
                 PoolTopic.Serve => Pick(
                     "I sent it straight back to them.|I hope they'll play with me again.",

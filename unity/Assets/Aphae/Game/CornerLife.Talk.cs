@@ -12,6 +12,7 @@ namespace Aphae.Game
         float _talkAge;
         string _caption;
         bool _choosing;
+        CornerPicture _askAbout;
         byte _offerId;
         CornerTalk.Offer _offer;
         PoolTopic _topic;
@@ -27,7 +28,9 @@ namespace Aphae.Game
         {
             _talker = _pressed;
             _anchor = HitCentre(_talker);
-            _offer = _room.Talk.Ask(_talker);
+            _askAbout = _pictures.Front;
+            _offer = _room.Talk.Ask(_talker, _askAbout?.Includes(_talker) == true &&
+                _cast[_talker].Agent.UsingObject?.Type != OfficeObject.ConfessionBooth);
             _caption = _offer.Caption;
             _offerId = (byte)(_offerId % 255 + 1);
             _choosing = true;
@@ -37,8 +40,8 @@ namespace Aphae.Game
         void Answer(bool second)
         {
             int hour = DateTime.Now.Hour;
-            (_topic, _caption) = _room.Talk.Answer(_offer, second,
-                hour < 7 || hour >= 22, Performing);
+            (_topic, _caption) = _room.Talk.Answer(_offer, second, hour < 7 || hour >= 22, Performing,
+                second && _offer.Second == Picture && Uneasy(_askAbout, _talker));
             _choosing = false;
             _talkAge = 0;
         }
@@ -58,8 +61,8 @@ namespace Aphae.Game
                     Threw or Landed or Party or Serve => Gesture.Bounce,
                     Woken or Soaked or Bottle or Catch or TooMuch or Stung => Gesture.Flinch,
                     Rejected or Sleep => Gesture.Lean,
-                    Wary or Left or Busy or Cross or Poked => Gesture.Refuse,
-                    Hit or Truce or Friend or Fine => Gesture.Wave,
+                    ShyPicture or Wary or Left or Busy or Cross or Poked => Gesture.Refuse,
+                    Picture or Hit or Truce or Friend or Fine => Gesture.Wave,
                     Habit when who.Agent.Id == "emma" => Gesture.Reach,
                     Habit when who.Agent.Id is "clara" or "bob" => Gesture.Bounce,
                     Habit => Gesture.Wave,

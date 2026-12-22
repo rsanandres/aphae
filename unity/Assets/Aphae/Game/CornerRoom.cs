@@ -131,10 +131,9 @@ namespace Aphae.Game
             RenderTexture.active = old;
             Array.Clear(_caption, 0, _caption.Length);
             string line = _life.Line ?? "";
-            Encoding.UTF8.GetBytes(line, 0, Math.Min(80, line.Length), _caption, 0);
-            // UTF-8 needs at most 240 bytes for 80 UTF-16 code units.
-            // Leave byte 240 clear for the terminator. Then send count,
-            // radius in frame heights, and five normalized chest centres.
+            Encoding.UTF8.GetBytes(line, 0, Math.Min(79, line.Length), _caption, 0);
+            // UTF-8 needs at most 237 bytes. Byte 240 counts appended prints.
+            // Then count, radius in frame heights and five normalized chest centres.
             _caption[241] = (byte)_life.CastCount;
             _caption[242] = (byte)Mathf.RoundToInt(255 * CornerLife.HitRadius / (2 * _camera.orthographicSize));
             for (int i = 0; i < _life.CastCount; i++)
@@ -153,15 +152,25 @@ namespace Aphae.Game
                 _caption[255] = (byte)Mathf.RoundToInt(Mathf.Clamp01(speaker.y) * 255);
             }
             _pixels.GetRawTextureData<byte>().CopyTo(_rgba);
+            _life.Photograph(_rgba, !_hidden);
+            var prints = _life.NewPrints();
+            if (prints != null) _caption[240] = (byte)(prints.Length / (CornerPicture.Bytes + 64));
+            var extra = prints == null ? default : GCHandle.Alloc(prints, GCHandleType.Pinned);
             var pixels = GCHandle.Alloc(_rgba, GCHandleType.Pinned);
             var pin = GCHandle.Alloc(_caption, GCHandleType.Pinned);
             try
             {
                 if (!Write(pin.AddrOfPinnedObject(), _caption.Length) ||
-                    !Write(pixels.AddrOfPinnedObject(), _room.width * _room.height * 4))
+                    !Write(pixels.AddrOfPinnedObject(), _room.width * _room.height * 4) ||
+                    prints != null && !Write(extra.AddrOfPinnedObject(), prints.Length))
                     Application.Quit();
             }
-            finally { pin.Free(); pixels.Free(); }
+            finally
+            {
+                if (extra.IsAllocated) extra.Free();
+                pin.Free();
+                pixels.Free();
+            }
         }
     }
 }

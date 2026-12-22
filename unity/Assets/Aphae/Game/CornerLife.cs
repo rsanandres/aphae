@@ -36,6 +36,7 @@ namespace Aphae.Game
 
         bool Speaking(int i)
         {
+            if (_held) return false;
             if (i == _talker) return !_choosing && !string.IsNullOrEmpty(_caption);
             if (Performing && (i == _guest || i == _host))
                 return !_held && _beat == DropBeat.Chat && _age < Hold &&
@@ -60,6 +61,8 @@ namespace Aphae.Game
             var def = PlayableSetDefinition.Load(StartingRoom);
             _set = def;
             _room = _save.Open(def, root.RunSeed);
+            _pictures = _save.Pictures;
+            _room.Talk.MadeUp += MadeUp;
             var stage = PlayableSetStage.Create(root.transform, def, camera, assets);
             _cast = new AgentView[_room.Sim.Agents.Count];
             _reactions = new CornerReaction[_cast.Length];
@@ -94,6 +97,7 @@ namespace Aphae.Game
             _props = new CornerProps(root.Styles, root.transform, turn);
             _room.Whisper += (speaker, other) =>
             {
+                _privateFor = 4;
                 foreach (var view in _cast)
                     if (view.Agent == speaker) view.Whisper(other, 3);
             };
@@ -120,6 +124,7 @@ namespace Aphae.Game
         public void Tick(float delta)
         {
             var now = DateTime.Now;
+            _pictures.StartDay((int)(now.Ticks / TimeSpan.TicksPerDay));
             LightRoom(now.Hour * 60 + now.Minute);
             _elapsed = Mathf.Repeat(_elapsed + delta, 4 * Mathf.PI);
             _pokeAge += delta;
@@ -211,6 +216,7 @@ namespace Aphae.Game
                 Act(_tapped, _answer, _target, _pokeAge);
                 if (_ball) _props.Lob(_tapped, _pokeAge, _answer == Gesture.Refuse);
             }
+            LookAtPicture(delta);
             DirectDrop();
             DirectTalk(delta);
             foreach (var reaction in _reactions) reaction.Step(delta, _room.WalkRate);

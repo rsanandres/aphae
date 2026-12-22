@@ -87,6 +87,33 @@
             windowNumber:self->_panel.windowNumber context:nil eventNumber:1 clickCount:clicks pressure:1];
         [NSApp sendEvent:event];
     };
+    // Click the hanging print twice without sending the room a poke.
+    // The same person can still be picked up through the enlarged print.
+    [self hang:[NSMutableData dataWithLength:2 * printBytes]];
+    NSRect print = [self printRect:NO];
+    NSRect large = [self printRect:YES];
+    assert(NSContainsRect(self.bounds, large) && !NSIntersectsRect(self.handle, large));
+    for (int i = 0; i < 2; i++) {
+        post(NSEventTypeLeftMouseDown, NSMidX(print), NSMidY(print));
+        post(NSEventTypeLeftMouseUp, NSMidX(print), NSMidY(print));
+        assert(_until > NSProcessInfo.processInfo.systemUptime && _back == i && !commands.length);
+        clicks = 2;
+        post(NSEventTypeLeftMouseDown, NSMidX(print), NSMidY(print));
+        post(NSEventTypeLeftMouseUp, NSMidX(print), NSMidY(print));
+        assert(_back == i && !commands.length);
+        clicks = 1;
+    }
+    NSPoint saved = _people[0];
+    _people[0] = NSMakePoint(.5, .5);
+    post(NSEventTypeLeftMouseDown, NSMidX(large), NSMidY(large));
+    post(NSEventTypeLeftMouseUp, NSMidX(large), NSMidY(large));
+    assert(!_back && !commands.length);
+    post(NSEventTypeLeftMouseDown, NSMidX(large), NSMidY(large));
+    post(NSEventTypeLeftMouseDragged, 130, 90);
+    post(NSEventTypeLeftMouseUp, 130, 90);
+    assert(!_until && [commands isEqual:@"pmd"]);
+    _people[0] = saved;
+    [commands setString:@""];
     post(NSEventTypeLeftMouseDown, 40, 60);
     post(NSEventTypeLeftMouseDragged, 43, 60);
     post(NSEventTypeLeftMouseUp, 43, 60);

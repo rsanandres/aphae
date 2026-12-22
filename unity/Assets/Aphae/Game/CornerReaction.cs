@@ -38,7 +38,7 @@ namespace Aphae.Game
             _rays.gameObject.SetActive(false);
         }
 
-        bool Active => _age < Duration;
+        internal bool Active => _age < Duration;
         public Vector3 Offset { get; private set; }
 
         public void Stop() => _age = Duration;

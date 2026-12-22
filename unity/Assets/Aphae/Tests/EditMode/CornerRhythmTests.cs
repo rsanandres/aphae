@@ -24,10 +24,23 @@ namespace Aphae.Tests
             Assert.AreEqual(CornerMoment.None, room.Moment);
         }
 
+        [Test]
+        public void SplashTakesTheNextBeatWhileBothAreInTheirRings()
+        {
+            var room = Open(4);
+            room.Time.next = 1000;
+            for (int i = 0; i < 9000 && room.Sim.Activities.Splashes == 0; i++)
+                room.Tick(1f / 12, false);
+            Assert.AreEqual(1, room.Sim.Activities.Splashes);
+            Assert.That(room.Moment, Is.EqualTo(CornerMoment.Splash).Or.EqualTo(CornerMoment.Snub));
+            Assert.AreEqual("swim_ring", room.First.UsingObject?.Type);
+            Assert.AreEqual("swim_ring", room.Second.UsingObject?.Type);
+        }
+
         [Test, Explicit("Eight hours open per seed, daylight, twelve frames per second")]
         public void EightHours()
         {
-            TestContext.Progress.WriteLine("seed,total,maxGap,repeat,pairRepeat,lines,lineRepeat,out,secrets,close,cold,splash,snub,volley,crush,party");
+            TestContext.Progress.WriteLine("seed,total,maxGap,repeat,pairRepeat,lines,lineRepeat,out,secrets,close,cold,splash,snub,volley,crush,party,simSplashes");
             for (int seed = 1; seed <= 20; seed++)
             {
                 var room = Open(seed);
@@ -69,7 +82,7 @@ namespace Aphae.Tests
                 }
                 var secrets = room.Sim.Secrets.All;
                 TestContext.Progress.WriteLine($"{seed},{total},{gap / (float)fps:F1},{repeats},{pairs},{lines},{same}," +
-                    $"{secrets.Count(s => s.Exposed)},{secrets.Count},{close},{cold},{string.Join(",", counts.Skip(1))}");
+                    $"{secrets.Count(s => s.Exposed)},{secrets.Count},{close},{cold},{string.Join(",", counts.Skip(1))},{room.Sim.Activities.Splashes}");
             }
         }
     }

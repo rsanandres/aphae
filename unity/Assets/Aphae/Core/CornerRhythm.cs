@@ -15,7 +15,7 @@ namespace Aphae.Core
             public int roll, first, second;
             public float next = 35, big = 10800, age = 20;
             public CornerMoment last;
-            public string line = "";
+            public string line = "", previousLine = "";
         }
 
         public const float Hold = 16;
@@ -35,7 +35,9 @@ namespace Aphae.Core
             if (sim.Activities != null)
                 sim.Activities.Splashed += (from, to, funny) =>
                 {
-                    if (Time.next <= 70 && Time.last != CornerMoment.Party)
+                    // Spend the next beat now, while both are actually in
+                    // their rings. Never replay it later with people on deck.
+                    if (Moment == CornerMoment.None)
                         Start(funny ? CornerMoment.Splash : CornerMoment.Snub, from, to);
                 };
         }
@@ -86,7 +88,8 @@ namespace Aphae.Core
                 foreach (var other in Sim.Agents)
                 {
                     if (one == other || !Available(one) || !Available(other) ||
-                        !one.Relationships.All.TryGetValue(other.Name, out var tie) || tie.Affinity < 15) continue;
+                        !one.Relationships.All.TryGetValue(other.Name, out var tie) || tie.Affinity < 15 ||
+                        !other.Relationships.All.TryGetValue(one.Name, out var back) || back.Affinity < 15) continue;
                     float gap = Vector2.Distance(one.Position, other.Position);
                     if (gap < 22 || gap > 70 || (fan != null && Draw(2) == 0)) continue;
                     fan = one;
@@ -113,7 +116,7 @@ namespace Aphae.Core
             Time.second = Index(b);
             Time.age = 0;
             Time.last = kind;
-            Time.next = 125 + Draw(136);
+            Time.next = 135 + Draw(136);
             Time.line = kind switch
             {
                 CornerMoment.Splash => Draw(2) == 0 ? "Again!" : "My turn!",
@@ -122,6 +125,8 @@ namespace Aphae.Core
                 CornerMoment.Crush when Draw(3) == 0 => "Stay a bit?",
                 _ => ""
             };
+            if (Time.line == Time.previousLine) Time.line = "";
+            if (Time.line.Length > 0) Time.previousLine = Time.line;
         }
     }
 }

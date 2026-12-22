@@ -17,14 +17,16 @@ namespace Aphae.Game
 
         public CornerRhythm Open(PlayableSetDefinition set, int seed)
         {
-            if (File.Exists(_path))
+            foreach (string path in _path == null ? Array.Empty<string>() : new[] { _path, _path + ".before" })
             {
+                if (!File.Exists(path)) continue;
                 try
                 {
-                    using var reader = new BinaryReader(File.OpenRead(_path));
+                    using var reader = new BinaryReader(File.OpenRead(path));
                     var timing = JsonUtility.FromJson<CornerRhythm.Timing>(reader.ReadString());
                     var saved = SavedGame.Read(reader.ReadBytes((int)(reader.BaseStream.Length - reader.BaseStream.Position)));
-                    if (saved.Place == set.id && timing != null &&
+                    if (saved.Place == set.id && timing != null && timing.age >= 0 &&
+                        Enum.IsDefined(typeof(CornerMoment), timing.last) &&
                         (uint)timing.first < saved.Sim.Agents.Count && (uint)timing.second < saved.Sim.Agents.Count)
                         return new CornerRhythm(saved.Sim, timing);
                 }

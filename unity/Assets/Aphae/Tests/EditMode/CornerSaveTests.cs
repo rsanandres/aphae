@@ -31,6 +31,23 @@ namespace Aphae.Tests
                 Assert.AreEqual(room.Time.age, again.Time.age);
                 Assert.AreEqual(room.Moment, again.Moment);
                 Assert.AreEqual(room.First.Id, again.First.Id);
+                // A torn write never replaces the last complete save.
+                string path = Path.Combine(folder, "corner.save");
+                File.WriteAllText(path + ".new", "partial");
+                Assert.AreEqual(again.Time.age, store.Open(set, 17).Time.age);
+                // An unreadable current file falls back to the previous beat.
+                var bytes = File.ReadAllBytes(path);
+                using (var reader = new BinaryReader(new MemoryStream(bytes)))
+                {
+                    reader.ReadString(); // timing, then the normal SavedGame header
+                    BitConverter.GetBytes(SavedGame.Format - 1).CopyTo(bytes, (int)reader.BaseStream.Position + 8);
+                }
+                File.WriteAllBytes(path, bytes);
+                Assert.AreEqual(0, store.Open(set, 17).Time.age);
+                File.WriteAllText(path, "bad");
+                var before = store.Open(set, 17);
+                Assert.AreEqual(33, before.Sim.Seed);
+                Assert.AreEqual(0, before.Time.age);
                 Assert.AreEqual("mine", File.ReadAllText(episode));
             }
             finally

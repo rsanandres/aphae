@@ -19,7 +19,8 @@ namespace Aphae.Game
         float _elapsed, _sinceSave, _pokeAge = 10;
         AgentView _tapped;
         Gesture _answer;
-        int _taps, _glancer;
+        readonly bool[] _again;
+        int _glancer;
         float _glanceIn = 12;
         bool _ball;
         Vector3 _target;
@@ -34,6 +35,7 @@ namespace Aphae.Game
             _room = _save.Open(def, root.RunSeed);
             var stage = PlayableSetStage.Create(root.transform, def, camera, assets);
             _cast = new AgentView[_room.Sim.Agents.Count];
+            _again = new bool[_cast.Length + 2]; // one per person, water and ball
             for (int i = 0; i < _cast.Length; i++)
             {
                 var view = AgentView.Create(root.transform, root.Styles, _room.Sim, null, _room.Sim.Agents[i], visuals);
@@ -181,7 +183,9 @@ namespace Aphae.Game
             if (!person && !ball && !water) return;
             _target = hit;
             _ball = ball;
-            _taps++;
+            int target = person ? Array.IndexOf(_cast, who) : _cast.Length + (ball ? 1 : 0);
+            bool again = _again[target];
+            _again[target] = !again;
             _tapped = who;
             _pokeAge = 0;
             if (_ball) { _target = _props.Ball; _props.PickUp(); }
@@ -192,7 +196,6 @@ namespace Aphae.Game
             bool cross = mood == VelvetMood.Annoyed || mood == VelvetMood.Sad;
             bool mona = who.Agent.Id == "dave";
             bool shy = mood == VelvetMood.Nervous;
-            bool again = _taps % 2 == 0;
             _answer = (cross || (mona && water)) ? (again ? Gesture.Flinch : Gesture.Refuse)
                 : shy && !again ? Gesture.Flinch
                 : _ball ? (again ? Gesture.Reach : Gesture.Bounce)

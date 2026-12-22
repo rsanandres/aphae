@@ -14,7 +14,7 @@ namespace Aphae.Core
     {
         const string Booth = "booth", Worst = "worst", HeardBad = "heardBad", HeardGood = "heardGood", Leaked = "leaked";
 
-        static Secret SecretIn(Episode episode, FootageClip clip) => Find(episode, clip.secret, clip.owner, clip.since);
+        internal static Secret SecretIn(Episode episode, FootageClip clip) => Find(episode, clip.secret, clip.owner, clip.since);
 
         static Secret Find(Episode episode, string id, string owner, float since)
         {
@@ -64,6 +64,7 @@ namespace Aphae.Core
             for (int i = 0; i < EpisodeCut.Places; i++)
             {
                 var clip = cut.At(i);
+                if (clip == null) continue;
                 var kind = data.Of(clip.kind);
                 // Whoever heard their tape played to everyone has held that against the producer since.
                 if (kind.booth && !(episode.Choice == EpisodeChoice.Air && SecretIn(episode, clip) is Secret said && said == episode.Tape.Secret))

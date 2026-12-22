@@ -39,7 +39,7 @@ namespace Aphae.Game
                 case EpisodeCardKind.Wrap:
                 case EpisodeCardKind.Cut:
                 case EpisodeCardKind.Grades: return 620f;
-                case EpisodeCardKind.Night: return 300f;
+                case EpisodeCardKind.Night:
                 case EpisodeCardKind.LastTime:
                 case EpisodeCardKind.Week:
                 case EpisodeCardKind.Verdict: return 532f;
@@ -234,7 +234,8 @@ namespace Aphae.Game
                     ScreeningCard(card.Kind);
                     return;
                 case EpisodeCardKind.Night:
-                    Night(card);
+                    if (Screening?.Cut?.grades.Count == 2) ScreeningCard(card.Kind);
+                    else Night(card);
                     return;
                 default:
                     Put(card.Heading, HeadingSize, Heading, bold: true);
@@ -313,7 +314,10 @@ namespace Aphae.Game
             {
                 bool first = i == 0 && KeyOf(card, i) == NextKey && card.Options.Count > 1;
                 var button = MakeButton("Option " + i, i, first ? Palette.Teal : Palette.DarkGray); // the one that Enter presses
-                float width = Mathf.Max(ButtonWidth, Label(button, WithKey(KeyOf(card, i), grades && i == 2 ? "Free play" : card.Options[i].Label)) + OptionPadding * 2f);
+                string text = grades && i == 2 ? "Free play" : card.Options[i].Label;
+                // An old desk save still has the original preview button label.
+                if (card.Kind == EpisodeCardKind.Cut && i == 0) text = "Air cut";
+                float width = Mathf.Max(ButtonWidth, Label(button, WithKey(KeyOf(card, i), text)) + OptionPadding * 2f);
                 Place((RectTransform)button.transform, right - width, _y, width, ButtonHeight);
                 right -= width + OptionGap;
             }

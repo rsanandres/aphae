@@ -40,7 +40,7 @@ namespace Aphae.Core
             public float warm, trouble, secret, fun;
             public float opening, middle, ending;
             /// <summary>The same person in all three, nobody in common from one to the next, and two of a kind.</summary>
-            public float thread, jumps, repeat;
+            public float thread, jumps, repeat, request, scoop;
             /// <summary>Trouble for somebody, and later somebody being kind to them. A secret, and later what came of it.</summary>
             public float afterRow, payoff;
 

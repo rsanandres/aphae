@@ -23,6 +23,7 @@ namespace Aphae.Tests
             public EpisodeChoice Choice;
             public List<FootageClip> Offer;
             public int Recorded;
+            public Episode Episode;
         }
 
         static List<Day> Days(int first, bool moves)
@@ -33,7 +34,7 @@ namespace Aphae.Tests
                 {
                     var episode = EpisodeStage.Play(moves ? EpisodePacing.WithMoves(seed) : EpisodeStage.New(seed), choice);
                     episode.StartCut();
-                    days.Add(new Day { Seed = seed, Choice = episode.Choice, Offer = episode.Cut.footage, Recorded = episode.Footage.Count });
+                    days.Add(new Day { Episode = episode, Seed = seed, Choice = episode.Choice, Offer = episode.Cut.footage, Recorded = episode.Footage.Count });
                 }
             return days;
         }
@@ -148,7 +149,7 @@ namespace Aphae.Tests
         public void Samples()
         {
             var data = CutData.Load();
-            string Got(FootageClip[] cut) => string.Concat(data.audiences.Select(a => CutScreening.Grade(data, a, cut).letter));
+
             void Print(Episode episode, FootageClip[] cut)
             {
                 if (episode.Card.Kind == EpisodeCardKind.Grades)
@@ -179,7 +180,7 @@ namespace Aphae.Tests
                 {
                     var episode = EpisodeStage.Play(seed % 2 == 0 ? EpisodePacing.WithMoves(seed) : EpisodeStage.New(seed), Choices[seed % 3]);
                     episode.StartCut();
-                    var cuts = Cuts(episode.Cut.footage.ToList()).Where(c => wants(Got(c))).ToList();
+                    var cuts = Cuts(episode.Cut.footage.ToList()).Where(c => wants(Pair(episode, data, c))).ToList();
                     if (cuts.Count == 0)
                         continue;
                     Console.WriteLine($"\n{title} (seed {seed}, {Choices[seed % 3]})");
@@ -270,6 +271,61 @@ namespace Aphae.Tests
             }
         }
 
+        static string Pair(Episode episode, CutData data, FootageClip[] clips)
+        {
+            var cut = new EpisodeCut { seed = episode.Cut.seed, footage = episode.Cut.footage, picks = clips.Select(c => c.id).ToArray() };
+            return string.Concat(CutScreening.Grade(data, cut, episode).Select(g => g.letter));
+        }
+
+        [Test, Explicit("compare orders and desk cues")]
+        public void DeskChoices()
+        {
+            var data = CutData.Load();
+            var random = new List<string>();
+            var guided = new List<string>();
+            var winners = new List<string>();
+            int changed = 0, triples = 0;
+            string Tag(FootageClip c) => data.Of(c.kind).tag;
+            for (int seed = 1; seed <= Seeds; seed++)
+            {
+                var episode = EpisodeStage.Play(EpisodeStage.New(seed), EpisodeChoice.Warn);
+                episode.StartCut();
+                var cut = episode.Cut;
+                var offer = cut.footage;
+                var opening = offer.First(c => Tag(c) == CutScreening.Request(data, cut, "keyholes"));
+                var ending = offer.First(c => Tag(c) == CutScreening.Request(data, cut, "blankets"));
+                var middle = offer.Where(c => c != opening && c != ending)
+                    .OrderByDescending(c => c.Has(opening.who) || c.Has(ending.who))
+                    .ThenByDescending(c => Tag(c) != Tag(opening) && Tag(c) != Tag(ending)).First();
+                var orders = new Dictionary<string, HashSet<string>>();
+                float best = float.NegativeInfinity;
+                string winner = "";
+                foreach (var clips in Cuts(offer))
+                {
+                    cut.picks = clips.Select(c => c.id).ToArray();
+                    var grades = CutScreening.Grade(data, cut, episode);
+                    string pair = string.Concat(grades.Select(g => g.letter));
+                    random.Add(pair);
+                    if (clips[0] == opening && clips[1] == middle && clips[2] == ending) guided.Add(pair);
+                    string trio = string.Join(",", cut.picks.OrderBy(i => i));
+                    if (!orders.ContainsKey(trio)) orders[trio] = new HashSet<string>();
+                    orders[trio].Add(pair);
+                    float score = grades.Sum(g => g.score);
+                    if (score <= best) continue;
+                    best = score;
+                    winner = string.Join("/", clips.Select(Tag));
+                }
+                winners.Add(winner);
+                triples += orders.Count;
+                changed += orders.Values.Count(o => o.Count > 1);
+            }
+            foreach (var sample in new[] { random, guided })
+                for (int i = 0; i < 2; i++)
+                    Console.WriteLine($"{sample.Count} audience {i}: " + string.Join(" ", Letters.Select(l => Share(sample.Count(p => p[i] == l), sample.Count))));
+            var top = winners.GroupBy(w => w).OrderByDescending(g => g.Count()).First();
+            Console.WriteLine($"{top.Key} {top.Count()} of {Seeds}, swaps {Share(changed, triples)}");
+        }
+
         static void Table(int first, bool moves)
         {
             var data = CutData.Load();
@@ -295,7 +351,7 @@ namespace Aphae.Tests
                 var trio = new Dictionary<string, HashSet<string>>();
                 foreach (var cut in Cuts(day.Offer))
                 {
-                    string got = string.Concat(data.audiences.Select(a => CutScreening.Grade(data, a, cut).letter));
+                    string got = Pair(day.Episode, data, cut);
                     cuts++;
                     for (int i = 0; i < names; i++)
                         letters[i, Letters.IndexOf(got[i])]++;

@@ -141,7 +141,10 @@ namespace Aphae.Game
             switch (Episode.Card.Kind)
             {
                 case EpisodeCardKind.Cut:
-                    if (option == 0) Episode.ShowCut();
+                    if (option == 0)
+                    {
+                        if (Episode.Cut.IsFull) KeepWatching(broadcast: true);
+                    }
                     else Episode.LeaveCut();
                     break;
                 case EpisodeCardKind.Wrap:
@@ -151,6 +154,11 @@ namespace Aphae.Game
                     else KeepWatching(option == 3);
                     break;
                 case EpisodeCardKind.LastTime:
+                    if (option == 0 && Episode.Week.Count == Episode.Days) Episode.ReviewScreening();
+                    else if (option == 0) Episode.ShowWeek();
+                    else if (option == 2) KeepWatching();
+                    else BeginDay(option - 3);
+                    break;
                 case EpisodeCardKind.Verdict:
                     if (option == 0) Episode.ShowWeek();
                     else if (option == 1) _root.NewDay(episode: true);
@@ -385,6 +393,10 @@ namespace Aphae.Game
                     if (GoesOn(keyboard)) option = 0;
                     else if (keyboard.kKey.wasPressedThisFrame) option = 2;
                     else if (Episode.Card.Kind == EpisodeCardKind.Verdict && keyboard.pKey.wasPressedThisFrame) option = 1;
+                    else if (Episode.Card.Kind == EpisodeCardKind.LastTime && Episode.Week.Count < Episode.Days)
+                        for (int i = 0; i < EpisodeCallSheet.Sets.Count; i++)
+                            if (keyboard[Key.Digit1 + i].wasPressedThisFrame || keyboard[Key.Numpad1 + i].wasPressedThisFrame)
+                                option = i + 3;
                     break;
                 case EpisodeCardKind.Grades: // Enter does not leave it at this cut by mistake
                     if (keyboard.nKey.wasPressedThisFrame) option = 3;

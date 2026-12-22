@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Aphae.Core;
 using TMPro;
 using UnityEngine;
@@ -14,8 +16,8 @@ namespace Aphae.Game
         // The art never contains text, a quote, a grade or a cast member.
         void ScreeningCard(EpisodeCardKind kind)
         {
-            int top = kind == EpisodeCardKind.LastTime ? 0 : kind == EpisodeCardKind.Week ? 300 : 634;
-            int height = top == 0 ? 298 : top == 300 ? 332 : 296;
+            int top = kind == EpisodeCardKind.Verdict ? 634 : 300;
+            int height = top == 300 ? 332 : 296;
             UiKit.Stretch(_panel);
             _y = height - Padding;
             if (_stock == null) _stock = Resources.Load<Texture2D>("Screening/Cards");
@@ -23,7 +25,8 @@ namespace Aphae.Game
             backdrop.uvRect = new Rect(0, 1 - (top + height) / 930f, 1, height / 930f);
             switch (kind)
             {
-                case EpisodeCardKind.LastTime: LastTime(); break;
+                case EpisodeCardKind.Night:
+                case EpisodeCardKind.LastTime: OnAir(kind == EpisodeCardKind.Night); break;
                 case EpisodeCardKind.Week: WeekBoard(); break;
                 case EpisodeCardKind.Verdict: FinalVerdict(); break;
             }
@@ -56,27 +59,117 @@ namespace Aphae.Game
             Label(button, $"{key}    {text}");
         }
 
-        void LastTime()
+        readonly List<CanvasGroup> _tracks = new List<CanvasGroup>();
+
+        // Reveal one column at a time while the simulation catches up. Leave
+        // the same card up at full strength until the producer moves on.
+        void OnAir(bool live)
         {
-            int day = Screening.Week.Count;
-            var show = Screening.Week[day - 1];
-            var (beat, line, turns) = Screening.Reply();
-            Type("LAST TIME", 16, 10, 156, 32, 21, Heading);
-            Type($"DAY {day}    /    {EpisodeCallSheet.NameOf(show.Venue).ToUpperInvariant()}", 174, 12, 202, 28, 11, Quote);
-            ActionKey(0, NextKey, "Week board", 366, 260, 150, true);
-            ActionKey(2, WatchKey, "Leave for free play", 16, 260, 144);
-            if (beat == null)
+            var cut = Screening.Cut;
+            int day = Screening.Week.Count + (live ? 1 : 0);
+            var costs = Screening.TrustCosts();
+            var objection = costs.FirstOrDefault(m => cut.letsOut.Any(s => s.owner == m.who)) ?? costs.FirstOrDefault();
+            var closing = cut.At(2);
+            string name = CastNames.Of(objection?.who ?? closing.who);
+            bool turns = objection != null;
+            string line = "";
+            if (turns) line = Screening.Objection(objection);
+            else (_, line, turns) = Screening.Reply();
+
+            Type("ON AIR", 16, 9, 98, 30, 18, Warning);
+            Type($"DAY {day}    /    {EpisodeCallSheet.NameOf(Screening.Sim.SetId)}", 270, 10, 245, 28, 12, Heading, true, TextAlignmentOptions.MidlineRight);
+            Print("Evening", _stock, 16, 49, 140, 105).uvRect = new Rect(16f/532, 1 - 239f/930, 234f/532, 188f/930);
+            Print("Screening cart", Resources.Load<Texture2D>("Screening/" + name + (turns ? "Away" : "Watch")), 16, 49, 140, 105);
+            Type(name + (objection == null ? " closes the show" : " answers back"), 167, 49, 346, 22, 15, Heading);
+            Type(line == "" ? "Watching the cut..." : line, 167, 72, 346, 50, 12, Body, false);
+            string publicNames = string.Join(", ", cut.letsOut.Select(s => CastNames.Of(s.owner)).Distinct());
+            string hurt = string.Join(", ", costs.Select(m => CastNames.Of(m.who)));
+            if (publicNames != "") Type("Secret out: " + publicNames, 167, 122, 346, 15, 10, Warning);
+            Type(hurt == "" ? "Trust safe" : "Trust down: " + hurt, 167, 138, 346, 16, 10, hurt == "" ? Palette.Green : Warning);
+
+            Place(UiKit.MakePanel("Scores", _panel, FilmFace), 12, 156, 508, 91);
+            for (int i = 0; i < 2; i++)
             {
-                Type("Closing shot unavailable", 280, 97, 223, 91, 13, Palette.Outline);
+                int y = 179 + i * 34;
+                Type(i == 0 ? "Blankets" : "Keyholes", 18, y, 74, 16, 11, Body);
+                float target = Screening.CutRules.letters.First(l => l.letter == "B").From(cut.grades[i].audience);
+                Type($"B at {target:0.#}", 18, y + 16, 74, 14, 9, Quote);
+            }
+            for (int slot = 0; slot < 3; slot++)
+            {
+                int x = 126 + slot * 131;
+                var clip = cut.At(slot);
+                var tag = Screening.CutRules.Of(clip.kind).tag;
+                Type($"{slot + 1}   {CastNames.Of(clip.who)}  /  {tag.ToUpperInvariant()}", x, 159, 127, 19, 10, Kind(tag).ink);
+                int start = _panel.childCount;
+                for (int i = 0; i < 2; i++) Reaction(cut.grades[i], slot, x, 179 + i * 34);
+                Track(start);
+            }
+            int first = _panel.childCount;
+            for (int i = 0; i < 2; i++)
+            {
+                var grade = cut.grades[i];
+                int y = 179 + i * 34;
+                Type(grade.letter, 88, y, 34, 17, 16, LetterColor(grade.letter), true, TextAlignmentOptions.Center);
+                Type($"{grade.score:0.#}", 88, y + 17, 34, 13, 9, Body, true, TextAlignmentOptions.Center);
+            }
+            Track(first);
+            if (live)
+            {
+                SetNight(0);
                 return;
             }
-            string name = CastNames.Of(beat.Who);
-            Print("Screening cart", Resources.Load<Texture2D>("Screening/" + name + (turns ? "Away" : "Watch")), 16, 58, 234, 175.5f);
-            Type($"DAY {day + 1}    /    08:00", 266, 48, 249, 15, 10, Heading);
-            Type(name + " answers the cut", 266, 63, 249, 24, 15, Palette.White);
-            Type(line, 280, 97, 223, 91, 13, Palette.Outline, false);
-            Type($"CLOSING SHOT    /    {EpisodeData.Time(beat.Minutes)}", 266, 202, 249, 14, 9, Heading);
-            Type(name + "   /   " + Subject(beat), 266, 218, 249, 22, 11, Body);
+            ActionKey(0, NextKey, day == Episode.Days ? "Final verdict" : "Week board", 366, 258, 150, true);
+            ActionKey(2, WatchKey, "Free play", 16, 258, 114);
+            if (day == Episode.Days) return;
+            Type($"Start day {day + 1}", 146, 258, 206, 24, 11, Heading);
+            for (int i = 0; i < EpisodeCallSheet.Sets.Count; i++)
+                ActionKey(i + 3, (i + 1).ToString(), EpisodeCallSheet.NameOf(EpisodeCallSheet.Sets[i]), 16 + 101 * i, 294, 96, true);
+        }
+
+        void Track(int start)
+        {
+            var group = UiKit.MakeRect("Audience track", _panel);
+            UiKit.Stretch(group);
+            while (_panel.GetChild(start) != group)
+                _panel.GetChild(start).SetParent(group, false);
+            _tracks.Add(group.gameObject.AddComponent<CanvasGroup>());
+        }
+
+        // A story pays off when the second shot lands. Whole-cut effects
+        // resolve on the last shot. Each reason contributes exactly once.
+        void Reaction(CutGrade grade, int slot, int x, int y)
+        {
+            float net = 0;
+            var positive = new List<string>();
+            var negative = new List<string>();
+            bool blankets = grade.audience == "blankets";
+            foreach (var reason in grade.reasons)
+            {
+                int at = reason.what == "thread" || reason.what == "jumps" ? 2 :
+                    Screening.Cut.PlaceOf(reason.second >= 0 ? reason.second : reason.clip);
+                if (at != slot) continue;
+                net += reason.worth;
+                string why = reason.what switch
+                {
+                    "thread" => "One story", "jumps" => "No link", "repeat" => "Repeat",
+                    "after_row" => "Kind turn", "payoff" => "Fallout", "request" => "As asked",
+                    "scoop" => "Scoop",
+                    _ => reason.worth > 0 ? (blankets ? "Warm" : "Drama") : (blankets ? "Harsh" : "Too soft")
+                };
+                (reason.worth > 0 ? positive : negative).Add(why);
+            }
+            if (slot == (blankets ? 2 : 0) && !positive.Contains("As asked") &&
+                CutScreening.Request(Screening.CutRules, Screening.Cut, grade.audience) != "")
+                negative.Add("Missed ask");
+            string praise = positive.LastOrDefault();
+            string gripe = negative.FirstOrDefault();
+            string caption = praise == null ? gripe ?? "Flat" : gripe == null ? praise : $"{praise}\n{gripe}";
+            var ink = net > 0 ? Palette.Green : net < 0 ? Warning : Dim;
+            Place(UiKit.MakePanel("Reaction", _panel, Palette.Outline), x, y, 126, 30);
+            Type($"{net:+0.#;-0.#;0}", x + 5, y, 40, 26, 11, ink);
+            Type(caption, x + 46, y, 78, 26, 9, Body);
+            Place(UiKit.MakePanel("Level", _panel, ink), x, y + 26, Mathf.Clamp(Mathf.Abs(net) * 7, 2, 126), 4);
         }
 
         // One contact print for each of the three slots. A handoff gets a

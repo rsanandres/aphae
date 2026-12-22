@@ -157,6 +157,30 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void ACornerWalkerTakesShorterStepsDuringTheHold()
+        {
+            var room = new CornerRhythm(_sim);
+            room.Time.last = CornerMoment.Volley;
+            room.Time.age = 0;
+            _sim.Agents[0].Execute(Decision.GoTo(_sim.Office.Objects[2]));
+            var view = View(0);
+            var leg = ((PrimitiveCharacter)view.Visual).Rig.LegLeft;
+            float Swing(float rate)
+            {
+                float angle = 0;
+                for (int i = 0; i < 12; i++)
+                {
+                    view.Step(1f / 12, rate);
+                    angle = Mathf.Max(angle, Mathf.Abs(Mathf.DeltaAngle(0, leg.localEulerAngles.x)));
+                }
+                return angle;
+            }
+            room.Tick(1f / 12, false);
+            Assert.That(Swing(room.WalkRate), Is.InRange(.1f, 10f));
+            Assert.Greater(Swing(1), 20f);
+        }
+
+        [Test]
         public void AViewStandsWhereItsAgentIsAndSitsAtTheDeskItUses()
         {
             var view = View(0);

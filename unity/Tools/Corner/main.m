@@ -11,6 +11,7 @@
     NSTask *_player;
     CGImageRef _image;
     NSString *_line;
+    NSPoint _speaker;
     NSPoint _start, _origin;
     BOOL _dragging, _grip;
     int _socket;
@@ -121,8 +122,23 @@
     NSStringDrawingOptions options = NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingTruncatesLastVisibleLine;
     NSRect text = [_line boundingRectWithSize:NSMakeSize(w - 22, 100) options:options attributes:attrs];
     CGFloat h = MIN(34, ceil(text.size.height)) + 12;
-    NSRect box = NSMakeRect(floor(NSMidX(self.bounds) - w/2), NSMaxY(self.bounds) - h - 10, w, h);
+    // Leave space for the head and flip below the speaker at the back wall.
+    CGFloat x = _speaker.x * self.bounds.size.width;
+    CGFloat y = _speaker.y * self.bounds.size.height;
+    CGFloat gap = self.bounds.size.height * .115;
+    BOOL above = y + gap + h + 12 <= NSMaxY(self.bounds);
+    CGFloat tip = y + (above ? gap : -gap);
+    NSRect box = NSMakeRect(round(MAX(5, MIN(x - w/2, NSMaxX(self.bounds) - w - 5))),
+                            round(above ? tip + 8 : tip - 8 - h), w, h);
+    CGFloat base = MAX(NSMinX(box) + 14, MIN(x, NSMaxX(box) - 14));
+    CGFloat edge = above ? NSMinY(box) + 2 : NSMaxY(box) - 2;
+    NSBezierPath *tail = [NSBezierPath bezierPath];
+    [tail moveToPoint:NSMakePoint(base - 6, edge)];
+    [tail lineToPoint:NSMakePoint(x, tip)];
+    [tail lineToPoint:NSMakePoint(base + 6, edge)];
+    [tail closePath];
     [[NSColor colorWithRed:1 green:.96 blue:.85 alpha:1] setFill];
+    [tail fill];
     [[NSBezierPath bezierPathWithRoundedRect:box xRadius:13 yRadius:13] fill];
     [_line drawWithRect:NSInsetRect(box, 11, 6) options:options attributes:attrs];
 }
@@ -161,9 +177,17 @@
 - (NSURL *)game {
     return [NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Contents/Helpers/Aphae.app"];
 }
+// Preserve the game's isolated save folder when exercising the launcher.
+- (NSArray<NSString *> *)saveArguments {
+    NSArray<NSString *> *args = NSProcessInfo.processInfo.arguments;
+    NSUInteger i = [args indexOfObject:@"--save-folder"];
+    if (i == NSNotFound || i + 1 >= args.count) return @[];
+    return [args subarrayWithRange:NSMakeRange(i, 2)];
+}
 - (void)full:(id)sender {
     if (_panel.visible) [self toggle:nil];
     NSWorkspaceOpenConfiguration *config = [NSWorkspaceOpenConfiguration configuration];
+    config.arguments = self.saveArguments;
     [NSWorkspace.sharedWorkspace openApplicationAtURL:self.game configuration:config
         completionHandler:^(NSRunningApplication *app, NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -218,8 +242,9 @@
     NSURL *helpers = [NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Contents/Helpers"];
     _player.executableURL = [helpers URLByAppendingPathComponent:@"Watch"];
     NSString *player = [helpers URLByAppendingPathComponent:@"Room.app/Contents/MacOS/Aphae"].path;
-    _player.arguments = @[player, @"-batchmode", @"-noaudio", @"--corner", @"-logFile",
-        [@"~/Library/Logs/AphaeCorner.log" stringByExpandingTildeInPath]];
+    _player.arguments = [@[player, @"-batchmode", @"-noaudio", @"--corner", @"-logFile",
+        [@"~/Library/Logs/AphaeCorner.log" stringByExpandingTildeInPath]]
+        arrayByAddingObjectsFromArray:self.saveArguments];
     _player.terminationHandler = ^(NSTask *task) {
         dispatch_async(dispatch_get_main_queue(), ^{ [NSApp terminate:nil]; });
     };
@@ -233,10 +258,11 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
     CFRelease(info);
 }
 
-// Each packet is one UTF-8 caption and an opaque RGBA frame, bottom row first.
+// Each packet is a 254-byte UTF-8 field, two speaker coordinates and
+// an opaque RGBA frame, bottom row first.
 // Bound the queue even while AppKit tracks a menu or the Mac goes to sleep.
 - (void)readFrames {
-    int w = [NSProcessInfo.processInfo.environment[@"APHAE_BASELINE"] isEqual:@"1"] ? 960 : 640;
+    const int w = 640;
     int h = w * 5 / 8;
     size_t bytes = 256 + w*h*4;
     while (YES) @autoreleasepool {
@@ -249,6 +275,8 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
             offset += n;
         }
         NSString *line = [NSString stringWithUTF8String:packet.bytes];
+        const uint8_t *header = packet.bytes;
+        NSPoint speaker = NSMakePoint(header[254] / 255., header[255] / 255.);
         CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
         CGDataProviderRef data = CGDataProviderCreateWithData((void *)CFBridgingRetain(packet),
             packet.bytes + 256, bytes - 256, releasePacket);
@@ -260,6 +288,7 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
             CGImageRelease(self->_image);
             self->_image = image;
             self->_line = line;
+            self->_speaker = speaker;
             self.needsDisplay = YES;
         });
     }

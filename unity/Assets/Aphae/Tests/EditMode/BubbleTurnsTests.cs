@@ -49,6 +49,26 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void LiveReplyCutsThroughACrowdAndTheImportantLinesResume()
+        {
+            Say("pip", "first", 3f, true);
+            Say("dot", "second", 3f, true);
+            Say("boo", "small", 3f);
+            Run(1f);
+            _turns.Say(new BubbleLine { Speaker = "pip", Text = "reply", Seconds = 4f, Matters = true, Reply = true });
+            Say("dot", "third", 3f, true);
+            Say("mona", "more small talk", 3f);
+            Assert.AreEqual("reply", _turns.Up.Single().Text);
+            Run(10f);
+            WasUp("reply", 4f);
+            WasUp("first", 3f);
+            WasUp("second", 3f);
+            WasUp("third", 3f);
+            WasUp("small", 1f);
+            Assert.IsFalse(_up.ContainsKey("more small talk"));
+        }
+
+        [Test]
         public void SmallTalkDoesNotTakeALineThatMattersAway([Values(1, 2, 3)] int speed, [Values(3f, 5f, 8f)] float seconds)
         {
             float step = Frame * speed;

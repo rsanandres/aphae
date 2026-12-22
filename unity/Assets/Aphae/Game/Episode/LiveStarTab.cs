@@ -16,7 +16,10 @@ namespace Aphae.Game
         readonly TMP_Text _headline, _line, _action;
         readonly Button _star, _yes, _no;
         WitnessBeat _shown, _marked;
-        bool _prompt;
+        readonly Button _back, _push;
+        readonly TMP_Text _risk;
+        readonly RectTransform _timer;
+        bool _prompt, _calling, _reply;
 
         public bool Asking => _prompt;
 
@@ -43,6 +46,12 @@ namespace Aphae.Game
             UiKit.Stretch(_action.rectTransform, 26, 0, 2);
             _yes = ButtonAt("Y   Replace", 205, 21, 95, 18, Palette.WarmYellow, () => Choose(true));
             _no = ButtonAt("N   Keep old", 205, 1, 95, 18, Palette.Cream, Cancel);
+            _back = ButtonAt("Back", 15, 55, 138, 21, Palette.Cream, () => Call(false));
+            _push = ButtonAt("Push", 158, 55, 142, 21, Palette.WarmYellow, () => Call(true));
+            _risk = UiKit.MakeText("Risk", _tab, "", 9, Palette.White, TextAlignmentOptions.MidlineLeft);
+            Place(_risk.rectTransform, 15, 77, 285, 16);
+            _timer = UiKit.MakePanel("Time left", _tab, Palette.WarmYellow);
+            Place(_timer, 0, 94, 305, 2);
             _tab.gameObject.SetActive(false);
         }
 
@@ -85,7 +94,7 @@ namespace Aphae.Game
         {
             var episode = _root.Episode.Episode;
             if (!_tab.gameObject.activeInHierarchy || !_root.Loop.IsPlaying || _shown != episode?.LiveExchange ||
-                _shown == null || _shown == _marked || confirm != _prompt)
+                _shown == null || episode.LivePairKept || _shown == _marked || confirm != _prompt)
                 return;
             Click();
             _prompt = _marked != null && !confirm;
@@ -97,11 +106,26 @@ namespace Aphae.Game
             Draw();
         }
 
+        void Call(bool push)
+        {
+            var episode = _root.Episode.Episode;
+            if (!_calling || _prompt || !_tab.gameObject.activeInHierarchy || !_root.Loop.IsPlaying ||
+                !episode.CallForReply(_shown.Id, push))
+                return;
+            Click();
+            _root.Saves.Save();
+            Refresh(episode);
+        }
+
         public void Keys(Keyboard keys)
         {
             if (!_tab.gameObject.activeSelf || keys == null || UiKit.HasModifier(keys))
                 return;
-            if (!_prompt && keys.jKey.wasPressedThisFrame)
+            if (_calling && !_prompt && keys.hKey.wasPressedThisFrame)
+                Call(false);
+            else if (_calling && !_prompt && keys.lKey.wasPressedThisFrame)
+                Call(true);
+            else if (!_prompt && keys.jKey.wasPressedThisFrame)
                 Choose(false);
             else if (_prompt && keys.yKey.wasPressedThisFrame)
                 Choose(true);
@@ -122,9 +146,14 @@ namespace Aphae.Game
                 _shown = null;
                 return;
             }
-            if (_shown == live && _marked == episode.Starred)
+            bool calling = episode.CanCall;
+            if (calling)
+                _timer.sizeDelta = new Vector2(305 * episode.ReplyTime / Episode.ReplyWindow, 2);
+            if (_shown == live && _marked == episode.Starred && _calling == calling && _reply == episode.ShowingReply)
                 return;
             _prompt = false;
+            _calling = calling;
+            _reply = episode.ShowingReply;
             _shown = live;
             _marked = episode.Starred;
             Draw();
@@ -139,13 +168,43 @@ namespace Aphae.Game
 
         void Draw()
         {
+            var episode = _root.Episode.Episode;
             bool kept = _shown == _marked;
+            bool offer = _calling && !_prompt;
+            _tab.sizeDelta = new Vector2(305, offer ? 96 : 40);
+            _line.textWrappingMode = offer ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+            _line.rectTransform.sizeDelta = new Vector2(186, offer ? 28 : 16);
+            _headline.rectTransform.anchoredPosition = new Vector2(15, offer ? 32 : 20);
+            _timer.gameObject.SetActive(offer);
+            _risk.gameObject.SetActive(offer);
+            _back.gameObject.SetActive(offer);
+            _push.gameObject.SetActive(offer);
+            if (offer)
+            {
+                string name = CastNames.Of(_shown.Other);
+                _risk.text = $"Ask {name} for a reply. A refusal costs 5 trust.";
+                _back.GetComponentInChildren<TMP_Text>().text = $"H   Back them   ·   {episode.RefusalChance(false)}% no";
+                _push.GetComponentInChildren<TMP_Text>().text = $"L   Take a jab   ·   {episode.RefusalChance(true)}% no";
+            }
             _headline.text = _prompt ? "Replace " + Name(_marked) + "?" : Name(_shown);
+            if (_reply && !_prompt)
+            {
+                string effect = _shown.Kind == "refusal" ? "Trust in you -5" :
+                    _shown.Kind == "cold" ? "Friction" : "Closer";
+                _headline.text = $"{CastNames.Of(_shown.Who)}   /   {effect}";
+            }
             _line.text = _prompt ? "With " + Name(_shown) :
                 _shown.Still > 0 ? _root.Episode.Episode.Words.Say("still_" + _shown.Kind, 0) : _shown.ObservedLine;
             _star.gameObject.SetActive(!_prompt);
             _star.interactable = !kept;
             _action.text = kept ? "On the desk" : _marked == null ? "J   Star\nfor desk" : "J   Move star";
+            if (episode.LivePairKept)
+            {
+                _action.text = "Pair kept";
+                _star.interactable = false;
+            }
+            else if (_reply && _marked == null)
+                _action.text = "J   Star pair";
             _yes.gameObject.SetActive(_prompt);
             _no.gameObject.SetActive(_prompt);
         }

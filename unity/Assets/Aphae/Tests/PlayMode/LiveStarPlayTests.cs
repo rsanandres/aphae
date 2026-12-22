@@ -93,6 +93,27 @@ namespace Aphae.Tests
         }
 
         [UnityTest]
+        public IEnumerator AskForTheOtherSide()
+        {
+            typeof(GameRoot).GetProperty("RunSeed").SetValue(_root, 3);
+            _root.Episode.Begin();
+            Episode.SkipOpening();
+            RunTo(() => Episode.CanCall);
+            Episode.Sim.Clock.SetSpeed(0);
+            yield return null;
+            yield return null;
+            var who = Episode.Sim.Agents.Single(a => a.Id == Episode.LiveExchange.Other);
+            Assert.IsTrue(ButtonNamed("Back").gameObject.activeInHierarchy);
+            yield return Tap(Key.H);
+            Assert.IsTrue(Episode.ShowingReply);
+            Assert.AreEqual(who.Id, Episode.LiveExchange.Who);
+            Assert.AreEqual(Episode.LiveExchange.ObservedLine, _root.Bubbles.TextFor(who.Name));
+            Assert.IsFalse(ButtonNamed("Push").gameObject.activeInHierarchy);
+            Press(ButtonNamed("Star for desk"));
+            Assert.IsTrue(Episode.LivePairKept);
+        }
+
+        [UnityTest]
         public IEnumerator BubblesAtTheFootOfTheScreenClearTheFilmTab()
         {
             typeof(GameRoot).GetProperty("RunSeed").SetValue(_root, 42);

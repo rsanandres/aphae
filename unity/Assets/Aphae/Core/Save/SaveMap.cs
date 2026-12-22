@@ -182,9 +182,9 @@ namespace Aphae.Core
 
             // --- Cutting it ---
 
-            Part<EpisodeFootage>("footage").Saves("_all _talks").Added("_star?").Built("_episode _data");
+            Part<EpisodeFootage>("footage").Saves("_all _talks").Added("_star? _cue? _cueStep").Built("_episode _data");
             Made<EpisodeFootage.Spoken>("spoken").Saves("Who Line Kind Minutes IsNews");
-            Made<FootageClip>("clip").Saves("id kind minutes who other about line secret owner since").Added("beatId");
+            Made<FootageClip>("clip").Saves("id kind minutes who other about line secret owner since").Added("beatId replyTo");
             Part<CutRoom>("cut room").Has("Cut").Built("_episode Data")
                 .Make = episode => new CutRoom((Episode)episode, CutData.Load(), new List<FootageClip>());
             Part<EpisodeCut>("cut").Saves("seed footage picks grades marks spoken letsOut due watched").IsSound = o => ((EpisodeCut)o).IsSound;

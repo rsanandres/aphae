@@ -98,6 +98,9 @@ namespace Aphae.Tests
             typeof(GameRoot).GetProperty("RunSeed").SetValue(_root, 3);
             _root.Episode.Begin();
             Episode.SkipOpening();
+            // RunTo skips real time. An automatic close-up would leave its
+            // unread subtitles over the tab even after the visit ended.
+            _root.CloseUp.Mode = ConfessionCamera.Ask;
             RunTo(() => Episode.CanCall);
             Episode.Sim.Clock.SetSpeed(0);
             yield return null;

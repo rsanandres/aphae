@@ -52,6 +52,21 @@ namespace Aphae.Game
                 case 'u':
                     _pressed = -1;
                     break;
+                case 'q':
+                    // A click can arrive just after the five-second timeout
+                    // while the last offer frame is still on screen.
+                    if (person != 0 && person == _offerId && (_choosing || _talker < 0))
+                    {
+                        _talker = _offer.Person;
+                        _typing = true;
+                        _choosing = false;
+                        _caption = "";
+                    }
+                    break;
+                case 'r':
+                    if (_typing && person == _offerId)
+                        SendQuestion((CornerTalk.Question)Mathf.RoundToInt(point.y * 255));
+                    break;
                 case 'a':
                     if (_choosing && person == ChoiceId) Answer(point.y > 0);
                     break;

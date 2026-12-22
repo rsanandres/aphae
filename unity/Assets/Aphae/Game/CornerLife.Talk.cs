@@ -11,7 +11,9 @@ namespace Aphae.Game
         Vector2 _anchor;
         float _talkAge;
         string _caption;
-        bool _choosing;
+        bool _choosing, _typing, _followUp, _secondTurn;
+        int _lookAt;
+        CornerTalk.Manner _manner;
         CornerPicture _askAbout;
         byte _offerId;
         CornerTalk.Offer _offer;
@@ -21,12 +23,19 @@ namespace Aphae.Game
         void CloseTalk()
         {
             _talker = -1;
-            _choosing = false;
+            _choosing = _typing = _followUp = false;
         }
 
         void Ask()
         {
+            _secondTurn = false;
             _talker = _pressed;
+            OfferQuestions();
+        }
+
+        void OfferQuestions()
+        {
+            _followUp = false;
             _anchor = HitCentre(_talker);
             _askAbout = _pictures.Front;
             _offer = _room.Talk.Ask(_talker, _askAbout?.Includes(_talker) == true &&
@@ -42,14 +51,31 @@ namespace Aphae.Game
             int hour = DateTime.Now.Hour;
             (_topic, _caption) = _room.Talk.Answer(_offer, second, hour < 7 || hour >= 22, Performing,
                 second && _offer.Second == Picture && Uneasy(_askAbout, _talker));
+            _lookAt = _offer.Other;
+            _manner = CornerTalk.Manner.Usual;
             _choosing = false;
             _talkAge = 0;
         }
 
+        void SendQuestion(CornerTalk.Question question)
+        {
+            int hour = DateTime.Now.Hour;
+            (_topic, _caption, _manner, _lookAt) = _room.Talk.Typed(_talker, question, hour < 7 || hour >= 22, Performing);
+            _typing = false;
+            _talkAge = 0;
+            _followUp = !_secondTurn && _manner is CornerTalk.Manner.Usual or CornerTalk.Manner.Tilt &&
+                question != CornerTalk.Question.Bye;
+        }
+
         void DirectTalk(float delta)
         {
-            if (_talker < 0) return;
+            if (_talker < 0 || _typing) return;
             _talkAge += delta;
+            if (_followUp && _talkAge >= 4)
+            {
+                _secondTurn = true;
+                OfferQuestions();
+            }
             if (_talkAge >= (_choosing ? 5 : CornerTalk.ReplySeconds)) { CloseTalk(); return; }
             var who = _cast[_talker];
             var toward = who.FocusPoint + Vector3.back;
@@ -68,11 +94,14 @@ namespace Aphae.Game
                     Habit => Gesture.Wave,
                     _ => Gesture.Reach
                 };
+                if (_manner == CornerTalk.Manner.Tilt) gesture = Gesture.Tilt;
+                if (_manner == CornerTalk.Manner.Still) gesture = Gesture.Still;
+                if (_manner == CornerTalk.Manner.Turn) gesture = Gesture.Refuse;
                 if (_talkAge > 4.7f || gesture == Gesture.Refuse)
                     toward = who.FocusPoint + Vector3.forward;
-                else if (_offer.Other >= 0 && _topic is Hit or Soaked or Bottle or Truce or Friend or Nearby)
+                else if (_lookAt >= 0 && _topic is Hit or Soaked or Bottle or Truce or Friend or Nearby)
                 {
-                    var other = _cast[_offer.Other];
+                    var other = _cast[_lookAt];
                     toward = other.FocusPoint;
                     // A returned wave after a thaw, without buying any goodwill.
                     if (_topic == Truce && _talkAge > 1 && other.Agent.CanThink && !Performing &&

@@ -87,7 +87,7 @@ namespace Aphae.Core
                     "Look at us, dear.|Leave it there a little longer.",
                     "Huh. I'd keep it.|Got my good side.",
                     "Can we take another?|Oh, I want that one!",
-                    "That one can stay.|Hang it over the bar.",
+                    "That one can stay.|I'm keeping that one.",
                     "Look! There I am!|Can I show everybody?"),
                 PoolTopic.ShyPicture => Pick(
                     "Could we turn it over, dear?|I'd sooner see the other one.",

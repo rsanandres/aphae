@@ -1,0 +1,139 @@
+// AppKit integration test. Uses only test windows. Local events exercise the
+// responder chain, but cannot establish cross-process WindowServer routing.
+#define main cornerMain
+#import "main.m"
+#undef main
+#import <assert.h>
+
+
+static void spin(double seconds) {
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    while (until.timeIntervalSinceNow > 0) {
+        NSEvent *event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until
+            inMode:NSDefaultRunLoopMode dequeue:YES];
+        if (event) [NSApp sendEvent:event];
+    }
+}
+
+@interface KeyboardProbe : Room
+@property int exits, sent, keys;
+@property(nonatomic,copy) NSString *testPath;
+@end
+@implementation KeyboardProbe
+// The locked desktop cannot grant focus. Exercise the field editor and exit
+// callbacks locally even when the production focus check would cancel.
+- (void)checkFocus:(SayPanel *)panel {}
+- (NSString *)testFile { return self.testPath; }
+- (void)testLogging {
+    self.testPath = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    [super finishQuestion:@"hi" choice:1];
+    assert(![NSFileManager.defaultManager fileExistsAtPath:self.testPath]);
+    [self toggleLog:nil];
+    [super finishQuestion:@"hi" choice:1];
+    [self toggleLog:nil];
+    [super finishQuestion:@"bye" choice:1];
+    NSString *saved = [NSString stringWithContentsOfFile:self.testPath encoding:NSUTF8StringEncoding error:nil];
+    assert([saved isEqual:@"hi\tHello\n"]);
+    assert([NSFileManager.defaultManager removeItemAtPath:self.testPath error:nil]);
+}
+- (void)command:(uint8_t)command x:(uint8_t)x y:(uint8_t)y {}
+- (void)finishQuestion:(NSString *)line choice:(uint8_t)choice {
+    self.exits++;
+    if (line) {
+        assert([line isEqual:@"a"]);
+        self.sent++;
+    }
+    [super finishQuestion:line choice:choice];
+}
+@end
+
+@implementation Room (KeyboardTest)
+- (void)runPanel {
+    KeyboardProbe *probe = (KeyboardProbe *)self;
+    _panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(50,80,352,220)
+        styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+        backing:NSBackingStoreBuffered defer:NO];
+    _panel.contentView = self;
+    _panel.alphaValue = 0;
+    _panel.level = NSFloatingWindowLevel;
+    _panel.hidesOnDeactivate = NO;
+    _panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
+        NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorIgnoresCycle;
+    _panel.opaque = NO;
+    _panel.backgroundColor = NSColor.clearColor;
+    [_panel orderFrontRegardless];
+    void (^click)(NSPoint) = ^(NSPoint point) {
+        for (NSNumber *type in @[@(NSEventTypeLeftMouseDown), @(NSEventTypeLeftMouseUp)])
+            [NSApp sendEvent:[NSEvent mouseEventWithType:type.integerValue location:point
+                modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                windowNumber:self->_panel.windowNumber context:nil eventNumber:1 clickCount:1 pressure:1]];
+    };
+    for (int i = 0; i < 100; i++) @autoreleasepool {
+        char mode = i == 0 ? 'p' : i == 1 ? 't' : i == 2 ? 'w' : i == 99 ? 's' : "rechm"[i%5];
+        assert(!NSApp.keyWindow);
+        [_panel orderFrontRegardless];
+        _speaker = NSMakePoint(.5,.5);
+        _line = @"Hello?\nOkay?";
+        [self setChoice:i+1];
+        assert(!_panel.keyWindow && !NSApp.active && _panel.onActiveSpace);
+        NSRect box = [self choiceRect:2];
+        click(NSMakePoint(NSMidX(box),NSMidY(box)));
+        spin(.02);
+        SayPanel *child = _say;
+        NSTextView *editor = (NSTextView *)child.firstResponder;
+        if (child.keyWindow) probe.keys++;
+        assert(child.visible && !_panel.keyWindow && !NSApp.active);
+        assert([editor isKindOfClass:NSTextView.class] && !editor.string.length);
+        if (mode == 't') spin(8.2);
+        else if (mode == 'w' || mode == 's') {
+            [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:
+                mode == 'w' ? NSWorkspaceDidActivateApplicationNotification : NSWorkspaceActiveSpaceDidChangeNotification
+                object:nil];
+        } else {
+            [editor insertText:@"a" replacementRange:NSMakeRange(NSNotFound,0)];
+            assert([editor.string isEqual:@"a"]);
+            if (mode == 'm') {
+                [editor setMarkedText:@"´" selectedRange:NSMakeRange(1,0) replacementRange:NSMakeRange(NSNotFound,0)];
+                assert(editor.hasMarkedText);
+            }
+            if (mode == 'p') { spin(8.2); assert(child.visible); }
+            if (mode == 'c') click(NSMakePoint(30,40));
+            else if (mode == 'h') [self toggle:nil];
+            else if (mode == 'r') [child control:(NSControl *)child.contentView.subviews.firstObject textView:editor doCommandBySelector:@selector(insertNewline:)];
+            else [child sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+                modifierFlags:0 timestamp:0 windowNumber:child.windowNumber context:nil characters:@"\e"
+                charactersIgnoringModifiers:@"\e" isARepeat:NO keyCode:kVK_Escape]];
+        }
+        spin(.03);
+        assert(!_say && !child.visible && !child.keyWindow && !_panel.keyWindow && !NSApp.active);
+        assert(!editor.hasMarkedText && !editor.string.length && !editor.undoManager.canUndo);
+        assert(probe.exits == i+1);
+        assert(!NSApp.keyWindow);
+    }
+    assert(probe.sent == 19);
+    assert(!_testLog);
+    // Long pastes are single line, capped at 48 characters.
+    [self setChoice:101];
+    NSRect box = [self choiceRect:2];
+    click(NSMakePoint(NSMidX(box), NSMidY(box)));
+    SayPanel *panel = _say;
+    NSTextView *editor = (NSTextView *)panel.firstResponder;
+    NSString *longLine = [@"a\nb" stringByPaddingToLength:70 withString:@"a" startingAtIndex:0];
+    [editor insertText:longLine replacementRange:NSMakeRange(NSNotFound,0)];
+    assert(editor.string.length == 48 && ![editor.string containsString:@"\n"]);
+    [panel cancel];
+    assert(!panel.visible && !editor.string.length);
+
+    [probe testLogging];
+    printf("100 local exits passed, child key on %d opens\n",probe.keys);
+}
+@end
+
+int main(void) {
+    @autoreleasepool {
+        [NSApplication sharedApplication];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+        [NSApp finishLaunching];
+        [[KeyboardProbe new] runPanel];
+    }
+}

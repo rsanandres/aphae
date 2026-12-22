@@ -6,7 +6,7 @@ namespace Aphae.Game
 {
     /// <summary>The room inside the corner window. All click coordinates are
     /// fractions of the picture, measured from its bottom left.</summary>
-    public sealed class CornerLife
+    public sealed partial class CornerLife
     {
         const string StartingRoom = PlayableSetController.PoolSetId;
         readonly CornerSave _save = new CornerSave(SaveFolder.Path);
@@ -27,7 +27,7 @@ namespace Aphae.Game
         Vector3 _target;
         int _minute = -1;
 
-        public string Line => _room.Line;
+        public string Line => Performing ? "" : _room.Line;
 
         // The wet or interrupted guest answers. The one who dropped the
         // drink, offered a heart or started the party speaks first.
@@ -45,10 +45,12 @@ namespace Aphae.Game
         {
             _camera = camera;
             var def = PlayableSetDefinition.Load(StartingRoom);
+            _set = def;
             _room = _save.Open(def, root.RunSeed);
             var stage = PlayableSetStage.Create(root.transform, def, camera, assets);
             _cast = new AgentView[_room.Sim.Agents.Count];
             _reactions = new CornerReaction[_cast.Length];
+            _lastAnswer = new DropBeat[_cast.Length, _cast.Length];
             var turn = Quaternion.Euler(40, 0, 0);
             for (int i = 0; i < _cast.Length; i++)
             {
@@ -103,7 +105,9 @@ namespace Aphae.Game
             _pokeAge += delta;
             _sinceSave += delta;
             bool quiet = now.Hour < 7 || now.Hour >= 22;
-            _room.Tick(delta, quiet);
+            // Hold the sim at the pickup instant. Poses still animate, but
+            // nobody starts a conversation or claims a seat mid-air.
+            if (!_held) _room.Tick(delta, quiet);
             if (_sinceSave >= 60) { Save(); _sinceSave = 0; }
 
             foreach (var view in _cast)
@@ -111,8 +115,9 @@ namespace Aphae.Game
             var a = _cast[_room.Time.first];
             var b = _cast[_room.Time.second];
             float t = _room.Time.age;
-            _props.Show(_room.Moment, a, b, t, _elapsed);
-            switch (_room.Moment)
+            var moment = Performing ? CornerMoment.None : _room.Moment;
+            _props.Show(moment, a, b, t, _elapsed);
+            switch (moment)
             {
                 case CornerMoment.None:
                     // An occasional wave across the deck breaks long spells
@@ -173,7 +178,9 @@ namespace Aphae.Game
                 Act(_tapped, _answer, _target, _pokeAge);
                 if (_ball) _props.Lob(_tapped, _pokeAge, _answer == Gesture.Refuse);
             }
+            DirectDrop();
             foreach (var reaction in _reactions) reaction.Step(delta, _room.WalkRate);
+            AnimateDrop(delta);
         }
 
         static void Act(AgentView view, Gesture gesture, Vector3 face, float age)
@@ -206,7 +213,7 @@ namespace Aphae.Game
             }
             var who = _cast[nearest];
             bool ball = Distance(point, _props.Ball) < .82f;
-            if (!ball && best < 1.24f)
+            if (!ball && best < HitRadius)
             {
                 if (_reactions[nearest].Hit())
                     _props.Splash(who.FocusPoint);
@@ -215,8 +222,7 @@ namespace Aphae.Game
             var ray = _camera.ViewportPointToRay(point);
             new Plane(Vector3.up, Vector3.up).Raycast(ray, out float enter);
             var hit = ray.GetPoint(enter);
-            bool water = !ball && hit.x > -9.3f && hit.x < 1.08f &&
-                hit.z > -3.78f && hit.z < 2.18f;
+            bool water = !ball && CornerDrop.Water(hit.x, hit.z);
             if (!ball && !water) return;
             _target = hit;
             _ball = ball;

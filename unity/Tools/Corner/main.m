@@ -1,8 +1,9 @@
 #import <Cocoa/Cocoa.h>
+#import <Carbon/Carbon.h>
 #import <sys/socket.h>
 #import <errno.h>
 
-@interface Room : NSView <NSApplicationDelegate>
+@interface Room : NSView <NSApplicationDelegate, NSMenuDelegate>
 @end
 
 @implementation Room {
@@ -13,13 +14,19 @@
     NSString *_line;
     NSPoint _speaker;
     NSPoint _start, _origin;
-    BOOL _dragging, _grip;
+    BOOL _dragging, _grip, _cancelled, _onPerson;
+    NSPoint _people[5];
+    uint8_t _count, _radius;
+    EventHotKeyRef _escape;
+    NSTimer *_releaseCheck;
     int _socket;
     dispatch_queue_t _commands;
     pid_t _fullPID;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
+    EventTypeSpec hotKey = { kEventClassKeyboard, kEventHotKeyPressed };
+    InstallApplicationEventHandler(Escape, 1, &hotKey, (__bridge void *)self, NULL);
     _socket = -1;
     _panel = [[NSPanel alloc] initWithContentRect:NSZeroRect
         styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
@@ -61,29 +68,98 @@
 - (NSRect)handle { return NSMakeRect(NSMidX(self.bounds) - 32, 0, 64, 18); }
 - (void)resetCursorRects { [self addCursorRect:self.handle cursor:NSCursor.openHandCursor]; }
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+// A temporary Escape shortcut works while another application is key.
+// Never activate the panel or install a monitor for other apps' typing.
+static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) {
+    EventHotKeyID key;
+    if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
+                          sizeof(key), NULL, &key) != noErr || key.signature != 'apha')
+        return eventNotHandledErr;
+    [(__bridge Room *)context cancelDrag];
+    return noErr;
+}
+- (void)endShortcut {
+    [_releaseCheck invalidate];
+    _releaseCheck = nil;
+    if (_escape) UnregisterEventHotKey(_escape);
+    _escape = NULL;
+}
+- (void)cancelDrag {
+    [self endShortcut];
+    _dragging = NO;
+    _cancelled = YES;
+    [self command:'x' x:0 y:0];
+}
+// AppKit can consume the left release while tracking another menu.
+- (void)menuWillOpen:(NSMenu *)menu { if (_dragging) [self cancelDrag]; }
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+    if (_dragging) [self cancelDrag];
+    return [super menuForEvent:event];
+}
+- (void)send:(uint8_t)command at:(NSPoint)p {
+    [self command:command x:round(255 * MAX(0, MIN(1, p.x/self.bounds.size.width)))
+                       y:round(255 * MAX(0, MIN(1, p.y/self.bounds.size.height)))];
+}
 - (void)mouseDown:(NSEvent *)event {
-    _start = NSEvent.mouseLocation;
+    if (_dragging) [self cancelDrag];
+    _cancelled = NO;
+    _start = [_panel convertPointToScreen:event.locationInWindow];
     _origin = _panel.frame.origin;
     _dragging = NO;
-    _grip = NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.handle);
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    _grip = NSPointInRect(point, self.handle);
+    if (_grip) return;
+    // Pick against the displayed frame. The player may be a frame
+    // ahead by the time it receives the press.
+    uint8_t person = UINT8_MAX;
+    CGFloat best = _radius / 255. * self.bounds.size.height;
+    for (uint8_t i = 0; i < _count; i++) {
+        CGFloat distance = hypot(point.x - _people[i].x * self.bounds.size.width,
+                                 point.y - _people[i].y * self.bounds.size.height);
+        if (distance >= best) continue;
+        person = i;
+        best = distance;
+    }
+    _onPerson = person != UINT8_MAX;
+    [self command:'p' x:person y:0];
 }
 - (void)mouseDragged:(NSEvent *)event {
-    NSPoint p = NSEvent.mouseLocation;
+    if (_cancelled) return;
+    NSPoint p = [_panel convertPointToScreen:event.locationInWindow];
     CGFloat dx = p.x - _start.x, dy = p.y - _start.y;
-    if (hypot(dx, dy) > 4) _dragging = YES;
+    if (!_dragging && hypot(dx, dy) > 4) {
+        _dragging = YES;
+        if (!_grip && _onPerson) {
+            RegisterEventHotKey(kVK_Escape, 0, (EventHotKeyID){'apha', 1},
+                                GetApplicationEventTarget(), 0, &_escape);
+            // Also recover if the release goes to another app or Space.
+            // Only poll for a physical press, never a synthetic event.
+            if (NSEvent.pressedMouseButtons & 1) {
+                _releaseCheck = [NSTimer scheduledTimerWithTimeInterval:.25 repeats:YES block:^(NSTimer *timer) {
+                    if (!(NSEvent.pressedMouseButtons & 1)) [self cancelDrag];
+                }];
+            }
+        }
+    }
+    if (!_grip && _onPerson && _dragging) [self send:'m' at:[self convertPoint:event.locationInWindow fromView:nil]];
     if (_grip && _dragging) [_panel setFrameOrigin:NSMakePoint(_origin.x + dx, _origin.y + dy)];
 }
 - (void)mouseUp:(NSEvent *)event {
+    [self endShortcut];
+    if (_cancelled) return;
     if (!_grip) {
-        if (!_dragging) {
-            NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
-            if (NSPointInRect(p, self.bounds)) {
-                [self command:'c' x:255*p.x/self.bounds.size.width y:255*p.y/self.bounds.size.height];
-            }
+        NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+        if (!NSPointInRect(point, self.bounds)) [self cancelDrag];
+        else {
+            NSPoint end = [_panel convertPointToScreen:event.locationInWindow];
+            BOOL drop = _dragging && hypot(end.x - _start.x, end.y - _start.y) > 4;
+            [self send:drop ? 'd' : 'c' at:point];
         }
+        _dragging = NO;
         return;
     }
     if (!_dragging) return;
+    _dragging = NO;
     NSScreen *screen = _panel.screen ?: NSScreen.mainScreen;
     NSRect area = screen.visibleFrame;
     NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
@@ -145,6 +221,7 @@
 
 - (void)updateMenu {
     NSMenu *menu = [NSMenu new];
+    menu.delegate = self;
     for (NSString *title in @[@"Small", @"Medium", @"Large"]) {
         NSInteger i = menu.numberOfItems;
         NSMenuItem *item = [menu addItemWithTitle:title action:@selector(resize:) keyEquivalent:@""];
@@ -159,6 +236,7 @@
     self.menu = _status.menu = menu;
 }
 - (void)resize:(NSMenuItem *)sender {
+    if (_dragging) [self cancelDrag];
     [NSUserDefaults.standardUserDefaults setInteger:sender.tag forKey:@"size"];
     [self show];
 }
@@ -170,6 +248,7 @@
 }
 - (void)toggle:(id)sender {
     if (!_panel.visible) { [self show]; return; }
+    [self cancelDrag];
     [_panel orderOut:nil];
     [self command:'h' x:0 y:0];
     [self updateMenu];
@@ -208,6 +287,7 @@
 }
 - (void)quit:(id)sender { [NSApp terminate:nil]; }
 - (void)applicationWillTerminate:(NSNotification *)note {
+    [self endShortcut];
     if (_socket >= 0) shutdown(_socket, SHUT_RDWR);
 }
 - (void)disconnected {
@@ -258,7 +338,7 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
     CFRelease(info);
 }
 
-// Each packet is a 254-byte UTF-8 field, two speaker coordinates and
+// Each packet is a UTF-8 caption, hit circles, speaker coordinates and
 // an opaque RGBA frame, bottom row first.
 // Bound the queue even while AppKit tracks a menu or the Mac goes to sleep.
 - (void)readFrames {
@@ -289,6 +369,11 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
             self->_image = image;
             self->_line = line;
             self->_speaker = speaker;
+            const uint8_t *hits = packet.bytes;
+            self->_count = MIN(hits[241], 5);
+            self->_radius = hits[242];
+            for (int i = 0; i < self->_count; i++)
+                self->_people[i] = NSMakePoint(hits[243 + 2*i] / 255., hits[244 + 2*i] / 255.);
             self.needsDisplay = YES;
         });
     }
@@ -302,5 +387,6 @@ int main(void) {
         Room *room = [Room new];
         NSApp.delegate = room;
         [NSApp run];
+        return 0;
     }
 }

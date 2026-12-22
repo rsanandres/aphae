@@ -11,6 +11,10 @@
     <PackageReference Include="NUnit" Version="3.14.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <!-- CornerSave only needs file IO, JsonUtility and warning output. -->
+    <Compile Include="$(AphaeAssets)Game/CornerSave.cs" />
+    <Compile Include="$(AphaeAssets)Tests/EditMode/CornerSaveTests.cs" />
+    <Compile Include="CornerLog.cs" />
     <!-- What Resources.Load finds. -->
     <None Include="$(AphaeAssets)Resources/**/*.json" LinkBase="Resources" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -24,7 +28,7 @@
       <NeedsUnityPattern>(?m)^\s*using\s[^;/]*\bAphae\.(Game|EditorTools)\b</NeedsUnityPattern>
     </PropertyGroup>
     <ItemGroup>
-      <EditModeFile Include="$(AphaeAssets)Tests/EditMode/**/*.cs" />
+      <EditModeFile Include="$(AphaeAssets)Tests/EditMode/**/*.cs" Exclude="$(AphaeAssets)Tests/EditMode/CornerSaveTests.cs" />
       <NeedsUnity Include="@(EditModeFile)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($([System.IO.File]::ReadAllText('%(FullPath)')), $(NeedsUnityPattern)))" />
       <CoreTestFile Include="@(EditModeFile)" Exclude="@(NeedsUnity)" />
       <Compile Include="@(CoreTestFile)" />

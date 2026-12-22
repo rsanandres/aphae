@@ -39,6 +39,22 @@ namespace Aphae.Game
         bool Active => _age < Duration;
         public Vector3 Offset { get; private set; }
 
+        public void Stop() => _age = Duration;
+
+        // Use the same chest pivot and hit offset as pokes. Step restores
+        // the artist's original local transform before the next pose.
+        public void Carry(Vector3 centre, float roll, float scale)
+        {
+            Vector3 pivot = _view.transform.position + Vector3.up;
+            var turn = Quaternion.AngleAxis(roll, Vector3.forward);
+            // Keep an ongoing poke relative to the staged position.
+            Offset = centre - pivot + turn * Offset * scale;
+            if (_rays.gameObject.activeSelf) _rays.position += centre - pivot;
+            _model.position = centre + turn * (_model.position - pivot) * scale;
+            _model.rotation = turn * _model.rotation;
+            _model.localScale *= scale;
+        }
+
         public bool Hit()
         {
             _streak = _age < .85f ? _streak + 1 : 1;

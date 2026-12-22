@@ -196,11 +196,57 @@ namespace Aphae.Tests
             room.Time.age = CornerRhythm.Hold;
             room.Time.spread = 0;
             room.Tick(0, false);
-            Assert.AreEqual(CornerMoment.None, room.Moment, "once per leak");
-            Assert.IsNotNull(mona.TargetObject);
-            Assert.Greater(UnityEngine.Vector2.Distance(mona.TargetObject.UsePoint, other.Position), 40f);
+            Assert.AreEqual(CornerMoment.None, room.Moment, "no immediate repeat");
+            sim.Clock.Advance(3000);
+            room.Time.spread = 0;
+            room.Tick(0, false);
+            Assert.AreEqual(CornerMoment.TurnAway, room.Moment, "the same live leak can show again");
+            Assert.AreSame(mona, room.Second);
             sim.Clock.Advance(12000);
             Assert.IsFalse(room.AtOdds(mona, other));
+        }
+
+        [Test]
+        public void BooCanRestInsteadOfBeingSentBackToTheRing()
+        {
+            // Recreate seed 1 around open minute 2047. Boo has just come out
+            // of the back ring, tired, with a live grudge against Pip.
+            var sim = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), 1);
+            var boo = sim.Agents.Single(a => a.Id == "alice");
+            var pip = sim.Agents.Single(a => a.Id == "clara");
+            var dot = sim.Agents.Single(a => a.Id == "bob");
+            var ring = sim.Office.Objects.Single(o => o.Id == "ring_back");
+            boo.Memories.Add(new Memory(MemoryKind.LeakedMine, pip.Id, Secrets.LeakedMine, sim.Clock.GameMinutes));
+            var room = new CornerRhythm(sim, new CornerRhythm.Timing());
+            pip.Position = sim.Office.Objects.Single(o => o.Id == "table_side").UsePoint;
+            boo.Position = pip.Position + UnityEngine.Vector2.right * 20;
+            void Spread()
+            {
+                room.Time.age = CornerRhythm.Hold;
+                room.Time.spread = 0;
+                room.Tick(0, false);
+            }
+            Spread();
+            Assert.AreEqual(CornerMoment.TurnAway, room.Moment);
+            foreach (var need in NeedTypes.Core)
+            {
+                boo.Needs.Set(need, 70);
+                Spread();
+                Assert.IsNull(boo.TargetObject, need.ToString());
+                boo.Needs.Set(need, 100);
+            }
+            Spread();
+            Assert.AreSame(ring, boo.TargetObject);
+            boo.Execute(Decision.Idle);
+            Spread();
+            Assert.IsNull(boo.TargetObject, "let Boo decide what to do next");
+            sim.Clock.Advance(150);
+            foreach (var need in NeedTypes.Core) boo.Needs.Set(need, 100);
+            dot.Execute(Decision.GoTo(ring));
+            Assert.IsTrue(ring.IsAvailable, "Dot has not reached it yet");
+            Spread();
+            Assert.IsNotNull(boo.TargetObject);
+            Assert.AreNotSame(ring, boo.TargetObject, "Dot is on the way");
         }
 
         [Test, Explicit("Eight hours open per seed, daylight, twelve frames per second")]

@@ -10,6 +10,7 @@ namespace Aphae.Core
         internal const float LeakLifetime = 24f;
         internal const float Close = 60f;
         internal const float DriftApart = 50f;
+        internal const float MovePause = 150f, TurnPause = 3000f; // game minutes
         const float TalkScale = .5f;
         const float LostPerPoint = 10f;
         const float AngerRetention = .99f, AffectionRetention = .9996f;

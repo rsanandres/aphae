@@ -3,6 +3,12 @@ using System.Globalization;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 
+if (args.Length == 1 && args[0] == "--grudges")
+{
+    Grudges.Run();
+    return;
+}
+
 const int fps = 12, hour = 3600 * fps;
 Console.WriteLine("seed,day,close,middle,cold,changed,top,bottom,talks,poolChats,out,formed,leaks,ended,hours,repeat,samePair,sameLine,splash,snub,volley,crush,party,drench,lastDrink,spill,turnAway,minutes,affinities,avoided,startingOut,leakSnub,hearts");
 Parallel.For(1, 1 + (args.Length > 0 ? int.Parse(args[0]) : 20),

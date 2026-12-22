@@ -17,7 +17,7 @@ namespace Aphae.Core
             public CornerMoment last;
             public float pacedFrom;
             public int friends;
-            public float[] turned;
+            public float[] turned, moved;
             public string line = "", previousLine = "";
         }
 
@@ -38,6 +38,7 @@ namespace Aphae.Core
             if (Time.pacedFrom <= 0) Time.pacedFrom = sim.Clock.GameMinutes;
             int slots = sim.Agents.Count * sim.Agents.Count;
             if (Time.turned?.Length != slots) Time.turned = new float[slots];
+            if (Time.moved?.Length != sim.Agents.Count) Time.moved = new float[sim.Agents.Count];
             CornerPacing.Attach(sim, Time.pacedFrom);
             sim.Clock.TimeTick += now =>
             {
@@ -114,7 +115,7 @@ namespace Aphae.Core
         public bool AtOdds(AgentSim a, AgentSim b) => Leak(a, b) != null || Leak(b, a) != null;
 
         // When a pair next meets on deck, let the owner turn down a wave.
-        // Once per leak, even if the room closes mid-gesture.
+        // They may meet again a couple of open hours later. Closing pauses the wait.
         bool TurnAway()
         {
             foreach (var owner in Sim.Agents)
@@ -124,8 +125,9 @@ namespace Aphae.Core
                 var leak = Leak(owner, other);
                 if (leak == null || Vector2.Distance(owner.Position, other.Position) > 110) continue;
                 int slot = Index(owner) * Sim.Agents.Count + Index(other);
-                if (Time.turned[slot] >= leak.Minutes) continue;
-                Time.turned[slot] = leak.Minutes;
+                float last = Time.turned[slot];
+                if (last >= leak.Minutes && Sim.Clock.GameMinutes - last < CornerPacing.TurnPause) continue;
+                Time.turned[slot] = Sim.Clock.GameMinutes;
                 Start(CornerMoment.TurnAway, other, owner);
                 return true;
             }
@@ -134,51 +136,47 @@ namespace Aphae.Core
 
         static bool OnDeck(AgentSim who) => Available(who) && !who.InTheWater && who.TalkingTo == null;
 
-        // Only a free bystander moves. Never pull apart an ongoing talk,
-        // cancel a reservation or interrupt a booth visit.
+        // Leave the next decision to the brain if any need is pressing.
+        // Moving for a leak and moving out of a crowd share the same pause.
         void MakeSpace()
         {
-            foreach (var who in Sim.Agents)
+            float now = Sim.Clock.GameMinutes;
+            for (int i = 0; i < Sim.Agents.Count; i++)
             {
-                if (!who.CanThink || who.OffTheFloor) continue;
+                var who = Sim.Agents[i];
+                if (!who.CanThink || who.OffTheFloor || who.Needs.Get(who.Needs.MostUrgent()) <= 70f ||
+                    now - Time.moved[i] < CornerPacing.MovePause) continue;
+
+                AgentSim avoid = null;
                 foreach (var other in Sim.Agents)
-                {
-                    if (who == other || Leak(who, other) == null) continue;
-                    float gap = Vector2.Distance(who.Position, other.Position);
-                    if (gap > 95) continue;
-                    OfficeObject far = null;
-                    foreach (var spot in Sim.Office.Objects)
+                    if (who != other && Leak(who, other) != null && Vector2.Distance(who.Position, other.Position) <= 95)
                     {
-                        if (!spot.IsAvailable || !spot.Suits(who) || spot.Type == OfficeObject.ConfessionBooth ||
-                            spot == other.TargetObject) continue;
-                        float distance = Vector2.Distance(spot.UsePoint, other.Position);
-                        if (distance <= gap) continue;
-                        gap = distance;
-                        far = spot;
+                        avoid = other;
+                        break;
                     }
-                    if (far == null) continue;
-                    who.Execute(Decision.GoTo(far));
-                    return;
-                }
-            }
-            foreach (var who in Sim.Agents)
-            {
-                if (!who.CanThink || who.OffTheFloor || Sim.AgentsNear(who.Position, 55, who).Count < 3) continue;
+                if (avoid == null && Sim.AgentsNear(who.Position, 55, who).Count < 3) continue;
+
                 OfficeObject best = null;
-                float space = 0;
+                float space = avoid == null ? 0 : Vector2.Distance(who.Position, avoid.Position);
                 foreach (var spot in Sim.Office.Objects)
                 {
                     if (spot.Type == OfficeObject.ConfessionBooth || !spot.IsAvailable || !spot.Suits(who)) continue;
                     float gap = float.MaxValue;
                     foreach (var other in Sim.Agents)
-                        if (other != who) gap = Mathf.Min(gap, other.TargetObject == spot ? 0 :
-                            Vector2.Distance(other.Position, spot.UsePoint));
+                    {
+                        if (other == who) continue;
+                        if (other.TargetObject == spot) { gap = 0; break; }
+                        if (avoid == null || other == avoid)
+                            gap = Mathf.Min(gap, Vector2.Distance(other.Position, spot.UsePoint));
+                    }
                     if (gap <= space) continue;
                     space = gap;
                     best = spot;
                 }
-                if (best != null) who.Execute(Decision.GoTo(best));
-                break;
+                if (best == null) continue;
+                Time.moved[i] = now;
+                who.Execute(Decision.GoTo(best));
+                return;
             }
         }
 

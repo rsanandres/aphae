@@ -20,6 +20,8 @@ namespace UnityEngine
             TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { KeepSerializedFields } },
         };
 
+        public static string ToJson(object value) => JsonSerializer.Serialize(value, value.GetType(), Options);
+
         public static T FromJson<T>(string json)
         {
             if (string.IsNullOrEmpty(json))

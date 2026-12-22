@@ -7,7 +7,7 @@ namespace Aphae.Game
     // for the background action and for clicks, even during a volley.
     internal sealed class CornerProps
     {
-        readonly Transform _ball, _heart, _reply, _cloud, _cup, _juice, _anger, _retort;
+        readonly Transform _ball, _heart, _reply, _cloud, _cup, _secondCup, _bottle, _juice, _anger, _retort;
         readonly Transform[] _trail = new Transform[4];
         readonly Transform[] _drops = new Transform[30];
         readonly Transform[] _drips = new Transform[9];
@@ -45,11 +45,18 @@ namespace Aphae.Game
                 Palette.NoirRed, kind: SurfaceKind.Glow).transform.localRotation = Quaternion.Euler(0, 0, -22);
             Build.Sphere(styles, _cup, "Slice", new Vector3(.23f, .23f, .07f),
                 new Vector3(-.3f, .5f, -.1f), Palette.WarmYellow, SurfaceKind.Glow);
+            _secondCup = Object.Instantiate(_cup, parent);
+            _bottle = Build.Group("Mint soda", parent, Vector3.zero);
+            Build.Sphere(styles, _bottle, "Belly", new Vector3(.55f, .62f, .55f),
+                Vector3.zero, Palette.PixelMint, SurfaceKind.Glow);
+            Build.Cylinder(styles, _bottle, "Neck", .23f, .74f, Vector3.up * .64f, Palette.PixelMint, kind: SurfaceKind.Glow);
+            Build.Cylinder(styles, _bottle, "Lip", .28f, .14f, Vector3.up, Palette.White, kind: SurfaceKind.Glow);
+            Build.Cylinder(styles, _bottle, "Label", .56f, .32f, Vector3.zero, Palette.Purple, kind: SurfaceKind.Glow);
             _juice = Build.Sphere(styles, parent, "Spill", new Vector3(1.2f, .06f, .83f),
-                Vector3.zero, Palette.Orange, SurfaceKind.Glow).transform;
+                Vector3.zero, Palette.PixelMint, SurfaceKind.Glow).transform;
             for (int i = 0; i < _drips.Length; i++)
                 _drips[i] = Build.Sphere(styles, parent, "Drip", new Vector3(.13f, .22f, .13f),
-                    Vector3.zero, i % 2 == 0 ? Palette.WarmYellow : Palette.Orange, SurfaceKind.Glow).transform;
+                    Vector3.zero, i % 2 == 0 ? Palette.White : Palette.PixelMint, SurfaceKind.Glow).transform;
             _anger = Build.Group("Temper", parent, Vector3.zero);
             _anger.rotation = turn;
             for (int i = -1; i <= 1; i++)
@@ -86,6 +93,46 @@ namespace Aphae.Game
 
         static Vector3 Arc(Vector3 a, Vector3 b, float t, float height) =>
             Vector3.Lerp(a, b, t) + Vector3.up * (4 * t * (1 - t) * height);
+
+        // Called after Show has put away the previous frame's props.
+        public void Drop(DropBeat beat, Vector3 a, Vector3 b, float t)
+        {
+            if (t < .25f) return;
+            bool toast = beat == DropBeat.Toast;
+            if (toast || beat == DropBeat.Order)
+            {
+                float clink = Mathf.PingPong(t * 1.4f, 1);
+                var lift = Vector3.up * (.55f + clink * .64f) + Vector3.back * .85f;
+                void Raise(Transform cup, Vector3 from, Vector3 to)
+                {
+                    cup.gameObject.SetActive(true);
+                    cup.localScale = Vector3.one * .85f;
+                    cup.position = Vector3.Lerp(from, to, .13f + .2f * clink) + lift;
+                    cup.rotation = Quaternion.Euler(0, 0, Mathf.Sign(from.x - to.x) * 18 * clink);
+                }
+                Raise(_cup, a, toast ? b : a + Vector3.right * 2);
+                if (toast) Raise(_secondCup, b, a);
+            }
+            if (beat is DropBeat.Rebuff or DropBeat.Leave or DropBeat.Dry)
+            {
+                _anger.gameObject.SetActive(true);
+                _anger.position = (beat == DropBeat.Rebuff ? b : a) + Vector3.up * 2 +
+                    Vector3.right * (.15f * Mathf.Sin(14 * t));
+            }
+            if (beat is DropBeat.Rally or DropBeat.WaterBall)
+            {
+                float across = Mathf.PingPong((t - .25f) / .75f, 1);
+                _ball.position = Arc(a, b, across, 1.45f) + Vector3.up * 1.25f + Vector3.back * .5f;
+                _ball.rotation = Quaternion.Euler(0, 0, 220 * t);
+            }
+            if (beat == DropBeat.Play && t > 1)
+                for (int i = 0; i < _drops.Length; i++)
+                {
+                    var drop = _drops[i];
+                    drop.gameObject.SetActive(true);
+                    drop.position = Arc(a, b, Mathf.PingPong(t + i * .012f, 1), 1.4f + i % 3 * .25f);
+                }
+        }
 
         public void Show(CornerMoment moment, AgentView first, AgentView second, float t, float elapsed)
         {
@@ -135,7 +182,9 @@ namespace Aphae.Game
             _anger.gameObject.SetActive((sulk || feud || wake || spill) && t > 1);
             _anger.position = b + Vector3.up * (sulk ? 1.9f : 2.45f) + Vector3.right * (.16f * Mathf.Sin(t * 12));
             _retort.gameObject.SetActive(feud && t > 1);
-            _cup.gameObject.SetActive(feud || spill);
+            _cup.gameObject.SetActive(feud);
+            _secondCup.gameObject.SetActive(false);
+            _bottle.gameObject.SetActive(spill);
             _juice.gameObject.SetActive(spill && t > 1);
             foreach (var drip in _drips) drip.gameObject.SetActive(spill && t > 1);
             if (feud)
@@ -147,14 +196,14 @@ namespace Aphae.Game
             }
             if (spill)
             {
-                // The cup catches on their head. Keep the overturned cup
+                // The bottle catches on their head. Keep the overturned bottle
                 // visible even when the puddle runs behind a sunbed.
                 float side = b.x > 0 ? -1 : 1;
-                _cup.localScale = Vector3.one * 1.25f;
+                _bottle.localScale = Vector3.one * 1.1f;
                 _juice.position = new Vector3(b.x + side, Mathf.Max(.12f, b.y - .64f), b.z - .8f);
-                var hat = b + new Vector3(side * .56f, 2.17f, -.44f);
-                _cup.position = Arc(a + Vector3.up, hat, Mathf.Clamp01(t), 2);
-                _cup.rotation = Quaternion.Euler(0, 0, side * (510 + 8 * Mathf.Sin(t * 5)) * Mathf.Min(t, 1));
+                var hat = b + new Vector3(side * .56f, 2.5f, -.44f);
+                _bottle.position = Arc(a + Vector3.up, hat, Mathf.Clamp01(t), 2);
+                _bottle.rotation = Quaternion.Euler(0, 0, side * (510 + 8 * Mathf.Sin(t * 5)) * Mathf.Min(t, 1));
                 for (int i = 0; i < _drips.Length; i++)
                     _drips[i].position = hat + new Vector3(side * (.28f + .2f * (i % 3)),
                         -.4f - Mathf.Repeat(t * 2.5f + i * .81f, 2.3f), -.2f);

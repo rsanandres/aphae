@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Aphae.Core;
 using UnityEngine;
@@ -9,6 +10,7 @@ namespace Aphae.Game
     public sealed class CornerSave
     {
         readonly string _path;
+        readonly List<string> _setAside = new List<string>();
 
         public CornerSave(string folder)
         {
@@ -17,6 +19,9 @@ namespace Aphae.Game
 
         public CornerRhythm Open(PlayableSetDefinition set, int seed)
         {
+            _setAside.Clear();
+            CornerRhythm room = null;
+            // Check both, since a good main will also replace the backup.
             foreach (string path in _path == null ? Array.Empty<string>() : new[] { _path, _path + ".before" })
             {
                 if (!File.Exists(path)) continue;
@@ -28,11 +33,15 @@ namespace Aphae.Game
                     if (saved.Place == set.id && timing != null && timing.age >= 0 &&
                         Enum.IsDefined(typeof(CornerMoment), timing.last) &&
                         (uint)timing.first < saved.Sim.Agents.Count && (uint)timing.second < saved.Sim.Agents.Count)
-                        return new CornerRhythm(saved.Sim, timing);
+                    {
+                        room ??= new CornerRhythm(saved.Sim, timing);
+                        continue;
+                    }
                 }
                 catch (Exception ex) { Debug.LogWarning("Corner could not resume. " + ex.Message); }
+                _setAside.Add(path);
             }
-            return new CornerRhythm(PlayableSetBuilder.CreateSimulation(set, seed));
+            return room ?? new CornerRhythm(PlayableSetBuilder.CreateSimulation(set, seed));
         }
 
         public void Write(CornerRhythm room)
@@ -48,6 +57,14 @@ namespace Aphae.Game
                 {
                     writer.Write(JsonUtility.ToJson(room.Time));
                     writer.Write(bytes);
+                }
+                // Wait for a complete replacement. Moving a rejected main
+                // first keeps it from rotating over the backup we resumed.
+                while (_setAside.Count > 0)
+                {
+                    string path = _setAside[0];
+                    if (File.Exists(path)) File.Move(path, $"{path}.unreadable-{Guid.NewGuid():N}");
+                    _setAside.RemoveAt(0);
                 }
                 if (File.Exists(_path)) File.Replace(temp, _path, _path + ".before");
                 else File.Move(temp, _path);

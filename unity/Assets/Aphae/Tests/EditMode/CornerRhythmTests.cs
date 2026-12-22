@@ -21,6 +21,44 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void HeartsNeedBothPeopleFreeOfGrudgesAndOtherConversations()
+        {
+            var sim = new Simulation(4);
+            var room = new CornerRhythm(sim);
+            var a = sim.Agents[0];
+            var b = sim.Agents[1];
+            a.Position = new UnityEngine.Vector2(60, 60);
+            b.Position = new UnityEngine.Vector2(100, 60);
+            a.Relationships.With(b.Name).Affinity = b.Relationships.With(a.Name).Affinity = 80;
+
+            // Draw fresh moments without letting the cast move or memories fade.
+            bool Hearts()
+            {
+                for (int i = 0; i < 64; i++)
+                {
+                    room.Time.age = CornerRhythm.Hold;
+                    room.Time.next = 0;
+                    room.Tick(0, false);
+                    if (room.Moment == CornerMoment.Crush) return true;
+                }
+                return false;
+            }
+
+            a.EnterTalking(b);
+            b.EnterTalking(a);
+            Assert.IsTrue(Hearts(), "talking to each other is fine");
+            b.EnterTalking(sim.Agents[2]);
+            room.Tick(0, false);
+            Assert.AreEqual(CornerMoment.None, room.Moment, "a third person interrupts the hold");
+            Assert.IsFalse(Hearts());
+            b.ExitTalking();
+            a.ExitTalking();
+            Assert.IsTrue(Hearts());
+            a.Memories.Add(new Memory(MemoryKind.ColdTalk, b.Id, -SocialMemory.Threshold, sim.Clock.GameMinutes));
+            Assert.IsFalse(Hearts(), "even a one-sided grudge at the threshold rules out both orders");
+        }
+
+        [Test]
         public void AGlanceLastsLongerThanItsWords()
         {
             var room = Open(7);

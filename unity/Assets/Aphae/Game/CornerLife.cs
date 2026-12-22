@@ -99,7 +99,7 @@ namespace Aphae.Game
         {
             var now = DateTime.Now;
             LightRoom(now.Hour * 60 + now.Minute);
-            _elapsed += delta;
+            _elapsed = Mathf.Repeat(_elapsed + delta, 4 * Mathf.PI);
             _pokeAge += delta;
             _sinceSave += delta;
             bool quiet = now.Hour < 7 || now.Hour >= 22;
@@ -107,7 +107,7 @@ namespace Aphae.Game
             if (_sinceSave >= 60) { Save(); _sinceSave = 0; }
 
             foreach (var view in _cast)
-                if (view.Visual is VelvetCharacter actor) actor.GestureNow = Gesture.None;
+                if (view.Visual is VelvetCharacter actor) actor.BeginCornerFrame();
             var a = _cast[_room.Time.first];
             var b = _cast[_room.Time.second];
             float t = _room.Time.age;
@@ -173,7 +173,7 @@ namespace Aphae.Game
                 Act(_tapped, _answer, _target, _pokeAge);
                 if (_ball) _props.Lob(_tapped, _pokeAge, _answer == Gesture.Refuse);
             }
-            foreach (var reaction in _reactions) reaction.Step(delta);
+            foreach (var reaction in _reactions) reaction.Step(delta, _room.WalkRate);
         }
 
         static void Act(AgentView view, Gesture gesture, Vector3 face, float age)

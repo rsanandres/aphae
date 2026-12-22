@@ -48,7 +48,48 @@ namespace Aphae.Tests
                 var before = store.Open(set, 17);
                 Assert.AreEqual(33, before.Sim.Seed);
                 Assert.AreEqual(0, before.Time.age);
+                var backup = File.ReadAllBytes(path + ".before");
+                store.Write(before);
+                CollectionAssert.AreEqual(backup, File.ReadAllBytes(path + ".before"));
+                Assert.AreEqual("bad", File.ReadAllText(Directory.GetFiles(folder, "corner.save.unreadable-*")[0]));
                 Assert.AreEqual("mine", File.ReadAllText(episode));
+            }
+            finally
+            {
+                foreach (var file in Directory.GetFiles(folder)) File.Delete(file);
+            }
+        }
+
+        [Test]
+        public void ANewerRoomAndItsDamagedBackupSurviveStartingFresh()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            var set = PlayableSetDefinition.Load("pool");
+            var store = new CornerSave(folder);
+            string path = Path.Combine(folder, "corner.save");
+            try
+            {
+                store.Write(store.Open(set, 33));
+                var newer = File.ReadAllBytes(path);
+                using (var reader = new BinaryReader(new MemoryStream(newer)))
+                {
+                    reader.ReadString();
+                    int start = (int)reader.BaseStream.Position;
+                    newer[start + 8] = (byte)(SavedGame.Format + 1);
+                    using var sha = System.Security.Cryptography.SHA256.Create();
+                    Array.Copy(sha.ComputeHash(newer, start, 12), 0, newer, start + 12, 4);
+                }
+                File.WriteAllBytes(path, newer);
+                File.WriteAllText(path + ".before", "broken");
+                var fresh = store.Open(set, 17);
+                Assert.AreEqual(17, fresh.Sim.Seed);
+                CollectionAssert.AreEqual(newer, File.ReadAllBytes(path));
+                Assert.AreEqual("broken", File.ReadAllText(path + ".before"));
+                store.Write(fresh);
+                store.Write(fresh);
+                Assert.AreEqual(17, store.Open(set, 99).Sim.Seed);
+                CollectionAssert.AreEqual(newer, File.ReadAllBytes(Directory.GetFiles(folder, "corner.save.unreadable-*")[0]));
+                Assert.AreEqual("broken", File.ReadAllText(Directory.GetFiles(folder, "corner.save.before.unreadable-*")[0]));
             }
             finally
             {

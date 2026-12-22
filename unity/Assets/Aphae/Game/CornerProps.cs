@@ -12,7 +12,7 @@ namespace Aphae.Game
         readonly Transform[] _drops = new Transform[30];
         readonly Transform[] _drips = new Transform[9];
         Vector3 _splash, _start;
-        float _at = -10;
+        double _at = -10;
         public Vector3 Ball => _ball.position;
         public Vector3 Cup => _cup.position;
 
@@ -81,7 +81,7 @@ namespace Aphae.Game
         public void Splash(Vector3 position)
         {
             _splash = position;
-            _at = Time.time;
+            _at = Time.timeAsDouble;
         }
 
         static Vector3 Arc(Vector3 a, Vector3 b, float t, float height) =>
@@ -159,7 +159,7 @@ namespace Aphae.Game
                     _drips[i].position = hat + new Vector3(side * (.28f + .2f * (i % 3)),
                         -.4f - Mathf.Repeat(t * 2.5f + i * .81f, 2.3f), -.2f);
             }
-            float since = Time.time - _at;
+            float since = (float)(Time.timeAsDouble - _at);
             bool tap = since < 1.15f;
             for (int i = 0; i < _drops.Length; i++)
             {

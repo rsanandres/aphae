@@ -22,6 +22,7 @@ namespace Aphae.Core
         public event Action<AgentSim, AgentSim> Whisper;
         public readonly Timing Time;
         public readonly Simulation Sim;
+        public float WalkRate { get; private set; }
         public CornerMoment Moment => Time.age < Hold ? Time.last : CornerMoment.None;
         public string Line => Time.age >= 1 && Time.age < 5 ? Time.line : "";
         public AgentSim First => Sim.Agents[Time.first];
@@ -105,7 +106,10 @@ namespace Aphae.Core
             Time.next -= seconds * (quiet ? .72f : 1);
             Time.big -= seconds;
             // Give a gesture room to land before either participant moves on.
-            Sim.Advance(seconds * (Moment != CornerMoment.None ? .025f : quiet ? .22f : .45f));
+            WalkRate = Moment != CornerMoment.None ? .025f : quiet ? .22f : .45f;
+            Sim.Advance(seconds * WalkRate);
+            // A conversation or a leak can start during the hold, including on resume.
+            if (Moment == CornerMoment.Crush && !CanShowHearts(First, Second)) Time.age = Hold;
             if (Moment != CornerMoment.None) return;
             Time.spread -= seconds;
             if (Time.spread <= 0)
@@ -153,8 +157,7 @@ namespace Aphae.Core
                 float gap = Vector2.Distance(one.Position, other.Position);
                 if (gap < 22 || gap > 85 || Mathf.Abs(one.Position.x - other.Position.x) < 19) continue;
                 if (near == null || Draw(3) == 0) { near = one; beside = other; }
-                if (!one.Relationships.All.TryGetValue(other.Name, out var tie) || tie.Affinity < 15 ||
-                    !other.Relationships.All.TryGetValue(one.Name, out var back) || back.Affinity < 15) continue;
+                if (!CanShowHearts(one, other)) continue;
                 if (fan == null || Draw(2) == 0) { fan = one; friend = other; }
             }
             // A nap by the water is fleeting. Give it priority when possible.
@@ -167,6 +170,15 @@ namespace Aphae.Core
             else if (Time.last == CornerMoment.Volley || (Time.last != CornerMoment.Spill && Draw(2) == 0))
                 Start(CornerMoment.Spill, a, b);
             else Start(CornerMoment.Volley, a, b);
+        }
+
+        bool CanShowHearts(AgentSim a, AgentSim b)
+        {
+            bool WillLean(AgentSim one, AgentSim other) =>
+                (one.TalkingTo == null || one.TalkingTo == other) &&
+                one.Relationships.All.TryGetValue(other.Name, out var tie) && tie.Affinity >= 15 &&
+                one.Memories.FeelingAbout(other.Id, Sim.Clock.GameMinutes) > -SocialMemory.Threshold;
+            return WillLean(a, b) && WillLean(b, a);
         }
 
         static bool Available(AgentSim agent) => agent.State != AgentState.Walking &&

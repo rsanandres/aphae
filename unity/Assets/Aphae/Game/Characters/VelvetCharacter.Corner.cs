@@ -10,6 +10,16 @@ namespace Aphae.Game
         internal float Beat;
         internal Vector3 Face;
 
+        internal void BeginCornerFrame()
+        {
+            GestureNow = Gesture.None;
+            // Keep the sine waves in phase over weeks of open time. Idle
+            // frequencies use tenths, and the ring rocks at .45 of a stroke.
+            _clock = Mathf.Repeat(_clock, 20 * Mathf.PI);
+            _phase = Mathf.Repeat(_phase, 2 * Mathf.PI);
+            _stroke = Mathf.Repeat(_stroke, 40 * Mathf.PI);
+        }
+
         void CornerPose(ref Vector3 body, ref Vector3 offset, ref Vector3 head, ref float lids)
         {
             if (_pool == PoolAction.Recline)

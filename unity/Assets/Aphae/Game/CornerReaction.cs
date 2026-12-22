@@ -57,7 +57,7 @@ namespace Aphae.Game
             return _move == Move.Snap;
         }
 
-        public void Step(float delta)
+        public void Step(float delta, float walkRate)
         {
             _model.SetLocalPositionAndRotation(_rest, _rotation);
             _model.localScale = _size;
@@ -69,7 +69,7 @@ namespace Aphae.Game
                 actor.Beat = _age;
                 actor.GestureNow = _move is Move.Snap or Move.Hiss ? Gesture.Refuse : Gesture.Reach;
             }
-            _view.Step(delta);
+            _view.Step(delta, walkRate);
             if (!Active) return;
 
             float t = _age;

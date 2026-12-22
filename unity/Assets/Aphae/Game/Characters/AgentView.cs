@@ -103,7 +103,7 @@ namespace Aphae.Game
 
         void Update() => Step(Time.deltaTime);
 
-        public void Step(float realDelta)
+        public void Step(float realDelta, float walkRate = 1f)
         {
             ResolveTarget(out Vector3 position, out Quaternion rotation, out CharacterPose pose);
             if (Visual is VelvetCharacter actor && actor.GestureNow != Gesture.None)
@@ -141,7 +141,7 @@ namespace Aphae.Game
                     ? _placement.ToWorld(facing.Position, 1.15f)
                     : WorldSpace.ToUnity(facing.Position, 0.9f);
             Visual.LookAt(gaze);
-            Visual.Tick(realDelta * gameSpeed, realDelta);
+            Visual.Tick(realDelta * gameSpeed * (walking ? walkRate : 1f), realDelta);
 
             if (Selected)
                 _ring.transform.localScale = Vector3.one * (1f + Mathf.Sin(Time.unscaledTime * 4f) * 0.06f);

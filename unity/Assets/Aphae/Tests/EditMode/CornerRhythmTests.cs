@@ -72,6 +72,48 @@ namespace Aphae.Tests
             Assert.AreEqual(CornerMoment.None, room.Moment);
         }
 
+        [TestCase(CornerMoment.Drench, 3)]
+        [TestCase(CornerMoment.Splash, 3)]
+        [TestCase(CornerMoment.Snub, 3)]
+        [TestCase(CornerMoment.Spill, 3)]
+        [TestCase(CornerMoment.TurnAway, 3)]
+        [TestCase(CornerMoment.LastDrink, 4)]
+        [TestCase(CornerMoment.Crush, 4)]
+        [TestCase(CornerMoment.Volley, 7)]
+        [TestCase(CornerMoment.Party, 7)]
+        public void TheyFinishActingBeforeTheMomentIsForgotten(CornerMoment kind, float end)
+        {
+            var room = Open(7);
+            room.Time.last = kind;
+            room.Time.line = "Hey!";
+            room.Time.age = end - .1f;
+            Assert.AreEqual(kind, room.Acting);
+            room.Time.age = end;
+            Assert.AreEqual(CornerMoment.None, room.Acting);
+            Assert.IsEmpty(room.Line);
+            Assert.AreEqual(kind, room.Moment);
+            room.Time.age = 12;
+            Assert.AreEqual(CornerMoment.None, room.Acting);
+        }
+
+        [Test]
+        public void EachDropLandsOnceAndTheWaterIsGoneAtTwoSeconds()
+        {
+            for (int i = 0; i < 30; i++)
+            {
+                float Progress(float age) => CornerRhythm.ThrowProgress(age, i / 29f, i % 2 == 1);
+                Assert.LessOrEqual(Progress(0), 0);
+                Assert.GreaterOrEqual(Progress(2), 1);
+                float last = Progress(0);
+                for (int frame = 1; frame <= 12 * CornerRhythm.Hold; frame++)
+                {
+                    float next = Progress(frame / 12f);
+                    Assert.GreaterOrEqual(next, last);
+                    last = next;
+                }
+            }
+        }
+
         [Test]
         public void SplashTakesTheNextBeatWhileBothAreInTheirRings()
         {

@@ -69,6 +69,26 @@ namespace Aphae.Tests
             Assert.Less(min,.5f,"the sample must include a blink");
         }
 
+        [TestCase("alice")][TestCase("bob")][TestCase("clara")][TestCase("dave")][TestCase("emma")]
+        public void CornerGesturesKeepEachHandOnItsOwnSide(string id)
+        {
+            var actor = Actor(id);
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic;
+            var gesture = typeof(VelvetCharacter).GetField("GestureNow", flags);
+            var begin = typeof(VelvetCharacter).GetMethod("BeginCornerFrame", flags);
+            begin.Invoke(actor, new object[] { true });
+            Assert.IsTrue(actor.Speaking);
+            gesture.SetValue(actor, System.Enum.Parse(gesture.FieldType, "Reach"));
+            for (int i = 0; i < 12; i++) actor.Tick(.04f, 1f / 12);
+            var parts = actor.GetComponentsInChildren<Transform>();
+            float Side(Vector3 point) => actor.transform.InverseTransformPoint(point).x;
+            Assert.Greater(Side(parts.Single(t => t.name == "ArmLeft").position) * Side(actor.LeftHandPoint), 0);
+            Assert.Greater(Side(parts.Single(t => t.name == "ArmRight").position) * Side(actor.RightHandPoint), 0);
+            begin.Invoke(actor, new object[] { false });
+            Assert.IsFalse(actor.Speaking);
+        }
+
         [Test] public void MonaSpeaksWithBothMuzzleHalves()
         {
             var actor=Actor("dave");

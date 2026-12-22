@@ -31,13 +31,26 @@ namespace Aphae.Game
 
         // The wet or interrupted guest answers. The one who dropped the
         // drink, offered a heart or started the party speaks first.
+        int MomentSpeaker => _room.Moment is CornerMoment.Splash or CornerMoment.Snub or CornerMoment.TurnAway or
+            CornerMoment.Drench or CornerMoment.LastDrink ? _room.Time.second : _room.Time.first;
+
+        bool Speaking(int i)
+        {
+            if (i == _talker) return !_choosing && !string.IsNullOrEmpty(_caption);
+            if (Performing && (i == _guest || i == _host))
+                return !_held && _beat == DropBeat.Chat && _age < Hold &&
+                    i == (Mathf.Repeat(_age, 1.5f) > .75f ? _host : _guest);
+            if (_talker < 0 && !Performing && i == MomentSpeaker && !string.IsNullOrEmpty(_room.Line)) return true;
+            var who = _cast[i].Agent;
+            return _room.Sim.Conversations.ConversationOf(who)?.CurrentSpeaker == who;
+        }
+
         public Vector2 Speaker
         {
             get
             {
                 if (_talker >= 0) return _choosing ? _anchor : HitCentre(_talker);
-                int i = _room.Moment is CornerMoment.Splash or CornerMoment.Snub or CornerMoment.TurnAway or
-                    CornerMoment.Drench or CornerMoment.LastDrink ? _room.Time.second : _room.Time.first;
+                int i = MomentSpeaker;
                 return _camera.WorldToViewportPoint(_cast[i].transform.position + Vector3.up + _reactions[i].Offset);
             }
         }
@@ -118,13 +131,15 @@ namespace Aphae.Game
             if (!_held) _room.Tick(delta, quiet);
             if (_sinceSave >= 60) { Save(); _sinceSave = 0; }
 
-            foreach (var view in _cast)
-                if (view.Visual is VelvetCharacter actor) actor.BeginCornerFrame();
+            for (int i = 0; i < _cast.Length; i++)
+                if (_cast[i].Visual is VelvetCharacter actor) actor.BeginCornerFrame(Speaking(i));
             var a = _cast[_room.Time.first];
             var b = _cast[_room.Time.second];
             float t = _room.Time.age;
-            var moment = Performing ? CornerMoment.None : _room.Moment;
-            _props.Show(moment, a, b, t, _elapsed, _camera);
+            var moment = Performing ? CornerMoment.None : _room.Acting;
+            // A late reply can still ask for help with the bottle on their head.
+            bool bottle = !Performing && _room.Moment == CornerMoment.Spill;
+            _props.Show(moment, a, b, t, _elapsed, _camera, bottle);
             switch (moment)
             {
                 case CornerMoment.None:
@@ -146,7 +161,7 @@ namespace Aphae.Game
                     break;
                 case CornerMoment.Splash:
                 case CornerMoment.Snub:
-                    bool funny = _room.Moment == CornerMoment.Splash;
+                    bool funny = moment == CornerMoment.Splash;
                     if (t < delta)
                     {
                         if (a.Visual is VelvetCharacter dry) dry.Splash(b.transform.position, true, funny);
@@ -163,7 +178,7 @@ namespace Aphae.Game
                     Act(b, Gesture.Refuse, t < 1 ? a.FocusPoint : 2 * b.FocusPoint - a.FocusPoint, t);
                     break;
                 case CornerMoment.Drench:
-                    Act(a, Gesture.Reach, b.FocusPoint, t);
+                    if (t < 2) Act(a, Gesture.Reach, b.FocusPoint, t);
                     if (t > .7f) Act(b, Gesture.Refuse, a.FocusPoint, t);
                     break;
                 case CornerMoment.Spill:

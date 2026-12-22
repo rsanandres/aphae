@@ -23,6 +23,7 @@ namespace Aphae.Core
         }
 
         public const float Hold = 16;
+        public const float BallSeconds = 7;
         public const float BottleLanding = 1;
         public event Action<AgentSim, AgentSim> Whisper;
         public readonly Timing Time;
@@ -30,7 +31,20 @@ namespace Aphae.Core
         public readonly Simulation Sim;
         public float WalkRate { get; private set; }
         public CornerMoment Moment => Time.age < Hold ? Time.last : CornerMoment.None;
-        public string Line => Time.age >= 1 && Time.age < 5 ? Time.line : "";
+        // Keep the pause before another event and the chance to ask about it.
+        // The cast can finish the action and get on with their day much sooner.
+        public CornerMoment Acting => Time.age < (Time.last switch
+        {
+            CornerMoment.Volley or CornerMoment.Party => BallSeconds,
+            CornerMoment.Crush or CornerMoment.LastDrink => 4,
+            _ => 3
+        }) ? Time.last : CornerMoment.None;
+
+        // Stagger the drops in two short throws. Each drop lands just once.
+        public static float ThrowProgress(float age, float order, bool second) =>
+            (age - (second ? .9f : 0) - .35f * order) / .7f;
+
+        public string Line => Time.age >= 1 && Time.age < 5 && Acting != CornerMoment.None ? Time.line : "";
         public AgentSim First => Sim.Agents[Time.first];
         public AgentSim Second => Sim.Agents[Time.second];
 

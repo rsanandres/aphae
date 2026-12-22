@@ -20,7 +20,7 @@
     EventHotKeyRef _escape;
     NSTimer *_releaseCheck, *_hold;
     BOOL _asked, _picked;
-    uint8_t _choice;
+    uint8_t _choice, _dismissedChoice;
     id _outsideClick;
     int _socket;
     dispatch_queue_t _commands;
@@ -226,8 +226,13 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
 }
 
 - (void)setChoice:(uint8_t)choice {
-    // An offer packet may already be in flight when the panel hides.
-    if (!_panel.visible) choice = 0;
+    // The renderer may already have queued more frames of this offer
+    // before it receives the pick or cancellation.
+    if (choice && (!_panel.visible || choice == _dismissedChoice)) {
+        _line = nil;
+        choice = 0;
+    }
+    if (_choice && !choice) _dismissedChoice = _choice;
     if (_choice && !choice && [_line containsString:@"\n"]) {
         _line = nil;
         self.needsDisplay = YES;
@@ -462,7 +467,6 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
             self->_line = line;
             self->_speaker = speaker;
             const uint8_t *hits = packet.bytes;
-            if (hits[253] && !self->_panel.visible) self->_line = nil;
             [self setChoice:hits[253]];
             self->_count = MIN(hits[241], 5);
             self->_radius = hits[242];

@@ -44,6 +44,63 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void BottleRequestsNeedTheMatchingPropForTheWholeReply()
+        {
+            var room = Room();
+            var talk = room.Talk;
+            var time = room.Time;
+            for (int i = 0; i < Cast.Length; i++)
+            {
+                int other = (i + 1) % Cast.Length;
+                time.last = CornerMoment.Spill;
+                time.first = other;
+                time.second = i;
+                time.age = 2;
+                talk.Moment(time.last, other, i);
+                var offer = talk.Ask(i);
+                Assert.AreEqual(PoolTopic.Bottle, talk.Answer(offer, false, false).topic);
+                Assert.AreEqual(PoolTopic.Towel, talk.Answer(offer, true, false).topic);
+                Assert.AreEqual(PoolTopic.Soaked, talk.Answer(offer, false, false, propsHidden: true).topic);
+                time.second = other;
+                Assert.AreEqual(PoolTopic.Soaked, talk.Answer(offer, false, false).topic);
+                time.second = i;
+                time.last = CornerMoment.Volley;
+                Assert.AreEqual(PoolTopic.Soaked, talk.Answer(offer, false, false).topic);
+                time.last = CornerMoment.Spill;
+                for (int frame = 0; frame < 90 * 12; frame++)
+                {
+                    time.age = frame / 12f;
+                    bool onHead = time.age >= 1 && time.age + CornerTalk.ReplySeconds <= CornerRhythm.Hold;
+                    var reply = talk.Answer(offer, false, false);
+                    Assert.AreEqual(onHead ? PoolTopic.Bottle : PoolTopic.Soaked, reply.topic);
+                }
+            }
+        }
+
+        [Test]
+        public void RefusalsInTheRunningPool()
+        {
+            var room = new CornerRhythm(PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), 1));
+            int tired = 0, cross = 0;
+            // From 10 am to 11 pm, sampling both choices every 15 seconds.
+            for (int frame = 0; frame < 13 * 3600 * 12; frame++)
+            {
+                bool quiet = frame >= 12 * 3600 * 12;
+                room.Tick(1f / 12, quiet);
+                if (frame % 180 != 0) continue;
+                for (int i = 0; i < Cast.Length; i++)
+                {
+                    var offer = room.Talk.Ask(i);
+                    if (room.Talk.Answer(offer, false, quiet).topic == PoolTopic.Sleep) tired++;
+                    if (room.Talk.Answer(offer, true, quiet).topic == PoolTopic.Cross) cross++;
+                }
+            }
+            TestContext.WriteLine($"15600 samples: {tired} tired, {cross} cross");
+            Assert.Greater(tired, 0);
+            Assert.Greater(cross, 0);
+        }
+
+        [Test]
         public void OnlyAMutuallyWarmConversationAfterASnubMakesATruce()
         {
             var sim = new Simulation(31) { EarlySocialHook = false, Brain = _ => Decision.Idle };
@@ -217,7 +274,7 @@ namespace Aphae.Tests
             var previous = new string[5];
             for (int i = 0; i < 70; i++)
             {
-                for (int s = 0; s < 180; s++) room.Tick(1, false);
+                for (int frame = 0; frame < 180 * 12; frame++) room.Tick(1f / 12, false);
                 int who = i % 5;
                 var offer = room.Talk.Ask(who);
                 var answer = room.Talk.Answer(offer, i % 2 == 1, false);
@@ -288,9 +345,10 @@ namespace Aphae.Tests
             foreach (var secret in person.secrets) secrets.Add(secret.text);
             Assert.GreaterOrEqual(secrets.Count, 93);
             string Clean(string text) => " " + Regex.Replace(text.ToLowerInvariant(), "[^a-z]+", " ").Trim() + " ";
+            var voices = new HashSet<string>();
             foreach (string id in Cast)
             {
-                var lines = new HashSet<string>();
+                int countBefore = voices.Count;
                 foreach (PoolTopic topic in Enum.GetValues(typeof(PoolTopic)))
                 {
                     var habit = new PoolHabit();
@@ -305,7 +363,9 @@ namespace Aphae.Tests
                     }
                     foreach (string line in choices)
                     {
-                        Assert.IsTrue(lines.Add(line), line);
+                        Assert.IsTrue(voices.Add(line), line);
+                        if (topic == PoolTopic.Sleep)
+                            Assert.False(Regex.IsMatch(line, @"(?i)sleep|dream|nap|snooze"), line);
                         Assert.LessOrEqual(line.Split(' ').Length, 8, line);
                         Assert.LessOrEqual(line.Length, 80);
                         Assert.False(line.Contains("\u2014"));
@@ -319,7 +379,7 @@ namespace Aphae.Tests
                         }
                     }
                 }
-                Assert.GreaterOrEqual(lines.Count, 40);
+                Assert.GreaterOrEqual(voices.Count - countBefore, 40);
             }
         }
     }

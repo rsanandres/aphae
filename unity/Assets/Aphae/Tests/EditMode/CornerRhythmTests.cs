@@ -197,6 +197,7 @@ namespace Aphae.Tests
             var visitor = room.Talk.Ask(room.Time.first);
             Assert.AreEqual(PoolTopic.Left, owner.First);
             Assert.AreEqual(PoolTopic.Rejected, visitor.First);
+            Assert.AreEqual(PoolTopic.Cross, room.Talk.Answer(owner, true, false).topic);
             Assert.AreEqual(PoolTopic.Wary, room.Talk.Answer(visitor, true, false).topic);
             room.Time.age = CornerRhythm.Hold;
             room.Time.spread = 0;

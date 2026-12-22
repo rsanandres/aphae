@@ -23,6 +23,7 @@ namespace Aphae.Core
         }
 
         public const float Hold = 16;
+        public const float BottleLanding = 1;
         public event Action<AgentSim, AgentSim> Whisper;
         public readonly Timing Time;
         public readonly CornerTalk Talk;

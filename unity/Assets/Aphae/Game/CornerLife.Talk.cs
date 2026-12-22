@@ -38,7 +38,7 @@ namespace Aphae.Game
         {
             int hour = DateTime.Now.Hour;
             (_topic, _caption) = _room.Talk.Answer(_offer, second,
-                hour < 7 || hour >= 22);
+                hour < 7 || hour >= 22, Performing);
             _choosing = false;
             _talkAge = 0;
         }
@@ -47,7 +47,7 @@ namespace Aphae.Game
         {
             if (_talker < 0) return;
             _talkAge += delta;
-            if (_talkAge >= (_choosing ? 5 : 6)) { CloseTalk(); return; }
+            if (_talkAge >= (_choosing ? 5 : CornerTalk.ReplySeconds)) { CloseTalk(); return; }
             var who = _cast[_talker];
             var toward = who.FocusPoint + Vector3.back;
             Gesture gesture = Gesture.Reach;
@@ -56,7 +56,7 @@ namespace Aphae.Game
                 gesture = _topic switch
                 {
                     Threw or Landed or Party or Serve => Gesture.Bounce,
-                    Woken or Soaked or Catch or TooMuch or Stung => Gesture.Flinch,
+                    Woken or Soaked or Bottle or Catch or TooMuch or Stung => Gesture.Flinch,
                     Rejected or Sleep => Gesture.Lean,
                     Wary or Left or Busy or Cross or Poked => Gesture.Refuse,
                     Hit or Truce or Friend or Fine => Gesture.Wave,
@@ -67,7 +67,7 @@ namespace Aphae.Game
                 };
                 if (_talkAge > 4.7f || gesture == Gesture.Refuse)
                     toward = who.FocusPoint + Vector3.forward;
-                else if (_offer.Other >= 0 && _topic is Hit or Soaked or Truce or Friend or Nearby)
+                else if (_offer.Other >= 0 && _topic is Hit or Soaked or Bottle or Truce or Friend or Nearby)
                 {
                     var other = _cast[_offer.Other];
                     toward = other.FocusPoint;

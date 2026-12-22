@@ -15,8 +15,8 @@ namespace Aphae.Core
 
         public string Answer(string id, PoolTopic topic)
         {
-            int count = (int)Poked + 1;
-            if (next?.Length != count) next = new int[count];
+            int count = (int)Bottle + 1;
+            if (next?.Length != count) Array.Resize(ref next, count);
             var lines = CornerWords.Lines(id, topic);
             ref int cursor = ref next[(int)topic];
             // Sometimes just act the answer. Keep the last spoken line even
@@ -33,6 +33,8 @@ namespace Aphae.Core
 
     public sealed class CornerTalk
     {
+        public const float ReplySeconds = 6;
+
         sealed class Recent
         {
             public PoolTopic topic;
@@ -197,7 +199,7 @@ namespace Aphae.Core
             return tie?.Affinity >= 15 || feeling >= SocialMemory.Threshold ? Friend : Nearby;
         }
 
-        public (PoolTopic topic, string line) Answer(Offer offer, bool second, bool quiet)
+        public (PoolTopic topic, string line) Answer(Offer offer, bool second, bool quiet, bool propsHidden = false)
         {
             int i = offer.Person;
             var r = _recent[i];
@@ -207,11 +209,18 @@ namespace Aphae.Core
             // They can fall out between the hearts, the hold and the pick.
             if (topic == Truce && _room.AtOdds(a, Agent(offer.Other))) topic = Wary;
             if (topic is Friend or Wary or Nearby) topic = Regard(i, offer.Other);
+            // Check at the pick, not when the rows opened. A drop hides
+            // the props and the bottle spends its first second in flight.
+            var time = _room.Time;
+            if (topic == Soaked && !propsHidden && _room.Moment == CornerMoment.Spill &&
+                time.first == offer.Other && time.second == i && time.age >= CornerRhythm.BottleLanding &&
+                time.age + ReplySeconds <= CornerRhythm.Hold) topic = Bottle;
             if (r.pokeLife > 0 && r.pokes >= 3) topic = Poked;
             else if (a.UsingObject?.Type == OfficeObject.ConfessionBooth ||
                 a.TalkingTo != null && offer.First == Fine) topic = Busy;
-            else if (offer.First == Fine && a.UsingObject?.Type == "couch" &&
-                a.Needs.Get(NeedType.Energy) < (quiet ? 45 : 25)) topic = Sleep;
+            else if (topic == Wary && CornerPacing.Grudge(a, Agent(offer.Other), _room.Sim.Clock.GameMinutes) != null)
+                topic = Cross;
+            else if (offer.First == Fine && a.Needs.Get(NeedType.Energy) < (quiet ? 65 : 25)) topic = Sleep;
             else if (offer.First == Fine && (a.Needs.Get(NeedType.Hunger) < 30 ||
                 a.Needs.Get(NeedType.Social) < 25)) topic = Cross;
             else

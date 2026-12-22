@@ -93,6 +93,14 @@
     post(NSEventTypeLeftMouseDown, NSMidX(lower), NSMidY(lower));
     post(NSEventTypeLeftMouseUp, NSMidX(lower), NSMidY(lower));
     assert([commands isEqual:@"ptua"] && !_outsideClick);
+    for (int frame = 0; frame < 2; ++frame) {
+        _line = @"You okay?\nAnd Pip?";
+        [self setChoice:1];
+        assert(!_line && !_choice && !_outsideClick);
+    }
+    _line = @"Cruising.";
+    [self setChoice:0];
+    assert([_line isEqual:@"Cruising."]);
     clicks = 2;
     post(NSEventTypeLeftMouseDown, NSMidX(lower), NSMidY(lower));
     post(NSEventTypeLeftMouseUp, NSMidX(lower), NSMidY(lower));

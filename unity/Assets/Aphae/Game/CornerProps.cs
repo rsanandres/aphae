@@ -11,6 +11,7 @@ namespace Aphae.Game
         readonly Transform[] _trail = new Transform[4];
         readonly Transform[] _drops = new Transform[30];
         readonly Transform[] _drips = new Transform[9];
+        readonly Vector3 _dropSize, _puddleSize, _dripSize;
         Vector3 _splash, _start;
         double _at = -10;
         public Vector3 Ball => _ball.position;
@@ -34,10 +35,7 @@ namespace Aphae.Game
                 Vector3.down * .11f, Palette.NoirRed, SurfaceKind.Glow).transform.localRotation = Quaternion.Euler(0, 0, 45);
             _reply = Object.Instantiate(_heart, parent);
             for (int i = 0; i < _trail.Length; i++)
-            {
                 _trail[i] = Object.Instantiate(_heart, parent);
-                _trail[i].localScale = Vector3.one * .34f;
-            }
             _cup = Build.Group("Last orange fizz", parent, Vector3.zero);
             Build.Cylinder(styles, _cup, "Orange", .32f, .84f, Vector3.zero, Palette.Orange, .44f, SurfaceKind.Glow);
             Build.Cylinder(styles, _cup, "Rim", .48f, .12f, Vector3.up * .42f, Palette.White, kind: SurfaceKind.Glow);
@@ -73,6 +71,9 @@ namespace Aphae.Game
             for (int i = 0; i < _drops.Length; i++)
                 _drops[i] = Build.Sphere(styles, parent, "Spray", new Vector3(.105f, .18f, .105f),
                     Vector3.zero, i % 3 == 0 ? Palette.White : Palette.Blue, SurfaceKind.Glow).transform;
+            _dropSize = _drops[0].localScale;
+            _puddleSize = _juice.localScale;
+            _dripSize = _drips[0].localScale;
         }
 
         public void PickUp() => _start = Ball;
@@ -115,6 +116,7 @@ namespace Aphae.Game
             }
             if (beat is DropBeat.Rebuff or DropBeat.Leave or DropBeat.Dry)
             {
+                _anger.localScale = Vector3.one;
                 _anger.gameObject.SetActive(true);
                 _anger.position = (beat == DropBeat.Rebuff ? b : a) + Vector3.up * 2 +
                     Vector3.right * (.15f * Mathf.Sin(14 * t));
@@ -136,6 +138,7 @@ namespace Aphae.Game
                 bool second = i % 2 == 1 && moment != CornerMoment.Snub;
                 float u = CornerRhythm.ThrowProgress(t, i / (float)(_drops.Length - 1), second);
                 var drop = _drops[i];
+                drop.localScale = _dropSize;
                 drop.gameObject.SetActive(u >= 0 && u < 1);
                 if (!drop.gameObject.activeSelf) continue;
                 if (second && moment == CornerMoment.Splash) u = 1 - u;
@@ -144,7 +147,7 @@ namespace Aphae.Game
             }
         }
 
-        public void Show(CornerMoment moment, AgentView first, AgentView second, float t, float elapsed, Camera camera, bool bottle)
+        public void Show(CornerMoment moment, AgentView first, AgentView second, float t, float elapsed, Camera camera, float result)
         {
             var a = first.FocusPoint;
             var b = second.FocusPoint;
@@ -154,23 +157,23 @@ namespace Aphae.Game
             bool play = moment == CornerMoment.Splash;
             bool sulk = moment == CornerMoment.Snub;
             _ball.localScale = Vector3.one;
-            _ball.rotation = Quaternion.Euler(0, 0, volley ? t * 200 : 22 * Mathf.Cos(elapsed));
+            _ball.rotation = Quaternion.Euler(0, 0, volley ? Mathf.Min(t, 6) * 200 : 22 * Mathf.Cos(elapsed));
             _ball.position = home;
             if (volley)
             {
                 float phase = Mathf.PingPong(t, 1);
                 var flying = Arc(a, b, phase, 1.4f) + Vector3.up * (party ? 2.6f : 1.74f);
-                // After two returns it balances briefly before rolling back in.
+                // The volley lands on a head. The party leaves a giant beach ball.
                 if (!party && t > 5)
                 {
-                    float tilt = Mathf.Sin((t - 5) * 4);
+                    float tilt = Mathf.Sin((t - 5) * 4) * Mathf.Clamp01(6 - t);
                     _ball.rotation = Quaternion.Euler(0, 0, 25 * tilt);
                     flying = b + new Vector3(.21f * tilt, 1.84f + .08f * tilt, 0);
                 }
                 // The high stool puts the top of a toss beyond the camera.
                 // Keep the whole ball in view, including its larger party size.
-                float flight = Mathf.Clamp01(Mathf.Min(t, CornerRhythm.BallSeconds - t));
-                if (party) _ball.localScale = Vector3.one * Mathf.Lerp(1, 2.6f, flight);
+                float flight = Mathf.Min(Mathf.Clamp01(t), party ? Mathf.Clamp01(CornerRhythm.BallSeconds - t) : result);
+                if (party) _ball.localScale = Vector3.one * Mathf.Lerp(1, 2.6f, Mathf.Min(t, result));
                 var position = Arc(home, flying, flight, 1);
                 var local = camera.transform.InverseTransformPoint(position);
                 float radius = .63f * _ball.localScale.x + .08f;
@@ -184,11 +187,13 @@ namespace Aphae.Game
             _reply.gameObject.SetActive(hearts && t > 1);
             _heart.position = a + Vector3.up * 2.38f;
             _reply.position = b + Vector3.up * 2.38f;
-            _heart.localScale = _reply.localScale = Vector3.one * (.73f + .12f * Mathf.Sin(t * 6));
+            float pulse = Mathf.Clamp01(4 - t);
+            _heart.localScale = _reply.localScale = Vector3.one * result * (.73f + .12f * pulse * Mathf.Sin(t * 6));
             for (int i = 0; i < _trail.Length; i++)
             {
                 var link = _trail[i];
-                link.gameObject.SetActive(hearts);
+                link.gameObject.SetActive(hearts && pulse > 0);
+                link.localScale = Vector3.one * (.34f * pulse);
                 if (hearts) link.position = Arc(_heart.position, _reply.position,
                     Mathf.Repeat((i + t * 1.5f) / _trail.Length, 1), .57f);
             }
@@ -198,39 +203,48 @@ namespace Aphae.Game
             bool wake = moment == CornerMoment.Drench;
             _cloud.gameObject.SetActive((sulk || moment == CornerMoment.TurnAway) && t > 1);
             _cloud.position = b + Vector3.up * 2.7f;
-            _anger.gameObject.SetActive((sulk || feud || wake || spill) && t > 1);
+            _cloud.localScale = Vector3.one * result;
+            float shake = Mathf.Clamp01(3 - t);
+            float marks = feud ? Mathf.Clamp01(4 - t) : shake;
+            _anger.localScale = _retort.localScale = Vector3.one * marks;
+            _anger.gameObject.SetActive((sulk || feud || wake || spill) && t > 1 && marks > 0);
             _anger.position = b + Vector3.up * (sulk ? 1.9f : 2.45f) + Vector3.right * (.16f * Mathf.Sin(t * 12));
-            _retort.gameObject.SetActive(feud && t > 1);
+            _retort.gameObject.SetActive(feud && t > 1 && marks > 0);
             _cup.gameObject.SetActive(feud);
             _secondCup.gameObject.SetActive(false);
-            _bottle.gameObject.SetActive(bottle);
-            _juice.gameObject.SetActive(bottle && t > 1);
-            foreach (var drip in _drips) drip.gameObject.SetActive(spill && t > 1);
+            _bottle.gameObject.SetActive(spill);
+            _juice.gameObject.SetActive(spill && t > 1);
+            foreach (var drip in _drips) drip.gameObject.SetActive(spill && t > 1 && shake > 0);
             if (feud)
             {
                 _retort.position = a + Vector3.up * 2.45f - Vector3.right * (.16f * Mathf.Sin(t * 12));
-                _cup.localScale = Vector3.one;
-                _cup.position = Vector3.Lerp(a, b, .5f + .18f * Mathf.Sin(t * 4)) + Vector3.up * .83f + Vector3.back * .79f;
+                _cup.localScale = Vector3.one * result;
+                var tug = Vector3.Lerp(a, b, .5f + .18f * Mathf.Sin(t * 4)) + Vector3.up * .83f + Vector3.back * .79f;
+                _cup.position = Vector3.Lerp(tug, b + Vector3.up * .64f + Vector3.back * 1.1f, 1 - marks);
                 _cup.rotation = Quaternion.identity;
             }
-            if (bottle)
+            if (spill)
             {
                 // The bottle catches on their head. Keep the overturned bottle
                 // visible even when the puddle runs behind a sunbed.
                 float side = b.x > 0 ? -1 : 1;
-                _bottle.localScale = Vector3.one * 1.1f;
+                _bottle.localScale = Vector3.one * (1.1f * result);
+                _juice.localScale = _puddleSize * result;
                 _juice.position = new Vector3(b.x + side, Mathf.Max(.12f, b.y - .64f), b.z - .8f);
                 var hat = b + new Vector3(side * .56f, 2.5f, -.44f);
                 _bottle.position = Arc(a + Vector3.up, hat, Mathf.Clamp01(t / CornerRhythm.BottleLanding), 2);
                 float wobble = 8 * Mathf.Sin(t * 5) * Mathf.Clamp01(2 - t);
                 _bottle.rotation = Quaternion.Euler(0, 0, side * (510 + wobble) * Mathf.Min(t, 1));
                 for (int i = 0; i < _drips.Length; i++)
+                {
+                    _drips[i].localScale = _dripSize * shake;
                     _drips[i].position = hat + new Vector3(side * (.28f + .2f * (i % 3)),
                         -.4f - Mathf.Repeat(t * 2.5f + i * .81f, 2.3f), -.2f);
+                }
             }
             float since = (float)(Time.timeAsDouble - _at);
             bool tap = since < 1.15f;
-            if (!tap && (play || wake || (sulk && t < 1)))
+            if (!tap && (((play || wake) && t < 1.9f) || (sulk && t < 1)))
             {
                 ThrowWater(a, b, t, moment);
                 return;
@@ -238,12 +252,20 @@ namespace Aphae.Game
             for (int i = 0; i < _drops.Length; i++)
             {
                 var drop = _drops[i];
-                drop.gameObject.SetActive(sulk || tap || party);
+                // Leave beads on the wet guest. Rain and party spray taper out.
+                bool wet = (sulk || wake || play) && i < 6;
+                float size = tap ? 1 : wet ? 1.55f * result : sulk ? shake :
+                    party ? Mathf.Clamp01(CornerRhythm.BallSeconds - t) : 0;
+                drop.gameObject.SetActive(size > 0);
                 if (!drop.gameObject.activeSelf) continue;
+                drop.localScale = _dropSize * size;
                 float angle = i * 2.4f;
                 var side = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
                 if (tap)
                     drop.position = Arc(_splash, _splash + side * 1.6f, since / 1.15f, 1 + .6f * (i % 3));
+                else if (wet)
+                    drop.position = b + new Vector3((i % 2 == 0 ? -1 : 1) * (.7f + .12f * (i / 2)),
+                        1.55f - .37f * (i / 2), -.55f);
                 else if (sulk)
                     drop.position = _cloud.position + side * .62f - Vector3.up * (.32f + Mathf.Repeat(t * 3 + i * .29f, 1.65f));
                 else if (party)

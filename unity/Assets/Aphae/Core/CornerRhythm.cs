@@ -31,8 +31,9 @@ namespace Aphae.Core
         public readonly Simulation Sim;
         public float WalkRate { get; private set; }
         public CornerMoment Moment => Time.age < Hold ? Time.last : CornerMoment.None;
-        // Keep the pause before another event and the chance to ask about it.
-        // The cast can finish the action and get on with their day much sooner.
+        // The motion finishes first. Leave its result for a late glance, then
+        // let the props shrink away together over the last second.
+        public float ResultScale => Moment == CornerMoment.None ? 0 : Mathf.Clamp01(Hold - Time.age);
         public CornerMoment Acting => Time.age < (Time.last switch
         {
             CornerMoment.Volley or CornerMoment.Party => BallSeconds,
@@ -42,9 +43,13 @@ namespace Aphae.Core
 
         // Stagger the drops in two short throws. Each drop lands just once.
         public static float ThrowProgress(float age, float order, bool second) =>
-            (age - (second ? .9f : 0) - .35f * order) / .7f;
+            (age - (second ? .83f : 0) - .35f * order) / .7f;
 
-        public string Line => Time.age >= 1 && Time.age < 5 && Acting != CornerMoment.None ? Time.line : "";
+        public string Line => Time.age >= 1 && Time.age < 5 ? Time.line : "";
+        readonly float[] _speech;
+        public bool Speaking(int i) => _speech[i] > 0 &&
+            Sim.Conversations.ConversationOf(Sim.Agents[i])?.CurrentSpeaker == Sim.Agents[i];
+
         public AgentSim First => Sim.Agents[Time.first];
         public AgentSim Second => Sim.Agents[Time.second];
 
@@ -53,6 +58,10 @@ namespace Aphae.Core
             Sim = sim;
             Time = timing ?? new Timing { roll = sim.Seed };
             Talk = new CornerTalk(this);
+            // The simulation can be much slower than a spoken line.
+            _speech = new float[sim.Agents.Count];
+            sim.Conversations.LineSpoken += (_, speaker, _, _, _, _) =>
+                _speech[Index(speaker)] = Config.ConversationLineDuration;
             if (Time.pacedFrom <= 0) Time.pacedFrom = sim.Clock.GameMinutes;
             int slots = sim.Agents.Count * sim.Agents.Count;
             if (Time.turned?.Length != slots) Time.turned = new float[slots];
@@ -207,12 +216,13 @@ namespace Aphae.Core
 
         public void Tick(float seconds, bool quiet)
         {
+            for (int i = 0; i < _speech.Length; i++) _speech[i] -= seconds;
             Talk.Tick(seconds);
             Time.age += seconds;
             Time.next -= seconds * (quiet ? .72f : 1);
             Time.big -= seconds;
             // Give a gesture room to land before either participant moves on.
-            WalkRate = Moment != CornerMoment.None ? .025f : quiet ? .22f : .45f;
+            WalkRate = ResultScale > 0 ? .025f : quiet ? .22f : .45f;
             Sim.Advance(seconds * WalkRate);
             // A conversation or a leak can start during the hold, including on resume.
             if ((Moment == CornerMoment.Crush && !CanShowHearts(First, Second)) ||

@@ -41,8 +41,7 @@ namespace Aphae.Game
                 return !_held && _beat == DropBeat.Chat && _age < Hold &&
                     i == (Mathf.Repeat(_age, 1.5f) > .75f ? _host : _guest);
             if (_talker < 0 && !Performing && i == MomentSpeaker && !string.IsNullOrEmpty(_room.Line)) return true;
-            var who = _cast[i].Agent;
-            return _room.Sim.Conversations.ConversationOf(who)?.CurrentSpeaker == who;
+            return _room.Speaking(i);
         }
 
         public Vector2 Speaker
@@ -136,11 +135,17 @@ namespace Aphae.Game
             var a = _cast[_room.Time.first];
             var b = _cast[_room.Time.second];
             float t = _room.Time.age;
-            var moment = Performing ? CornerMoment.None : _room.Acting;
-            // A late reply can still ask for help with the bottle on their head.
-            bool bottle = !Performing && _room.Moment == CornerMoment.Spill;
-            _props.Show(moment, a, b, t, _elapsed, _camera, bottle);
-            switch (moment)
+            var moment = Performing ? CornerMoment.None : _room.Moment;
+            _props.Show(moment, a, b, t, _elapsed, _camera, _room.ResultScale);
+            // Keep the consequence, without repeating the gesture. A fixed
+            // beat lets the actor blink and breathe in the settled pose.
+            if (moment != CornerMoment.None && _room.Acting == CornerMoment.None)
+            {
+                if (moment is CornerMoment.TurnAway or CornerMoment.Snub or CornerMoment.Drench)
+                    Act(b, Gesture.Refuse, 2 * b.FocusPoint - a.FocusPoint, 0);
+                if (moment == CornerMoment.LastDrink) Act(b, Gesture.Tug, _props.Cup, 0);
+            }
+            else switch (moment)
             {
                 case CornerMoment.None:
                     // An occasional wave across the deck breaks long spells

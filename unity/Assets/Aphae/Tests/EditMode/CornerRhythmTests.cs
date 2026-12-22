@@ -66,10 +66,14 @@ namespace Aphae.Tests
             var moment = room.Moment;
             Assert.AreNotEqual(CornerMoment.None, moment);
             for (int i = 0; i < 120; i++) room.Tick(.1f, false);
-            Assert.AreEqual(moment, room.Moment);
+            Assert.AreEqual(CornerMoment.None, room.Acting);
+            Assert.AreEqual(1, room.ResultScale, "a late glance still sees the full-sized result");
             Assert.IsEmpty(room.Line);
-            for (int i = 0; i < 50; i++) room.Tick(.1f, false);
-            Assert.AreEqual(CornerMoment.None, room.Moment);
+            for (int i = 0; i < 35; i++) room.Tick(.1f, false);
+            Assert.That(room.ResultScale, Is.InRange(.49f, .51f));
+            for (int i = 0; i < 15; i++) room.Tick(.1f, false);
+            Assert.Zero(room.ResultScale);
+            Assert.AreEqual(.45f, room.WalkRate);
         }
 
         [TestCase(CornerMoment.Drench, 3)]
@@ -90,10 +94,26 @@ namespace Aphae.Tests
             Assert.AreEqual(kind, room.Acting);
             room.Time.age = end;
             Assert.AreEqual(CornerMoment.None, room.Acting);
+            room.Time.age = 4.99f;
+            Assert.AreEqual("Hey!", room.Line);
+            room.Time.age = 5;
             Assert.IsEmpty(room.Line);
-            Assert.AreEqual(kind, room.Moment);
             room.Time.age = 12;
             Assert.AreEqual(CornerMoment.None, room.Acting);
+            Assert.AreEqual(1, room.ResultScale);
+        }
+
+        [Test]
+        public void MouthClosesEvenIfTheSlowRoomHasNotChangedSpeakers()
+        {
+            var sim = new Simulation(4);
+            var room = new CornerRhythm(sim);
+            Assert.IsTrue(sim.Conversations.TryStart(sim.Agents[0], sim.Agents[1]));
+            Assert.IsTrue(room.Speaking(0));
+            Assert.IsFalse(room.Speaking(1));
+            for (int i = 0; i < 37; i++) room.Tick(1f / 12, false);
+            Assert.AreEqual(sim.Agents[0], sim.Conversations.Active[0].CurrentSpeaker);
+            Assert.IsFalse(room.Speaking(0));
         }
 
         [Test]
@@ -103,7 +123,7 @@ namespace Aphae.Tests
             {
                 float Progress(float age) => CornerRhythm.ThrowProgress(age, i / 29f, i % 2 == 1);
                 Assert.LessOrEqual(Progress(0), 0);
-                Assert.GreaterOrEqual(Progress(2), 1);
+                Assert.GreaterOrEqual(Progress(1.9f), 1);
                 float last = Progress(0);
                 for (int frame = 1; frame <= 12 * CornerRhythm.Hold; frame++)
                 {

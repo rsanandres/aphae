@@ -12,7 +12,7 @@ namespace Aphae.Game
         float _privateFor, _truceAge = 10, _visitIn = 180, _look;
         int _truceA, _truceB, _visitor = -1, _nextVisitor;
         bool _taken;
-        Vector2 _destination;
+        OfficeObject _destination;
 
         void MadeUp(int a, int b)
         {
@@ -67,8 +67,9 @@ namespace Aphae.Game
                     var who = _cast[i].Agent;
                     if (!photo.Includes(i) || !who.CanThink || who.OffTheFloor ||
                         who.Needs.Get(who.Needs.MostUrgent()) < 45) continue;
-                    _destination = _room.Sim.Space.ClearSpot(who, _set.WorldXZToSim(2.1f, 3.7f));
-                    if (Vector2.Distance(who.Position, _destination) < 28 || !who.WalkTo(_destination)) continue;
+                    _destination = CornerPictures.VisitSpot(_room.Sim, who);
+                    if (_destination == null) break;
+                    who.Execute(Decision.GoTo(_destination));
                     _visitor = i;
                     _nextVisitor = (i + 1) % CastCount;
                     _look = 0;
@@ -80,11 +81,10 @@ namespace Aphae.Game
             }
             var view = _cast[_visitor];
             if (view.Agent.State == AgentState.Walking) return;
-            if (!view.Agent.CanThink || Vector2.Distance(view.Agent.Position, _destination) > 20 ||
+            if (view.Agent.UsingObject != _destination ||
                 !photo.Includes(_visitor) || (_look += delta) > 3)
             { _visitor = -1; return; }
-            // Under the left span of the cable, just above the deck rail.
-            var face = new Vector3(-2.3f, 4, 5.4f);
+            var face = new Vector3(CornerPictures.PegX, 3.35f, 5.1f);
             bool wary = Uneasy(photo, _visitor);
             Act(view, _look < 1 ? Gesture.Reach : wary ? Gesture.Refuse : Gesture.Wave,
                 wary && _look > 2 ? view.FocusPoint + Vector3.back : face, _look);
@@ -135,22 +135,30 @@ namespace Aphae.Game
                 if (view.Agent.UsingObject?.Type == OfficeObject.ConfessionBooth) return;
             foreach (var reaction in _reactions)
                 if (reaction.Active) return;
-            _taken = true;
-            Frame(frame, kind, a, b);
+            _taken = Frame(frame, kind, a, b);
         }
 
-        void Frame(byte[] frame, PictureKind kind, int a, int b)
+        bool Frame(byte[] frame, PictureKind kind, int a, int b)
         {
             var area = new Vector2(640, 400);
             Vector2 Point(int i) => Vector2.Scale(HitCentre(i), area);
             var lo = Vector2.Min(Point(a), Point(b));
             var hi = Vector2.Max(Point(a), Point(b));
             if (kind == Party)
+            {
+                // The ball has a 50-pixel radius at full size. Wait for
+                // it to clear every head and for the guests to face us.
+                var ball = Vector2.Scale(_camera.WorldToViewportPoint(_props.Ball), area);
                 for (int i = 0; i < CastCount; i++)
                 {
+                    var head = Point(i) + Vector2.up * 18;
+                    if (_cast[i].transform.forward.z > 0 || Vector2.Distance(head, ball) < 83) return false;
+                    for (int j = 0; j < i; j++)
+                        if (Vector2.Distance(Point(i), Point(j)) < 62) return false;
                     lo = Vector2.Min(lo, Point(i));
                     hi = Vector2.Max(hi, Point(i));
                 }
+            }
             float span = Mathf.Max(hi.x - lo.x + 96, (hi.y - lo.y + 132) * 4 / 3);
             span = Mathf.Min(span, 640);
             float height = span * .75f;
@@ -162,13 +170,19 @@ namespace Aphae.Game
             int quality = Mathf.RoundToInt(6 - span / 60);
             if (kind != Party)
             {
-                if (span > 405 || (hi - lo).magnitude < 42) return;
+                // A throw from the far ring to the right lounger can span
+                // almost the whole pool. Keep both ends of the water arc.
+                if ((span > 405 && kind != Drench) || (hi - lo).magnitude < 42) return false;
                 for (int i = 0; i < CastCount; i++)
                 {
                     if (i == a || i == b) continue;
                     float gap = Mathf.Min(Vector2.Distance(Point(i), Point(a)), Vector2.Distance(Point(i), Point(b)));
-                    if (gap < 39) return;
-                    if (gap < 66) quality -= 4;
+                    var other = Point(i);
+                    // Reject a foreground guest between the pair, but
+                    // allow distant onlookers behind a long throw.
+                    if (gap < 55 || other.x >= lo.x - 30 && other.x <= hi.x + 30 &&
+                        other.y >= bottom - 18 && other.y <= lo.y + 18) return false;
+                    if (gap < 72) quality -= 4;
                 }
             }
             _pictures.Consider(kind, a, b, quality, () =>
@@ -184,6 +198,7 @@ namespace Aphae.Game
                 }
                 return rgba;
             });
+            return true;
         }
 
         // Send each pair once, on load or replacement. Each record starts

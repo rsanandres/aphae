@@ -97,9 +97,17 @@
         post(NSEventTypeLeftMouseDown, NSMidX(print), NSMidY(print));
         post(NSEventTypeLeftMouseUp, NSMidX(print), NSMidY(print));
         assert(_until > NSProcessInfo.processInfo.systemUptime && _back == i && !commands.length);
+        clicks = 2;
+        post(NSEventTypeLeftMouseDown, NSMidX(print), NSMidY(print));
+        post(NSEventTypeLeftMouseUp, NSMidX(print), NSMidY(print));
+        assert(_back == i && !commands.length);
+        clicks = 1;
     }
     NSPoint saved = _people[0];
     _people[0] = NSMakePoint(.5, .5);
+    post(NSEventTypeLeftMouseDown, NSMidX(large), NSMidY(large));
+    post(NSEventTypeLeftMouseUp, NSMidX(large), NSMidY(large));
+    assert(!_back && !commands.length);
     post(NSEventTypeLeftMouseDown, NSMidX(large), NSMidY(large));
     post(NSEventTypeLeftMouseDragged, 130, 90);
     post(NSEventTypeLeftMouseUp, 130, 90);

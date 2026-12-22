@@ -37,10 +37,10 @@ namespace Aphae.Game
                 PictureKind.Splash => $"{a} splashed {b}.",
                 PictureKind.Snub => $"{b} hated {a}’s splash.",
                 PictureKind.Volley => $"{a} landed one on {b}’s head.",
-                PictureKind.Hearts => $"{b} sent {a} a heart back.",
-                PictureKind.Party => "All five at the pool party.",
+                PictureKind.Hearts => $"{a} and {b} leaned in.",
+                PictureKind.Party => "Everyone joined the party.",
                 PictureKind.Drench => $"{a} soaked {b} on the lounger.",
-                PictureKind.Drink => $"{a} and {b} grabbed the last drink.",
+                PictureKind.Drink => $"{a} fought {b} for the last drink.",
                 PictureKind.Spill => $"{a} spilled soda on {b}.",
                 PictureKind.Turn => $"{b} turned away from {a}.",
                 PictureKind.WalkOff => $"{b} walked away from {a}.",
@@ -82,16 +82,38 @@ namespace Aphae.Game
             _dirty = true;
         }
 
+        // The right-hand peg is over the bar. Use the real approach and
+        // drinking pose, never a nearest-free point across the blocked pool.
+        public const float PegX = 4.81f;
+        public static OfficeObject VisitSpot(Simulation sim, AgentSim who)
+        {
+            foreach (var spot in sim.Office.Objects)
+            {
+                if (spot.Id != "pool_bar" || !spot.IsAvailable || !spot.Suits(who)) continue;
+                foreach (var other in sim.Agents)
+                    if (other.TargetObject == spot) return null;
+                return spot;
+            }
+            return null;
+        }
+
         public static bool Ready(PictureKind kind, float age, bool visible, bool held, bool privateScene)
         {
             float landed = kind switch
             {
+                PictureKind.Splash or PictureKind.Drench or PictureKind.Snub => 1.25f,
                 PictureKind.Volley => 5.4f,
                 PictureKind.WalkOff => 2.35f,
                 PictureKind.Truce => .8f,
                 _ => 1.9f
             };
-            return visible && !held && !privateScene && age >= landed && age < landed + .75f;
+            float end = kind switch
+            {
+                PictureKind.Splash or PictureKind.Drench => 1.65f,
+                PictureKind.Party => CornerRhythm.BallSeconds,
+                _ => landed + .75f
+            };
+            return visible && !held && !privateScene && age >= landed && age < end;
         }
 
         public void Consider(PictureKind kind, int a, int b, int framing, Func<byte[]> crop)

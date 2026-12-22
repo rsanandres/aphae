@@ -9,6 +9,7 @@ namespace Aphae.Game
     // One atomic file for both the sim and the moment in progress. No timestamps.
     public sealed class CornerSave
     {
+        const int MaxBytes = 8 * 1024 * 1024;
         readonly string _path, _folder;
         public CornerPictures Pictures { get; private set; }
         readonly List<string> _setAside = new List<string>();
@@ -17,6 +18,18 @@ namespace Aphae.Game
         {
             _folder = folder;
             if (folder != null) _path = Path.Combine(folder, "corner.save");
+        }
+
+        // Countdown timers can legitimately run overdue while the room is quiet
+        // or no pair is available. Social timestamps are in saved game minutes.
+        static bool Valid(CornerRhythm.Timing t, float now)
+        {
+            bool Past(float value) => value >= 0 && value <= now;
+            bool History(float[] values) => values == null || Array.TrueForAll(values, Past);
+            return t != null && t.age >= 0 && t.age <= int.MaxValue &&
+                t.next >= int.MinValue && t.next <= 270 &&
+                t.big >= int.MinValue && t.big <= 18000 &&
+                t.spread >= 0 && t.spread <= 45 && Past(t.pacedFrom) && History(t.turned) && History(t.moved);
         }
 
         public CornerRhythm Open(PlayableSetDefinition set, int seed)
@@ -30,9 +43,11 @@ namespace Aphae.Game
                 try
                 {
                     using var reader = new BinaryReader(File.OpenRead(path));
+                    // Bound the entire file before reading the variable-length JSON or allocating the sim.
+                    if (reader.BaseStream.Length > MaxBytes) throw new InvalidDataException("Oversized room.");
                     var timing = JsonUtility.FromJson<CornerRhythm.Timing>(reader.ReadString());
                     var saved = SavedGame.Read(reader.ReadBytes((int)(reader.BaseStream.Length - reader.BaseStream.Position)));
-                    if (saved.Place == set.id && timing != null && timing.age >= 0 &&
+                    if (saved.Place == set.id && Valid(timing, saved.Sim.Clock.GameMinutes) &&
                         Enum.IsDefined(typeof(CornerMoment), timing.last) &&
                         (uint)timing.first < saved.Sim.Agents.Count && (uint)timing.second < saved.Sim.Agents.Count)
                     {
@@ -56,10 +71,14 @@ namespace Aphae.Game
                 var bytes = SavedGame.Write(sim.SetId, sim.Seed, new[] { new SavedGame.PlayedPlace(sim.SetId, sim) });
                 Directory.CreateDirectory(Path.GetDirectoryName(_path));
                 string temp = _path + ".new";
-                using (var writer = new BinaryWriter(File.Create(temp)))
+                using (var file = File.Create(temp))
+                using (var writer = new BinaryWriter(file))
                 {
                     writer.Write(JsonUtility.ToJson(room.Time));
                     writer.Write(bytes);
+                    writer.Flush();
+                    if (file.Length > MaxBytes) throw new InvalidDataException("Oversized room.");
+                    file.Flush(true);
                 }
                 // Wait for a complete replacement. Moving a rejected main
                 // first keeps it from rotating over the backup we resumed.

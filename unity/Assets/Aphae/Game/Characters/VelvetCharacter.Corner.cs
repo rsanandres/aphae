@@ -10,8 +10,11 @@ namespace Aphae.Game
         internal float Beat;
         internal Vector3 Face;
 
-        internal void BeginCornerFrame()
+        internal void BeginCornerFrame(bool speaking)
         {
+            // A corner actor never plays the episode voice clips.
+            _voice = null;
+            SetSpeaking(speaking);
             GestureNow = Gesture.None;
             // Keep the sine waves in phase over weeks of open time. Idle
             // frequencies use tenths, and the ring rocks at .45 of a stroke.
@@ -79,7 +82,7 @@ namespace Aphae.Game
             if (GestureNow == Gesture.Lean) { width = .12f; height = .5f; }
             var right = new Vector3(-width, height, .42f);
             var left = new Vector3(width, GestureNow == Gesture.Wave ? .36f : height, .42f);
-            _contacts.HoldBoth(transform.TransformPoint(right), transform.TransformPoint(left), _ease);
+            _contacts.HoldBoth(transform.TransformPoint(left), transform.TransformPoint(right), _ease);
         }
     }
 }

@@ -20,7 +20,8 @@ static NSColor *frameColor(NSInteger minute) {
     CGImageRef _image, _prints[2];
     NSString *_titles[2];
     NSTimeInterval _until;
-    BOOL _back;
+    BOOL _back, _printPress;
+    uint8_t _underPrint;
     BOOL _framed;
     NSString *_line;
     NSPoint _speaker;
@@ -112,6 +113,7 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
 }
 - (void)cancelDrag {
     [self endShortcut];
+    _printPress = NO;
     _dragging = NO;
     _asked = NO;
     [self setChoice:0];
@@ -150,8 +152,8 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
 }
 - (NSRect)printRect:(BOOL)large {
     CGFloat s = NSWidth(self.bounds) / 640;
-    if (large) return NSMakeRect(124*s, 42*s, 392*s, 338*s);
-    return NSMakeRect(205*s, 279*s, 88*s, 74*s);
+    if (large) return NSMakeRect(98*s, 42*s, 444*s, 338*s);
+    return NSMakeRect(423*s, 273*s, 88*s, 74*s);
 }
 - (void)drawPrint:(int)i large:(BOOL)large {
     CGContextRef c = NSGraphicsContext.currentContext.CGContext;
@@ -169,7 +171,7 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     } else CGContextTranslateCTM(c, NSMidX(r), NSMaxY(r));
     CGContextScaleCTM(c, s, s);
     if (!large) CGContextRotateCTM(c, i ? .18 : -.074);
-    CGFloat w = large ? 392 : 88, h = large ? 338 : 74;
+    CGFloat w = large ? 444 : 88, h = large ? 338 : 74;
     NSRect paper = NSMakeRect(-w/2, -h, w, h);
     [[NSColor colorWithWhite:.08 alpha:.4] setFill];
     NSRectFill(NSOffsetRect(paper, 2, -4));
@@ -188,7 +190,7 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     CGContextDrawImage(c, picture, _prints[i]);
     CGContextRestoreGState(c);
     if (large) {
-        NSDictionary *attrs = @{ NSFontAttributeName:[NSFont systemFontOfSize:19 weight:NSFontWeightSemibold],
+        NSDictionary *attrs = @{ NSFontAttributeName:[NSFont systemFontOfSize:22 weight:NSFontWeightSemibold],
             NSForegroundColorAttributeName:[NSColor colorWithRed:.14 green:.1 blue:.22 alpha:1] };
         CGFloat width = [_titles[i] sizeWithAttributes:attrs].width;
         [_titles[i] drawAtPoint:NSMakePoint(-width/2, -324) withAttributes:attrs];
@@ -205,6 +207,7 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     // The answer frame may already have replaced the rows by the time
     // AppKit delivers the second half of a double click.
+    _printPress = NO;
     if (_picked && event.clickCount > 1) { _cancelled = YES; return; }
     _picked = NO;
     if (_choice) {
@@ -240,12 +243,12 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     _onPerson = person != UINT8_MAX;
     NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
     BOOL open = now < _until;
-    if (!_onPerson && _prints[0] && (NSPointInRect(point, [self printRect:NO]) ||
+    // Resolve an open print on release. A drag still picks up the
+    // person from the displayed frame, but a click never pokes through.
+    if (_prints[0] && ((!_onPerson && NSPointInRect(point, [self printRect:NO])) ||
         (open && NSPointInRect(point, [self printRect:YES])))) {
-        _back = open && !_back && _prints[1];
-        _until = now + 5;
-        _cancelled = YES;
-        self.needsDisplay = YES;
+        _printPress = YES;
+        _underPrint = person;
         return;
     }
     _until = 0;
@@ -266,6 +269,12 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
         [_hold invalidate];
         _hold = nil;
         _asked = NO;
+        if (_printPress) {
+            _printPress = NO;
+            if (!_onPerson) { _cancelled = YES; return; }
+            _until = 0;
+            [self command:'p' x:_underPrint y:0];
+        }
         _dragging = YES;
         if (!_grip && _onPerson) {
             RegisterEventHotKey(kVK_Escape, 0, (EventHotKeyID){'apha', 1},
@@ -290,6 +299,15 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
 - (void)mouseUp:(NSEvent *)event {
     [self endShortcut];
     if (_cancelled) return;
+    if (_printPress) {
+        _printPress = NO;
+        _picked = YES;
+        NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+        _back = now < _until && !_back && _prints[1];
+        _until = now + 5;
+        self.needsDisplay = YES;
+        return;
+    }
     if (_asked) {
         _asked = NO;
         [self command:'u' x:0 y:0];

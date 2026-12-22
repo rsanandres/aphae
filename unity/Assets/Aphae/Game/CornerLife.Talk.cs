@@ -28,13 +28,10 @@ namespace Aphae.Game
         {
             _talker = _pressed;
             _anchor = HitCentre(_talker);
-            _offer = _room.Talk.Ask(_talker);
-            _caption = _offer.Caption;
             _askAbout = _pictures.Front;
-            if (_askAbout != null && _askAbout.Includes(_talker) && _offer.First == Fine &&
-                _cast[_talker].Agent.UsingObject?.Type != OfficeObject.ConfessionBooth)
-                _caption = "That picture?\nYou okay?";
-            else _askAbout = null;
+            _offer = _room.Talk.Ask(_talker, _askAbout?.Includes(_talker) == true &&
+                _cast[_talker].Agent.UsingObject?.Type != OfficeObject.ConfessionBooth);
+            _caption = _offer.Caption;
             _offerId = (byte)(_offerId % 255 + 1);
             _choosing = true;
             _talkAge = 0;
@@ -43,21 +40,8 @@ namespace Aphae.Game
         void Answer(bool second)
         {
             int hour = DateTime.Now.Hour;
-            if (_askAbout != null && !second)
-            {
-                bool wary = Uneasy(_askAbout, _talker);
-                _topic = wary ? Cross : Fine;
-                _caption = _cast[_talker].Agent.Id switch
-                {
-                    "alice" => wary ? "Oh, put that one away, dear." : "May I have a copy, dear?",
-                    "bob" => wary ? "Can we skip that one?" : "Huh. I’d keep it.",
-                    "clara" => wary ? "I’d rather sing you something." : "Oh, can we take another?",
-                    "dave" => wary ? "Turn it round." : "That one can stay.",
-                    _ => wary ? "Can we cover my bit?" : "Look! There I am!"
-                };
-            }
-            else (_topic, _caption) = _room.Talk.Answer(_offer, second && _askAbout == null,
-                hour < 7 || hour >= 22, Performing);
+            (_topic, _caption) = _room.Talk.Answer(_offer, second, hour < 7 || hour >= 22, Performing,
+                second && _offer.Second == Picture && Uneasy(_askAbout, _talker));
             _choosing = false;
             _talkAge = 0;
         }
@@ -77,8 +61,8 @@ namespace Aphae.Game
                     Threw or Landed or Party or Serve => Gesture.Bounce,
                     Woken or Soaked or Bottle or Catch or TooMuch or Stung => Gesture.Flinch,
                     Rejected or Sleep => Gesture.Lean,
-                    Wary or Left or Busy or Cross or Poked => Gesture.Refuse,
-                    Hit or Truce or Friend or Fine => Gesture.Wave,
+                    ShyPicture or Wary or Left or Busy or Cross or Poked => Gesture.Refuse,
+                    Picture or Hit or Truce or Friend or Fine => Gesture.Wave,
                     Habit when who.Agent.Id == "emma" => Gesture.Reach,
                     Habit when who.Agent.Id is "clara" or "bob" => Gesture.Bounce,
                     Habit => Gesture.Wave,

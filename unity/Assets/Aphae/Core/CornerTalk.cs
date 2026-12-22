@@ -15,7 +15,7 @@ namespace Aphae.Core
 
         public string Answer(string id, PoolTopic topic)
         {
-            int count = (int)Bottle + 1;
+            int count = (int)ShyPicture + 1;
             if (next?.Length != count) Array.Resize(ref next, count);
             var lines = CornerWords.Lines(id, topic);
             ref int cursor = ref next[(int)topic];
@@ -41,7 +41,7 @@ namespace Aphae.Core
             public PoolTopic topic;
             public int other = -1;
             public float life, pokeLife;
-            public int pokes;
+            public int pokes, quietHolds;
         }
 
         readonly CornerRhythm _room;
@@ -167,11 +167,12 @@ namespace Aphae.Core
                     Rejected => "That snub?", Truce => "Better now?", Friend => "Good company?",
                     _ => "You okay?"
                 };
+                if (second == Picture) { Caption = "You okay?\nThat picture?"; return; }
                 Caption = ask + "\n" + (second == Towel ? "Towel?" : second == Fine ? (first == Fine ? "How’s today?" : "You okay?") : $"And {name}?");
             }
         }
 
-        public Offer Ask(int i)
+        public Offer Ask(int i, bool inPicture = false)
         {
             var r = _recent[i];
             int other = r.life > 0 ? r.other : -1;
@@ -188,6 +189,7 @@ namespace Aphae.Core
             }
             PoolTopic second = first is Hit or Stung or Woken or Soaked ? Towel :
                 other < 0 || first == Friend ? Fine : Regard(i, other);
+            if (inPicture && first == Fine && ++r.quietHolds % 3 == 2) second = Picture;
             return new Offer(i, other, first, second, other < 0 ? "" : CastNames.Of(Agent(other)));
         }
 
@@ -201,13 +203,14 @@ namespace Aphae.Core
             return tie?.Affinity >= 15 || feeling >= SocialMemory.Threshold ? Friend : Nearby;
         }
 
-        public (PoolTopic topic, string line) Answer(Offer offer, bool second, bool quiet, bool propsHidden = false)
+        public (PoolTopic topic, string line) Answer(Offer offer, bool second, bool quiet, bool propsHidden = false, bool waryPicture = false)
         {
             int i = offer.Person;
             var r = _recent[i];
             var a = Agent(i);
             var habit = _habits[i];
             var topic = second ? offer.Second : offer.First;
+            if (topic == Picture && waryPicture) topic = ShyPicture;
             // They can fall out between the hearts, the hold and the pick.
             if (topic == Truce && _room.AtOdds(a, Agent(offer.Other))) topic = Wary;
             if (topic is Friend or Wary or Nearby) topic = Regard(i, offer.Other);

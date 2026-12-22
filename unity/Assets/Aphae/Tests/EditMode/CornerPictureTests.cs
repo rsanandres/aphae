@@ -9,6 +9,50 @@ namespace Aphae.Tests
 {
     public class CornerPictureTests
     {
+        [Test]
+        public void VisitorCanReachTheBarBelowTheRightPeg()
+        {
+            var pool = PlayableSetDefinition.Load("pool");
+            var sim = PlayableSetBuilder.CreateSimulation(pool, 4);
+            var who = sim.Agents[0];
+            var spot = CornerPictures.VisitSpot(sim, who);
+            Assert.IsNotNull(spot);
+            who.Execute(Decision.GoTo(spot));
+            Assert.IsNull(CornerPictures.VisitSpot(sim, sim.Agents[1]));
+            for (int i = 0; i < 3600 && who.State == AgentState.Walking; i++)
+                who.Tick(Simulation.FixedStep);
+            Assert.AreSame(spot, who.UsingObject);
+            Assert.IsNull(CornerPictures.VisitSpot(sim, sim.Agents[1]));
+            // The Pool is rotated 180 degrees. Use the visible station,
+            // not its navigation cell. The peg is at x=467 in 640 pixels.
+            var bar = Array.Find(pool.stations, station => station.id == spot.Id);
+            float pixelsPerUnit = 400f / 13.1f;
+            Assert.AreEqual(467, 320 + CornerPictures.PegX * pixelsPerUnit, 1);
+            Assert.Less(Math.Abs(-bar.useWorldX - CornerPictures.PegX) * pixelsPerUnit * 352 / 640, 34);
+            Assert.Less(Math.Abs(bar.useWorldZ - 5.1f), 2);
+        }
+
+        [Test]
+        public void PictureIsOccasionalAndTheGuestCanDecline()
+        {
+            var room = new CornerRhythm(PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), 4));
+            var talk = room.Talk;
+            var who = room.Sim.Agents[2];
+            foreach (var need in new[] { NeedType.Energy, NeedType.Hunger, NeedType.Social }) who.Needs.Set(need, 80);
+            Assert.AreNotEqual(PoolTopic.Picture, talk.Ask(2, true).Second);
+            var offer = talk.Ask(2, true);
+            Assert.AreEqual(PoolTopic.Picture, offer.Second);
+            Assert.AreNotEqual(PoolTopic.Picture, talk.Ask(2, true).Second);
+            Assert.AreEqual(PoolTopic.Picture, talk.Answer(offer, true, false).topic);
+            Assert.AreEqual(PoolTopic.ShyPicture, talk.Answer(offer, true, false, waryPicture: true).topic);
+            who.Needs.Set(NeedType.Energy, 10);
+            Assert.AreEqual(PoolTopic.Sleep, talk.Answer(offer, true, false).topic);
+            for (int i = 0; i < 3; i++) talk.Poke(2);
+            Assert.AreEqual(PoolTopic.Poked, talk.Answer(offer, true, false).topic);
+        }
+
+        [TestCase(PictureKind.Splash, 1.3f)]
+        [TestCase(PictureKind.Drench, 1.3f)]
         [TestCase(PictureKind.Volley, 5.5f)]
         [TestCase(PictureKind.Spill, 2f)]
         [TestCase(PictureKind.WalkOff, 2.5f)]

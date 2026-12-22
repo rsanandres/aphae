@@ -12,15 +12,17 @@ namespace Aphae.Game
         readonly Vector3 _rest, _size;
         readonly Quaternion _rotation;
         readonly AgentView _view;
+        readonly Camera _camera;
         Move _move;
         float _age = 10;
         int _streak;
         bool _again;
         const float Duration = 2.3f;
 
-        public CornerReaction(AgentView view, StyleManager styles, Transform parent, Quaternion turn)
+        public CornerReaction(AgentView view, StyleManager styles, Transform parent, Quaternion turn, Camera camera)
         {
             _view = view;
+            _camera = camera;
             _model = view.Visual.Root;
             _rest = _model.localPosition;
             _rotation = _model.localRotation;
@@ -117,7 +119,10 @@ namespace Aphae.Game
             _model.rotation = rotation * _model.rotation;
             _model.localScale = _size * ratio;
             _rays.position = pivot + Vector3.up * rise;
-            _rays.localScale = Vector3.one * (1 + Mathf.Min(t, .48f));
+            // Grow a little less near the side rails.
+            float halfWidth = _camera.orthographicSize * _camera.aspect;
+            float room = Mathf.Max(0, halfWidth - Mathf.Abs(_rays.position.x) - .08f);
+            _rays.localScale = Vector3.one * Mathf.Min(1 + Mathf.Min(t, .48f), room / 1.8f);
         }
     }
 }

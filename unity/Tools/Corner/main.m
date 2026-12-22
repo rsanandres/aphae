@@ -3,6 +3,13 @@
 #import <sys/socket.h>
 #import <errno.h>
 
+// Match the Pool's 90-minute dawn and dusk in CornerLife.LightRoom.
+static NSColor *frameColor(NSInteger minute) {
+    CGFloat day = MAX(0, MIN(1, (420 - labs(minute - 780)) / 90.0));
+    day = day * day * (3 - 2 * day);
+    return [NSColor colorWithRed:.14 + day * .78 green:.10 + day * .73 blue:.22 + day * .51 alpha:1];
+}
+
 @interface Room : NSView <NSApplicationDelegate, NSMenuDelegate>
 @end
 
@@ -38,7 +45,10 @@
     // a drag with the view that received mouseDown, even across such gaps.
     _panel.opaque = NO;
     _panel.backgroundColor = NSColor.clearColor;
-    _panel.hasShadow = NO;
+    _panel.hasShadow = _framed;
+    // A hidden panel resized during AppKit's order animation can retain
+    // its old WindowServer bounds, even after the content view has grown.
+    _panel.animationBehavior = NSWindowAnimationBehaviorNone;
     _panel.level = NSFloatingWindowLevel;
     _panel.hidesOnDeactivate = NO;
     _panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
@@ -180,7 +190,9 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
 - (void)drawRect:(NSRect)dirty {
     CGContextRef context = NSGraphicsContext.currentContext.CGContext;
     if (_framed) {
-        [[NSColor colorWithRed:.92 green:.83 blue:.73 alpha:1] setFill];
+        NSDateComponents *now = [NSCalendar.currentCalendar components:NSCalendarUnitHour | NSCalendarUnitMinute
+                                                            fromDate:NSDate.date];
+        [frameColor(now.hour * 60 + now.minute) setFill];
         NSRectFill(self.bounds);
     } else if (!_image) {
         CGContextClearRect(context, self.bounds);
@@ -197,6 +209,11 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
     if (_framed) {
         [[NSColor colorWithWhite:1 alpha:.24] setStroke];
         [NSBezierPath strokeRect:NSInsetRect(self.bounds, .5, .5)];
+    }
+    if (!_framed) {
+        // One alpha step keeps the whole grip in WindowServer's hit region.
+        [[NSColor colorWithWhite:0 alpha:1.0/255] setFill];
+        NSRectFillUsingOperation(self.handle, NSCompositingOperationSourceOver);
     }
     [[NSColor colorWithWhite:0 alpha:.5] setFill];
     [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.handle, 6, 4) xRadius:5 yRadius:5] fill];
@@ -255,6 +272,7 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
 }
 - (void)changeBackground:(NSMenuItem *)sender {
     _framed = !_framed;
+    _panel.hasShadow = _framed;
     [NSUserDefaults.standardUserDefaults setBool:_framed forKey:@"framed"];
     self.needsDisplay = YES;
     [self updateMenu];

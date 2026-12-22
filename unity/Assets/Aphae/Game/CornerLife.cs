@@ -57,12 +57,18 @@ namespace Aphae.Game
                 var view = AgentView.Create(root.transform, root.Styles, _room.Sim, null, _room.Sim.Agents[i], visuals);
                 view.ApplySetPlacement(stage, def.primitiveCharacterScale * 1.34f);
                 view.enabled = false; // step after clicks and before the same frame renders
-                _reactions[i] = new CornerReaction(view, root.Styles, root.transform, turn);
+                _reactions[i] = new CornerReaction(view, root.Styles, root.transform, turn, camera);
                 _cast[i] = view;
             }
             stage.SetLook(def.defaultLook, _cast);
             foreach (var shade in stage.GetComponentsInChildren<ParasolCutaway>())
                 shade.gameObject.SetActive(false); // the usual cutaway relies on name tags
+            // Cream bulbs disappear against a white document. Keep the cable
+            // and give just its globes the same gold as the beach ball.
+            var bulb = root.Styles.MaterialFor(Palette.LampGlow, SurfaceKind.Glow);
+            foreach (var part in stage.GetComponentsInChildren<MeshRenderer>())
+                if (part.name == "Globe" || part.name.StartsWith("Globe.", StringComparison.Ordinal))
+                    part.sharedMaterial = bulb;
             _day = def.paperLook;
             _night = def.nightLook;
             _key = stage.transform.Find("Key").GetComponent<Light>();
@@ -117,7 +123,7 @@ namespace Aphae.Game
             var b = _cast[_room.Time.second];
             float t = _room.Time.age;
             var moment = Performing ? CornerMoment.None : _room.Moment;
-            _props.Show(moment, a, b, t, _elapsed);
+            _props.Show(moment, a, b, t, _elapsed, _camera);
             switch (moment)
             {
                 case CornerMoment.None:

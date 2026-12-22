@@ -62,6 +62,7 @@ namespace Aphae.Core
         public Relationships Relationships { get; internal set; } = new Relationships();
         /// <summary>What the others have done to them lately.</summary>
         public Memories Memories { get; internal set; } = new Memories();
+        internal bool InCorner => _sim.InCorner;
         /// <summary>The day it is for them, from 1.</summary>
         public int Day => _sim.Clock.Day;
         /// <summary>Why they did the last few things they did.</summary>

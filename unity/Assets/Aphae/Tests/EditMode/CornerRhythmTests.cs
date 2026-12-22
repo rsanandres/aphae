@@ -85,10 +85,174 @@ namespace Aphae.Tests
             Assert.AreEqual("swim_ring", room.Second.UsingObject?.Type);
         }
 
+        [Test]
+        public void ChatsTaperOnlyInTheCornerAndOldExtremesEase()
+        {
+            var room = Open(4);
+            var sim = room.Sim;
+            var a = sim.Agents[0];
+            var b = sim.Agents[1];
+            var tie = a.Relationships.With(b.Name);
+            float Chat() => a.Relationships.UpdateAfterInteraction(a, b, sim.Clock.GameMinutes);
+            float first = Chat();
+            Assert.That(Chat(), Is.InRange(0f, first - .001f));
+            for (int i = 0; i < 500; i++) Chat();
+            Assert.That(tie.Affinity, Is.InRange(60f, 90f));
+
+            tie.Affinity = 100;
+            b.Relationships.With(a.Name).Affinity = -100;
+            sim.Clock.Advance(12000);
+            Assert.Less(tie.Affinity, 95);
+            Assert.Greater(b.Relationships.With(a.Name).Affinity, -20);
+
+            var ordinary = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), 4);
+            a = ordinary.Agents[0];
+            b = ordinary.Agents[1];
+            float gain = 3 + Relationships.Compatibility(a.Personality, b.Personality);
+            Assert.AreEqual(gain, a.Relationships.UpdateAfterInteraction(a, b, 480));
+            ordinary.Clock.Advance(12000);
+            Assert.AreEqual(gain, a.Relationships.With(b.Name).Affinity);
+        }
+
+        [Test]
+        public void ALeakSurvivesClosingThenTheyCanMakeUp()
+        {
+            var room = Open(7);
+            var sim = room.Sim;
+            var cast = sim.Agents;
+            var owner = cast[0];
+            var friend = cast[1];
+            var secret = sim.Secrets.HiddenBy(owner);
+            var tell = typeof(Secrets).GetMethod("Confide", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            void Tell(AgentSim from, AgentSim to) =>
+                Assert.IsTrue((bool)tell.Invoke(sim.Secrets, new object[] { secret, from, to, null }));
+
+            owner.Relationships.With(friend.Name).Affinity = 65;
+            Tell(owner, friend);
+            Tell(friend, cast[2]);
+            Assert.AreEqual(65, owner.Relationships.With(friend.Name).Affinity, "still private");
+            Tell(owner, cast[3]);
+            Assert.IsTrue(secret.Exposed);
+            Assert.Less(owner.Relationships.With(friend.Name).Affinity, -5);
+            Assert.NotNull(SocialMemory.KeepsAway(owner, friend, sim.Clock.GameMinutes));
+
+            sim.Clock.Advance(6000); // about four open hours
+            float before = owner.Relationships.With(friend.Name).Affinity;
+            var bytes = SavedGame.Write("pool", 7, new[] { new SavedGame.PlayedPlace("pool", sim) });
+            var resumed = new CornerRhythm(SavedGame.Read(bytes).Sim, room.Time);
+            sim = resumed.Sim;
+            owner = sim.Agents[0];
+            friend = sim.Agents[1];
+            owner.Needs.Set(NeedType.Social, 100);
+            Assert.AreEqual(before, owner.Relationships.With(friend.Name).Affinity);
+            Assert.NotNull(SocialMemory.KeepsAway(owner, friend, sim.Clock.GameMinutes));
+            Assert.Zero(owner.Relationships.UpdateAfterInteraction(owner, friend, sim.Clock.GameMinutes));
+
+            sim.Clock.Advance(18000);
+            owner.Needs.Set(NeedType.Social, 100);
+            Assert.IsNull(SocialMemory.KeepsAway(owner, friend, sim.Clock.GameMinutes));
+            Assert.Greater(owner.Relationships.UpdateAfterInteraction(owner, friend, sim.Clock.GameMinutes), 0);
+        }
+
+        [Test]
+        public void HeartsHaveSeparateEntryAndExitLines()
+        {
+            var room = Open(7);
+            var a = room.Sim.Agents[0];
+            var b = room.Sim.Agents[1];
+            void Check(float score, bool close)
+            {
+                a.Relationships.With(b.Name).Affinity = score;
+                b.Relationships.With(a.Name).Affinity = 70;
+                room.Time.next = room.Time.age = 0;
+                room.Time.last = CornerMoment.None;
+                room.Tick(0, false);
+                Assert.AreEqual(close, room.Close(b, a));
+            }
+            Check(55, false);
+            Check(60, true);
+            Check(50, true);
+            Check(49, false);
+            Check(59, false);
+        }
+
+        [Test]
+        public void OldLeakKeepsItsStrengthAndMonaCanTurnAwayOnDeck()
+        {
+            var sim = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), 7);
+            var mona = sim.Agents.Single(a => a.Id == "dave");
+            var other = sim.Agents[0];
+            var memory = new Memory(MemoryKind.LeakedMine, other.Id, Secrets.LeakedMine, sim.Clock.GameMinutes);
+            mona.Memories.Add(memory);
+            sim.Clock.Advance(480);
+            Assert.AreEqual(-4, memory.StrengthAt(sim.Clock.GameMinutes));
+            var room = new CornerRhythm(sim, new CornerRhythm.Timing { spread = 0 });
+            Assert.AreEqual(-4, memory.StrengthAt(sim.Clock.GameMinutes));
+            mona.Position = new UnityEngine.Vector2(60, 60);
+            other.Position = new UnityEngine.Vector2(100, 60);
+            room.Tick(0, false);
+            Assert.AreEqual(CornerMoment.TurnAway, room.Moment);
+            Assert.AreSame(mona, room.Second);
+            room.Time.age = CornerRhythm.Hold;
+            room.Time.spread = 0;
+            room.Tick(0, false);
+            Assert.AreEqual(CornerMoment.None, room.Moment, "no immediate repeat");
+            sim.Clock.Advance(3000);
+            room.Time.spread = 0;
+            room.Tick(0, false);
+            Assert.AreEqual(CornerMoment.TurnAway, room.Moment, "the same live leak can show again");
+            Assert.AreSame(mona, room.Second);
+            sim.Clock.Advance(12000);
+            Assert.IsFalse(room.AtOdds(mona, other));
+        }
+
+        [Test]
+        public void BooCanRestInsteadOfBeingSentBackToTheRing()
+        {
+            // Recreate seed 1 around open minute 2047. Boo has just come out
+            // of the back ring, tired, with a live grudge against Pip.
+            var sim = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), 1);
+            var boo = sim.Agents.Single(a => a.Id == "alice");
+            var pip = sim.Agents.Single(a => a.Id == "clara");
+            var dot = sim.Agents.Single(a => a.Id == "bob");
+            var ring = sim.Office.Objects.Single(o => o.Id == "ring_back");
+            boo.Memories.Add(new Memory(MemoryKind.LeakedMine, pip.Id, Secrets.LeakedMine, sim.Clock.GameMinutes));
+            var room = new CornerRhythm(sim, new CornerRhythm.Timing());
+            pip.Position = sim.Office.Objects.Single(o => o.Id == "table_side").UsePoint;
+            boo.Position = pip.Position + UnityEngine.Vector2.right * 20;
+            void Spread()
+            {
+                room.Time.age = CornerRhythm.Hold;
+                room.Time.spread = 0;
+                room.Tick(0, false);
+            }
+            Spread();
+            Assert.AreEqual(CornerMoment.TurnAway, room.Moment);
+            foreach (var need in NeedTypes.Core)
+            {
+                boo.Needs.Set(need, 70);
+                Spread();
+                Assert.IsNull(boo.TargetObject, need.ToString());
+                boo.Needs.Set(need, 100);
+            }
+            Spread();
+            Assert.AreSame(ring, boo.TargetObject);
+            boo.Execute(Decision.Idle);
+            Spread();
+            Assert.IsNull(boo.TargetObject, "let Boo decide what to do next");
+            sim.Clock.Advance(150);
+            foreach (var need in NeedTypes.Core) boo.Needs.Set(need, 100);
+            dot.Execute(Decision.GoTo(ring));
+            Assert.IsTrue(ring.IsAvailable, "Dot has not reached it yet");
+            Spread();
+            Assert.IsNotNull(boo.TargetObject);
+            Assert.AreNotSame(ring, boo.TargetObject, "Dot is on the way");
+        }
+
         [Test, Explicit("Eight hours open per seed, daylight, twelve frames per second")]
         public void EightHours()
         {
-            TestContext.Progress.WriteLine("seed,total,maxGap,repeat,pairRepeat,lines,lineRepeat,out,secrets,close,cold,splash,snub,volley,crush,party,drench,lastDrink,spill,simSplashes");
+            TestContext.Progress.WriteLine("seed,total,maxGap,repeat,pairRepeat,lines,lineRepeat,out,secrets,close,cold,splash,snub,volley,crush,party,drench,lastDrink,spill,turnAway,simSplashes");
             for (int seed = 1; seed <= 20; seed++)
             {
                 var room = Open(seed);

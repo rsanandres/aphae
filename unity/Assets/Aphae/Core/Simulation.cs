@@ -47,6 +47,7 @@ namespace Aphae.Core
         public Func<AgentSim, Decision> Brain;
         /// <summary>Keeps an episode from going quiet. Null in free play.</summary>
         internal EpisodePace Pace;
+        internal bool InCorner;
         /// <summary>
         /// In the first round of thinks, each agent who is still idle at
         /// their turn seeks out the colleague least like them who is not

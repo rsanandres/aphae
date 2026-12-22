@@ -177,7 +177,7 @@ namespace Aphae.Game
             bool spill = moment == CornerMoment.Spill;
             bool feud = moment == CornerMoment.LastDrink;
             bool wake = moment == CornerMoment.Drench;
-            _cloud.gameObject.SetActive(sulk && t > 1);
+            _cloud.gameObject.SetActive((sulk || moment == CornerMoment.TurnAway) && t > 1);
             _cloud.position = b + Vector3.up * 2.7f;
             _anger.gameObject.SetActive((sulk || feud || wake || spill) && t > 1);
             _anger.position = b + Vector3.up * (sulk ? 1.9f : 2.45f) + Vector3.right * (.16f * Mathf.Sin(t * 12));

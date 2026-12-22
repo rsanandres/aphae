@@ -4,6 +4,7 @@ Shader "Aphae/Transparent"
 {
     Properties
     {
+        [HideInInspector] _ColorMask("Color mask", Float) = 15
         _BaseColor("Color", Color) = (1, 1, 1, 0.5)
         [HideInInspector] _ShadowColor("Shadow Color", Color) = (0, 0, 0, 1)
         [HideInInspector] _Bands("Bands", Float) = 0
@@ -22,6 +23,7 @@ Shader "Aphae/Transparent"
             Tags { "LightMode" = "UniversalForward" }
 
             Blend SrcAlpha OneMinusSrcAlpha
+            ColorMask [_ColorMask]
             ZWrite Off
             Cull Back
 

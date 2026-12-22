@@ -78,12 +78,20 @@ with host, peer, subprocess.Popen([player, "-batchmode", "-noaudio", "--corner",
         time.sleep(1)
         host.sendall(b"c")
         size = 256 + 640 * 400 * 4
-        remaining = size
-        while remaining:
-            data = host.recv(remaining)
+        frame = bytearray()
+        while len(frame) < size:
+            data = host.recv(size - len(frame))
             if not data:
                 raise RuntimeError("Incomplete frame")
-            remaining -= len(data)
+            frame.extend(data)
+        pixels = frame[256:]
+        alpha = pixels[3::4]
+        if any(alpha[:640] + alpha[-640:] + alpha[::640] + alpha[639::640]):
+            raise RuntimeError("The island touches the edge of the frame")
+        if alpha[200 * 640 + 240] != 255 or alpha.count(255) < 640 * 140:
+            raise RuntimeError("Missing solid pool")
+        if any(max(r, g, b) > a for r, g, b, a in zip(*(pixels[i::4] for i in range(4)))):
+            raise RuntimeError("Expected premultiplied RGBA")
         time.sleep(.25)
         host.sendall(bytes([128, 128]))
         host.close()

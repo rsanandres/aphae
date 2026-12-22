@@ -67,8 +67,10 @@ namespace Aphae.Game
                         _pokeAge = 10;
                         _reactions[_guest].Stop();
                     }
-                    // Hold in front of the scenery, including the back wall.
-                    _cursor = _camera.ViewportToWorldPoint(new Vector3(point.x, point.y, 14));
+                    // Leave space for the raised, turning guest as the pointer
+                    // crosses the clear margins. Drop still uses the real point.
+                    _cursor = _camera.ViewportToWorldPoint(new Vector3(
+                        Mathf.Clamp(point.x, .10f, .90f), Mathf.Clamp(point.y, .10f, .77f), 14));
                     if (action == 'd') Drop(point);
                     break;
             }
@@ -88,7 +90,7 @@ namespace Aphae.Game
             // The lights above the wall and the strip below the deck
             // are in the window but outside the room. A person at the
             // back can still be targeted by their head.
-            if (_host < 0 && (_landing.x > 9.4f || _landing.z > 5.55f || _landing.z < -6.1f))
+            if (_host < 0 && (Mathf.Abs(_landing.x) > 9.4f || _landing.z > 5.55f || _landing.z < -6.1f))
             {
                 _guest = -1;
                 return;

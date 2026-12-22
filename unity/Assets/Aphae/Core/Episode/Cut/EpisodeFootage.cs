@@ -44,21 +44,16 @@ namespace Aphae.Core
         {
             if (_episode.Card != null || !_episode.IsRunning || _episode.Phase == EpisodePhase.Closing)
                 return null;
+            if (TimeLeft > 0) return _cue;
             for (int i = _all.Count - 1; i >= 0; i--)
-            {
-                var clip = _all[i];
-                if ((int)(clip.minutes / 1440f) + 1 != _episode.Sim.Clock.Day)
-                    continue;
-                if (Log.Find(clip.beatId)?.Still > 0)
-                    return clip;
-                switch (clip.kind)
-                {
-                    case "kind": case "joke": case "row": case "cold": case "grumble": case "praise":
-                        return clip;
-                }
-            }
+                if ((int)(_all[i].minutes / 1440f) + 1 == _episode.Sim.Clock.Day && Eligible(_all[i]))
+                    return _all[i];
             return null;
         }
+
+        static bool Eligible(FootageClip clip) => clip.replyTo >= 0 || CutData.StationFrame(clip.kind) > 0 ||
+            clip.kind == "kind" || clip.kind == "joke" || clip.kind == "row" || clip.kind == "cold" ||
+            clip.kind == "grumble" || clip.kind == "praise";
 
         public WitnessBeat Live => Log.Find(Latest()?.beatId ?? -1);
 
@@ -123,6 +118,7 @@ namespace Aphae.Core
             if (kind != "intro") // intros are made in advance and can be skipped
                 clip.beatId = sameBeat >= 0 ? sameBeat : Log.Record(clip);
             _all.Add(clip);
+            OfferCall(clip);
         }
 
         // --- What is heard ---
@@ -327,15 +323,19 @@ namespace Aphae.Core
             }
             // Preserve the ranked offer exactly unless a star needs a seat.
             // If one line qualified twice, keep the actual frame the player saw.
+            var partner = Partner;
             if (Starred != null)
             {
-                offer.RemoveAll(c => c.beatId == _star.beatId);
-                left.RemoveAll(c => c.beatId == _star.beatId);
-                if (offer.Count >= _data.most)
+                bool Reserved(FootageClip c) => c.beatId == _star.beatId || c.beatId == partner?.beatId;
+                offer.RemoveAll(Reserved);
+                left.RemoveAll(Reserved);
+                int seats = partner == null ? 1 : 2;
+                while (offer.Count + seats > _data.most && offer.Count > 0)
                 {
                     left.Add(offer[offer.Count - 1]);
                     offer.RemoveAt(offer.Count - 1);
                 }
+                if (partner != null) offer.Add(partner);
                 offer.Add(_star);
                 if (offer.Count < _data.least && left.Count > 0)
                 {
@@ -386,7 +386,7 @@ namespace Aphae.Core
                     return;
                 if (offer.Count >= _data.most)
                 {
-                    int last = offer.FindLastIndex(clip => clip != _star && !Is(clip));
+                    int last = offer.FindLastIndex(clip => clip != _star && clip != Partner && !Is(clip));
                     if (last < 0)
                         return;
                     left.Add(offer[last]);

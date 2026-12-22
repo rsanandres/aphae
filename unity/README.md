@@ -10,7 +10,8 @@ heuristic brain, conversations, memories and secrets.
 
 Pick the Studio, Velvet, Arcade, Pool or Story room on the call sheet.
 **Play the episode** opens a [three-day run](#three-days) with the same five
-cast members. Each day lasts about a quarter of an hour at normal speed.
+cast members. Auto pace runs through quiet stretches and slows for replies.
+A Studio day takes about three minutes before time spent on cards.
 Pick the location again after each broadcast. **Free play** starts in the Studio.
 **Continue** returns to the saved place. See [The episode](#the-episode).
 
@@ -35,6 +36,8 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | 1, 2 or 3 on the choice | Pick that one |
 | X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |
 | Enter or Space on the closing card | Cut the episode |
+| T in an episode | Toggle auto pace. Selecting 2x or 3x switches to manual pace |
+| H or L on the film tab | Ask someone to back the speaker or take a jab. Click either button or let the bar run out |
 | J or the star on the film tab | Keep one exchange or station action for today's edit desk. Press J again on a later moment, then Y to replace or N to keep the old star. Both answers are clickable |
 | At the edit desk | 1 to 9: put a moment in, or take it out. N, M: swap the first two, or the last two. Backspace: take the last one out. Enter: show it. B: back. All of it works with the mouse too |
 | On the grades | C to recut. N to air it and continue the run. K to air it and leave for free play. P to start over |
@@ -265,6 +268,12 @@ One day, 08:00 to 22:00, on top of an ordinary simulation. The rules are in
 Then **Cut the episode** (below), **Play again** (a new seed) or **Keep
 watching**, which goes on as free play in the same simulation.
 
+- After a fresh exchange or a shared station action, the film tab can offer
+  seven game minutes to ask the other person for a reply. The buttons show
+  their chance of refusing. A refusal costs five points of trust in you.
+  A warm answer brings them closer, a jab hurts. Star either side to keep
+  both shots on the desk. Passing leaves the scene alone. These calls use
+  neither of the two Producer moves.
 - The producer's two moves a day work as they do in free play, before and
   after the choice, and their backfires cost the same trust the choice does.
   The wrap says what each one was and what came of it. One that is still

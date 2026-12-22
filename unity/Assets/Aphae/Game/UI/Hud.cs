@@ -31,6 +31,14 @@ namespace Aphae.Game
 
         public Canvas Canvas { get; private set; }
         public string TimeText => _timeLabel.text;
+        int _pace = 1;
+        public void SetPace(int pace)
+        {
+            if (_pace == pace) return;
+            _pace = pace;
+            _shownSpeed = -1;
+        }
+
         public string SpeedText => _speedLabel.text;
         public string LookText => _lookLabel.text;
         public bool LookPillVisible => _lookPill.gameObject.activeSelf;
@@ -159,7 +167,7 @@ namespace Aphae.Game
             if (clock.SpeedIndex != _shownSpeed)
             {
                 _shownSpeed = clock.SpeedIndex;
-                _speedLabel.text = clock.SpeedLabel;
+                _speedLabel.text = clock.IsPaused || _pace == 1 ? clock.SpeedLabel : $"{_pace * clock.SpeedIndex}x";
                 _speedLabel.color = clock.IsPaused ? Palette.Red : _speedColor;
             }
         }

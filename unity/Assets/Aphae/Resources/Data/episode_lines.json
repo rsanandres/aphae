@@ -1,5 +1,14 @@
 {
   "shared": [
+    {"key": "reply_no", "say": ["Don't feed me lines.", "You want a fight? Hire actors.", "I'm done. Turn that thing off.", "I'm not saying that for you.", "Nice try. Cut."]},
+    {"key": "reply_joke_kind", "say": ["See? This is why I sit next to you.", "I hate that you can still make me laugh.", "You get one laugh. Fine, two.", "Can I steal that one?"]},
+    {"key": "reply_joke_cold", "say": ["You tell that one to everyone.", "Was that the funny part?", "I laughed the first six times.", "Want me to hold up an applause sign?"]},
+    {"key": "reply_gossip_kind", "say": ["You can tell me. I won't repeat it.", "I'd have felt exactly the same.", "I'm glad you told me.", "For what it's worth, I believe you."]},
+    {"key": "reply_gossip_cold", "say": ["What do you say when I leave?", "Tell it to their face.", "Funny how it changes every time you tell it.", "Leave me out of it."]},
+    {"key": "reply_talk_kind", "say": ["Hey. We're still good, right?", "I know. I can be a lot.", "Come sit with me later?", "I'm listening. Really."]},
+    {"key": "reply_talk_cold", "say": ["Save it for the booth.", "You always need the last word.", "Try that again without the camera.", "You can stop now."]},
+    {"key": "reply_play_kind", "say": ["Same time tomorrow?", "Wouldn't have been half as good without you.", "I want you on my side next time."]},
+    {"key": "reply_play_cold", "say": ["You really love that camera.", "Next time, I'll do it without you.", "Are you always this competitive?"]},
     {"key": "title", "say": ["TONIGHT AT TEN"]},
     {"key": "opening", "say": ["You are the producer. The episode goes out at {end} tonight, with whatever you have by then."]},
     {"key": "opening_velvet", "say": ["Velvet has two mics. Ask for a duet and see who takes the stage. You produce the show at {end}."]},
@@ -27,7 +36,7 @@
     {"key": "cut_clip_veto", "say": ["{who} turning {other} down"]},
     {"key": "still_veto", "say": ["A pitch hits the floor."]},
     {"key": "opening_how", "say": ["Someone will sit in the confession booth this morning and say something they haven't told the others. At {choice} you decide what to do with the tape."]},
-    {"key": "opening_moves", "say": ["You have two Producer moves today. They can say no. Cut three moments tonight to take this cast into tomorrow."]},
+    {"key": "opening_moves", "say": ["Get both sides. Ask for a reply, then star either shot to keep the pair. Two Producer moves. T toggles auto pace."]},
     {"key": "button_next", "say": ["Next"]},
     {"key": "button_again", "say": ["Play again"]},
     {"key": "button_watch", "say": ["Keep watching"]},

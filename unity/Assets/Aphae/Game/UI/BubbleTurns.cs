@@ -11,7 +11,7 @@ namespace Aphae.Game
         /// <summary>How long it is up, in game-scaled seconds.</summary>
         public float Seconds;
         /// <summary>Not small talk: it is up for all of its time, whatever else they say.</summary>
-        public bool Matters;
+        public bool Matters, Reply;
         /// <summary>The talk or the visit to the booth it belongs to, or null. The lines of one come up in order, one after the other.</summary>
         public object Part;
 
@@ -37,12 +37,28 @@ namespace Aphae.Game
 
         readonly List<BubbleLine> _up = new List<BubbleLine>(), _waiting = new List<BubbleLine>();
 
+        // Give the person answering the producer the floor. Pause important
+        // lines behind them, including a previous line by the same person.
+        readonly List<BubbleLine> _reply = new List<BubbleLine>(1);
+        List<BubbleLine> Visible => _reply.Count > 0 ? _reply : _up;
+
         /// <summary>The oldest first.</summary>
-        public IReadOnlyList<BubbleLine> Up => _up;
+        public IReadOnlyList<BubbleLine> Up => Visible;
         public IReadOnlyList<BubbleLine> Waiting => _waiting;
 
         public void Say(BubbleLine line)
         {
+            if (line.Reply)
+            {
+                _up.RemoveAll(old => !old.Matters);
+                _waiting.RemoveAll(old => !old.Matters);
+                line.Left = line.Seconds;
+                _reply.Clear();
+                _reply.Add(line);
+                return;
+            }
+            if (_reply.Count != 0 && !line.Matters)
+                return;
             _waiting.RemoveAll(other => other.Speaker == line.Speaker && !other.Matters);
             if (line.Matters)
             {
@@ -64,6 +80,12 @@ namespace Aphae.Game
         /// <summary>So much of the time they have goes by.</summary>
         public void Tick(float seconds)
         {
+            if (_reply.Count > 0)
+            {
+                _reply[0].Left -= seconds;
+                if (_reply[0].Left > 0f) return;
+                _reply.Clear();
+            }
             foreach (var line in _up)
                 line.Left -= seconds;
             _up.RemoveAll(line => line.Left <= 0f);
@@ -87,6 +109,7 @@ namespace Aphae.Game
 
         public void Drop(object speaker)
         {
+            _reply.RemoveAll(line => line.Speaker == speaker);
             _up.RemoveAll(line => line.Speaker == speaker);
             _waiting.RemoveAll(line => line.Speaker == speaker);
             StartWhatMay();
@@ -94,14 +117,16 @@ namespace Aphae.Game
 
         public void Clear()
         {
+            _reply.Clear();
             _up.Clear();
             _waiting.Clear();
         }
 
-        public BubbleLine UpFor(object speaker) => _up.Find(line => line.Speaker == speaker);
+        public BubbleLine UpFor(object speaker) => Visible.Find(line => line.Speaker == speaker);
 
         void StartWhatMay()
         {
+            if (_reply.Count > 0) return;
             for (int i = 0; i < _waiting.Count; i++)
             {
                 var line = _waiting[i];

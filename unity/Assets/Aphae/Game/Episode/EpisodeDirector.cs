@@ -26,6 +26,8 @@ namespace Aphae.Game
 
         int _minute, _movesLeft, _tookKeyAt = -1;
         bool _introducing;
+        bool _auto = true;
+        float _listenUntil;
 
         // A night is ten hours of the room, in pieces that leave a frame its time. It is never shorter than it takes to read the card.
         const int NightSteps = 64;
@@ -92,6 +94,7 @@ namespace Aphae.Game
                 Episode.Told -= OnTold;
                 Episode.Morning -= OnMorning;
             }
+            _root.Hud.SetPace(1);
             Episode = episode;
             _minute = _movesLeft = -1;
             Episode.CardChanged += ShowCard;
@@ -122,7 +125,14 @@ namespace Aphae.Game
             }
             if (_star.Asking)
                 return true; // hold the exchange until the player answers
-            Episode.Advance(realDelta);
+            // A manual 2x or 3x selects that exact speed. Do not multiply
+            // it again or jump back to fast forward when they return to 1x.
+            if (Episode.Sim.Clock.SpeedIndex > 1)
+                _auto = false;
+            int pace = _auto && !_root.Producer.Open && !_root.Inspector.Visible && !_root.CloseUp.Active &&
+                Time.time >= _listenUntil && !CardUp ? Episode.DayPace : 1;
+            _root.Hud.SetPace(pace);
+            Episode.Advance(realDelta * pace);
             int minute = (int)Episode.Sim.Clock.GameMinutes;
             if (minute != _minute)
                 _bar.Show(Episode.Status());
@@ -259,6 +269,7 @@ namespace Aphae.Game
             if (Episode?.Phase == EpisodePhase.Screening && _root.Hushed)
                 _root.Hush(false);
             _cards.Screening = Episode;
+            if (card != null) _root.Hud.SetPace(1);
             if (card != null && _root.CloseUp != null)
                 _root.CloseUp.Leave();
             _cards.Show(card, card != null && Episode.Phase == EpisodePhase.Opening ? Episode.Words.Say("button_skip") : "", Episode?.Sim.SetId);
@@ -303,12 +314,18 @@ namespace Aphae.Game
                 _root.Selection.InputEnabled = playing;
         }
 
-        // About the tape, or about the cut.
+        // A live reply, the tape, or the cut.
         void OnSaid(AgentSim agent, string line, float seconds)
         {
+            _listenUntil = Time.time + seconds;
             var view = _root.ViewOf(agent);
             if (view != null)
-                _root.Bubbles.ShowInFull(view, line, seconds);
+            {
+                if (Episode.ShowingReply && Episode.LiveExchange?.ObservedLine == line)
+                    _root.Bubbles.ShowReply(view, line, seconds, Episode.LiveExchange.Kind == "kind");
+                else
+                    _root.Bubbles.ShowInFull(view, line, seconds);
+            }
         }
 
         // Two people lean in, and a line in the corner says who told whom.
@@ -334,7 +351,17 @@ namespace Aphae.Game
             if (!CardUp)
             {
                 if (Running && NoteIsReadable())
-                    _star.Keys(Keyboard.current);
+                {
+                    var keys = Keyboard.current;
+                    if (keys != null && keys.tKey.wasPressedThisFrame && !UiKit.HasModifier(keys))
+                    {
+                        _auto = !_auto;
+                        if (_auto && Episode.Sim.Clock.SpeedIndex > 1)
+                            Episode.Sim.Clock.SetSpeed(1);
+                        _root.Hud.ShowBanner(_auto ? "Auto pace" : "Manual pace");
+                    }
+                    _star.Keys(keys);
+                }
                 return;
             }
             HoldInput(true);

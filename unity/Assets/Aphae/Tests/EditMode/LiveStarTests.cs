@@ -30,6 +30,84 @@ namespace Aphae.Tests
         static string Legacy([CallerFilePath] string here = "") =>
             Path.Combine(Path.GetDirectoryName(here), "SampleSaves", "before-the-first.save");
 
+        [TestCase(3, true)]
+        [TestCase(42, false)]
+        public void OneAnswerEvenAcrossReloadAndBothShotsReachTheDesk(int seed, bool starFirst)
+        {
+            var episode = Start(seed);
+            EpisodeStage.Until(episode, () => episode.CanCall, "a live reply");
+            int source = episode.LiveExchange.Id;
+            Assert.AreEqual(1, episode.DayPace);
+            Assert.IsFalse(episode.CallForReply(source - 1, true));
+            if (starFirst) Assert.IsTrue(episode.TryStar(source));
+            var copy = Reload(episode);
+            string spoken = null;
+            copy.Said += (_, line, __) => spoken = line;
+            Assert.AreEqual(episode.ReplyTime, copy.ReplyTime);
+            Assert.IsTrue(episode.CallForReply(source, true));
+            Assert.IsTrue(copy.CallForReply(source, true));
+            Assert.AreEqual(episode.LiveExchange.ObservedLine, spoken);
+            Assert.AreEqual(spoken, copy.LiveExchange.ObservedLine);
+            var reply = copy.LiveExchange;
+            if (!starFirst) Assert.IsTrue(copy.TryStar(reply.Id));
+            copy = Reload(copy);
+            Assert.IsTrue(copy.LivePairKept);
+            Assert.IsFalse(copy.CallForReply(source, true));
+            Assert.IsFalse(copy.CallForReply(reply.Id, false));
+            EpisodeStage.Play(copy, EpisodeChoice.Warn);
+            copy.StartCut();
+            Assert.AreEqual(1, copy.Cut.footage.Count(c => c.beatId == source));
+            Assert.AreEqual(1, copy.Cut.footage.Count(c => c.beatId == reply.Id));
+            Assert.AreEqual(1, copy.Card.Moments.Count(m => m.Starred));
+        }
+
+        [Test]
+        public void RefusingCostsTrustAndAcceptingChangesTheSpeakersOpinion()
+        {
+            bool no = false, yes = false;
+            for (int seed = 1; seed <= 20 && !(no && yes); seed++)
+            {
+                var episode = Start(seed);
+                EpisodeStage.Until(episode, () => episode.CanCall, "a live reply");
+                var beat = episode.LiveExchange;
+                var speaker = episode.Sim.Agents.Single(a => a.Id == beat.Who);
+                var listener = episode.Sim.Agents.Single(a => a.Id == beat.Other);
+                var opinion = speaker.Relationships.With(listener.Name);
+                float before = opinion.Affinity, trust = episode.Desk.TrustOf(listener);
+                int left = episode.Desk.MovesLeft;
+                Assert.Greater(episode.RefusalChance(true), episode.RefusalChance(false));
+                Assert.IsTrue(episode.CallForReply(beat.Id, true));
+                Assert.AreEqual(left, episode.Desk.MovesLeft);
+                if (episode.LiveExchange.Kind == "refusal")
+                {
+                    no = true;
+                    Assert.AreEqual(trust - 5, episode.Desk.TrustOf(listener));
+                    Assert.AreEqual(before, opinion.Affinity);
+                }
+                else
+                {
+                    yes = true;
+                    Assert.Less(opinion.Affinity, before);
+                    Assert.AreEqual(trust, episode.Desk.TrustOf(listener));
+                }
+            }
+            Assert.IsTrue(no && yes);
+        }
+
+        [Test]
+        public void PassingLeavesTheDayAlone()
+        {
+            var episode = Start(3);
+            EpisodeStage.Until(episode, () => episode.CanCall, "a live reply");
+            int id = episode.LiveExchange.Id;
+            for (int i = 0; i < Episode.ReplyWindow / Episode.StepMinutes; i++)
+                episode.Step();
+            Assert.IsFalse(episode.CallForReply(id, true));
+            EpisodeStage.Play(episode, EpisodeChoice.Warn);
+            var plain = EpisodeStage.Play(Start(3), EpisodeChoice.Warn);
+            CollectionAssert.AreEqual(plain.Footage.Select(c => c.line), episode.Footage.Select(c => c.line));
+        }
+
         [Test]
         public void OlderEpisodesRecoverTheirEvidenceWithoutAStar()
         {

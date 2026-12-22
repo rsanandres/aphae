@@ -14,6 +14,8 @@ namespace Aphae.Core
         public int id;
         /// <summary>In Simulation.Witnesses, or -1 for an introduction still waiting to play.</summary>
         public int beatId = -1;
+        /// <summary>Original clip id for a reply requested on the floor.</summary>
+        public int replyTo = -1;
         /// <summary>One of the kinds in cut.json.</summary>
         public string kind = "";
         public float minutes;

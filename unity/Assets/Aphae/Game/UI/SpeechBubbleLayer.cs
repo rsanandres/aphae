@@ -134,6 +134,10 @@ namespace Aphae.Game
         public void ShowInFull(AgentView speaker, string text, float duration, string tone = "", object part = null) =>
             Say(new BubbleLine { Speaker = speaker, Text = text, Seconds = duration, Tone = tone, Matters = true, Part = part });
 
+        public void ShowReply(AgentView speaker, string text, float duration, bool warm) =>
+            Say(new BubbleLine { Speaker = speaker, Text = text, Seconds = duration,
+                Tone = warm ? "warm" : "hostile", Matters = true, Reply = true });
+
         void Say(BubbleLine line)
         {
             // Hidden with the HUD on the title screen, where a bubble would not count down and
@@ -181,7 +185,7 @@ namespace Aphae.Game
         static void Write(Bubble bubble, BubbleLine line)
         {
             bubble.Line = line;
-            bubble.FillImage.color = line.Tone == "hostile" ? Palette.BubbleHostile : Palette.Bubble;
+            bubble.FillImage.color = line.Tone == "hostile" ? Palette.BubbleHostile : line.Reply ? Palette.WarmYellow : Palette.Bubble;
             bubble.Label.text = line.Text;
 
             // Size the bubble to its wrapped text.

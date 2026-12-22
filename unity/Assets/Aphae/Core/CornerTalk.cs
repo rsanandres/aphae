@@ -8,7 +8,7 @@ namespace Aphae.Core
     [Serializable]
     public sealed class PoolHabit
     {
-        public bool checkedIn;
+        public bool familiar;
         public int lastTopic, lastIndex;
         public int[] next;
         public int turns;
@@ -124,7 +124,12 @@ namespace Aphae.Core
                 case CornerMoment.Splash: Record(a, b, Threw, Hit, life); break;
                 case CornerMoment.Snub: Record(a, b, TooMuch, Stung, life); break;
                 case CornerMoment.Drench: Record(a, b, Woke, Woken, life); break;
-                case CornerMoment.Spill: Record(a, b, Spilled, Witness, life); break;
+                case CornerMoment.Spill: Record(a, b, Spilled, Soaked, life); break;
+                case CornerMoment.LastDrink: Record(a, b, Drink, Rival, life); break;
+                case CornerMoment.Volley: Record(a, b, Serve, Catch, life); break;
+                case CornerMoment.Party:
+                    for (int i = 0; i < _recent.Length; i++) Record(i, -1, Party, Party, life);
+                    break;
                 case CornerMoment.Crush: Record(a, b, Friend, Friend, life); break;
             }
         }
@@ -151,7 +156,8 @@ namespace Aphae.Core
                 string ask = first switch
                 {
                     Threw => "Your splash?", Hit => "Fun?", TooMuch => "Too much?", Stung => "That splash?",
-                    Woke => "Woke them?", Woken => "Awake now?", Spilled => "Your spill?", Witness => "That spill?",
+                    Woke => "Your splash?", Woken => "Startled?", Spilled => "Your spill?", Soaked => "Sticky?",
+                    Drink or Rival => "Last drink?", Serve or Catch => "That volley?", Party => "Big party?",
                     Landed => "Soft landing?", Visitor => "Company?", Left => "Needed space?",
                     Rejected => "That snub?", Truce => "Better now?", Friend => "Good company?",
                     _ => "You okay?"
@@ -175,8 +181,8 @@ namespace Aphae.Core
                     if (gap < best) { best = gap; other = j; }
                 }
             }
-            PoolTopic second = first is Hit or Stung or Woken ? Towel :
-                other < 0 ? Fine : Regard(i, other);
+            PoolTopic second = first is Hit or Stung or Woken or Soaked ? Towel :
+                other < 0 || first == Friend ? Fine : Regard(i, other);
             return new Offer(i, other, first, second, other < 0 ? "" : CastNames.Of(Agent(other)));
         }
 
@@ -190,22 +196,38 @@ namespace Aphae.Core
             return tie?.Affinity >= 15 || feeling >= SocialMemory.Threshold ? Friend : Nearby;
         }
 
-        public (PoolTopic topic, string line) Answer(Offer offer, bool second, bool cross, bool quiet)
+        public (PoolTopic topic, string line) Answer(Offer offer, bool second, bool quiet)
         {
             int i = offer.Person;
             var r = _recent[i];
             var a = Agent(i);
             var habit = _habits[i];
             var topic = second ? offer.Second : offer.First;
+            // They can fall out between the hearts, the hold and the pick.
+            if (topic is Friend or Wary or Nearby) topic = Regard(i, offer.Other);
             if (r.pokeLife > 0 && r.pokes >= 3) topic = Poked;
-            else if (a.UsingObject?.Type == "couch" && offer.First != Woken) topic = Sleep;
             else if (a.UsingObject?.Type == OfficeObject.ConfessionBooth ||
-                (a.TalkingTo != null || a.OffTheFloor && !a.InTheWater) && offer.First == Fine) topic = Busy;
-            else if ((cross || quiet) && offer.First == Fine && habit.turns % 3 == 2) topic = cross ? Cross : Sleep;
-            else if (topic == Fine)
+                a.TalkingTo != null && offer.First == Fine) topic = Busy;
+            else if (offer.First == Fine && a.UsingObject?.Type == "couch" &&
+                a.Needs.Get(NeedType.Energy) < (quiet ? 45 : 25)) topic = Sleep;
+            else if (offer.First == Fine && (a.Needs.Get(NeedType.Hunger) < 30 ||
+                a.Needs.Get(NeedType.Social) < 25)) topic = Cross;
+            else
             {
-                if (habit.checkedIn && habit.turns % 3 == 1) topic = Habit;
-                habit.checkedIn = true;
+                bool ritual = a.Id switch
+                {
+                    "alice" => topic == Fine,
+                    "bob" => topic == Landed,
+                    "clara" => topic == Threw,
+                    "dave" => second && topic is Nearby or Friend,
+                    "emma" => topic == Towel,
+                    _ => false
+                };
+                if (ritual)
+                {
+                    if (habit.familiar && habit.lastTopic != (int)Habit) topic = Habit;
+                    habit.familiar = true;
+                }
             }
             return (topic, habit.Answer(a.Id, topic));
         }

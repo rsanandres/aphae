@@ -31,10 +31,10 @@ namespace Aphae.Tests
                 }
                 var room = store.Open(pool, 17);
                 Assert.AreEqual(33, room.Sim.Seed);
-                Assert.AreEqual(PoolTopic.Fine, room.Talk.Answer(room.Talk.Ask(1), false, false, false).topic);
+                Assert.AreEqual(PoolTopic.Fine, room.Talk.Answer(room.Talk.Ask(0), false, false).topic);
                 store.Write(room);
                 var again = store.Open(pool, 17);
-                Assert.AreEqual(PoolTopic.Habit, again.Talk.Answer(again.Talk.Ask(1), false, false, false).topic);
+                Assert.AreEqual(PoolTopic.Habit, again.Talk.Answer(again.Talk.Ask(0), false, false).topic);
             }
             finally
             {

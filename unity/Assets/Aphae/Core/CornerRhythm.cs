@@ -207,7 +207,7 @@ namespace Aphae.Core
             {
                 CornerMoment.Splash when Draw(2) == 0 => Draw(2) == 0 ? "Again!" : "My turn!",
                 CornerMoment.Snub => Draw(2) == 0 ? "Cut it out." : "Not funny.",
-                CornerMoment.Drench when Draw(3) == 0 => "I was asleep!",
+                CornerMoment.Drench when Draw(3) == 0 => "Hey!",
                 CornerMoment.LastDrink when Draw(3) == 0 => Draw(2) == 0 ? "I called it!" : "Mine!",
                 CornerMoment.Spill => Draw(3) == 0 ? "Oops." : "",
                 CornerMoment.Party => "Everybody in!",

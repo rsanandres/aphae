@@ -19,7 +19,7 @@
     uint8_t _count, _radius;
     EventHotKeyRef _escape;
     NSTimer *_releaseCheck, *_hold;
-    BOOL _asked;
+    BOOL _asked, _picked;
     uint8_t _choice;
     id _outsideClick;
     int _socket;
@@ -93,6 +93,7 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
     [self endShortcut];
     _dragging = NO;
     _asked = NO;
+    [self setChoice:0];
     _cancelled = YES;
     [self command:'x' x:0 y:0];
 }
@@ -108,11 +109,17 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
 }
 - (void)mouseDown:(NSEvent *)event {
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    // The answer frame may already have replaced the rows by the time
+    // AppKit delivers the second half of a double click.
+    if (_picked && event.clickCount > 1) { _cancelled = YES; return; }
+    _picked = NO;
     if (_choice) {
+        _picked = YES;
         _cancelled = YES; // consume the matching mouseUp too
         for (int row = 0; row < 2; row++) {
             if (!NSPointInRect(point, [self choiceRect:row])) continue;
             [self command:'a' x:_choice y:row];
+            [self setChoice:0];
             return;
         }
         [self cancelDrag];
@@ -219,6 +226,12 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
 }
 
 - (void)setChoice:(uint8_t)choice {
+    // An offer packet may already be in flight when the panel hides.
+    if (!_panel.visible) choice = 0;
+    if (_choice && !choice && [_line containsString:@"\n"]) {
+        _line = nil;
+        self.needsDisplay = YES;
+    }
     _choice = choice;
     if (choice && !_outsideClick) {
         // Nonactivating panel: resign-key cannot tell us about a click outside.
@@ -313,7 +326,10 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
 }
 - (void)resize:(NSMenuItem *)sender {
     if (_dragging || _hold || _choice || _asked) [self cancelDrag];
-    [NSUserDefaults.standardUserDefaults setInteger:sender.tag forKey:@"size"];
+    [self applySize:sender.tag];
+}
+- (void)applySize:(NSInteger)size {
+    [NSUserDefaults.standardUserDefaults setInteger:size forKey:@"size"];
     [self show];
 }
 - (void)show {
@@ -446,6 +462,7 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
             self->_line = line;
             self->_speaker = speaker;
             const uint8_t *hits = packet.bytes;
+            if (hits[253] && !self->_panel.visible) self->_line = nil;
             [self setChoice:hits[253]];
             self->_count = MIN(hits[241], 5);
             self->_radius = hits[242];

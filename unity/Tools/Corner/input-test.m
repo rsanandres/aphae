@@ -10,6 +10,7 @@
 @end
 
 @implementation Probe
+- (void)applySize:(NSInteger)size {} // no preference writes
 - (void)command:(uint8_t)command x:(uint8_t)x y:(uint8_t)y {
     [self.sent appendFormat:@"%c", command];
 }
@@ -29,10 +30,11 @@
     _people[1] = NSMakePoint(160 / width, 40 / NSHeight(self.bounds));
     NSRect before = _panel.frame;
     NSMutableString *commands = ((Probe *)self).sent;
+    __block NSInteger clicks = 1;
     void (^post)(NSEventType, CGFloat, CGFloat) = ^(NSEventType type, CGFloat x, CGFloat y) {
         NSEvent *event = [NSEvent mouseEventWithType:type location:NSMakePoint(x, y)
             modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
-            windowNumber:self->_panel.windowNumber context:nil eventNumber:1 clickCount:1 pressure:1];
+            windowNumber:self->_panel.windowNumber context:nil eventNumber:1 clickCount:clicks pressure:1];
         [NSApp sendEvent:event];
     };
     post(NSEventTypeLeftMouseDown, 40, 60);
@@ -90,11 +92,35 @@
     assert(NSContainsRect(self.bounds, lower));
     post(NSEventTypeLeftMouseDown, NSMidX(lower), NSMidY(lower));
     post(NSEventTypeLeftMouseUp, NSMidX(lower), NSMidY(lower));
+    assert([commands isEqual:@"ptua"] && !_outsideClick);
+    clicks = 2;
+    post(NSEventTypeLeftMouseDown, NSMidX(lower), NSMidY(lower));
+    post(NSEventTypeLeftMouseUp, NSMidX(lower), NSMidY(lower));
     assert([commands isEqual:@"ptua"]);
+    clicks = 1;
+    [self setChoice:2];
     post(NSEventTypeLeftMouseDown, 40, 60);
     post(NSEventTypeLeftMouseUp, 40, 60);
     assert([commands isEqual:@"ptuax"]);
-    [self setChoice:0];
+    assert(!_outsideClick && !_choice);
+    for (int corner = 0; corner < 4; corner++) {
+        _speaker = NSMakePoint(corner & 1, corner >> 1);
+        for (int row = 0; row < 2; row++) {
+            NSRect box = [self choiceRect:row];
+            assert(NSContainsRect(self.bounds, box) && !NSIntersectsRect(self.handle, box));
+        }
+    }
+    [commands setString:@""];
+    [self setChoice:3];
+    post(NSEventTypeRightMouseDown, 10, 65);
+    assert(!_choice && !_outsideClick && [commands isEqual:@"x"]);
+    [self setChoice:4];
+    [self resize:nil];
+    assert(!_choice && !_outsideClick && [commands isEqual:@"xx"]);
+    post(NSEventTypeLeftMouseDown, 40, 60);
+    post(NSEventTypeLeftMouseDragged, -10, 60);
+    post(NSEventTypeLeftMouseUp, -10, 60);
+    assert(!_escape && !_hold && [commands isEqual:@"xxpmx"]);
     [commands setString:@""];
     post(NSEventTypeLeftMouseDown, 40, 60);
     [_hold fire];
@@ -107,7 +133,10 @@
     post(NSEventTypeLeftMouseDragged, width / 2 + 20, 10);
     assert(!NSEqualRects(before, _panel.frame));
     assert(commands.length == 0);
-    [_panel orderOut:nil];
+    [self setChoice:5];
+    [self toggle:nil];
+    [self setChoice:5]; // stale packet
+    assert(!_choice && !_outsideClick && !_panel.visible);
     _panel.contentView = nil;
 }
 @end

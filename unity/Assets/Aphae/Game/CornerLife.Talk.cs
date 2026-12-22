@@ -36,10 +36,9 @@ namespace Aphae.Game
 
         void Answer(bool second)
         {
-            var mood = (_cast[_talker].Visual as VelvetCharacter)?.Mood;
             int hour = DateTime.Now.Hour;
             (_topic, _caption) = _room.Talk.Answer(_offer, second,
-                mood is VelvetMood.Annoyed or VelvetMood.Sad, hour < 7 || hour >= 22);
+                hour < 7 || hour >= 22);
             _choosing = false;
             _talkAge = 0;
         }
@@ -56,16 +55,19 @@ namespace Aphae.Game
             {
                 gesture = _topic switch
                 {
-                    Threw or Landed => Gesture.Bounce,
-                    Woken or TooMuch or Stung => Gesture.Flinch,
+                    Threw or Landed or Party or Serve => Gesture.Bounce,
+                    Woken or Soaked or Catch or TooMuch or Stung => Gesture.Flinch,
                     Rejected or Sleep => Gesture.Lean,
                     Wary or Left or Busy or Cross or Poked => Gesture.Refuse,
-                    Hit or Truce or Friend or Habit or Fine => Gesture.Wave,
+                    Hit or Truce or Friend or Fine => Gesture.Wave,
+                    Habit when who.Agent.Id == "emma" => Gesture.Reach,
+                    Habit when who.Agent.Id is "clara" or "bob" => Gesture.Bounce,
+                    Habit => Gesture.Wave,
                     _ => Gesture.Reach
                 };
                 if (_talkAge > 4.7f || gesture == Gesture.Refuse)
                     toward = who.FocusPoint + Vector3.forward;
-                else if (_offer.Other >= 0 && _topic is Hit or Witness or Truce or Friend or Nearby)
+                else if (_offer.Other >= 0 && _topic is Hit or Soaked or Truce or Friend or Nearby)
                 {
                     var other = _cast[_offer.Other];
                     toward = other.FocusPoint;

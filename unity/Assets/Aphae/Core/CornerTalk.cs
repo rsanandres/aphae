@@ -34,6 +34,7 @@ namespace Aphae.Core
     public sealed class CornerTalk
     {
         public const float ReplySeconds = 6;
+        public event Action<int, int> MadeUp;
 
         sealed class Recent
         {
@@ -80,6 +81,7 @@ namespace Aphae.Core
                 {
                     previous = -1;
                     Record(a, b, Truce, Truce);
+                    MadeUp?.Invoke(a, b);
                     _apart[a,b] = _apart[b,a] = false;
                 }
             };

@@ -9,11 +9,13 @@ namespace Aphae.Game
     // One atomic file for both the sim and the moment in progress. No timestamps.
     public sealed class CornerSave
     {
-        readonly string _path;
+        readonly string _path, _folder;
+        public CornerPictures Pictures { get; private set; }
         readonly List<string> _setAside = new List<string>();
 
         public CornerSave(string folder)
         {
+            _folder = folder;
             if (folder != null) _path = Path.Combine(folder, "corner.save");
         }
 
@@ -41,6 +43,7 @@ namespace Aphae.Game
                 catch (Exception ex) { Debug.LogWarning("Corner could not resume. " + ex.Message); }
                 _setAside.Add(path);
             }
+            Pictures = room == null ? new CornerPictures() : CornerPictures.Open(_folder, room.Sim);
             return room ?? new CornerRhythm(PlayableSetBuilder.CreateSimulation(set, seed));
         }
 
@@ -68,6 +71,7 @@ namespace Aphae.Game
                 }
                 if (File.Exists(_path)) File.Replace(temp, _path, _path + ".before");
                 else File.Move(temp, _path);
+                Pictures?.Save(_folder, sim);
             }
             catch (Exception ex) { Debug.LogWarning("Corner could not save. " + ex.Message); }
         }

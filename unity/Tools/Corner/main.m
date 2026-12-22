@@ -17,7 +17,10 @@ static NSColor *frameColor(NSInteger minute) {
     NSPanel *_panel;
     NSStatusItem *_status;
     NSTask *_player;
-    CGImageRef _image;
+    CGImageRef _image, _prints[2];
+    NSString *_titles[2];
+    NSTimeInterval _until;
+    BOOL _back;
     BOOL _framed;
     NSString *_line;
     NSPoint _speaker;
@@ -125,6 +128,79 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
     [self command:command x:round(255 * MAX(0, MIN(1, p.x/self.bounds.size.width)))
                        y:round(255 * MAX(0, MIN(1, p.y/self.bounds.size.height)))];
 }
+// A print is a caption and the same bottom-up RGBA as the room.
+// No desktop capture, file path or image codec crosses the socket.
+enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * printHeight };
+- (void)hang:(NSData *)pair {
+    _until = 0;
+    for (int i = 0; i < 2; i++) {
+        CGImageRelease(_prints[i]);
+        _prints[i] = NULL;
+        if (pair.length < (i+1) * printBytes) break;
+        const uint8_t *record = pair.bytes + i * printBytes;
+        _titles[i] = [NSString stringWithUTF8String:(const char *)record];
+        NSData *pixels = [NSData dataWithBytes:record + 64 length:printBytes - 64];
+        CGDataProviderRef data = CGDataProviderCreateWithCFData((__bridge CFDataRef)pixels);
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        _prints[i] = CGImageCreate(printWidth, printHeight, 8, 32, printWidth*4, space,
+            (CGBitmapInfo)kCGImageAlphaPremultipliedLast, data, NULL, true, kCGRenderingIntentDefault);
+        CGColorSpaceRelease(space);
+        CGDataProviderRelease(data);
+    }
+}
+- (NSRect)printRect:(BOOL)large {
+    CGFloat s = NSWidth(self.bounds) / 640;
+    if (large) return NSMakeRect(124*s, 42*s, 392*s, 338*s);
+    return NSMakeRect(205*s, 279*s, 88*s, 74*s);
+}
+- (void)drawPrint:(int)i large:(BOOL)large {
+    CGContextRef c = NSGraphicsContext.currentContext.CGContext;
+    NSRect r = [self printRect:large];
+    CGFloat s = NSWidth(self.bounds)/640;
+    CGContextSaveGState(c);
+    if (large) {
+        NSTimeInterval remaining = _until - NSProcessInfo.processInfo.systemUptime;
+        CGFloat t = MAX(0, MIN(1, MIN(5 - remaining, remaining) / .24));
+        t = t*t*(3 - 2*t);
+        NSRect small = [self printRect:NO];
+        CGContextTranslateCTM(c, NSMidX(small) + t*(NSMidX(r) - NSMidX(small)),
+                              NSMaxY(small) + t*(NSMaxY(r) - NSMaxY(small)));
+        s *= .22 + .78*t;
+    } else CGContextTranslateCTM(c, NSMidX(r), NSMaxY(r));
+    CGContextScaleCTM(c, s, s);
+    if (!large) CGContextRotateCTM(c, i ? .18 : -.074);
+    CGFloat w = large ? 392 : 88, h = large ? 338 : 74;
+    NSRect paper = NSMakeRect(-w/2, -h, w, h);
+    [[NSColor colorWithWhite:.08 alpha:.4] setFill];
+    NSRectFill(NSOffsetRect(paper, 2, -4));
+    [[NSColor colorWithRed:1 green:.97 blue:.87 alpha:1] setFill];
+    NSRectFill(paper);
+    [[NSColor colorWithRed:.19 green:.12 blue:.2 alpha:1] setStroke];
+    [NSBezierPath strokeRect:paper];
+    CGFloat width = large ? 368 : 78;
+    NSRect picture = NSMakeRect(-width/2, large ? -288 : -63.5, width, width*.75);
+    [[NSColor colorWithRed:.20 green:.16 blue:.32 alpha:1] setFill];
+    NSRectFill(picture);
+    CGContextSaveGState(c);
+    CGContextTranslateCTM(c, 0, 2*NSMidY(picture));
+    CGContextScaleCTM(c, 1, -1);
+    CGContextSetInterpolationQuality(c, kCGInterpolationHigh);
+    CGContextDrawImage(c, picture, _prints[i]);
+    CGContextRestoreGState(c);
+    if (large) {
+        NSDictionary *attrs = @{ NSFontAttributeName:[NSFont systemFontOfSize:19 weight:NSFontWeightSemibold],
+            NSForegroundColorAttributeName:[NSColor colorWithRed:.14 green:.1 blue:.22 alpha:1] };
+        CGFloat width = [_titles[i] sizeWithAttributes:attrs].width;
+        [_titles[i] drawAtPoint:NSMakePoint(-width/2, -324) withAttributes:attrs];
+    } else if (!i) {
+        [[NSColor colorWithRed:.34 green:.13 blue:.12 alpha:1] setFill];
+        NSRectFill(NSMakeRect(-6, -11, 12, 20));
+        [[NSColor colorWithRed:1 green:.52 blue:.19 alpha:1] setFill];
+        NSRectFill(NSMakeRect(-4, -8, 8, 16));
+    }
+    CGContextRestoreGState(c);
+}
+
 - (void)mouseDown:(NSEvent *)event {
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     // The answer frame may already have replaced the rows by the time
@@ -149,7 +225,7 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
     _origin = _panel.frame.origin;
     _dragging = NO;
     _grip = NSPointInRect(point, self.handle);
-    if (_grip) return;
+    if (_grip) { _until = 0; return; }
     // Pick against the displayed frame. The player may be a frame
     // ahead by the time it receives the press.
     uint8_t person = UINT8_MAX;
@@ -162,6 +238,17 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
         best = distance;
     }
     _onPerson = person != UINT8_MAX;
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    BOOL open = now < _until;
+    if (!_onPerson && _prints[0] && (NSPointInRect(point, [self printRect:NO]) ||
+        (open && NSPointInRect(point, [self printRect:YES])))) {
+        _back = open && !_back && _prints[1];
+        _until = now + 5;
+        _cancelled = YES;
+        self.needsDisplay = YES;
+        return;
+    }
+    _until = 0;
     [self command:'p' x:person y:0];
     if (_onPerson) {
         _hold = [NSTimer scheduledTimerWithTimeInterval:.5 repeats:NO block:^(NSTimer *timer) {
@@ -300,6 +387,14 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
     [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.handle, 6, 4) xRadius:5 yRadius:5] fill];
     [[NSColor colorWithWhite:1 alpha:.9] setFill];
     [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.handle, 14, 7.5) xRadius:1.5 yRadius:1.5] fill];
+    if (_prints[0] && !(_dragging && _onPerson && !_grip)) {
+        if (_prints[1]) [self drawPrint:1 large:NO];
+        [self drawPrint:0 large:NO];
+        if (NSProcessInfo.processInfo.systemUptime < _until && !_choice) {
+            [self drawPrint:_back large:YES];
+            return;
+        }
+    }
     if (!_line.length) return;
     NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
     style.alignment = NSTextAlignmentCenter;
@@ -477,8 +572,19 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
     CFRelease(info);
 }
 
+- (BOOL)receive:(NSMutableData *)data {
+    size_t offset = 0;
+    while (offset < data.length) {
+        ssize_t n = recv(_socket, data.mutableBytes + offset, data.length - offset, 0);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return NO;
+        offset += n;
+    }
+    return YES;
+}
+
 // Each packet is a UTF-8 caption, hit circles, speaker coordinates and
-// a premultiplied RGBA frame, bottom row first.
+// a premultiplied RGBA frame, bottom row first. A changed pair follows it.
 // Bound the queue even while AppKit tracks a menu or the Mac goes to sleep.
 - (void)readFrames {
     const int w = 640;
@@ -486,15 +592,15 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
     size_t bytes = 256 + w*h*4;
     while (YES) @autoreleasepool {
         NSMutableData *packet = [NSMutableData dataWithLength:bytes];
-        size_t offset = 0;
-        while (offset < bytes) {
-            ssize_t n = recv(_socket, packet.mutableBytes + offset, bytes - offset, 0);
-            if (n < 0 && errno == EINTR) continue;
-            if (n <= 0) { [self disconnected]; return; }
-            offset += n;
-        }
-        NSString *line = [NSString stringWithUTF8String:packet.bytes];
+        if (![self receive:packet]) { [self disconnected]; return; }
         const uint8_t *header = packet.bytes;
+        NSString *line = [NSString stringWithUTF8String:packet.bytes];
+        NSMutableData *prints = nil;
+        if (header[240]) {
+            if (header[240] > 2) { [self disconnected]; return; }
+            prints = [NSMutableData dataWithLength:header[240] * printBytes];
+            if (![self receive:prints]) { [self disconnected]; return; }
+        }
         NSPoint speaker = NSMakePoint(header[254] / 255., header[255] / 255.);
         CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
         CGDataProviderRef data = CGDataProviderCreateWithData((void *)CFBridgingRetain(packet),
@@ -506,6 +612,7 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
         dispatch_sync(dispatch_get_main_queue(), ^{
             CGImageRelease(self->_image);
             self->_image = image;
+            if (prints) [self hang:prints];
             self->_line = line;
             self->_speaker = speaker;
             const uint8_t *hits = packet.bytes;

@@ -65,16 +65,23 @@ namespace Aphae.Game
 
         // The launcher passes a private duplex Unix socket as standard input.
         // EOF also stops the player if the host is killed.
-        [DllImport("libSystem", SetLastError = true)] static extern int recv(int fd, byte[] data, int count, int flags);
-        [DllImport("libSystem")] static extern int send(int fd, IntPtr data, int count, int flags);
+        const int Interrupted = 4, WouldBlock = 35; // Darwin EINTR and EAGAIN
+        [DllImport("libSystem", SetLastError = true)]
+        static extern IntPtr recv(int fd, [Out] byte[] data, UIntPtr count, int flags);
+        [DllImport("libSystem", SetLastError = true)]
+        static extern IntPtr send(int fd, IntPtr data, UIntPtr count, int flags);
         readonly byte[] _controls = new byte[3], _caption = new byte[256];
 
         int _received;
         bool ReadControls()
         {
             // One three-byte command per frame. A short read may split a click.
-            int n = recv(0, _controls, 3 - _received, 0x80); // MSG_DONTWAIT
-            if (n < 0) return Marshal.GetLastWin32Error() == 35; // Darwin EAGAIN
+            int n;
+            do
+            {
+                n = recv(0, _controls, (UIntPtr)(3 - _received), 0x80).ToInt32(); // MSG_DONTWAIT
+            } while (n < 0 && Marshal.GetLastWin32Error() == Interrupted);
+            if (n < 0) return Marshal.GetLastWin32Error() == WouldBlock;
             if (n == 0) return false;
             for (int i = 0; i < n; i++) _command[_received++] = _controls[i];
             if (_received < 3) return true;
@@ -93,13 +100,16 @@ namespace Aphae.Game
         {
             while (bytes > 0)
             {
-                int sent = send(0, data, bytes, 0);
+                int sent = send(0, data, (UIntPtr)bytes, 0).ToInt32();
+                if (sent < 0 && Marshal.GetLastWin32Error() == Interrupted) continue;
                 if (sent <= 0) return false;
                 data += sent;
                 bytes -= sent;
             }
             return true;
         }
+
+        void OnApplicationQuit() => _life?.Save();
 
         void OnDestroy()
         {
@@ -115,7 +125,7 @@ namespace Aphae.Game
             _pixels.ReadPixels(new Rect(0, 0, _room.width, _room.height), 0, 0, false);
             RenderTexture.active = old;
             Array.Clear(_caption, 0, _caption.Length);
-            string line = _life.Line;
+            string line = _life.Line ?? "";
             Encoding.UTF8.GetBytes(line, 0, Math.Min(80, line.Length), _caption, 0);
             _pixels.GetRawTextureData<byte>().CopyTo(_rgba);
             var pixels = GCHandle.Alloc(_rgba, GCHandleType.Pinned);
@@ -178,10 +188,12 @@ namespace Aphae.Game
             _sim.Secrets.Whispered += (speaker, _, line) => Say(speaker, line);
         }
 
+        public void Save() { } // Free-play preview has no save.
+
         void Say(AgentSim speaker, string line)
         {
             if (_close && _cast[_watch].Agent != speaker) return;
-            _line = speaker.Name + "  " + line.Replace('—', ',');
+            _line = CastNames.Of(speaker) + "  " + line.Replace('—', ',');
             _until = Time.time + 4;
         }
 

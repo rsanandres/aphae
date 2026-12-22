@@ -1,5 +1,6 @@
 #import <Cocoa/Cocoa.h>
 #import <sys/socket.h>
+#import <errno.h>
 
 @interface Room : NSView <NSApplicationDelegate>
 @end
@@ -13,6 +14,7 @@
     NSPoint _start, _origin;
     BOOL _dragging, _grip;
     int _socket;
+    dispatch_queue_t _commands;
     pid_t _fullPID;
 }
 
@@ -75,8 +77,7 @@
         if (!_dragging) {
             NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
             if (NSPointInRect(p, self.bounds)) {
-                uint8_t click[] = {'c', 255*p.x/self.bounds.size.width, 255*p.y/self.bounds.size.height};
-                send(_socket, click, sizeof(click), MSG_DONTWAIT);
+                [self command:'c' x:255*p.x/self.bounds.size.width y:255*p.y/self.bounds.size.height];
             }
         }
         return;
@@ -148,13 +149,13 @@
 - (void)show {
     [self place];
     [_panel orderFrontRegardless];
-    [self command:'s'];
+    [self command:'s' x:0 y:0];
     [self updateMenu];
 }
 - (void)toggle:(id)sender {
     if (!_panel.visible) { [self show]; return; }
     [_panel orderOut:nil];
-    [self command:'h'];
+    [self command:'h' x:0 y:0];
     [self updateMenu];
 }
 - (NSURL *)game {
@@ -185,21 +186,39 @@
 - (void)applicationWillTerminate:(NSNotification *)note {
     if (_socket >= 0) shutdown(_socket, SHUT_RDWR);
 }
-- (void)command:(char)command {
-    uint8_t message[] = {command, 0, 0};
-    if (_socket >= 0) send(_socket, message, sizeof(message), MSG_DONTWAIT);
+- (void)disconnected {
+    shutdown(_socket, SHUT_RDWR);
+    dispatch_async(dispatch_get_main_queue(), ^{ [NSApp terminate:nil]; });
+}
+
+// A blocking stream on a serial queue preserves order under backpressure
+// without holding up AppKit. Shutdown wakes a writer even if Unity hangs.
+- (void)command:(uint8_t)command x:(uint8_t)x y:(uint8_t)y {
+    if (_socket < 0) return;
+    dispatch_async(_commands, ^{
+        uint8_t message[] = {command, x, y};
+        size_t offset = 0;
+        while (offset < sizeof(message)) {
+            ssize_t n = send(self->_socket, message + offset, sizeof(message) - offset, 0);
+            if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+            if (n <= 0) { [self disconnected]; return; }
+            offset += n;
+        }
+    });
 }
 
 - (void)startPlayer {
     int pair[2];
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair)) { [NSApp terminate:nil]; return; }
     _socket = pair[0];
+    _commands = dispatch_queue_create("aphae.controls", DISPATCH_QUEUE_SERIAL);
     NSFileHandle *input = [[NSFileHandle alloc] initWithFileDescriptor:pair[1] closeOnDealloc:YES];
     _player = [NSTask new];
     _player.standardInput = input;
-    _player.executableURL = [NSBundle.mainBundle.bundleURL
-        URLByAppendingPathComponent:@"Contents/Helpers/Room.app/Contents/MacOS/Aphae"];
-    _player.arguments = @[@"-batchmode", @"-noaudio", @"--corner", @"-logFile",
+    NSURL *helpers = [NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Contents/Helpers"];
+    _player.executableURL = [helpers URLByAppendingPathComponent:@"Watch"];
+    NSString *player = [helpers URLByAppendingPathComponent:@"Room.app/Contents/MacOS/Aphae"].path;
+    _player.arguments = @[player, @"-batchmode", @"-noaudio", @"--corner", @"-logFile",
         [@"~/Library/Logs/AphaeCorner.log" stringByExpandingTildeInPath]];
     _player.terminationHandler = ^(NSTask *task) {
         dispatch_async(dispatch_get_main_queue(), ^{ [NSApp terminate:nil]; });
@@ -225,7 +244,8 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
         size_t offset = 0;
         while (offset < bytes) {
             ssize_t n = recv(_socket, packet.mutableBytes + offset, bytes - offset, 0);
-            if (n <= 0) return;
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) { [self disconnected]; return; }
             offset += n;
         }
         NSString *line = [NSString stringWithUTF8String:packet.bytes];

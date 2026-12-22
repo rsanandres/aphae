@@ -8,11 +8,12 @@ test -x "$player/Contents/MacOS/Aphae" || { echo "Build Aphae.app first" >&2; ex
 if test -e "$app"; then echo "Choose a new output path" >&2; exit 1; fi
 mkdir -p "$app/Contents/"{MacOS,Helpers,Resources}
 clang -O2 -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa Tools/Corner/main.m -o "$app/Contents/MacOS/Corner"
+clang -O2 -mmacosx-version-min=12.0 Tools/Corner/watch.c -o "$app/Contents/Helpers/Watch"
 ditto "$player" "$app/Contents/Helpers/Aphae.app"
 # Keep the headless renderer out of the Dock and the full game's launch path.
 # Clone files on APFS. On other volumes the second copy costs extra space.
 renderer="$app/Contents/Helpers/Room.app"
-cp -cR "$player" "$renderer" || ditto "$player" "$renderer"
+cp -cR "${player%/}" "$renderer" || ditto "$player" "$renderer"
 plutil -replace CFBundleIdentifier -string com.rsanandres.aphae.room "$renderer/Contents/Info.plist"
 plutil -insert LSBackgroundOnly -bool YES "$renderer/Contents/Info.plist"
 codesign --force --sign - "$renderer"

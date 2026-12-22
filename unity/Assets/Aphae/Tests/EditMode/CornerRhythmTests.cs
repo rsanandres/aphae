@@ -11,6 +11,16 @@ namespace Aphae.Tests
             new CornerRhythm(PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), seed));
 
         [Test]
+        public void OpensWithFiveDifferentActivities()
+        {
+            var room = Open(4);
+            Assert.AreEqual(5, room.Sim.Agents.Select(a => a.UsingObject?.Type).Distinct().Count());
+            Assert.IsTrue(room.Sim.Agents.All(a => a.UsingObject != null));
+            Assert.IsTrue(room.Sim.Agents.Any(a => a.InTheWater));
+            Assert.AreEqual(GameClock.StartMinutes, room.Sim.Clock.GameMinutes);
+        }
+
+        [Test]
         public void AGlanceLastsLongerThanItsWords()
         {
             var room = Open(7);
@@ -40,7 +50,7 @@ namespace Aphae.Tests
         [Test, Explicit("Eight hours open per seed, daylight, twelve frames per second")]
         public void EightHours()
         {
-            TestContext.Progress.WriteLine("seed,total,maxGap,repeat,pairRepeat,lines,lineRepeat,out,secrets,close,cold,splash,snub,volley,crush,party,simSplashes");
+            TestContext.Progress.WriteLine("seed,total,maxGap,repeat,pairRepeat,lines,lineRepeat,out,secrets,close,cold,splash,snub,volley,crush,party,drench,lastDrink,spill,simSplashes");
             for (int seed = 1; seed <= 20; seed++)
             {
                 var room = Open(seed);
@@ -48,7 +58,7 @@ namespace Aphae.Tests
                 int last = 0, gap = 0, total = 0, repeats = 0, pairs = 0, lines = 0, same = 0;
                 string prior = "", line = "";
                 var previous = CornerMoment.None;
-                var counts = new int[6];
+                var counts = new int[Enum.GetValues(typeof(CornerMoment)).Length];
                 for (int frame = 1; frame <= end; frame++)
                 {
                     room.Tick(1f / fps, false);

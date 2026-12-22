@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Aphae.Core
 {
-    public enum CornerMoment { None, Splash, Snub, Volley, Crush, Party }
+    public enum CornerMoment { None, Splash, Snub, Volley, Crush, Party, Drench, LastDrink, Spill }
 
     // Open seconds only. The room still decides who meets, who likes whom and
     // whether a splash stings. Only the timing of the acting lives here.
@@ -13,7 +13,7 @@ namespace Aphae.Core
         public sealed class Timing
         {
             public int roll, first, second;
-            public float next = 35, big = 10800, age = 20;
+            public float next = 35, big = 10800, age = 20, spread = 15;
             public CornerMoment last;
             public string line = "", previousLine = "";
         }
@@ -31,6 +31,7 @@ namespace Aphae.Core
         {
             Sim = sim;
             Time = timing ?? new Timing { roll = sim.Seed };
+            if (timing == null && sim.SetId == "pool") SettleIn();
             sim.Secrets.WasTold += (_, from, to, _) => Whisper?.Invoke(from, to);
             if (sim.Activities != null)
                 sim.Activities.Splashed += (from, to, funny) =>
@@ -40,6 +41,55 @@ namespace Aphae.Core
                     if (Moment == CornerMoment.None)
                         Start(funny ? CornerMoment.Splash : CornerMoment.Snub, from, to);
                 };
+        }
+
+        // Walk each arrival down the real approach (including the ladder)
+        // before the first frame, without advancing anyone else's clock.
+        void SettleIn()
+        {
+            Sim.EarlySocialHook = false;
+            foreach (var who in Sim.Agents)
+            {
+                string id = who.Id switch
+                {
+                    "alice" => "lounger_right", "bob" => "table_side", "clara" => "edge_front",
+                    "dave" => "pool_bar", "emma" => "ring_back", _ => null
+                };
+                foreach (var spot in Sim.Office.Objects)
+                {
+                    if (spot.Id != id || !spot.Suits(who)) continue;
+                    who.Position = spot.UsePoint;
+                    who.Execute(Decision.GoTo(spot));
+                    for (int i = 0; i < 1200 && who.State == AgentState.Walking; i++)
+                        who.Tick(Simulation.FixedStep);
+                    break;
+                }
+            }
+        }
+
+        // Only a free bystander moves. Never pull apart an ongoing talk,
+        // cancel a reservation or interrupt a booth visit.
+        void MakeSpace()
+        {
+            foreach (var who in Sim.Agents)
+            {
+                if (!who.CanThink || who.OffTheFloor || Sim.AgentsNear(who.Position, 55, who).Count < 3) continue;
+                OfficeObject best = null;
+                float space = 0;
+                foreach (var spot in Sim.Office.Objects)
+                {
+                    if (spot.Type == OfficeObject.ConfessionBooth || !spot.IsAvailable || !spot.Suits(who)) continue;
+                    float gap = float.MaxValue;
+                    foreach (var other in Sim.Agents)
+                        if (other != who) gap = Mathf.Min(gap, other.TargetObject == spot ? 0 :
+                            Vector2.Distance(other.Position, spot.UsePoint));
+                    if (gap <= space) continue;
+                    space = gap;
+                    best = spot;
+                }
+                if (best != null) who.Execute(Decision.GoTo(best));
+                break;
+            }
         }
 
         int Draw(int count)
@@ -56,6 +106,13 @@ namespace Aphae.Core
             Time.big -= seconds;
             // Give a gesture room to land before either participant moves on.
             Sim.Advance(seconds * (Moment != CornerMoment.None ? .025f : quiet ? .22f : .45f));
+            if (Moment != CornerMoment.None) return;
+            Time.spread -= seconds;
+            if (Time.spread <= 0)
+            {
+                Time.spread = quiet ? 45 : 36;
+                MakeSpace();
+            }
             if (Time.next > 0) return;
 
             AgentSim a = null, b = null;
@@ -80,23 +137,35 @@ namespace Aphae.Core
                 Time.big = 10800 + Draw(7201);
                 return;
             }
-            // Only show affection where there is some already.
-            AgentSim fan = null, friend = null;
-            if (Time.last != CornerMoment.Crush)
+            // Pick a situation the people here can actually play. These
+            // little disputes do not invent lasting memories or change ties.
+            AgentSim fan = null, friend = null, sleepy = null, swimmer = null, near = null, beside = null;
+            foreach (var one in Sim.Agents)
+            foreach (var other in Sim.Agents)
             {
-                foreach (var one in Sim.Agents)
-                foreach (var other in Sim.Agents)
+                if (one == other || !Available(one)) continue;
+                if (other.UsingObject?.Type == "couch" && one.UsingObject?.Type is OfficeObject.SwimRing or OfficeObject.PoolEdge)
                 {
-                    if (one == other || !Available(one) || !Available(other) ||
-                        !one.Relationships.All.TryGetValue(other.Name, out var tie) || tie.Affinity < 15 ||
-                        !other.Relationships.All.TryGetValue(one.Name, out var back) || back.Affinity < 15) continue;
-                    float gap = Vector2.Distance(one.Position, other.Position);
-                    if (gap < 22 || gap > 70 || (fan != null && Draw(2) == 0)) continue;
-                    fan = one;
-                    friend = other;
+                    sleepy = other;
+                    swimmer = one;
                 }
+                if (!Available(other)) continue;
+                float gap = Vector2.Distance(one.Position, other.Position);
+                if (gap < 22 || gap > 85 || Mathf.Abs(one.Position.x - other.Position.x) < 19) continue;
+                if (near == null || Draw(3) == 0) { near = one; beside = other; }
+                if (!one.Relationships.All.TryGetValue(other.Name, out var tie) || tie.Affinity < 15 ||
+                    !other.Relationships.All.TryGetValue(one.Name, out var back) || back.Affinity < 15) continue;
+                if (fan == null || Draw(2) == 0) { fan = one; friend = other; }
             }
-            if (fan != null) Start(CornerMoment.Crush, fan, friend);
+            // A nap by the water is fleeting. Give it priority when possible.
+            if (sleepy != null && Time.last != CornerMoment.Drench)
+                Start(CornerMoment.Drench, swimmer, sleepy);
+            else if (fan != null && Time.last != CornerMoment.Crush && Draw(3) == 0)
+                Start(CornerMoment.Crush, fan, friend);
+            else if (near != null && Time.last != CornerMoment.LastDrink && Draw(3) != 0)
+                Start(CornerMoment.LastDrink, near, beside);
+            else if (Time.last == CornerMoment.Volley || (Time.last != CornerMoment.Spill && Draw(2) == 0))
+                Start(CornerMoment.Spill, a, b);
             else Start(CornerMoment.Volley, a, b);
         }
 
@@ -119,8 +188,11 @@ namespace Aphae.Core
             Time.next = 135 + Draw(136);
             Time.line = kind switch
             {
-                CornerMoment.Splash => Draw(2) == 0 ? "Again!" : "My turn!",
+                CornerMoment.Splash when Draw(2) == 0 => Draw(2) == 0 ? "Again!" : "My turn!",
                 CornerMoment.Snub => Draw(2) == 0 ? "Cut it out." : "Not funny.",
+                CornerMoment.Drench when Draw(3) == 0 => "I was asleep!",
+                CornerMoment.LastDrink when Draw(3) == 0 => Draw(2) == 0 ? "I called it!" : "Mine!",
+                CornerMoment.Spill => Draw(3) == 0 ? "Oops." : "",
                 CornerMoment.Party => "Everybody in!",
                 CornerMoment.Crush when Draw(3) == 0 => "Stay a bit?",
                 _ => ""

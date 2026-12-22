@@ -7,8 +7,10 @@ namespace Aphae.Game
     // for the background action and for clicks, even during a volley.
     internal sealed class CornerProps
     {
-        readonly Transform _ball, _heart, _reply, _cloud;
-        readonly Transform[] _drops = new Transform[18];
+        readonly Transform _ball, _heart, _reply, _cloud, _cup, _juice, _anger;
+        readonly Transform[] _trail = new Transform[4];
+        readonly Transform[] _drops = new Transform[30];
+        readonly Transform[] _drips = new Transform[9];
         Vector3 _splash, _start;
         float _at = -10;
         public Vector3 Ball => _ball.position;
@@ -30,6 +32,31 @@ namespace Aphae.Game
             Build.Box(styles, _heart, "Point", new Vector3(.79f, .79f, .2f),
                 Vector3.down * .11f, Palette.NoirRed, SurfaceKind.Glow).transform.localRotation = Quaternion.Euler(0, 0, 45);
             _reply = Object.Instantiate(_heart, parent);
+            for (int i = 0; i < _trail.Length; i++)
+            {
+                _trail[i] = Object.Instantiate(_heart, parent);
+                _trail[i].localScale = Vector3.one * .34f;
+            }
+            _cup = Build.Group("Last orange fizz", parent, Vector3.zero);
+            Build.Cylinder(styles, _cup, "Orange", .32f, .84f, Vector3.zero, Palette.Orange, .44f, SurfaceKind.Glow);
+            Build.Cylinder(styles, _cup, "Rim", .48f, .12f, Vector3.up * .42f, Palette.White, kind: SurfaceKind.Glow);
+            Build.Cylinder(styles, _cup, "Straw", .065f, .75f, new Vector3(.11f, .7f, 0),
+                Palette.NoirRed, kind: SurfaceKind.Glow).transform.localRotation = Quaternion.Euler(0, 0, -22);
+            Build.Sphere(styles, _cup, "Slice", new Vector3(.23f, .23f, .07f),
+                new Vector3(-.3f, .5f, -.1f), Palette.WarmYellow, SurfaceKind.Glow);
+            _cup.localScale = Vector3.one * 1.25f;
+            _juice = Build.Sphere(styles, parent, "Spill", new Vector3(1.2f, .06f, .83f),
+                Vector3.zero, Palette.Orange, SurfaceKind.Glow).transform;
+            for (int i = 0; i < _drips.Length; i++)
+                _drips[i] = Build.Sphere(styles, parent, "Drip", new Vector3(.13f, .22f, .13f),
+                    Vector3.zero, i % 2 == 0 ? Palette.WarmYellow : Palette.Orange, SurfaceKind.Glow).transform;
+            _anger = Build.Group("Temper", parent, Vector3.zero);
+            _anger.rotation = turn;
+            for (int i = -1; i <= 1; i++)
+                Build.Box(styles, _anger, "Flare", new Vector3(.19f, .74f, .12f),
+                    Vector3.right * (.46f * i), Palette.NoirRed, SurfaceKind.Glow).transform.localRotation =
+                    Quaternion.Euler(0, 0, -33 * i);
+
             _cloud = Build.Group("Rain cloud", parent, Vector3.zero);
             _cloud.rotation = turn;
             for (int i = -1; i <= 1; i++)
@@ -85,29 +112,66 @@ namespace Aphae.Game
                 }
                 _ball.position = Arc(home, flying, Mathf.Clamp01(Mathf.Min(t, CornerRhythm.Hold - t)), 1);
             }
-            _heart.gameObject.SetActive(moment == CornerMoment.Crush);
-            _reply.gameObject.SetActive(moment == CornerMoment.Crush && t > 1);
-            _heart.position = a + Vector3.up * 2.28f;
-            _reply.position = b + Vector3.up * 2.28f;
-            _heart.localScale = Vector3.one * (.85f + .12f * Mathf.Sin(t * 6));
-            _reply.localScale = Vector3.one * (.72f + .12f * Mathf.Sin(t * 6 - 1));
+            bool hearts = moment == CornerMoment.Crush;
+            _heart.gameObject.SetActive(hearts);
+            _reply.gameObject.SetActive(hearts && t > 1);
+            _heart.position = a + Vector3.up * 2.38f;
+            _reply.position = b + Vector3.up * 2.38f;
+            _heart.localScale = _reply.localScale = Vector3.one * (.73f + .12f * Mathf.Sin(t * 6));
+            for (int i = 0; i < _trail.Length; i++)
+            {
+                var link = _trail[i];
+                link.gameObject.SetActive(hearts);
+                if (hearts) link.position = Arc(_heart.position, _reply.position,
+                    Mathf.Repeat((i + t * 1.5f) / _trail.Length, 1), .57f);
+            }
+
+            bool spill = moment == CornerMoment.Spill;
+            bool feud = moment == CornerMoment.LastDrink;
+            bool wake = moment == CornerMoment.Drench;
             _cloud.gameObject.SetActive(sulk && t > 1);
-            _cloud.position = b + Vector3.up * 2.5f;
+            _cloud.position = b + Vector3.up * 2.7f;
+            _anger.gameObject.SetActive((sulk || feud || wake || spill) && t > 1);
+            _anger.position = b + Vector3.up * (sulk ? 1.9f : 2.45f) + Vector3.right * (.16f * Mathf.Sin(t * 12));
+            _cup.gameObject.SetActive(feud || spill);
+            _juice.gameObject.SetActive(spill && t > 1);
+            foreach (var drip in _drips) drip.gameObject.SetActive(spill && t > 1);
+            if (feud)
+            {
+                _cup.position = Vector3.Lerp(a, b, .5f + .21f * Mathf.Sin(t * 4)) + Vector3.up * 2.3f + Vector3.back * .88f;
+                _cup.rotation = Quaternion.Euler(0, 0, 23 * Mathf.Sin(t * 4));
+            }
+            if (spill)
+            {
+                // The cup catches on their head. Keep the overturned cup
+                // visible even when the puddle runs behind a sunbed.
+                float side = b.x > 0 ? -1 : 1;
+                _juice.position = new Vector3(b.x + side, Mathf.Max(.12f, b.y - .64f), b.z - .8f);
+                var hat = b + new Vector3(side * .56f, 2.17f, -.44f);
+                _cup.position = Arc(a + Vector3.up, hat, Mathf.Clamp01(t), 2);
+                _cup.rotation = Quaternion.Euler(0, 0, side * (510 + 8 * Mathf.Sin(t * 5)) * Mathf.Min(t, 1));
+                for (int i = 0; i < _drips.Length; i++)
+                    _drips[i].position = hat + new Vector3(side * (.28f + .2f * (i % 3)),
+                        -.4f - Mathf.Repeat(t * 2.5f + i * .81f, 2.3f), -.2f);
+            }
             float since = Time.time - _at;
             bool tap = since < 1.15f;
             for (int i = 0; i < _drops.Length; i++)
             {
                 var drop = _drops[i];
-                drop.gameObject.SetActive(play || sulk || tap || party);
+                drop.gameObject.SetActive(play || sulk || tap || party || wake);
                 if (!drop.gameObject.activeSelf) continue;
                 float angle = i * 2.4f;
                 var side = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
                 if (tap)
                     drop.position = Arc(_splash, _splash + side * 1.6f, since / 1.15f, 1 + .6f * (i % 3));
+                else if (wake)
+                    drop.position = Arc(a, b, Mathf.Repeat(i / (float)_drops.Length + t, 1), 1.9f + i % 3 * .2f)
+                        + side * .32f + Vector3.up * .6f;
                 else if (sulk && t > 1)
                     drop.position = _cloud.position + side * .62f - Vector3.up * (.32f + Mathf.Repeat(t * 3 + i * .29f, 1.65f));
                 else if (party)
-                    drop.position = new Vector3(i - 8.5f, 6 - Mathf.Repeat(t * 3 + i * 1.61f, 6), .2f);
+                    drop.position = new Vector3((i - 14.5f) * .63f, 6 - Mathf.Repeat(t * 3 + i * 1.61f, 6), .2f);
                 else
                 {
                     // Keep the spray connected to both swimmers. A tight

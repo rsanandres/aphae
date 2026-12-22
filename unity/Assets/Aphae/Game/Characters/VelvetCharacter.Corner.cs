@@ -12,6 +12,14 @@ namespace Aphae.Game
 
         void CornerPose(ref Vector3 body, ref Vector3 offset, ref Vector3 head, ref float lids)
         {
+            if (_pool == PoolAction.Recline)
+            {
+                // Sit bolt upright when startled, keeping the hip on the bed.
+                var hip = Vector3.up * HipHeight;
+                body = new Vector3(-8, 0, 0);
+                offset = hip - Quaternion.Euler(body) * hip;
+                lids = 1;
+            }
             float bob = Mathf.Abs(Mathf.Sin(Beat * 5));
             switch (GestureNow)
             {

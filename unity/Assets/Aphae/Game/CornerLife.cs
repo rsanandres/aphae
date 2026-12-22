@@ -19,7 +19,8 @@ namespace Aphae.Game
         float _elapsed, _sinceSave, _pokeAge = 10;
         AgentView _tapped;
         Gesture _answer;
-        readonly bool[] _again;
+        readonly CornerReaction[] _reactions;
+        bool _waterAgain, _ballAgain;
         int _glancer;
         float _glanceIn = 12;
         bool _ball;
@@ -35,11 +36,14 @@ namespace Aphae.Game
             _room = _save.Open(def, root.RunSeed);
             var stage = PlayableSetStage.Create(root.transform, def, camera, assets);
             _cast = new AgentView[_room.Sim.Agents.Count];
-            _again = new bool[_cast.Length + 2]; // one per person, water and ball
+            _reactions = new CornerReaction[_cast.Length];
+            var turn = Quaternion.Euler(40, 0, 0);
             for (int i = 0; i < _cast.Length; i++)
             {
                 var view = AgentView.Create(root.transform, root.Styles, _room.Sim, null, _room.Sim.Agents[i], visuals);
-                view.ApplySetPlacement(stage, def.primitiveCharacterScale);
+                view.ApplySetPlacement(stage, def.primitiveCharacterScale * 1.34f);
+                view.enabled = false; // step after clicks and before the same frame renders
+                _reactions[i] = new CornerReaction(view, root.Styles, root.transform, turn);
                 _cast[i] = view;
             }
             stage.SetLook(def.defaultLook, _cast);
@@ -51,9 +55,8 @@ namespace Aphae.Game
             _warm = stage.transform.Find("Warm").GetComponent<Light>();
             _cool = stage.transform.Find("Cool").GetComponent<Light>();
             camera.orthographic = true;
-            camera.orthographicSize = 6.05f;
-            var turn = Quaternion.Euler(38, 0, 0);
-            camera.transform.SetPositionAndRotation(Vector3.up * 1.35f - turn * Vector3.forward * 25, turn);
+            camera.orthographicSize = 5.56f;
+            camera.transform.SetPositionAndRotation(new Vector3(.72f, 1.5f, 0) - turn * Vector3.forward * 25, turn);
             _props = new CornerProps(root.Styles, root.transform, turn);
             _room.Whisper += (speaker, other) =>
             {
@@ -128,9 +131,21 @@ namespace Aphae.Game
                     Act(b, funny ? Gesture.Bounce : Gesture.Refuse,
                         b.FocusPoint + Vector3.back + Vector3.right * (funny ? -side : side), t);
                     break;
+                case CornerMoment.Drench:
+                    Act(a, Gesture.Reach, b.FocusPoint, t);
+                    if (t > .7f) Act(b, Gesture.Refuse, a.FocusPoint, t);
+                    break;
+                case CornerMoment.Spill:
+                    Act(a, Gesture.Flinch, b.FocusPoint, t);
+                    Act(b, Gesture.Refuse, a.FocusPoint, t);
+                    break;
+                case CornerMoment.LastDrink:
+                    Act(a, Gesture.Reach, b.FocusPoint, t);
+                    Act(b, Gesture.Refuse, a.FocusPoint, t);
+                    break;
                 case CornerMoment.Crush:
                     Act(a, Gesture.Lean, b.FocusPoint, t);
-                    Act(b, t < 1 ? Gesture.Flinch : Gesture.Wave, a.FocusPoint, t);
+                    Act(b, t < 1 ? Gesture.Flinch : Gesture.Lean, a.FocusPoint, t);
                     break;
                 case CornerMoment.Party:
                     foreach (var view in _cast) Act(view, Gesture.Bounce, _props.Ball, t);
@@ -145,6 +160,7 @@ namespace Aphae.Game
                 Act(_tapped, _answer, _target, _pokeAge);
                 if (_ball) _props.Lob(_tapped, _pokeAge, _answer == Gesture.Refuse);
             }
+            foreach (var reaction in _reactions) reaction.Step(delta);
         }
 
         static void Act(AgentView view, Gesture gesture, Vector3 face, float age)
@@ -164,32 +180,39 @@ namespace Aphae.Game
 
         public void Poke(Vector2 point)
         {
-            AgentView who = null;
+            int nearest = 0;
             float best = float.PositiveInfinity;
-            foreach (var view in _cast)
+            for (int i = 0; i < _cast.Length; i++)
             {
-                float d = Distance(point, view.transform.position + Vector3.up * .98f);
+                // Repeated clicks can follow a jump or stay where it started.
+                var center = _cast[i].transform.position + Vector3.up * .98f;
+                float d = Mathf.Min(Distance(point, center), Distance(point, center + _reactions[i].Offset));
                 if (d >= best) continue;
                 best = d;
-                who = view;
+                nearest = i;
             }
+            var who = _cast[nearest];
             bool ball = Distance(point, _props.Ball) < .82f;
-            bool person = !ball && best < 1.03f;
+            if (!ball && best < 1.24f)
+            {
+                if (_reactions[nearest].Hit())
+                    _props.Splash(who.FocusPoint);
+                return;
+            }
             var ray = _camera.ViewportPointToRay(point);
             new Plane(Vector3.up, Vector3.up).Raycast(ray, out float enter);
             var hit = ray.GetPoint(enter);
-            bool water = !person && !ball && hit.x > -9.3f && hit.x < 1.08f &&
+            bool water = !ball && hit.x > -9.3f && hit.x < 1.08f &&
                 hit.z > -3.78f && hit.z < 2.18f;
-            if (!person && !ball && !water) return;
+            if (!ball && !water) return;
             _target = hit;
             _ball = ball;
-            int target = person ? Array.IndexOf(_cast, who) : _cast.Length + (ball ? 1 : 0);
-            bool again = _again[target];
-            _again[target] = !again;
+            bool again = ball ? _ballAgain : _waterAgain;
+            if (ball) _ballAgain = !again;
+            else _waterAgain = !again;
             _tapped = who;
             _pokeAge = 0;
             if (_ball) { _target = _props.Ball; _props.PickUp(); }
-            if (person) _target = who.FocusPoint + Vector3.back;
             if (water) _props.Splash(_target);
 
             var mood = (who.Visual as VelvetCharacter)?.Mood;
@@ -199,15 +222,7 @@ namespace Aphae.Game
             _answer = (cross || (mona && water)) ? (again ? Gesture.Flinch : Gesture.Refuse)
                 : shy && !again ? Gesture.Flinch
                 : _ball ? (again ? Gesture.Reach : Gesture.Bounce)
-                : water ? (again ? Gesture.Wave : Gesture.Bounce)
-                : who.Agent.Id switch
-                {
-                    "dave" => again ? Gesture.Refuse : Gesture.Lean,
-                    "emma" => again ? Gesture.Bounce : Gesture.Reach,
-                    "alice" => again ? Gesture.Lean : Gesture.Bounce,
-                    "bob" => again ? Gesture.Wave : Gesture.Lean,
-                    _ => again ? Gesture.Bounce : Gesture.Wave
-                };
+                : again ? Gesture.Wave : Gesture.Bounce;
         }
     }
 }

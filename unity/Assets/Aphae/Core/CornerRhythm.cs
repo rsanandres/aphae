@@ -12,6 +12,7 @@ namespace Aphae.Core
         [Serializable]
         public sealed class Timing
         {
+            public PoolHabit[] habits;
             public int roll, first, second;
             public float next = 35, big = 10800, age = 20, spread = 15;
             public CornerMoment last;
@@ -21,6 +22,7 @@ namespace Aphae.Core
         public const float Hold = 16;
         public event Action<AgentSim, AgentSim> Whisper;
         public readonly Timing Time;
+        public readonly CornerTalk Talk;
         public readonly Simulation Sim;
         public float WalkRate { get; private set; }
         public CornerMoment Moment => Time.age < Hold ? Time.last : CornerMoment.None;
@@ -32,6 +34,7 @@ namespace Aphae.Core
         {
             Sim = sim;
             Time = timing ?? new Timing { roll = sim.Seed };
+            Talk = new CornerTalk(this);
             if (timing == null && sim.SetId == "pool") SettleIn();
             sim.Secrets.WasTold += (_, from, to, _) => Whisper?.Invoke(from, to);
             if (sim.Activities != null)
@@ -102,6 +105,7 @@ namespace Aphae.Core
 
         public void Tick(float seconds, bool quiet)
         {
+            Talk.Tick(seconds);
             Time.age += seconds;
             Time.next -= seconds * (quiet ? .72f : 1);
             Time.big -= seconds;
@@ -197,6 +201,7 @@ namespace Aphae.Core
             Time.second = Index(b);
             Time.age = 0;
             Time.last = kind;
+            Talk.Moment(kind, Time.first, Time.second);
             Time.next = 135 + Draw(136);
             Time.line = kind switch
             {

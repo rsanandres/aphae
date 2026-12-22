@@ -79,7 +79,7 @@ jobs:
           passed_ids = {r.get("testId") for r in tests.findall(".//{*}UnitTestResult") if r.get("outcome") == "Passed"}
           passed = {t.find("{*}TestMethod").get("className").split(".")[-1]
                     for t in tests.findall(".//{*}UnitTest") if t.get("id") in passed_ids}
-          missing = {"CornerRhythmTests", "CornerDropTests", "CornerSaveTests"} - passed
+          missing = {"CornerRhythmTests", "CornerDropTests", "CornerSaveTests", "CornerTalkTests"} - passed
           if missing:
               raise SystemExit(f"Missing corner suites: {missing}")
           PY

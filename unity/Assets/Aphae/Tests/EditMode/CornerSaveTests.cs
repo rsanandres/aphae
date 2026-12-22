@@ -9,6 +9,40 @@ namespace Aphae.Tests
     public class CornerSaveTests
     {
         [Test]
+        public void APreTalkHeaderOpensAndThenRemembersTheCheckIn()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            var store = new CornerSave(folder);
+            var pool = PlayableSetDefinition.Load("pool");
+            try
+            {
+                store.Write(store.Open(pool, 33));
+                string path = Path.Combine(folder, "corner.save");
+                byte[] body;
+                using (var reader = new BinaryReader(File.OpenRead(path)))
+                {
+                    reader.ReadString();
+                    body = reader.ReadBytes((int)(reader.BaseStream.Length - reader.BaseStream.Position));
+                }
+                using (var writer = new BinaryWriter(File.Create(path)))
+                {
+                    writer.Write("{\"roll\":33,\"age\":100,\"next\":15,\"last\":0}");
+                    writer.Write(body);
+                }
+                var room = store.Open(pool, 17);
+                Assert.AreEqual(33, room.Sim.Seed);
+                Assert.AreEqual(PoolTopic.Fine, room.Talk.Answer(room.Talk.Ask(1), false, false, false).topic);
+                store.Write(room);
+                var again = store.Open(pool, 17);
+                Assert.AreEqual(PoolTopic.Habit, again.Talk.Answer(again.Talk.Ask(1), false, false, false).topic);
+            }
+            finally
+            {
+                foreach (string file in Directory.GetFiles(folder)) File.Delete(file);
+            }
+        }
+
+        [Test]
         public void ClosingMidMomentLeavesTheEpisodeAlone()
         {
             string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

@@ -134,6 +134,8 @@ namespace Aphae.Game
                 _caption[243 + 2 * i] = (byte)Mathf.RoundToInt(Mathf.Clamp01(centre.x) * 255);
                 _caption[244 + 2 * i] = (byte)Mathf.RoundToInt(Mathf.Clamp01(centre.y) * 255);
             }
+            // A nonzero id marks a two-row offer. Ignore stale clicks on the previous frame.
+            _caption[253] = _life.ChoiceId;
             // The last two bytes use the same bottom-left coordinates as clicks.
             if (line.Length > 0)
             {

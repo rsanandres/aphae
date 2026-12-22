@@ -11,6 +11,7 @@
     NSStatusItem *_status;
     NSTask *_player;
     CGImageRef _image;
+    BOOL _framed;
     NSString *_line;
     NSPoint _speaker;
     NSPoint _start, _origin;
@@ -34,6 +35,13 @@
     _panel = [[NSPanel alloc] initWithContentRect:NSZeroRect
         styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
         backing:NSBackingStoreBuffered defer:NO];
+    _framed = [NSUserDefaults.standardUserDefaults boolForKey:@"framed"];
+    // WindowServer routes presses through zero-alpha pixels in the finished
+    // window, including gaps around the native caption and grip. AppKit keeps
+    // a drag with the view that received mouseDown, even across such gaps.
+    _panel.opaque = NO;
+    _panel.backgroundColor = NSColor.clearColor;
+    _panel.hasShadow = NO;
     _panel.level = NSFloatingWindowLevel;
     _panel.hidesOnDeactivate = NO;
     _panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
@@ -251,18 +259,26 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
 }
 
 - (void)drawRect:(NSRect)dirty {
-    [[NSColor colorWithRed:.14 green:.1 blue:.22 alpha:1] setFill];
-    NSRectFill(self.bounds);
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    if (_framed) {
+        [[NSColor colorWithRed:.92 green:.83 blue:.73 alpha:1] setFill];
+        NSRectFill(self.bounds);
+    } else if (!_image) {
+        CGContextClearRect(context, self.bounds);
+    }
     if (_image) {
-        CGContextRef context = NSGraphicsContext.currentContext.CGContext;
         CGContextSaveGState(context);
+        // Replace the previous frame, including places people just left.
+        if (!_framed) CGContextSetBlendMode(context, kCGBlendModeCopy);
         CGContextTranslateCTM(context, 0, self.bounds.size.height);
         CGContextScaleCTM(context, 1, -1); // ReadPixels starts at the bottom.
         CGContextDrawImage(context, self.bounds, _image);
         CGContextRestoreGState(context);
     }
-    [[NSColor colorWithWhite:1 alpha:.24] setStroke];
-    [NSBezierPath strokeRect:NSInsetRect(self.bounds, .5, .5)];
+    if (_framed) {
+        [[NSColor colorWithWhite:1 alpha:.24] setStroke];
+        [NSBezierPath strokeRect:NSInsetRect(self.bounds, .5, .5)];
+    }
     [[NSColor colorWithWhite:0 alpha:.5] setFill];
     [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.handle, 6, 4) xRadius:5 yRadius:5] fill];
     [[NSColor colorWithWhite:1 alpha:.9] setFill];
@@ -322,12 +338,20 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
         item.tag = i;
         item.state = i == [NSUserDefaults.standardUserDefaults integerForKey:@"size"];
     }
+    NSMenuItem *background = [menu addItemWithTitle:@"See-through" action:@selector(changeBackground:) keyEquivalent:@""];
+    background.state = !_framed;
     [menu addItem:NSMenuItem.separatorItem];
     [menu addItemWithTitle:_panel.visible ? @"Hide" : @"Show" action:@selector(toggle:) keyEquivalent:@""];
     [menu addItemWithTitle:@"Open episode" action:@selector(full:) keyEquivalent:@""];
     [menu addItemWithTitle:@"Quit aphae" action:@selector(quit:) keyEquivalent:@""];
     for (NSMenuItem *item in menu.itemArray) item.target = self;
     self.menu = _status.menu = menu;
+}
+- (void)changeBackground:(NSMenuItem *)sender {
+    _framed = !_framed;
+    [NSUserDefaults.standardUserDefaults setBool:_framed forKey:@"framed"];
+    self.needsDisplay = YES;
+    [self updateMenu];
 }
 - (void)resize:(NSMenuItem *)sender {
     if (_dragging || _hold || _choice || _asked) [self cancelDrag];
@@ -436,7 +460,7 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
 }
 
 // Each packet is a UTF-8 caption, hit circles, speaker coordinates and
-// an opaque RGBA frame, bottom row first.
+// a premultiplied RGBA frame, bottom row first.
 // Bound the queue even while AppKit tracks a menu or the Mac goes to sleep.
 - (void)readFrames {
     const int w = 640;
@@ -457,7 +481,7 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
         CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
         CGDataProviderRef data = CGDataProviderCreateWithData((void *)CFBridgingRetain(packet),
             packet.bytes + 256, bytes - 256, releasePacket);
-        CGImageRef image = CGImageCreate(w, h, 8, 32, w*4, space, (CGBitmapInfo)kCGImageAlphaNoneSkipLast,
+        CGImageRef image = CGImageCreate(w, h, 8, 32, w*4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast,
             data, NULL, true, kCGRenderingIntentDefault);
         CGDataProviderRelease(data);
         CGColorSpaceRelease(space);

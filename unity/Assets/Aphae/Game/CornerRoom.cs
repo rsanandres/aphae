@@ -28,14 +28,23 @@ namespace Aphae.Game
             _camera = Camera.main;
             _life = new CornerLife(root, assets, visuals, _camera);
 
+            // Black foot shadows darken the deck without punching holes in it
+            // or casting stray pixels through the gaps in the railing.
+            root.Styles.MaterialFor(Palette.Shadow, SurfaceKind.Transparent)
+                .SetFloat("_ColorMask", (float)(ColorWriteMask.All & ~ColorWriteMask.Alpha));
+
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 12;
             assets.ambientOcclusionFeature?.SetActive(false);
             assets.pipeline.msaaSampleCount = 1;
-            _camera.GetUniversalAdditionalCameraData().renderShadows = false;
+            var data = _camera.GetUniversalAdditionalCameraData();
+            data.renderShadows = false;
+            data.renderPostProcessing = false;
+            _camera.allowHDR = false;
+            _camera.backgroundColor = Color.clear;
             const int width = 640;
             _camera.enabled = false;
-            _camera.targetTexture = _room = new RenderTexture(width, width * 5 / 8, 24);
+            _camera.targetTexture = _room = new RenderTexture(width, width * 5 / 8, 24, RenderTextureFormat.ARGB32);
             _pixels = new Texture2D(width, _room.height, TextureFormat.RGBA32, false);
             _rgba = new byte[width * _room.height * 4];
             Debug.Log($"Corner {_room.width}x{_room.height} {GraphicsSettings.currentRenderPipeline}");

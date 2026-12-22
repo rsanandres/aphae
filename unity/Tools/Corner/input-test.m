@@ -7,22 +7,66 @@
 
 @interface Probe : Room
 @property(nonatomic, strong) NSMutableString *sent;
+@property(nonatomic) uint8_t pickedRow;
 @end
 
 @implementation Probe
 - (void)applySize:(NSInteger)size {} // no preference writes
 - (void)command:(uint8_t)command x:(uint8_t)x y:(uint8_t)y {
     [self.sent appendFormat:@"%c", command];
+    if (command == 'a') self.pickedRow = y;
 }
 @end
 
 @implementation Room (Test)
+// Exercise the same composition that supplies WindowServer's hit region.
+// Draw over an opaque frame first to catch stale pixels after a switch.
+- (void)checkAlpha {
+    int w = NSWidth(self.bounds), h = NSHeight(self.bounds);
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef bitmap = CGBitmapContextCreate(NULL, w, h, 8, 4*w, space, kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);
+    CGContextSetRGBFillColor(bitmap, 1, 1, 1, 1);
+    CGContextFillRect(bitmap, CGRectMake(w/4, h/4, w/2, h/2));
+    _image = CGBitmapContextCreateImage(bitmap);
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:bitmap flipped:NO];
+    uint8_t *pixels = CGBitmapContextGetData(bitmap);
+    _framed = YES;
+    [self drawRect:self.bounds];
+    assert(pixels[3] == 255);
+    _framed = NO;
+    _line = @"Hello";
+    _speaker = NSMakePoint(.5, .68);
+    [self drawRect:self.bounds];
+    assert(pixels[3] == 0);
+    assert(pixels[4 * (w * (h/2) + w/2) + 3] == 255); // white stays solid
+    assert(pixels[4 * (w * (h-10) + w/2) + 3] != 0); // grip
+    assert(pixels[4 * (w * (int)(h * .205 - 15) + w/2) + 3] == 255); // bubble
+    CGImageRelease(_image);
+    _image = NULL;
+    // Each row must have its own solid hit surface even over empty sky.
+    _line = @"Soft landing?\nAnd Pip?";
+    _choice = 1;
+    [self drawRect:self.bounds];
+    for (int row = 0; row < 2; row++) {
+        NSRect box = [self choiceRect:row];
+        int y = h - (int)NSMidY(box);
+        for (int x = NSMinX(box) + 2; x < NSMaxX(box) - 2; x++)
+            assert(pixels[4 * (w * y + x) + 3] == 255);
+    }
+    [NSGraphicsContext restoreGraphicsState];
+    _choice = 0;
+    _line = nil;
+    CGContextRelease(bitmap);
+}
 - (void)checkInput:(CGFloat)width {
     _panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, width, width * 5 / 8)
         styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
         backing:NSBackingStoreBuffered defer:NO];
     _panel.contentView = self;
     _panel.alphaValue = 0;
+    [self checkAlpha];
     [_panel orderFrontRegardless];
     _count = 2;
     _radius = 27;
@@ -116,6 +160,13 @@
         for (int row = 0; row < 2; row++) {
             NSRect box = [self choiceRect:row];
             assert(NSContainsRect(self.bounds, box) && !NSIntersectsRect(self.handle, box));
+            [commands setString:@""];
+            _line = @"Soft landing?\nAnd Pip?";
+            [self setChoice:10 + corner * 2 + row];
+            post(NSEventTypeLeftMouseDown, NSMidX(box), NSMidY(box));
+            post(NSEventTypeLeftMouseUp, NSMidX(box), NSMidY(box));
+            assert([commands isEqual:@"a"] && ((Probe *)self).pickedRow == row);
+            assert(!_choice && !_outsideClick && !_line);
         }
     }
     [commands setString:@""];

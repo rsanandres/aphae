@@ -36,7 +36,7 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | 1, 2 or 3 on the choice | Pick that one |
 | X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |
 | Enter or Space on the closing card | Cut the episode |
-| T in an episode | Toggle auto pace. The clock shows the current speed |
+| T in an episode | Toggle auto pace. Selecting 2x or 3x switches to manual pace |
 | H or L on the film tab | Ask someone to back the speaker or take a jab. Click either button or let the bar run out |
 | J or the star on the film tab | Keep one exchange or station action for today's edit desk. Press J again on a later moment, then Y to replace or N to keep the old star. Both answers are clickable |
 | At the edit desk | 1 to 9: put a moment in, or take it out. N, M: swap the first two, or the last two. Backspace: take the last one out. Enter: show it. B: back. All of it works with the mouse too |

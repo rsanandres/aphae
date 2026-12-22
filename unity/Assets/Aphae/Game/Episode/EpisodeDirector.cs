@@ -125,6 +125,10 @@ namespace Aphae.Game
             }
             if (_star.Asking)
                 return true; // hold the exchange until the player answers
+            // A manual 2x or 3x selects that exact speed. Do not multiply
+            // it again or jump back to fast forward when they return to 1x.
+            if (Episode.Sim.Clock.SpeedIndex > 1)
+                _auto = false;
             int pace = _auto && !_root.Producer.Open && !_root.Inspector.Visible && !_root.CloseUp.Active &&
                 Time.time >= _listenUntil && !CardUp ? Episode.DayPace : 1;
             _root.Hud.SetPace(pace);
@@ -352,6 +356,8 @@ namespace Aphae.Game
                     if (keys != null && keys.tKey.wasPressedThisFrame && !UiKit.HasModifier(keys))
                     {
                         _auto = !_auto;
+                        if (_auto && Episode.Sim.Clock.SpeedIndex > 1)
+                            Episode.Sim.Clock.SetSpeed(1);
                         _root.Hud.ShowBanner(_auto ? "Auto pace" : "Manual pace");
                     }
                     _star.Keys(keys);

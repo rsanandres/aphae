@@ -254,7 +254,8 @@ namespace Aphae.Core
                 else
                 {
                     PoolChats++;
-                    StillRivals(a, b);
+                    // In the corner this would compound every seven game minutes for weeks.
+                    if (!_sim.InCorner) StillRivals(a, b);
                     Say(a, "chat", CastNames.Of(b), "");
                     _replies.Add(new Reply { Who = b, To = a, Key = "chat", Tone = "", At = now + ReplyAfter });
                 }

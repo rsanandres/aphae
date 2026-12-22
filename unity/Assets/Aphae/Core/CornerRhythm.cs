@@ -31,6 +31,7 @@ namespace Aphae.Core
         public CornerRhythm(Simulation sim, Timing timing = null)
         {
             Sim = sim;
+            CornerPacing.Attach(sim);
             Time = timing ?? new Timing { roll = sim.Seed };
             if (timing == null && sim.SetId == "pool") SettleIn();
             sim.Secrets.WasTold += (_, from, to, _) => Whisper?.Invoke(from, to);
@@ -176,7 +177,7 @@ namespace Aphae.Core
         {
             bool WillLean(AgentSim one, AgentSim other) =>
                 (one.TalkingTo == null || one.TalkingTo == other) &&
-                one.Relationships.All.TryGetValue(other.Name, out var tie) && tie.Affinity >= 15 &&
+                one.Relationships.All.TryGetValue(other.Name, out var tie) && tie.Affinity >= CornerPacing.Close &&
                 one.Memories.FeelingAbout(other.Id, Sim.Clock.GameMinutes) > -SocialMemory.Threshold;
             return WillLean(a, b) && WillLean(b, a);
         }

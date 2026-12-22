@@ -122,6 +122,8 @@ namespace Aphae.Core
         /// <summary>The secret this came out of, or null.</summary>
         public Secret Over { get; }
 
+        internal bool CornerLeak;
+
         public Memory(MemoryKind kind, string who, float strength, float minutes, string obj = "", Secret over = null)
         {
             Kind = kind;
@@ -139,6 +141,7 @@ namespace Aphae.Core
         public float StrengthAt(float now)
         {
             float halfLife = Mathf.Abs(Strength) * HalfLifePerPoint;
+            if (CornerLeak) halfLife *= CornerPacing.LeakLifetime;
             return halfLife <= 0f ? 0f : Strength * Mathf.Pow(0.5f, Mathf.Max(0f, now - Minutes) / halfLife);
         }
     }

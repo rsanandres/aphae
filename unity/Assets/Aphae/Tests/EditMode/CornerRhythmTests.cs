@@ -85,6 +85,74 @@ namespace Aphae.Tests
             Assert.AreEqual("swim_ring", room.Second.UsingObject?.Type);
         }
 
+        [Test]
+        public void ChatsTaperOnlyInTheCornerAndOldExtremesEase()
+        {
+            var room = Open(4);
+            var sim = room.Sim;
+            var a = sim.Agents[0];
+            var b = sim.Agents[1];
+            var tie = a.Relationships.With(b.Name);
+            float Chat() => a.Relationships.UpdateAfterInteraction(a, b, sim.Clock.GameMinutes);
+            float first = Chat();
+            Assert.That(Chat(), Is.InRange(0f, first - .001f));
+            for (int i = 0; i < 500; i++) Chat();
+            Assert.That(tie.Affinity, Is.InRange(60f, 90f));
+
+            tie.Affinity = 100;
+            b.Relationships.With(a.Name).Affinity = -100;
+            sim.Clock.Advance(12000);
+            Assert.Less(tie.Affinity, 95);
+            Assert.Greater(b.Relationships.With(a.Name).Affinity, -20);
+
+            var ordinary = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), 4);
+            a = ordinary.Agents[0];
+            b = ordinary.Agents[1];
+            float gain = 3 + Relationships.Compatibility(a.Personality, b.Personality);
+            Assert.AreEqual(gain, a.Relationships.UpdateAfterInteraction(a, b, 480));
+            ordinary.Clock.Advance(12000);
+            Assert.AreEqual(gain, a.Relationships.With(b.Name).Affinity);
+        }
+
+        [Test]
+        public void ALeakSurvivesClosingThenTheyCanMakeUp()
+        {
+            var sim = Open(7).Sim;
+            var cast = sim.Agents;
+            var owner = cast[0];
+            var friend = cast[1];
+            var secret = sim.Secrets.HiddenBy(owner);
+            var tell = typeof(Secrets).GetMethod("Confide", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            void Tell(AgentSim from, AgentSim to) =>
+                Assert.IsTrue((bool)tell.Invoke(sim.Secrets, new object[] { secret, from, to, null }));
+
+            owner.Relationships.With(friend.Name).Affinity = 65;
+            Tell(owner, friend);
+            Tell(friend, cast[2]);
+            Assert.AreEqual(65, owner.Relationships.With(friend.Name).Affinity, "still private");
+            Tell(owner, cast[3]);
+            Assert.IsTrue(secret.Exposed);
+            Assert.Less(owner.Relationships.With(friend.Name).Affinity, -5);
+            Assert.NotNull(SocialMemory.KeepsAway(owner, friend, sim.Clock.GameMinutes));
+
+            sim.Clock.Advance(6000); // about four open hours
+            float before = owner.Relationships.With(friend.Name).Affinity;
+            var bytes = SavedGame.Write("pool", 7, new[] { new SavedGame.PlayedPlace("pool", sim) });
+            var resumed = new CornerRhythm(SavedGame.Read(bytes).Sim, new CornerRhythm.Timing());
+            sim = resumed.Sim;
+            owner = sim.Agents[0];
+            friend = sim.Agents[1];
+            owner.Needs.Set(NeedType.Social, 100);
+            Assert.AreEqual(before, owner.Relationships.With(friend.Name).Affinity);
+            Assert.NotNull(SocialMemory.KeepsAway(owner, friend, sim.Clock.GameMinutes));
+            Assert.Zero(owner.Relationships.UpdateAfterInteraction(owner, friend, sim.Clock.GameMinutes));
+
+            sim.Clock.Advance(18000);
+            owner.Needs.Set(NeedType.Social, 100);
+            Assert.IsNull(SocialMemory.KeepsAway(owner, friend, sim.Clock.GameMinutes));
+            Assert.Greater(owner.Relationships.UpdateAfterInteraction(owner, friend, sim.Clock.GameMinutes), 0);
+        }
+
         [Test, Explicit("Eight hours open per seed, daylight, twelve frames per second")]
         public void EightHours()
         {

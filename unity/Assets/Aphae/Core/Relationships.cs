@@ -46,6 +46,8 @@ namespace Aphae.Core
 
             float before = relationship.Affinity;
             float delta = (positive ? 3f : -5f) + Compatibility(self.Personality, other.Personality);
+            if (positive && self.InCorner)
+                delta = CornerPacing.TalkGain(self, other, gameMinutes, before, delta);
             relationship.Affinity = Mathf.Clamp(relationship.Affinity + delta, -100f, 100f);
             relationship.Trust = Mathf.Clamp(relationship.Trust + (positive ? 1.5f : -3f), 0f, 100f);
             relationship.Familiarity = Mathf.Clamp(relationship.Familiarity + 2f, 0f, 100f);

@@ -19,7 +19,8 @@ namespace Aphae.Game
         float _elapsed, _sinceSave, _pokeAge = 10;
         AgentView _tapped;
         Gesture _answer;
-        int _taps;
+        int _taps, _glancer;
+        float _glanceIn = 12;
         bool _ball;
         Vector3 _target;
         int _minute = -1;
@@ -83,7 +84,8 @@ namespace Aphae.Game
             _elapsed += delta;
             _pokeAge += delta;
             _sinceSave += delta;
-            _room.Tick(delta, now.Hour < 7 || now.Hour >= 22);
+            bool quiet = now.Hour < 7 || now.Hour >= 22;
+            _room.Tick(delta, quiet);
             if (_sinceSave >= 60) { Save(); _sinceSave = 0; }
 
             foreach (var view in _cast)
@@ -94,6 +96,22 @@ namespace Aphae.Game
             _props.Show(_room.Moment, a, b, t, _elapsed);
             switch (_room.Moment)
             {
+                case CornerMoment.None:
+                    // An occasional wave across the deck breaks long spells
+                    // when all five have found a seat or a conversation.
+                    _glanceIn -= delta;
+                    if (_glanceIn <= 0)
+                    {
+                        _glancer = (_glancer + 1) % _cast.Length;
+                        _glanceIn = (quiet ? 30 : 14) + _glancer * 3;
+                    }
+                    else if (_glanceIn < 2)
+                    {
+                        var who = _cast[_glancer];
+                        if (who.Agent.State != AgentState.Walking && who.Agent.UsingObject == null)
+                            Act(who, Gesture.Wave, _cast[(_glancer + 2) % _cast.Length].FocusPoint, 2 - _glanceIn);
+                    }
+                    break;
                 case CornerMoment.Splash:
                 case CornerMoment.Snub:
                     bool funny = _room.Moment == CornerMoment.Splash;
@@ -103,9 +121,10 @@ namespace Aphae.Game
                         if (b.Visual is VelvetCharacter wet) wet.Splash(a.transform.position, false, funny);
                     }
                     if (t < 1) break;
-                    Act(a, funny ? Gesture.Reach : Gesture.Flinch, b.FocusPoint, t);
+                    float side = Mathf.Sign(b.FocusPoint.x - a.FocusPoint.x);
+                    Act(a, funny ? Gesture.Reach : Gesture.Flinch, a.FocusPoint + Vector3.back + Vector3.right * side, t);
                     Act(b, funny ? Gesture.Bounce : Gesture.Refuse,
-                        funny ? a.FocusPoint : 2 * b.FocusPoint - a.FocusPoint, t);
+                        b.FocusPoint + Vector3.back + Vector3.right * (funny ? -side : side), t);
                     break;
                 case CornerMoment.Crush:
                     Act(a, Gesture.Lean, b.FocusPoint, t);
@@ -152,13 +171,16 @@ namespace Aphae.Game
                 best = d;
                 who = view;
             }
-            _ball = Distance(point, _props.Ball) < .82f;
-            bool person = !_ball && best < 1.03f;
+            bool ball = Distance(point, _props.Ball) < .82f;
+            bool person = !ball && best < 1.03f;
             var ray = _camera.ViewportPointToRay(point);
             new Plane(Vector3.up, Vector3.up).Raycast(ray, out float enter);
-            _target = ray.GetPoint(enter);
-            bool water = !person && !_ball && _target.x < 0 && _target.z < 2.6f;
-            if (!person && !_ball && !water) return;
+            var hit = ray.GetPoint(enter);
+            bool water = !person && !ball && hit.x > -9.3f && hit.x < 1.08f &&
+                hit.z > -3.78f && hit.z < 2.18f;
+            if (!person && !ball && !water) return;
+            _target = hit;
+            _ball = ball;
             _taps++;
             _tapped = who;
             _pokeAge = 0;

@@ -7,7 +7,7 @@ namespace Aphae.Game
     // for the background action and for clicks, even during a volley.
     internal sealed class CornerProps
     {
-        readonly Transform _ball, _heart, _cloud;
+        readonly Transform _ball, _heart, _reply, _cloud;
         readonly Transform[] _drops = new Transform[18];
         Vector3 _splash, _start;
         float _at = -10;
@@ -29,6 +29,7 @@ namespace Aphae.Game
                     new Vector3(i * .28f, .2f, 0), Palette.NoirRed, SurfaceKind.Glow);
             Build.Box(styles, _heart, "Point", new Vector3(.79f, .79f, .2f),
                 Vector3.down * .11f, Palette.NoirRed, SurfaceKind.Glow).transform.localRotation = Quaternion.Euler(0, 0, 45);
+            _reply = Object.Instantiate(_heart, parent);
             _cloud = Build.Group("Rain cloud", parent, Vector3.zero);
             _cloud.rotation = turn;
             for (int i = -1; i <= 1; i++)
@@ -36,7 +37,7 @@ namespace Aphae.Game
                     new Vector3(i * .46f, i == 0 ? .14f : 0, 0), Palette.DarkGray, SurfaceKind.Glow);
             for (int i = 0; i < _drops.Length; i++)
                 _drops[i] = Build.Sphere(styles, parent, "Spray", new Vector3(.105f, .18f, .105f),
-                    Vector3.zero, i % 3 == 0 ? Palette.White : Palette.Spray, SurfaceKind.Glow).transform;
+                    Vector3.zero, i % 3 == 0 ? Palette.White : Palette.Blue, SurfaceKind.Glow).transform;
         }
 
         public void PickUp() => _start = Ball;
@@ -85,8 +86,11 @@ namespace Aphae.Game
                 _ball.position = Arc(home, flying, Mathf.Clamp01(Mathf.Min(t, CornerRhythm.Hold - t)), 1);
             }
             _heart.gameObject.SetActive(moment == CornerMoment.Crush);
-            _heart.position = (a + b) * .5f + Vector3.up * 2.32f;
-            _heart.localScale = Vector3.one * (1 + .14f * Mathf.Sin(t * 6));
+            _reply.gameObject.SetActive(moment == CornerMoment.Crush && t > 1);
+            _heart.position = a + Vector3.up * 2.28f;
+            _reply.position = b + Vector3.up * 2.28f;
+            _heart.localScale = Vector3.one * (.85f + .12f * Mathf.Sin(t * 6));
+            _reply.localScale = Vector3.one * (.72f + .12f * Mathf.Sin(t * 6 - 1));
             _cloud.gameObject.SetActive(sulk && t > 1);
             _cloud.position = b + Vector3.up * 2.5f;
             float since = Time.time - _at;
@@ -106,9 +110,10 @@ namespace Aphae.Game
                     drop.position = new Vector3(i - 8.5f, 6 - Mathf.Repeat(t * 3 + i * 1.61f, 6), .2f);
                 else
                 {
-                    float phase = Mathf.Max(0, t - i * .026f);
-                    float u = Mathf.PingPong(phase, 1);
-                    drop.position = Arc(a, b, u, 1.8f + i % 3 * .32f) + side * .34f + Vector3.up * .7f;
+                    // Keep the spray connected to both swimmers. A tight
+                    // cluster overhead reads as another rain cloud at 320px.
+                    float u = Mathf.Repeat(i / (float)_drops.Length + Mathf.PingPong(t, 1), 1);
+                    drop.position = Arc(a, b, u, 1.1f + i % 3 * .22f) + side * .21f + Vector3.up * .7f;
                 }
             }
         }

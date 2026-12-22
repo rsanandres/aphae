@@ -207,11 +207,14 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
 
 // Anchor to the frame that opened the offer, even if the speaker walks.
 - (NSRect)choiceRect:(int)row {
-    CGFloat w = 142, h = 27;
+    CGFloat w = 118, h = 27;
     CGFloat x = _speaker.x * NSWidth(self.bounds);
     CGFloat y = _speaker.y * NSHeight(self.bounds);
-    x += x < NSMidX(self.bounds) ? 30 : -w - 30;
-    y = MAX(21, MIN(y - 29, NSHeight(self.bounds) - 64));
+    // The person they are talking about is often right beside them.
+    // Keep both faces visible and leave the window grip clear.
+    CGFloat below = y - NSHeight(self.bounds) * .105 - 57;
+    x = MAX(5, MIN(x - w / 2, NSWidth(self.bounds) - w - 5));
+    y = below >= 19 ? below : MIN(y + NSHeight(self.bounds) * .13, NSHeight(self.bounds) - 62);
     return NSMakeRect(round(x), round(y) + (1 - row) * 30, w, h);
 }
 

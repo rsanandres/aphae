@@ -26,7 +26,10 @@ static NSColor *frameColor(NSInteger minute) {
     NSPoint _people[5];
     uint8_t _count, _radius;
     EventHotKeyRef _escape;
-    NSTimer *_releaseCheck;
+    NSTimer *_releaseCheck, *_hold;
+    BOOL _asked, _picked;
+    uint8_t _choice, _dismissedChoice;
+    id _outsideClick;
     int _socket;
     dispatch_queue_t _commands;
     pid_t _fullPID;
@@ -97,6 +100,8 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
     return noErr;
 }
 - (void)endShortcut {
+    [_hold invalidate];
+    _hold = nil;
     [_releaseCheck invalidate];
     _releaseCheck = nil;
     if (_escape) UnregisterEventHotKey(_escape);
@@ -105,13 +110,15 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
 - (void)cancelDrag {
     [self endShortcut];
     _dragging = NO;
+    _asked = NO;
+    [self setChoice:0];
     _cancelled = YES;
     [self command:'x' x:0 y:0];
 }
 // AppKit can consume the left release while tracking another menu.
-- (void)menuWillOpen:(NSMenu *)menu { if (_dragging) [self cancelDrag]; }
+- (void)menuWillOpen:(NSMenu *)menu { if (_dragging || _hold || _choice || _asked) [self cancelDrag]; }
 - (NSMenu *)menuForEvent:(NSEvent *)event {
-    if (_dragging) [self cancelDrag];
+    if (_dragging || _hold || _choice || _asked) [self cancelDrag];
     return [super menuForEvent:event];
 }
 - (void)send:(uint8_t)command at:(NSPoint)p {
@@ -119,12 +126,28 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
                        y:round(255 * MAX(0, MIN(1, p.y/self.bounds.size.height)))];
 }
 - (void)mouseDown:(NSEvent *)event {
-    if (_dragging) [self cancelDrag];
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    // The answer frame may already have replaced the rows by the time
+    // AppKit delivers the second half of a double click.
+    if (_picked && event.clickCount > 1) { _cancelled = YES; return; }
+    _picked = NO;
+    if (_choice) {
+        _picked = YES;
+        _cancelled = YES; // consume the matching mouseUp too
+        for (int row = 0; row < 2; row++) {
+            if (!NSPointInRect(point, [self choiceRect:row])) continue;
+            [self command:'a' x:_choice y:row];
+            [self setChoice:0];
+            return;
+        }
+        [self cancelDrag];
+        return;
+    }
+    if (_dragging || _hold || _asked) [self cancelDrag];
     _cancelled = NO;
     _start = [_panel convertPointToScreen:event.locationInWindow];
     _origin = _panel.frame.origin;
     _dragging = NO;
-    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     _grip = NSPointInRect(point, self.handle);
     if (_grip) return;
     // Pick against the displayed frame. The player may be a frame
@@ -140,12 +163,22 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
     }
     _onPerson = person != UINT8_MAX;
     [self command:'p' x:person y:0];
+    if (_onPerson) {
+        _hold = [NSTimer scheduledTimerWithTimeInterval:.5 repeats:NO block:^(NSTimer *timer) {
+            self->_hold = nil;
+            self->_asked = YES;
+            [self command:'t' x:0 y:0];
+        }];
+    }
 }
 - (void)mouseDragged:(NSEvent *)event {
     if (_cancelled) return;
     NSPoint p = [_panel convertPointToScreen:event.locationInWindow];
     CGFloat dx = p.x - _start.x, dy = p.y - _start.y;
     if (!_dragging && hypot(dx, dy) > 4) {
+        [_hold invalidate];
+        _hold = nil;
+        _asked = NO;
         _dragging = YES;
         if (!_grip && _onPerson) {
             RegisterEventHotKey(kVK_Escape, 0, (EventHotKeyID){'apha', 1},
@@ -153,8 +186,13 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
             // Also recover if the release goes to another app or Space.
             // Only poll for a physical press, never a synthetic event.
             if (NSEvent.pressedMouseButtons & 1) {
+                // One poll can see the physical release just before AppKit
+                // delivers mouseUp. Give it another tick to complete the drop.
+                __block BOOL wasUp = NO;
                 _releaseCheck = [NSTimer scheduledTimerWithTimeInterval:.25 repeats:YES block:^(NSTimer *timer) {
-                    if (!(NSEvent.pressedMouseButtons & 1)) [self cancelDrag];
+                    BOOL up = !(NSEvent.pressedMouseButtons & 1);
+                    if (up && wasUp) [self cancelDrag];
+                    wasUp = up;
                 }];
             }
         }
@@ -165,6 +203,11 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
 - (void)mouseUp:(NSEvent *)event {
     [self endShortcut];
     if (_cancelled) return;
+    if (_asked) {
+        _asked = NO;
+        [self command:'u' x:0 y:0];
+        return;
+    }
     if (!_grip) {
         NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
         if (!NSPointInRect(point, self.bounds)) [self cancelDrag];
@@ -185,6 +228,44 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
     [prefs setBool:NSMidX(_panel.frame) < NSMidX(area) forKey:@"left"];
     [prefs setBool:NSMidY(_panel.frame) > NSMidY(area) forKey:@"top"];
     [self place];
+}
+
+// Anchor to the frame that opened the offer, even if the speaker walks.
+- (NSRect)choiceRect:(int)row {
+    CGFloat w = 118, h = 27;
+    CGFloat x = _speaker.x * NSWidth(self.bounds);
+    CGFloat y = _speaker.y * NSHeight(self.bounds);
+    // The person they are talking about is often right beside them.
+    // Keep both faces visible and leave the window grip clear.
+    CGFloat below = y - NSHeight(self.bounds) * .105 - 57;
+    x = MAX(5, MIN(x - w / 2, NSWidth(self.bounds) - w - 5));
+    y = below >= 19 ? below : MIN(y + NSHeight(self.bounds) * .13, NSHeight(self.bounds) - 62);
+    return NSMakeRect(round(x), round(y) + (1 - row) * 30, w, h);
+}
+
+- (void)setChoice:(uint8_t)choice {
+    // The renderer may already have queued more frames of this offer
+    // before it receives the pick or cancellation.
+    if (choice && (!_panel.visible || choice == _dismissedChoice)) {
+        _line = nil;
+        choice = 0;
+    }
+    if (_choice && !choice) _dismissedChoice = _choice;
+    if (_choice && !choice && [_line containsString:@"\n"]) {
+        _line = nil;
+        self.needsDisplay = YES;
+    }
+    _choice = choice;
+    if (choice && !_outsideClick) {
+        // Nonactivating panel: resign-key cannot tell us about a click outside.
+        _outsideClick = [NSEvent addGlobalMonitorForEventsMatchingMask:
+            NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown handler:^(NSEvent *event) {
+                if (self->_choice) [self cancelDrag];
+            }];
+    } else if (!choice && _outsideClick) {
+        [NSEvent removeMonitor:_outsideClick];
+        _outsideClick = nil;
+    }
 }
 
 - (void)drawRect:(NSRect)dirty {
@@ -227,6 +308,19 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
         NSForegroundColorAttributeName: [NSColor colorWithRed:.14 green:.1 blue:.22 alpha:1],
         NSParagraphStyleAttributeName: style
     };
+    if (_choice) {
+        NSArray *rows = [_line componentsSeparatedByString:@"\n"];
+        for (int row = 0; row < MIN(2, rows.count); row++) {
+            NSRect box = [self choiceRect:row];
+            NSBezierPath *pill = [NSBezierPath bezierPathWithRoundedRect:box xRadius:13 yRadius:13];
+            [[NSColor colorWithRed:1 green:.96 blue:.85 alpha:1] setFill];
+            [pill fill];
+            [[NSColor colorWithRed:.14 green:.1 blue:.22 alpha:.8] setStroke];
+            [pill stroke];
+            [rows[row] drawInRect:NSInsetRect(box, 3, 5) withAttributes:attrs];
+        }
+        return;
+    }
     CGFloat w = MIN(self.bounds.size.width - 20, ceil([_line sizeWithAttributes:attrs].width) + 24);
     NSStringDrawingOptions options = NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingTruncatesLastVisibleLine;
     NSRect text = [_line boundingRectWithSize:NSMakeSize(w - 22, 100) options:options attributes:attrs];
@@ -278,8 +372,11 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
     [self updateMenu];
 }
 - (void)resize:(NSMenuItem *)sender {
-    if (_dragging) [self cancelDrag];
-    [NSUserDefaults.standardUserDefaults setInteger:sender.tag forKey:@"size"];
+    if (_dragging || _hold || _choice || _asked) [self cancelDrag];
+    [self applySize:sender.tag];
+}
+- (void)applySize:(NSInteger)size {
+    [NSUserDefaults.standardUserDefaults setInteger:size forKey:@"size"];
     [self show];
 }
 - (void)show {
@@ -412,6 +509,7 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
             self->_line = line;
             self->_speaker = speaker;
             const uint8_t *hits = packet.bytes;
+            [self setChoice:hits[253]];
             self->_count = MIN(hits[241], 5);
             self->_radius = hits[242];
             for (int i = 0; i < self->_count; i++)

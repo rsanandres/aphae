@@ -210,7 +210,7 @@ namespace Aphae.Game
                 _bottle.localScale = Vector3.one * 1.1f;
                 _juice.position = new Vector3(b.x + side, Mathf.Max(.12f, b.y - .64f), b.z - .8f);
                 var hat = b + new Vector3(side * .56f, 2.5f, -.44f);
-                _bottle.position = Arc(a + Vector3.up, hat, Mathf.Clamp01(t), 2);
+                _bottle.position = Arc(a + Vector3.up, hat, Mathf.Clamp01(t / CornerRhythm.BottleLanding), 2);
                 _bottle.rotation = Quaternion.Euler(0, 0, side * (510 + 8 * Mathf.Sin(t * 5)) * Mathf.Min(t, 1));
                 for (int i = 0; i < _drips.Length; i++)
                     _drips[i].position = hat + new Vector3(side * (.28f + .2f * (i % 3)),

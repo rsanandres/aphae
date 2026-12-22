@@ -12,6 +12,7 @@ namespace Aphae.Core
         [Serializable]
         public sealed class Timing
         {
+            public PoolHabit[] habits;
             public int roll, first, second;
             public float next = 35, big = 10800, age = 20, spread = 15;
             public CornerMoment last;
@@ -22,8 +23,10 @@ namespace Aphae.Core
         }
 
         public const float Hold = 16;
+        public const float BottleLanding = 1;
         public event Action<AgentSim, AgentSim> Whisper;
         public readonly Timing Time;
+        public readonly CornerTalk Talk;
         public readonly Simulation Sim;
         public float WalkRate { get; private set; }
         public CornerMoment Moment => Time.age < Hold ? Time.last : CornerMoment.None;
@@ -35,6 +38,7 @@ namespace Aphae.Core
         {
             Sim = sim;
             Time = timing ?? new Timing { roll = sim.Seed };
+            Talk = new CornerTalk(this);
             if (Time.pacedFrom <= 0) Time.pacedFrom = sim.Clock.GameMinutes;
             int slots = sim.Agents.Count * sim.Agents.Count;
             if (Time.turned?.Length != slots) Time.turned = new float[slots];
@@ -189,6 +193,7 @@ namespace Aphae.Core
 
         public void Tick(float seconds, bool quiet)
         {
+            Talk.Tick(seconds);
             Time.age += seconds;
             Time.next -= seconds * (quiet ? .72f : 1);
             Time.big -= seconds;
@@ -287,13 +292,14 @@ namespace Aphae.Core
             Time.second = Index(b);
             Time.age = 0;
             Time.last = kind;
+            Talk.Moment(kind, Time.first, Time.second);
             Time.next = 135 + Draw(136);
             Time.line = kind switch
             {
                 CornerMoment.Splash when Draw(2) == 0 => Draw(2) == 0 ? "Again!" : "My turn!",
                 CornerMoment.TurnAway => "Not now.",
                 CornerMoment.Snub => Draw(2) == 0 ? "Cut it out." : "Not funny.",
-                CornerMoment.Drench when Draw(3) == 0 => "I was asleep!",
+                CornerMoment.Drench when Draw(3) == 0 => "Hey!",
                 CornerMoment.LastDrink when Draw(3) == 0 => Draw(2) == 0 ? "I called it!" : "Mine!",
                 CornerMoment.Spill => Draw(3) == 0 ? "Oops." : "",
                 CornerMoment.Party => "Everybody in!",

@@ -14,7 +14,7 @@ namespace Aphae.Core
             bool No(AgentSim a, AgentSim b)
             {
                 float feeling = a.Memories.FeelingAbout(b.Id, now);
-                return feeling <= -SocialMemory.Threshold ||
+                return CornerPacing.Grudge(a, b, now) != null || feeling <= -SocialMemory.Threshold ||
                     !a.Relationships.All.TryGetValue(b.Name, out var tie) ||
                     tie.Affinity < -5 || tie.Trust + tie.Affinity + 6 * feeling < 40;
             }

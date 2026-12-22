@@ -34,6 +34,25 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void WarmMemoriesCannotMaskALiveGrudgeOnEitherSideOfADrop()
+        {
+            var sim = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), 33);
+            var boo = sim.Agents.Single(a => a.Id == "alice");
+            var dot = sim.Agents.Single(a => a.Id == "bob");
+            float now = sim.Clock.GameMinutes;
+            Assert.AreEqual(DropBeat.Toast, CornerDrop.Answer(boo, dot, now));
+            boo.Memories.Add(new Memory(MemoryKind.LeakedMine, dot.Id, Secrets.LeakedMine, now));
+            for (int i = 0; i < 3; i++)
+                boo.Memories.Add(new Memory(MemoryKind.GoodTalk, dot.Id, SocialMemory.GoodTalk, now));
+            var room = new CornerRhythm(sim, new CornerRhythm.Timing());
+            Assert.Greater(boo.Memories.FeelingAbout(dot.Id, now), -SocialMemory.Threshold);
+            Assert.True(room.AtOdds(boo, dot));
+            Assert.AreEqual(DropBeat.Leave, CornerDrop.Answer(boo, dot, now));
+            Assert.AreEqual(DropBeat.Rebuff, CornerDrop.Answer(dot, boo, now));
+            Assert.AreEqual(DropBeat.Toast, CornerDrop.Answer(boo, dot, now + 30000));
+        }
+
+        [Test]
         public void RingAndWetSideOfTheEdgeGetWaterAnswersButMonaStaysDry()
         {
             var sim = Pool();

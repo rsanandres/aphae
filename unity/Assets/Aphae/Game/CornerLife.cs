@@ -27,7 +27,7 @@ namespace Aphae.Game
         Vector3 _target;
         int _minute = -1;
 
-        public string Line => Performing ? "" : _room.Line;
+        public string Line => _talker >= 0 ? _caption : Performing ? "" : _room.Line;
 
         // The wet or interrupted guest answers. The one who dropped the
         // drink, offered a heart or started the party speaks first.
@@ -35,6 +35,7 @@ namespace Aphae.Game
         {
             get
             {
+                if (_talker >= 0) return _choosing ? _anchor : HitCentre(_talker);
                 int i = _room.Moment is CornerMoment.Splash or CornerMoment.Snub or CornerMoment.TurnAway or
                     CornerMoment.Drench or CornerMoment.LastDrink ? _room.Time.second : _room.Time.first;
                 return _camera.WorldToViewportPoint(_cast[i].transform.position + Vector3.up + _reactions[i].Offset);
@@ -191,6 +192,7 @@ namespace Aphae.Game
                 if (_ball) _props.Lob(_tapped, _pokeAge, _answer == Gesture.Refuse);
             }
             DirectDrop();
+            DirectTalk(delta);
             foreach (var reaction in _reactions) reaction.Step(delta, _room.WalkRate);
             AnimateDrop(delta);
         }
@@ -227,6 +229,7 @@ namespace Aphae.Game
             bool ball = Distance(point, _props.Ball) < .82f;
             if (!ball && best < HitRadius)
             {
+                _room.Talk.Poke(nearest);
                 if (_reactions[nearest].Hit())
                     _props.Splash(who.FocusPoint);
                 return;

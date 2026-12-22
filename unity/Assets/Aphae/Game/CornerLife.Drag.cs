@@ -43,8 +43,18 @@ namespace Aphae.Game
                 _held = false;
                 _guest = -1;
             }
+            if (action is 'p' or 'x' or 'm' or 'd') CloseTalk();
             switch (action)
             {
+                case 't':
+                    if (!_held && _pressed >= 0) Ask();
+                    break;
+                case 'u':
+                    _pressed = -1;
+                    break;
+                case 'a':
+                    if (_choosing && person == ChoiceId) Answer(point.y > 0);
+                    break;
                 case 'p':
                     _pressed = person < _cast.Length ? person : -1;
                     break;
@@ -146,6 +156,7 @@ namespace Aphae.Game
             else if (_beat == DropBeat.Swim) station = _landing.x < -4.5f ? "ring_back" : "ring_front";
             else if (_beat == DropBeat.Dry) _landing.x = 1.42f;
 
+            _room.Talk.Drop(_guest, _host, _beat);
             Vector2 Floor(Vector3 at) => _set.WorldXZToSim(-at.x, at.z);
             if (_beat == DropBeat.Rebuff)
                 CornerDrop.SetDown(_room.Sim, _cast[_host].Agent, Floor(_beside - Vector3.right * (3 * _side)));
@@ -244,11 +255,24 @@ namespace Aphae.Game
             }
             float fall = Mathf.Clamp01(t / .27f);
             a = Vector3.Lerp(_cursor + _camera.transform.up * .76f, a, fall * fall);
-            a = Vector3.Lerp(a, Centre(_guest), settle);
+            // A staged landing can be across the water from the nearest
+            // walkable tile. Mona hops the gap instead of skimming the pool.
+            Vector3 ReturnToDeck(int i, Vector3 start)
+            {
+                var end = Centre(i);
+                var at = Vector3.Lerp(start, end, settle);
+                if (settle > 0 && settle < 1 && _cast[i].Agent.Id == "dave")
+                {
+                    float distance = Vector3.ProjectOnPlane(end - start, Vector3.up).magnitude;
+                    at.y += Mathf.Min(2.5f, distance * .55f) * Mathf.Sin(Mathf.PI * settle);
+                }
+                return at;
+            }
+            a = ReturnToDeck(_guest, a);
             _reactions[_guest].Carry(a, guestRoll, 1 + .18f * (1 - fall) - .14f * Mathf.Max(0, 1 - Mathf.Abs(t - .31f) * 7));
             if (_host >= 0)
             {
-                b = Vector3.Lerp(b, Centre(_host), settle);
+                b = ReturnToDeck(_host, b);
                 _reactions[_host].Carry(b, hostRoll, 1);
             }
             if (t < Hold) _props.Drop(_beat, a, b, t);

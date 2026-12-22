@@ -7,11 +7,14 @@
 
 @interface Probe : Room
 @property(nonatomic, strong) NSMutableString *sent;
+@property(nonatomic) uint8_t pickedRow;
 @end
 
 @implementation Probe
+- (void)applySize:(NSInteger)size {} // no preference writes
 - (void)command:(uint8_t)command x:(uint8_t)x y:(uint8_t)y {
     [self.sent appendFormat:@"%c", command];
+    if (command == 'a') self.pickedRow = y;
 }
 @end
 
@@ -46,9 +49,20 @@
     assert(pixels[4 * (w * (h-10) + w/2 - 32) + 3] == 1);
     assert(pixels[4 * (w * (h-10) + w/2 - 33) + 3] == 0);
     assert(pixels[4 * (w * (int)(h * .205 - 15) + w/2) + 3] == 255); // bubble
-    [NSGraphicsContext restoreGraphicsState];
     CGImageRelease(_image);
     _image = NULL;
+    // Each row must have its own solid hit surface even over empty sky.
+    _line = @"Soft landing?\nAnd Pip?";
+    _choice = 1;
+    [self drawRect:self.bounds];
+    for (int row = 0; row < 2; row++) {
+        NSRect box = [self choiceRect:row];
+        int y = h - (int)NSMidY(box);
+        for (int x = NSMinX(box) + 2; x < NSMaxX(box) - 2; x++)
+            assert(pixels[4 * (w * y + x) + 3] == 255);
+    }
+    [NSGraphicsContext restoreGraphicsState];
+    _choice = 0;
     _line = nil;
     CGContextRelease(bitmap);
 }
@@ -66,10 +80,11 @@
     _people[1] = NSMakePoint(160 / width, 40 / NSHeight(self.bounds));
     NSRect before = _panel.frame;
     NSMutableString *commands = ((Probe *)self).sent;
+    __block NSInteger clicks = 1;
     void (^post)(NSEventType, CGFloat, CGFloat) = ^(NSEventType type, CGFloat x, CGFloat y) {
         NSEvent *event = [NSEvent mouseEventWithType:type location:NSMakePoint(x, y)
             modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
-            windowNumber:self->_panel.windowNumber context:nil eventNumber:1 clickCount:1 pressure:1];
+            windowNumber:self->_panel.windowNumber context:nil eventNumber:1 clickCount:clicks pressure:1];
         [NSApp sendEvent:event];
     };
     post(NSEventTypeLeftMouseDown, 40, 60);
@@ -79,7 +94,7 @@
     post(NSEventTypeLeftMouseDown, 40, 60);
     post(NSEventTypeLeftMouseDragged, 120, 80);
     post(NSEventTypeLeftMouseUp, 110, 90);
-    assert([commands isEqual:@"pcpmd"]);
+    assert([commands isEqual:@"pcpmd"] && !_escape);
     post(NSEventTypeLeftMouseDown, 40, 60);
     post(NSEventTypeLeftMouseDragged, -10, 60);
     post(NSEventTypeLeftMouseUp, -10, 60);
@@ -116,12 +131,77 @@
     [self menuWillOpen:self.menu];
     assert(!_escape && !_dragging && [commands isEqual:@"pmx"]);
     [commands setString:@""];
+    post(NSEventTypeLeftMouseDown, 40, 60);
+    [_hold fire];
+    post(NSEventTypeLeftMouseUp, 40, 60);
+    assert([commands isEqual:@"ptu"]);
+    _speaker = _people[0];
+    _line = @"You okay?\nAnd Pip?";
+    [self setChoice:1];
+    NSRect lower = [self choiceRect:1];
+    assert(NSContainsRect(self.bounds, lower));
+    post(NSEventTypeLeftMouseDown, NSMidX(lower), NSMidY(lower));
+    post(NSEventTypeLeftMouseUp, NSMidX(lower), NSMidY(lower));
+    assert([commands isEqual:@"ptua"] && !_outsideClick);
+    for (int frame = 0; frame < 2; ++frame) {
+        _line = @"You okay?\nAnd Pip?";
+        [self setChoice:1];
+        assert(!_line && !_choice && !_outsideClick);
+    }
+    _line = @"Cruising.";
+    [self setChoice:0];
+    assert([_line isEqual:@"Cruising."]);
+    clicks = 2;
+    post(NSEventTypeLeftMouseDown, NSMidX(lower), NSMidY(lower));
+    post(NSEventTypeLeftMouseUp, NSMidX(lower), NSMidY(lower));
+    assert([commands isEqual:@"ptua"]);
+    clicks = 1;
+    [self setChoice:2];
+    post(NSEventTypeLeftMouseDown, 40, 60);
+    post(NSEventTypeLeftMouseUp, 40, 60);
+    assert([commands isEqual:@"ptuax"]);
+    assert(!_outsideClick && !_choice);
+    for (int corner = 0; corner < 4; corner++) {
+        _speaker = NSMakePoint(corner & 1, corner >> 1);
+        for (int row = 0; row < 2; row++) {
+            NSRect box = [self choiceRect:row];
+            assert(NSContainsRect(self.bounds, box) && !NSIntersectsRect(self.handle, box));
+            [commands setString:@""];
+            _line = @"Soft landing?\nAnd Pip?";
+            [self setChoice:10 + corner * 2 + row];
+            post(NSEventTypeLeftMouseDown, NSMidX(box), NSMidY(box));
+            post(NSEventTypeLeftMouseUp, NSMidX(box), NSMidY(box));
+            assert([commands isEqual:@"a"] && ((Probe *)self).pickedRow == row);
+            assert(!_choice && !_outsideClick && !_line);
+        }
+    }
+    [commands setString:@""];
+    [self setChoice:3];
+    post(NSEventTypeRightMouseDown, 10, 65);
+    assert(!_choice && !_outsideClick && [commands isEqual:@"x"]);
+    [self setChoice:4];
+    [self resize:nil];
+    assert(!_choice && !_outsideClick && [commands isEqual:@"xx"]);
+    post(NSEventTypeLeftMouseDown, 40, 60);
+    post(NSEventTypeLeftMouseDragged, -10, 60);
+    post(NSEventTypeLeftMouseUp, -10, 60);
+    assert(!_escape && !_hold && [commands isEqual:@"xxpmx"]);
+    [commands setString:@""];
+    post(NSEventTypeLeftMouseDown, 40, 60);
+    [_hold fire];
+    post(NSEventTypeLeftMouseDragged, 120, 80);
+    post(NSEventTypeLeftMouseUp, 120, 80);
+    assert([commands isEqual:@"ptmd"]);
+    [commands setString:@""];
     assert(!_panel.keyWindow && NSEqualRects(before, _panel.frame));
     post(NSEventTypeLeftMouseDown, width / 2, 10);
     post(NSEventTypeLeftMouseDragged, width / 2 + 20, 10);
     assert(!NSEqualRects(before, _panel.frame));
     assert(commands.length == 0);
-    [_panel orderOut:nil];
+    [self setChoice:5];
+    [self toggle:nil];
+    [self setChoice:5]; // stale packet
+    assert(!_choice && !_outsideClick && !_panel.visible);
     _panel.contentView = nil;
 }
 @end

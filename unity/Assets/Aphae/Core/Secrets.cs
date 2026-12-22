@@ -216,8 +216,9 @@ namespace Aphae.Core
             if (trust <= ConfideTrustGate || teller.Memories.FeelingAbout(listener.Id, _sim.Clock.GameMinutes) <= -SocialMemory.Threshold)
                 return; // not trusted, or trusted but not today
 
+            float rate = _pool.TellingRate * (_sim.InCorner ? CornerPacing.TellingRate : 1f);
             var own = HiddenBy(teller);
-            if (own != null && MayHear(own, listener) && Chance(ConfideChance * _pool.TellingRate))
+            if (own != null && MayHear(own, listener) && Chance(ConfideChance * rate))
             {
                 Tell(own, teller, listener);
                 return;
@@ -227,7 +228,7 @@ namespace Aphae.Core
             var heard = _all.Find(secret => !secret.Exposed && secret.KnownBy(teller.Id) && MayHear(secret, listener));
             if (heard == null)
                 return;
-            float chance = PassChance * _pool.TellingRate * Mathf.Clamp(trust / 60f, 0.3f, 1.2f);
+            float chance = PassChance * rate * Mathf.Clamp(trust / 60f, 0.3f, 1.2f);
             if (Chance(heard.ToldByOwner(teller.Id) ? chance : chance * SecondHandScale))
                 Tell(heard, teller, listener);
         }

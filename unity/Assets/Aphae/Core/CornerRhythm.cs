@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Aphae.Core
 {
-    public enum CornerMoment { None, Splash, Snub, Volley, Crush, Party, Drench, LastDrink, Spill }
+    public enum CornerMoment { None, Splash, Snub, Volley, Crush, Party, Drench, LastDrink, Spill, TurnAway }
 
     // Open seconds only. The room still decides who meets, who likes whom and
     // whether a splash stings. Only the timing of the acting lives here.
@@ -15,6 +15,9 @@ namespace Aphae.Core
             public int roll, first, second;
             public float next = 35, big = 10800, age = 20, spread = 15;
             public CornerMoment last;
+            public float pacedFrom;
+            public int friends;
+            public float[] turned;
             public string line = "", previousLine = "";
         }
 
@@ -31,8 +34,16 @@ namespace Aphae.Core
         public CornerRhythm(Simulation sim, Timing timing = null)
         {
             Sim = sim;
-            CornerPacing.Attach(sim);
             Time = timing ?? new Timing { roll = sim.Seed };
+            if (Time.pacedFrom <= 0) Time.pacedFrom = sim.Clock.GameMinutes;
+            int slots = sim.Agents.Count * sim.Agents.Count;
+            if (Time.turned?.Length != slots) Time.turned = new float[slots];
+            CornerPacing.Attach(sim, Time.pacedFrom);
+            sim.Clock.TimeTick += now =>
+            {
+                if (now % 60 == 0) UpdateFriends();
+            };
+            UpdateFriends();
             if (timing == null && sim.SetId == "pool") SettleIn();
             sim.Secrets.WasTold += (_, from, to, _) => Whisper?.Invoke(from, to);
             if (sim.Activities != null)
@@ -40,6 +51,10 @@ namespace Aphae.Core
                 {
                     // Spend the next beat now, while both are actually in
                     // their rings. Never replay it later with people on deck.
+                    // Two in the rings can fire back every few seconds.
+                    // Let one rebuff speak for the exchange.
+                    if (!funny && Time.last == CornerMoment.Snub &&
+                        ((First == from && Second == to) || (First == to && Second == from))) return;
                     if (Moment == CornerMoment.None)
                         Start(funny ? CornerMoment.Splash : CornerMoment.Snub, from, to);
                 };
@@ -69,10 +84,83 @@ namespace Aphae.Core
             }
         }
 
+        // Stable cast order across saves. A pair earns hearts together and
+        // can dip below the entry line without losing them at the next tick.
+        void UpdateFriends()
+        {
+            int bit = 1;
+            for (int i = 0; i < Sim.Agents.Count; i++)
+            for (int j = i + 1; j < Sim.Agents.Count; j++, bit <<= 1)
+            {
+                var a = Sim.Agents[i];
+                var b = Sim.Agents[j];
+                if (!a.Relationships.All.TryGetValue(b.Name, out var one) ||
+                    !b.Relationships.All.TryGetValue(a.Name, out var two)) continue;
+                float score = Mathf.Min(one.Affinity, two.Affinity);
+                if (score >= CornerPacing.Close) Time.friends |= bit;
+                if (score < CornerPacing.DriftApart) Time.friends &= ~bit;
+            }
+        }
+
+        public bool Close(AgentSim a, AgentSim b)
+        {
+            int i = Index(a), j = Index(b);
+            if (i > j) (i, j) = (j, i);
+            int pair = i * (2 * Sim.Agents.Count - i - 1) / 2 + j - i - 1;
+            return (Time.friends & (1 << pair)) != 0;
+        }
+
+        Memory Leak(AgentSim a, AgentSim b) => CornerPacing.Grudge(a, b, Sim.Clock.GameMinutes);
+        public bool AtOdds(AgentSim a, AgentSim b) => Leak(a, b) != null || Leak(b, a) != null;
+
+        // When a pair next meets on deck, let the owner turn down a wave.
+        // Once per leak, even if the room closes mid-gesture.
+        bool TurnAway()
+        {
+            foreach (var owner in Sim.Agents)
+            foreach (var other in Sim.Agents)
+            {
+                if (owner == other || !OnDeck(owner) || !OnDeck(other)) continue;
+                var leak = Leak(owner, other);
+                if (leak == null || Vector2.Distance(owner.Position, other.Position) > 110) continue;
+                int slot = Index(owner) * Sim.Agents.Count + Index(other);
+                if (Time.turned[slot] >= leak.Minutes) continue;
+                Time.turned[slot] = leak.Minutes;
+                Start(CornerMoment.TurnAway, other, owner);
+                return true;
+            }
+            return false;
+        }
+
+        static bool OnDeck(AgentSim who) => Available(who) && !who.InTheWater && who.TalkingTo == null;
+
         // Only a free bystander moves. Never pull apart an ongoing talk,
         // cancel a reservation or interrupt a booth visit.
         void MakeSpace()
         {
+            foreach (var who in Sim.Agents)
+            {
+                if (!who.CanThink || who.OffTheFloor) continue;
+                foreach (var other in Sim.Agents)
+                {
+                    if (who == other || Leak(who, other) == null) continue;
+                    float gap = Vector2.Distance(who.Position, other.Position);
+                    if (gap > 95) continue;
+                    OfficeObject far = null;
+                    foreach (var spot in Sim.Office.Objects)
+                    {
+                        if (!spot.IsAvailable || !spot.Suits(who) || spot.Type == OfficeObject.ConfessionBooth ||
+                            spot == other.TargetObject) continue;
+                        float distance = Vector2.Distance(spot.UsePoint, other.Position);
+                        if (distance <= gap) continue;
+                        gap = distance;
+                        far = spot;
+                    }
+                    if (far == null) continue;
+                    who.Execute(Decision.GoTo(far));
+                    return;
+                }
+            }
             foreach (var who in Sim.Agents)
             {
                 if (!who.CanThink || who.OffTheFloor || Sim.AgentsNear(who.Position, 55, who).Count < 3) continue;
@@ -110,22 +198,26 @@ namespace Aphae.Core
             WalkRate = Moment != CornerMoment.None ? .025f : quiet ? .22f : .45f;
             Sim.Advance(seconds * WalkRate);
             // A conversation or a leak can start during the hold, including on resume.
-            if (Moment == CornerMoment.Crush && !CanShowHearts(First, Second)) Time.age = Hold;
+            if ((Moment == CornerMoment.Crush && !CanShowHearts(First, Second)) ||
+                (Moment == CornerMoment.Volley && AtOdds(First, Second)) ||
+                (Moment == CornerMoment.TurnAway && Leak(Second, First) == null)) Time.age = Hold;
             if (Moment != CornerMoment.None) return;
             Time.spread -= seconds;
             if (Time.spread <= 0)
             {
                 Time.spread = quiet ? 45 : 36;
+                if (TurnAway()) return;
                 MakeSpace();
             }
             if (Time.next > 0) return;
 
+            UpdateFriends();
             AgentSim a = null, b = null;
             float best = float.MinValue;
             foreach (var one in Sim.Agents)
             foreach (var other in Sim.Agents)
             {
-                if (one == other || !Available(one) || !Available(other)) continue;
+                if (one == other || !Available(one) || !Available(other) || AtOdds(one, other)) continue;
                 float distance = Vector2.Distance(one.Position, other.Position);
                 float score = Draw(45) - Mathf.Abs(distance - 78);
                 if (one == First || one == Second) score -= 15;
@@ -177,9 +269,8 @@ namespace Aphae.Core
         {
             bool WillLean(AgentSim one, AgentSim other) =>
                 (one.TalkingTo == null || one.TalkingTo == other) &&
-                one.Relationships.All.TryGetValue(other.Name, out var tie) && tie.Affinity >= CornerPacing.Close &&
                 one.Memories.FeelingAbout(other.Id, Sim.Clock.GameMinutes) > -SocialMemory.Threshold;
-            return WillLean(a, b) && WillLean(b, a);
+            return Close(a, b) && !AtOdds(a, b) && WillLean(a, b) && WillLean(b, a);
         }
 
         static bool Available(AgentSim agent) => agent.State != AgentState.Walking &&
@@ -202,6 +293,7 @@ namespace Aphae.Core
             Time.line = kind switch
             {
                 CornerMoment.Splash when Draw(2) == 0 => Draw(2) == 0 ? "Again!" : "My turn!",
+                CornerMoment.TurnAway => "Not now.",
                 CornerMoment.Snub => Draw(2) == 0 ? "Cut it out." : "Not funny.",
                 CornerMoment.Drench when Draw(3) == 0 => "I was asleep!",
                 CornerMoment.LastDrink when Draw(3) == 0 => Draw(2) == 0 ? "I called it!" : "Mine!",

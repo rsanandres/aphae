@@ -91,7 +91,7 @@ namespace Aphae.Core
             Made<Relationship>("relationship").Saves("Affinity Trust Familiarity Interactions LastInteractionMinutes");
             Part<Memories>("memories").Saves("_all");
             Made<Memory>("memory").Saves("Kind Who Strength Minutes Object Over?")
-                .Without("attached by CornerRhythm", "CornerLeak");
+                .Without("attached by CornerRhythm", "CornerFrom");
             Part<ReasonLog>("reasons").Saves("_recent");
             Made<Reason>("reason").Saves("Text Minutes Memory?");
             Part<SeatTurns>("seat turns").Saves("_recent").Built("_sim _passOver").Calls("_brain");

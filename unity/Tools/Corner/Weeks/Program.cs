@@ -4,7 +4,7 @@ using System.Globalization;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 
 const int fps = 12, hour = 3600 * fps;
-Console.WriteLine("seed,day,close,middle,cold,changed,top,bottom,talks,poolChats,out,formed,leaks,ended,hours,repeat,samePair,sameLine,splash,snub,volley,crush,party,drench,lastDrink,spill,minutes,affinities,avoided,startingOut,leakSnub");
+Console.WriteLine("seed,day,close,middle,cold,changed,top,bottom,talks,poolChats,out,formed,leaks,ended,hours,repeat,samePair,sameLine,splash,snub,volley,crush,party,drench,lastDrink,spill,turnAway,minutes,affinities,avoided,startingOut,leakSnub,hearts");
 Parallel.For(1, 1 + (args.Length > 0 ? int.Parse(args[0]) : 20),
     new ParallelOptions { MaxDegreeOfParallelism = 6 }, seed =>
 {
@@ -14,7 +14,16 @@ Parallel.For(1, 1 + (args.Length > 0 ? int.Parse(args[0]) : 20),
                  select (a, b)).ToArray();
     var groups = new int[pairs.Length];
     int frame = 0, talks = 0, leaks = 0;
+    int Pair(AgentSim owner, Memory leak) => Array.FindIndex(pairs,
+        p => (owner == p.a && p.b.Id == leak.Who) || (owner == p.b && p.a.Id == leak.Who));
+    bool Live(AgentSim owner, Memory leak) => owner.Memories.All.Contains(leak) &&
+        leak.StrengthAt(sim.Clock.GameMinutes) <= -SocialMemory.Threshold;
     var active = new List<(AgentSim owner, Memory leak, int start)>();
+    var shown = new HashSet<Memory>();
+    var endedByPair = new int[pairs.Length];
+    var missed = new int[pairs.Length];
+    var apart = new double[2];
+    var samples = new int[2];
     sim.Remembered += (owner, memory) =>
     {
         if (memory.Kind == MemoryKind.LeakedMine)
@@ -43,17 +52,27 @@ Parallel.For(1, 1 + (args.Length > 0 ? int.Parse(args[0]) : 20),
         double hours = 0;
         talks = leaks = avoided = 0;
         int leakSnub = 0;
-        var counts = new int[Enum.GetValues<CornerMoment>().Length];
+        var counts = new int[10]; // None and the nine visible moments, including TurnAway on newer builds
         for (int i = 0; i < 8 * hour; i++)
         {
             frame++;
             room.Tick(1f / fps, false);
             if (frame % (60 * fps) == 0)
             {
+                foreach (var (a, b) in pairs)
+                {
+                    int bin = active.Any(g => Live(g.owner, g.leak) &&
+                        ((g.owner == a && g.leak.Who == b.Id) || (g.owner == b && g.leak.Who == a.Id))) ? 1 : 0;
+                    samples[bin]++;
+                    apart[bin] += UnityEngine.Vector2.Distance(a.Position, b.Position);
+                }
                 for (int k = active.Count - 1; k >= 0; k--)
                 {
                     var (owner, leak, start) = active[k];
-                    if (owner.Memories.All.Contains(leak) && leak.StrengthAt(sim.Clock.GameMinutes) <= -SocialMemory.Threshold) continue;
+                    if (Live(owner, leak)) continue;
+                    int index = Pair(owner, leak);
+                    endedByPair[index]++;
+                    if (!shown.Remove(leak)) missed[index]++;
                     active.RemoveAt(k);
                     ended++;
                     hours += (frame - start) / (double)hour;
@@ -61,11 +80,22 @@ Parallel.For(1, 1 + (args.Length > 0 ? int.Parse(args[0]) : 20),
             }
             if (room.Time.age != 0) continue;
             counts[(int)room.Moment]++;
-            if (room.Moment == CornerMoment.Snub && active.Any(g =>
-                ((g.owner == room.First && g.leak.Who == room.Second.Id) ||
-                 (g.owner == room.Second && g.leak.Who == room.First.Id)) &&
-                g.owner.Memories.All.Contains(g.leak) && g.leak.StrengthAt(sim.Clock.GameMinutes) <= -SocialMemory.Threshold))
-                leakSnub++;
+            bool snub = false;
+            foreach (var (owner, leak, _) in active)
+            {
+                if (!Live(owner, leak)) continue;
+                bool turned = owner == room.Second && leak.Who == room.First.Id;
+                if (!turned && !(owner == room.First && leak.Who == room.Second.Id)) continue;
+                if (room.Moment == CornerMoment.Snub) snub = true;
+#if BASELINE
+                if (snub) shown.Add(leak);
+#else
+                if (snub || (turned && room.Moment == CornerMoment.TurnAway)) shown.Add(leak);
+                if (room.Moment is CornerMoment.Volley or CornerMoment.Crush)
+                    throw new Exception("Friendly moment during a grudge");
+#endif
+            }
+            if (snub) leakSnub++;
             if (previous == room.Moment)
             {
                 repeat++;
@@ -86,10 +116,22 @@ Parallel.For(1, 1 + (args.Length > 0 ? int.Parse(args[0]) : 20),
         int close = groups.Count(g => g == 1), cold = groups.Count(g => g == -1);
         int initial = sim.Secrets.All.Count(s => s.Exposed && s.Source == null);
         string affinities = string.Join(" ", scores);
+#if BASELINE
+        string hearts = "";
+#else
+        string hearts = string.Concat(pairs.Select(p => room.Close(p.a, p.b) ? "1" : "0"));
+#endif
         Console.WriteLine($"{seed},{day},{close},{pairs.Length - close - cold},{cold},{changed}," +
             $"{scores.Count(x => x == 100)},{scores.Count(x => x == -100)},{talks},{sim.Activities.PoolChats - pool}," +
             $"{sim.Secrets.All.Count(s => s.Exposed) - exposed},{sim.Secrets.All.Count - formed}," +
             $"{leaks},{ended},{hours:F3},{repeat},{same},{sameLine},{string.Join(",", counts.Skip(1))}," +
-            $"{sim.Clock.GameMinutes},{affinities},{avoided},{initial},{leakSnub}");
+            $"{sim.Clock.GameMinutes},{affinities},{avoided},{initial},{leakSnub},{hearts}");
     }
+    for (int i = 0; i < pairs.Length; i++)
+    {
+        var open = active.Where(g => Pair(g.owner, g.leak) == i).ToArray();
+        Console.Error.WriteLine($"{seed},{pairs[i].a.Id}-{pairs[i].b.Id},{endedByPair[i]},{missed[i]}," +
+            $"{open.Length},{open.Count(g => !shown.Contains(g.leak))}");
+    }
+    Console.Error.WriteLine($"{seed},distance,{apart[0]},{samples[0]},{apart[1]},{samples[1]}");
 });

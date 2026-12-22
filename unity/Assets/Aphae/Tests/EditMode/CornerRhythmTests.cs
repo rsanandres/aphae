@@ -117,7 +117,8 @@ namespace Aphae.Tests
         [Test]
         public void ALeakSurvivesClosingThenTheyCanMakeUp()
         {
-            var sim = Open(7).Sim;
+            var room = Open(7);
+            var sim = room.Sim;
             var cast = sim.Agents;
             var owner = cast[0];
             var friend = cast[1];
@@ -138,7 +139,7 @@ namespace Aphae.Tests
             sim.Clock.Advance(6000); // about four open hours
             float before = owner.Relationships.With(friend.Name).Affinity;
             var bytes = SavedGame.Write("pool", 7, new[] { new SavedGame.PlayedPlace("pool", sim) });
-            var resumed = new CornerRhythm(SavedGame.Read(bytes).Sim, new CornerRhythm.Timing());
+            var resumed = new CornerRhythm(SavedGame.Read(bytes).Sim, room.Time);
             sim = resumed.Sim;
             owner = sim.Agents[0];
             friend = sim.Agents[1];
@@ -153,10 +154,59 @@ namespace Aphae.Tests
             Assert.Greater(owner.Relationships.UpdateAfterInteraction(owner, friend, sim.Clock.GameMinutes), 0);
         }
 
+        [Test]
+        public void HeartsHaveSeparateEntryAndExitLines()
+        {
+            var room = Open(7);
+            var a = room.Sim.Agents[0];
+            var b = room.Sim.Agents[1];
+            void Check(float score, bool close)
+            {
+                a.Relationships.With(b.Name).Affinity = score;
+                b.Relationships.With(a.Name).Affinity = 70;
+                room.Time.next = room.Time.age = 0;
+                room.Time.last = CornerMoment.None;
+                room.Tick(0, false);
+                Assert.AreEqual(close, room.Close(b, a));
+            }
+            Check(55, false);
+            Check(60, true);
+            Check(50, true);
+            Check(49, false);
+            Check(59, false);
+        }
+
+        [Test]
+        public void OldLeakKeepsItsStrengthAndMonaCanTurnAwayOnDeck()
+        {
+            var sim = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), 7);
+            var mona = sim.Agents.Single(a => a.Id == "dave");
+            var other = sim.Agents[0];
+            var memory = new Memory(MemoryKind.LeakedMine, other.Id, Secrets.LeakedMine, sim.Clock.GameMinutes);
+            mona.Memories.Add(memory);
+            sim.Clock.Advance(480);
+            Assert.AreEqual(-4, memory.StrengthAt(sim.Clock.GameMinutes));
+            var room = new CornerRhythm(sim, new CornerRhythm.Timing { spread = 0 });
+            Assert.AreEqual(-4, memory.StrengthAt(sim.Clock.GameMinutes));
+            mona.Position = new UnityEngine.Vector2(60, 60);
+            other.Position = new UnityEngine.Vector2(100, 60);
+            room.Tick(0, false);
+            Assert.AreEqual(CornerMoment.TurnAway, room.Moment);
+            Assert.AreSame(mona, room.Second);
+            room.Time.age = CornerRhythm.Hold;
+            room.Time.spread = 0;
+            room.Tick(0, false);
+            Assert.AreEqual(CornerMoment.None, room.Moment, "once per leak");
+            Assert.IsNotNull(mona.TargetObject);
+            Assert.Greater(UnityEngine.Vector2.Distance(mona.TargetObject.UsePoint, other.Position), 40f);
+            sim.Clock.Advance(12000);
+            Assert.IsFalse(room.AtOdds(mona, other));
+        }
+
         [Test, Explicit("Eight hours open per seed, daylight, twelve frames per second")]
         public void EightHours()
         {
-            TestContext.Progress.WriteLine("seed,total,maxGap,repeat,pairRepeat,lines,lineRepeat,out,secrets,close,cold,splash,snub,volley,crush,party,drench,lastDrink,spill,simSplashes");
+            TestContext.Progress.WriteLine("seed,total,maxGap,repeat,pairRepeat,lines,lineRepeat,out,secrets,close,cold,splash,snub,volley,crush,party,drench,lastDrink,spill,turnAway,simSplashes");
             for (int seed = 1; seed <= 20; seed++)
             {
                 var room = Open(seed);

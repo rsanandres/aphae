@@ -47,10 +47,12 @@ namespace Aphae.Game
         {
             Vector3 pivot = _view.transform.position + Vector3.up;
             var turn = Quaternion.AngleAxis(roll, Vector3.forward);
-            Offset = centre - pivot;
+            // Keep an ongoing poke relative to the staged position.
+            Offset = centre - pivot + turn * Offset * scale;
+            if (_rays.gameObject.activeSelf) _rays.position += centre - pivot;
             _model.position = centre + turn * (_model.position - pivot) * scale;
             _model.rotation = turn * _model.rotation;
-            _model.localScale = _size * scale;
+            _model.localScale *= scale;
         }
 
         public bool Hit()

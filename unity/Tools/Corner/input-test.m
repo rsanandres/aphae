@@ -23,6 +23,10 @@
     _panel.contentView = self;
     _panel.alphaValue = 0;
     [_panel orderFrontRegardless];
+    _count = 2;
+    _radius = 27;
+    _people[0] = NSMakePoint(40 / width, 60 / NSHeight(self.bounds));
+    _people[1] = NSMakePoint(160 / width, 40 / NSHeight(self.bounds));
     NSRect before = _panel.frame;
     NSMutableString *commands = ((Probe *)self).sent;
     void (^post)(NSEventType, CGFloat, CGFloat) = ^(NSEventType type, CGFloat x, CGFloat y) {
@@ -49,11 +53,37 @@
     post(NSEventTypeLeftMouseDragged, 130, 90);
     post(NSEventTypeLeftMouseUp, 130, 90);
     assert([commands isEqual:@"pcpmdpmxpmx"]);
+    [commands setString:@""];
+    post(NSEventTypeLeftMouseDown, 40, 60);
+    post(NSEventTypeLeftMouseDragged, 46, 60);
+    post(NSEventTypeLeftMouseUp, 42, 60);
+    assert([commands isEqual:@"pmc"] && !_escape);
+    // A context menu can eat the left release. Dispatch a right click
+    // with no menu items so this cannot wait for input on the runner.
+    post(NSEventTypeLeftMouseDown, 40, 60);
+    post(NSEventTypeLeftMouseDragged, 120, 80);
+    post(NSEventTypeRightMouseDown, 120, 80);
+    assert([commands isEqual:@"pmcpmx"] && !_escape && !_dragging);
+    post(NSEventTypeLeftMouseDown, 160, 40);
+    post(NSEventTypeLeftMouseDragged, 120, 80);
+    post(NSEventTypeLeftMouseUp, 120, 80);
+    assert([commands isEqual:@"pmcpmxpmd"] && !_escape);
+    [commands setString:@""];
+    post(NSEventTypeLeftMouseDown, 240, 120);
+    post(NSEventTypeLeftMouseDragged, 120, 80);
+    assert(!_escape && !_onPerson && [commands isEqual:@"p"]);
+    post(NSEventTypeLeftMouseUp, 120, 80);
+    [commands setString:@""];
+    post(NSEventTypeLeftMouseDown, 40, 60);
+    post(NSEventTypeLeftMouseDragged, 120, 80);
+    [self menuWillOpen:self.menu];
+    assert(!_escape && !_dragging && [commands isEqual:@"pmx"]);
+    [commands setString:@""];
     assert(!_panel.keyWindow && NSEqualRects(before, _panel.frame));
     post(NSEventTypeLeftMouseDown, width / 2, 10);
     post(NSEventTypeLeftMouseDragged, width / 2 + 20, 10);
     assert(!NSEqualRects(before, _panel.frame));
-    assert([commands isEqual:@"pcpmdpmxpmx"]);
+    assert(commands.length == 0);
     [_panel orderOut:nil];
     _panel.contentView = nil;
 }

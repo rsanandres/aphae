@@ -50,6 +50,7 @@ namespace Aphae.Game
             var stage = PlayableSetStage.Create(root.transform, def, camera, assets);
             _cast = new AgentView[_room.Sim.Agents.Count];
             _reactions = new CornerReaction[_cast.Length];
+            _lastAnswer = new DropBeat[_cast.Length, _cast.Length];
             var turn = Quaternion.Euler(40, 0, 0);
             for (int i = 0; i < _cast.Length; i++)
             {
@@ -104,7 +105,9 @@ namespace Aphae.Game
             _pokeAge += delta;
             _sinceSave += delta;
             bool quiet = now.Hour < 7 || now.Hour >= 22;
-            _room.Tick(delta, quiet);
+            // Hold the sim at the pickup instant. Poses still animate, but
+            // nobody starts a conversation or claims a seat mid-air.
+            if (!_held) _room.Tick(delta, quiet);
             if (_sinceSave >= 60) { Save(); _sinceSave = 0; }
 
             foreach (var view in _cast)
@@ -210,7 +213,7 @@ namespace Aphae.Game
             }
             var who = _cast[nearest];
             bool ball = Distance(point, _props.Ball) < .82f;
-            if (!ball && best < 1.24f)
+            if (!ball && best < HitRadius)
             {
                 if (_reactions[nearest].Hit())
                     _props.Splash(who.FocusPoint);
@@ -219,8 +222,7 @@ namespace Aphae.Game
             var ray = _camera.ViewportPointToRay(point);
             new Plane(Vector3.up, Vector3.up).Raycast(ray, out float enter);
             var hit = ray.GetPoint(enter);
-            bool water = !ball && hit.x > -9.3f && hit.x < 1.08f &&
-                hit.z > -3.78f && hit.z < 2.18f;
+            bool water = !ball && CornerDrop.Water(hit.x, hit.z);
             if (!ball && !water) return;
             _target = hit;
             _ball = ball;

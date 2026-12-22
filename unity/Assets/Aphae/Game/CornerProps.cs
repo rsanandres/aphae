@@ -119,6 +119,12 @@ namespace Aphae.Game
                 _anger.position = (beat == DropBeat.Rebuff ? b : a) + Vector3.up * 2 +
                     Vector3.right * (.15f * Mathf.Sin(14 * t));
             }
+            if (beat is DropBeat.Rally or DropBeat.WaterBall)
+            {
+                float across = Mathf.PingPong((t - .25f) / .75f, 1);
+                _ball.position = Arc(a, b, across, 1.45f) + Vector3.up * 1.25f + Vector3.back * .5f;
+                _ball.rotation = Quaternion.Euler(0, 0, 220 * t);
+            }
             if (beat == DropBeat.Play && t > 1)
                 for (int i = 0; i < _drops.Length; i++)
                 {

@@ -17,8 +17,8 @@ CI adds `-c Release`, which runs the same tests over three times as fast.
   the production `Game/CornerSave.cs`. They only need file IO, JSON and
   warning output. New sim test files are picked up automatically.
 
-The macOS corner job requires passing save, rhythm and drop suites. It
-also builds the watchdog and runs `Tools/Corner/input-test.m` against
+The Ubuntu corner job requires passing save, rhythm and drop suites.
+The macOS job builds the watchdog and runs `Tools/Corner/input-test.m` against
 the panel with an invisible window at each size. This checks AppKit
 event routing up to the commands sent to the player. The socket, Unity
 rendering, physical Escape key and focus in another app still need a

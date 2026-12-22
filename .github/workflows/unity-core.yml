@@ -51,19 +51,25 @@ jobs:
       - name: Save tests
         run: dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName~Aphae.Tests.SaveTests"
 
+  corner-appkit:
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Exercise AppKit input at all sizes and compile the watchdog
+        run: |
+          clang -O2 -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa -framework Carbon unity/Tools/Corner/input-test.m -o "$RUNNER_TEMP/input-test"
+          "$RUNNER_TEMP/input-test"
+          clang -O2 -mmacosx-version-min=12.0 unity/Tools/Corner/watch.c -o "$RUNNER_TEMP/Watch"
+
   corner:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
-      - name: Exercise AppKit input at all sizes and compile the watchdog
-        run: |
-          clang -O2 -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa -framework Carbon unity/Tools/Corner/input-test.m -o "$RUNNER_TEMP/input-test"
-          "$RUNNER_TEMP/input-test"
-          clang -O2 -mmacosx-version-min=12.0 unity/Tools/Corner/watch.c -o "$RUNNER_TEMP/Watch"
       - name: Corner timing, drops and save recovery
         run: |
           dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName~Aphae.Tests.Corner" --logger "trx;LogFileName=corner.trx" --results-directory results

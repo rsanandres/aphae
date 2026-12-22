@@ -34,6 +34,50 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void RingAndWetSideOfTheEdgeGetWaterAnswersButMonaStaysDry()
+        {
+            var sim = Pool();
+            var mona = sim.Agents.Single(a => a.Id == "dave");
+            var dot = sim.Agents.Single(a => a.Id == "bob");
+            var ring = sim.Agents.Single(a => a.Id == "emma");
+            var edge = sim.Agents.Single(a => a.Id == "clara");
+            float now = sim.Clock.GameMinutes;
+            bool wet = CornerDrop.Water(.84f - 2.15f, -.7f);
+            Assert.IsTrue(wet);
+            Assert.AreEqual(DropBeat.Dry, CornerDrop.Answer(mona, ring, now));
+            Assert.AreEqual(DropBeat.Dry, CornerDrop.Answer(mona, edge, now, overWater: wet));
+            Assert.AreEqual(DropBeat.Play, CornerDrop.Answer(dot, edge, now, overWater: wet));
+            Assert.AreEqual(DropBeat.WaterBall, CornerDrop.Answer(dot, ring, now, DropBeat.Play));
+            Assert.IsFalse(CornerDrop.Water(.84f + 2.15f, -.7f));
+            Assert.IsFalse(CornerDrop.Water(1.65f, -.7f));
+        }
+
+        [Test]
+        public void EvenCloseFriendsHaveDifferentFavouritesAndTakeTurns()
+        {
+            var sim = Pool();
+            var answers = new System.Collections.Generic.HashSet<DropBeat>();
+            foreach (var a in sim.Agents)
+            foreach (var b in sim.Agents)
+            {
+                if (a == b) continue;
+                a.Relationships.With(b.Name).Affinity = b.Relationships.With(a.Name).Affinity = 90;
+                a.Relationships.With(b.Name).Trust = b.Relationships.With(a.Name).Trust = 100;
+                var last = DropBeat.Land;
+                for (int i = 0; i < 4; i++)
+                {
+                    var answer = CornerDrop.Answer(a, b, sim.Clock.GameMinutes, last);
+                    if (answer == DropBeat.Dry) break;
+                    Assert.AreNotEqual(last, answer, a.Id + " with " + b.Id);
+                    answers.Add(answer);
+                    last = answer;
+                }
+            }
+            CollectionAssert.IsSubsetOf(new[] { DropBeat.Chat, DropBeat.Dance, DropBeat.Rally,
+                DropBeat.Toast, DropBeat.Play, DropBeat.WaterBall }, answers);
+        }
+
+        [Test]
         public void DropFreesTheOldStationAndNeverStealsASeat()
         {
             var sim = Pool();

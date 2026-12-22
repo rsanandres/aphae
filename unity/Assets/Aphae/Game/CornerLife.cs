@@ -69,9 +69,9 @@ namespace Aphae.Game
             _warm = stage.transform.Find("Warm").GetComponent<Light>();
             _cool = stage.transform.Find("Cool").GetComponent<Light>();
             camera.orthographic = true;
-            // Keep an arm's width beyond the path beside the changing cabin.
-            camera.orthographicSize = 5.86f;
-            camera.transform.SetPositionAndRotation(new Vector3(1.06f, 1.5f, 0) - turn * Vector3.forward * 25, turn);
+            // Fit both ends of the light string and the left return of the deck.
+            camera.orthographicSize = 6.55f;
+            camera.transform.SetPositionAndRotation(new Vector3(0, 1.5f, 0) - turn * Vector3.forward * 25, turn);
             _props = new CornerProps(root.Styles, root.transform, turn);
             _room.Whisper += (speaker, other) =>
             {
@@ -94,7 +94,8 @@ namespace Aphae.Game
                 Color.Lerp(SetLookConfig.ToColor(night, Palette.SkyNight), SetLookConfig.ToColor(paper, Palette.Cream), day);
             RenderSettings.ambientSkyColor = Blend(_night.ambientSky, _day.ambientSky);
             RenderSettings.ambientEquatorColor = Blend(_night.ambientEquator, _day.ambientEquator);
-            _camera.backgroundColor = Blend(_night.backgroundColor, _day.backgroundColor);
+            // Shift the light on the set. The desktop shows through everywhere else.
+            _key.color = Color.Lerp(new Color(.68f, .76f, 1), SetLookConfig.ToColor(_day.keyColor, Color.white), day);
         }
 
         public void Tick(float delta)

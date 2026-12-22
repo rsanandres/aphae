@@ -7,13 +7,14 @@ namespace Aphae.Game
     // for the background action and for clicks, even during a volley.
     internal sealed class CornerProps
     {
-        readonly Transform _ball, _heart, _reply, _cloud, _cup, _juice, _anger;
+        readonly Transform _ball, _heart, _reply, _cloud, _cup, _juice, _anger, _retort;
         readonly Transform[] _trail = new Transform[4];
         readonly Transform[] _drops = new Transform[30];
         readonly Transform[] _drips = new Transform[9];
         Vector3 _splash, _start;
         float _at = -10;
         public Vector3 Ball => _ball.position;
+        public Vector3 Cup => _cup.position;
 
         public CornerProps(StyleManager styles, Transform parent, Quaternion turn)
         {
@@ -44,7 +45,6 @@ namespace Aphae.Game
                 Palette.NoirRed, kind: SurfaceKind.Glow).transform.localRotation = Quaternion.Euler(0, 0, -22);
             Build.Sphere(styles, _cup, "Slice", new Vector3(.23f, .23f, .07f),
                 new Vector3(-.3f, .5f, -.1f), Palette.WarmYellow, SurfaceKind.Glow);
-            _cup.localScale = Vector3.one * 1.25f;
             _juice = Build.Sphere(styles, parent, "Spill", new Vector3(1.2f, .06f, .83f),
                 Vector3.zero, Palette.Orange, SurfaceKind.Glow).transform;
             for (int i = 0; i < _drips.Length; i++)
@@ -56,6 +56,7 @@ namespace Aphae.Game
                 Build.Box(styles, _anger, "Flare", new Vector3(.19f, .74f, .12f),
                     Vector3.right * (.46f * i), Palette.NoirRed, SurfaceKind.Glow).transform.localRotation =
                     Quaternion.Euler(0, 0, -33 * i);
+            _retort = Object.Instantiate(_anger, parent);
 
             _cloud = Build.Group("Rain cloud", parent, Vector3.zero);
             _cloud.rotation = turn;
@@ -133,19 +134,23 @@ namespace Aphae.Game
             _cloud.position = b + Vector3.up * 2.7f;
             _anger.gameObject.SetActive((sulk || feud || wake || spill) && t > 1);
             _anger.position = b + Vector3.up * (sulk ? 1.9f : 2.45f) + Vector3.right * (.16f * Mathf.Sin(t * 12));
+            _retort.gameObject.SetActive(feud && t > 1);
             _cup.gameObject.SetActive(feud || spill);
             _juice.gameObject.SetActive(spill && t > 1);
             foreach (var drip in _drips) drip.gameObject.SetActive(spill && t > 1);
             if (feud)
             {
-                _cup.position = Vector3.Lerp(a, b, .5f + .21f * Mathf.Sin(t * 4)) + Vector3.up * 2.3f + Vector3.back * .88f;
-                _cup.rotation = Quaternion.Euler(0, 0, 23 * Mathf.Sin(t * 4));
+                _retort.position = a + Vector3.up * 2.45f - Vector3.right * (.16f * Mathf.Sin(t * 12));
+                _cup.localScale = Vector3.one;
+                _cup.position = Vector3.Lerp(a, b, .5f + .18f * Mathf.Sin(t * 4)) + Vector3.up * .83f + Vector3.back * .79f;
+                _cup.rotation = Quaternion.identity;
             }
             if (spill)
             {
                 // The cup catches on their head. Keep the overturned cup
                 // visible even when the puddle runs behind a sunbed.
                 float side = b.x > 0 ? -1 : 1;
+                _cup.localScale = Vector3.one * 1.25f;
                 _juice.position = new Vector3(b.x + side, Mathf.Max(.12f, b.y - .64f), b.z - .8f);
                 var hat = b + new Vector3(side * .56f, 2.17f, -.44f);
                 _cup.position = Arc(a + Vector3.up, hat, Mathf.Clamp01(t), 2);

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Aphae.Game
 {
-    internal enum Gesture { None, Reach, Bounce, Wave, Flinch, Refuse, Lean }
+    internal enum Gesture { None, Reach, Bounce, Wave, Flinch, Refuse, Lean, Tug }
 
     public sealed partial class VelvetCharacter
     {
@@ -48,11 +48,21 @@ namespace Aphae.Game
                     head.x -= 16;
                     body.x += 12 * bob;
                     break;
+                case Gesture.Tug:
+                    body.x -= 14 + 18 * Mathf.Sin(Beat * 4);
+                    head.x += 10;
+                    break;
             }
         }
 
         void CornerHands()
         {
+            if (GestureNow == Gesture.Tug)
+            {
+                var grip = Face - transform.forward * .33f;
+                _contacts.HoldBoth(grip + transform.right * .2f, grip - transform.right * .2f, _ease);
+                return;
+            }
             bool guard = GestureNow is Gesture.Flinch or Gesture.Refuse;
             float width = guard ? .22f : .51f;
             float height = guard ? .76f : .99f + .16f * Mathf.Sin(Beat * 10);

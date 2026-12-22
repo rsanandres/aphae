@@ -140,8 +140,8 @@ namespace Aphae.Game
                     Act(b, Gesture.Refuse, a.FocusPoint, t);
                     break;
                 case CornerMoment.LastDrink:
-                    Act(a, Gesture.Reach, b.FocusPoint, t);
-                    Act(b, Gesture.Refuse, a.FocusPoint, t);
+                    Act(a, Gesture.Tug, _props.Cup, t + Mathf.PI / 4);
+                    Act(b, Gesture.Tug, _props.Cup, t);
                     break;
                 case CornerMoment.Crush:
                     Act(a, Gesture.Lean, b.FocusPoint, t);

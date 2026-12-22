@@ -92,6 +92,14 @@ namespace Aphae.Game
             var keyLight = RenderSettings.sun != null ? RenderSettings.sun : FindFirstObjectByType<Light>();
             Styles = StyleManager.Create(transform, assets, keyLight, FindFirstObjectByType<Volume>(), Camera.main);
             Styles.Apply(StyleManager.SavedLook(Styles.Presets.Count));
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            if (Application.isBatchMode && HasArgument("--corner"))
+            {
+                enabled = false;
+                gameObject.AddComponent<CornerRoom>().Open(this, assets, visuals, keyLight);
+                return;
+            }
+#endif
 
             Office = OfficeView.Create(transform, Sim, Styles);
             CameraRig = ObserverCameraRig.Create(transform, Camera.main, Office.Room, Styles);

@@ -1,0 +1,277 @@
+#import <Cocoa/Cocoa.h>
+#import <sys/socket.h>
+#import <errno.h>
+
+@interface Room : NSView <NSApplicationDelegate>
+@end
+
+@implementation Room {
+    NSPanel *_panel;
+    NSStatusItem *_status;
+    NSTask *_player;
+    CGImageRef _image;
+    NSString *_line;
+    NSPoint _start, _origin;
+    BOOL _dragging, _grip;
+    int _socket;
+    dispatch_queue_t _commands;
+    pid_t _fullPID;
+}
+
+- (void)applicationDidFinishLaunching:(NSNotification *)note {
+    _socket = -1;
+    _panel = [[NSPanel alloc] initWithContentRect:NSZeroRect
+        styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+        backing:NSBackingStoreBuffered defer:NO];
+    _panel.level = NSFloatingWindowLevel;
+    _panel.hidesOnDeactivate = NO;
+    _panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
+        NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorIgnoresCycle;
+    _panel.contentView = self;
+    _status = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
+    _status.button.title = @"aphae";
+    [self show];
+    [self startPlayer];
+}
+
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible {
+    [self show];
+    return NO;
+}
+
+- (void)applicationDidChangeScreenParameters:(NSNotification *)note { [self place]; }
+
+- (void)place {
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    NSScreen *screen = NSScreen.screens.firstObject;
+    for (NSScreen *candidate in NSScreen.screens)
+        if ([candidate.deviceDescription[@"NSScreenNumber"] isEqual:[prefs objectForKey:@"screen"]])
+            screen = candidate;
+    if (!screen) return;
+    NSRect area = NSInsetRect(screen.visibleFrame, 12, 12);
+    CGFloat sizes[] = {352, 448, 576};
+    CGFloat w = MIN(sizes[(NSUInteger)[prefs integerForKey:@"size"] % 3], MIN(area.size.width, area.size.height * 1.6));
+    CGFloat h = w * 5 / 8;
+    CGFloat x = [prefs boolForKey:@"left"] ? NSMinX(area) : NSMaxX(area) - w;
+    CGFloat y = [prefs boolForKey:@"top"] ? NSMaxY(area) - h : NSMinY(area);
+    [_panel setFrame:NSMakeRect(x, y, w, h) display:YES];
+}
+
+- (NSRect)handle { return NSMakeRect(NSMidX(self.bounds) - 32, 0, 64, 18); }
+- (void)resetCursorRects { [self addCursorRect:self.handle cursor:NSCursor.openHandCursor]; }
+- (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+- (void)mouseDown:(NSEvent *)event {
+    _start = NSEvent.mouseLocation;
+    _origin = _panel.frame.origin;
+    _dragging = NO;
+    _grip = NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.handle);
+}
+- (void)mouseDragged:(NSEvent *)event {
+    NSPoint p = NSEvent.mouseLocation;
+    CGFloat dx = p.x - _start.x, dy = p.y - _start.y;
+    if (hypot(dx, dy) > 4) _dragging = YES;
+    if (_grip && _dragging) [_panel setFrameOrigin:NSMakePoint(_origin.x + dx, _origin.y + dy)];
+}
+- (void)mouseUp:(NSEvent *)event {
+    if (!_grip) {
+        if (!_dragging) {
+            NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+            if (NSPointInRect(p, self.bounds)) {
+                [self command:'c' x:255*p.x/self.bounds.size.width y:255*p.y/self.bounds.size.height];
+            }
+        }
+        return;
+    }
+    if (!_dragging) return;
+    NSScreen *screen = _panel.screen ?: NSScreen.mainScreen;
+    NSRect area = screen.visibleFrame;
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    [prefs setObject:screen.deviceDescription[@"NSScreenNumber"] forKey:@"screen"];
+    [prefs setBool:NSMidX(_panel.frame) < NSMidX(area) forKey:@"left"];
+    [prefs setBool:NSMidY(_panel.frame) > NSMidY(area) forKey:@"top"];
+    [self place];
+}
+
+- (void)drawRect:(NSRect)dirty {
+    [[NSColor colorWithRed:.14 green:.1 blue:.22 alpha:1] setFill];
+    NSRectFill(self.bounds);
+    if (_image) {
+        CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+        CGContextSaveGState(context);
+        CGContextTranslateCTM(context, 0, self.bounds.size.height);
+        CGContextScaleCTM(context, 1, -1); // ReadPixels starts at the bottom.
+        CGContextDrawImage(context, self.bounds, _image);
+        CGContextRestoreGState(context);
+    }
+    [[NSColor colorWithWhite:1 alpha:.24] setStroke];
+    [NSBezierPath strokeRect:NSInsetRect(self.bounds, .5, .5)];
+    [[NSColor colorWithWhite:0 alpha:.5] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.handle, 6, 4) xRadius:5 yRadius:5] fill];
+    [[NSColor colorWithWhite:1 alpha:.9] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.handle, 14, 7.5) xRadius:1.5 yRadius:1.5] fill];
+    if (!_line.length) return;
+    NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
+    style.alignment = NSTextAlignmentCenter;
+    NSDictionary *attrs = @{
+        NSFontAttributeName: [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold],
+        NSForegroundColorAttributeName: [NSColor colorWithRed:.14 green:.1 blue:.22 alpha:1],
+        NSParagraphStyleAttributeName: style
+    };
+    CGFloat w = MIN(self.bounds.size.width - 20, ceil([_line sizeWithAttributes:attrs].width) + 24);
+    NSStringDrawingOptions options = NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingTruncatesLastVisibleLine;
+    NSRect text = [_line boundingRectWithSize:NSMakeSize(w - 22, 100) options:options attributes:attrs];
+    CGFloat h = MIN(34, ceil(text.size.height)) + 12;
+    NSRect box = NSMakeRect(floor(NSMidX(self.bounds) - w/2), NSMaxY(self.bounds) - h - 10, w, h);
+    [[NSColor colorWithRed:1 green:.96 blue:.85 alpha:1] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:box xRadius:13 yRadius:13] fill];
+    [_line drawWithRect:NSInsetRect(box, 11, 6) options:options attributes:attrs];
+}
+
+- (void)updateMenu {
+    NSMenu *menu = [NSMenu new];
+    for (NSString *title in @[@"Small", @"Medium", @"Large"]) {
+        NSInteger i = menu.numberOfItems;
+        NSMenuItem *item = [menu addItemWithTitle:title action:@selector(resize:) keyEquivalent:@""];
+        item.tag = i;
+        item.state = i == [NSUserDefaults.standardUserDefaults integerForKey:@"size"];
+    }
+    [menu addItem:NSMenuItem.separatorItem];
+    [menu addItemWithTitle:_panel.visible ? @"Hide" : @"Show" action:@selector(toggle:) keyEquivalent:@""];
+    [menu addItemWithTitle:@"Open episode" action:@selector(full:) keyEquivalent:@""];
+    [menu addItemWithTitle:@"Quit aphae" action:@selector(quit:) keyEquivalent:@""];
+    for (NSMenuItem *item in menu.itemArray) item.target = self;
+    self.menu = _status.menu = menu;
+}
+- (void)resize:(NSMenuItem *)sender {
+    [NSUserDefaults.standardUserDefaults setInteger:sender.tag forKey:@"size"];
+    [self show];
+}
+- (void)show {
+    [self place];
+    [_panel orderFrontRegardless];
+    [self command:'s' x:0 y:0];
+    [self updateMenu];
+}
+- (void)toggle:(id)sender {
+    if (!_panel.visible) { [self show]; return; }
+    [_panel orderOut:nil];
+    [self command:'h' x:0 y:0];
+    [self updateMenu];
+}
+- (NSURL *)game {
+    return [NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Contents/Helpers/Aphae.app"];
+}
+- (void)full:(id)sender {
+    if (_panel.visible) [self toggle:nil];
+    NSWorkspaceOpenConfiguration *config = [NSWorkspaceOpenConfiguration configuration];
+    [NSWorkspace.sharedWorkspace openApplicationAtURL:self.game configuration:config
+        completionHandler:^(NSRunningApplication *app, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (error || !app || app.terminated) { [self show]; return; }
+                if (self->_fullPID == app.processIdentifier) return;
+                self->_fullPID = app.processIdentifier;
+                [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(closed:)
+                    name:NSWorkspaceDidTerminateApplicationNotification object:nil];
+            });
+        }];
+}
+- (void)closed:(NSNotification *)note {
+    NSRunningApplication *app = note.userInfo[NSWorkspaceApplicationKey];
+    if (app.processIdentifier != _fullPID) return;
+    _fullPID = 0;
+    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
+    [self show];
+}
+- (void)quit:(id)sender { [NSApp terminate:nil]; }
+- (void)applicationWillTerminate:(NSNotification *)note {
+    if (_socket >= 0) shutdown(_socket, SHUT_RDWR);
+}
+- (void)disconnected {
+    shutdown(_socket, SHUT_RDWR);
+    dispatch_async(dispatch_get_main_queue(), ^{ [NSApp terminate:nil]; });
+}
+
+// A blocking stream on a serial queue preserves order under backpressure
+// without holding up AppKit. Shutdown wakes a writer even if Unity hangs.
+- (void)command:(uint8_t)command x:(uint8_t)x y:(uint8_t)y {
+    if (_socket < 0) return;
+    dispatch_async(_commands, ^{
+        uint8_t message[] = {command, x, y};
+        size_t offset = 0;
+        while (offset < sizeof(message)) {
+            ssize_t n = send(self->_socket, message + offset, sizeof(message) - offset, 0);
+            if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+            if (n <= 0) { [self disconnected]; return; }
+            offset += n;
+        }
+    });
+}
+
+- (void)startPlayer {
+    int pair[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair)) { [NSApp terminate:nil]; return; }
+    _socket = pair[0];
+    _commands = dispatch_queue_create("aphae.controls", DISPATCH_QUEUE_SERIAL);
+    NSFileHandle *input = [[NSFileHandle alloc] initWithFileDescriptor:pair[1] closeOnDealloc:YES];
+    _player = [NSTask new];
+    _player.standardInput = input;
+    NSURL *helpers = [NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Contents/Helpers"];
+    _player.executableURL = [helpers URLByAppendingPathComponent:@"Watch"];
+    NSString *player = [helpers URLByAppendingPathComponent:@"Room.app/Contents/MacOS/Aphae"].path;
+    _player.arguments = @[player, @"-batchmode", @"-noaudio", @"--corner", @"-logFile",
+        [@"~/Library/Logs/AphaeCorner.log" stringByExpandingTildeInPath]];
+    _player.terminationHandler = ^(NSTask *task) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [NSApp terminate:nil]; });
+    };
+    NSError *error;
+    if (![_player launchAndReturnError:&error]) { NSLog(@"%@", error); [NSApp terminate:nil]; return; }
+    [input closeFile];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ [self readFrames]; });
+}
+
+static void releasePacket(void *info, const void *bytes, size_t size) {
+    CFRelease(info);
+}
+
+// Each packet is one UTF-8 caption and an opaque RGBA frame, bottom row first.
+// Bound the queue even while AppKit tracks a menu or the Mac goes to sleep.
+- (void)readFrames {
+    const int w = 640;
+    int h = w * 5 / 8;
+    size_t bytes = 256 + w*h*4;
+    while (YES) @autoreleasepool {
+        NSMutableData *packet = [NSMutableData dataWithLength:bytes];
+        size_t offset = 0;
+        while (offset < bytes) {
+            ssize_t n = recv(_socket, packet.mutableBytes + offset, bytes - offset, 0);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) { [self disconnected]; return; }
+            offset += n;
+        }
+        NSString *line = [NSString stringWithUTF8String:packet.bytes];
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGDataProviderRef data = CGDataProviderCreateWithData((void *)CFBridgingRetain(packet),
+            packet.bytes + 256, bytes - 256, releasePacket);
+        CGImageRef image = CGImageCreate(w, h, 8, 32, w*4, space, (CGBitmapInfo)kCGImageAlphaNoneSkipLast,
+            data, NULL, true, kCGRenderingIntentDefault);
+        CGDataProviderRelease(data);
+        CGColorSpaceRelease(space);
+        dispatch_sync(dispatch_get_main_queue(), ^{
+            CGImageRelease(self->_image);
+            self->_image = image;
+            self->_line = line;
+            self.needsDisplay = YES;
+        });
+    }
+}
+@end
+
+int main(void) {
+    @autoreleasepool {
+        signal(SIGPIPE, SIG_IGN);
+        [NSApplication sharedApplication];
+        Room *room = [Room new];
+        NSApp.delegate = room;
+        [NSApp run];
+    }
+}

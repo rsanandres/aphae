@@ -1,0 +1,137 @@
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Aphae.Game
+{
+    // The regular player runs offscreen for the Mac panel. No shell, input,
+    // episode, audio director or SaveKeeper lives in this scene.
+    public sealed class CornerRoom : MonoBehaviour
+    {
+        CornerLife _life;
+        bool _hidden;
+        Camera _camera;
+        RenderTexture _room;
+        Texture2D _pixels;
+        byte[] _rgba;
+
+        public void Open(GameRoot root, StyleAssets assets, VisualLibrary visuals, Light sun)
+        {
+            Application.runInBackground = true;
+            AudioListener.pause = true;
+            sun.enabled = false;
+            FindFirstObjectByType<Volume>().enabled = false;
+            _camera = Camera.main;
+            _life = new CornerLife(root, assets, visuals, _camera);
+
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 12;
+            assets.ambientOcclusionFeature?.SetActive(false);
+            assets.pipeline.msaaSampleCount = 1;
+            _camera.GetUniversalAdditionalCameraData().renderShadows = false;
+            const int width = 640;
+            _camera.enabled = false;
+            _camera.targetTexture = _room = new RenderTexture(width, width * 5 / 8, 24);
+            _pixels = new Texture2D(width, _room.height, TextureFormat.RGBA32, false);
+            _rgba = new byte[width * _room.height * 4];
+            Debug.Log($"Corner {_room.width}x{_room.height} {GraphicsSettings.currentRenderPipeline}");
+        }
+
+        void Update()
+        {
+            if (!ReadControls()) { Application.Quit(); return; }
+            _life.Tick(Time.deltaTime);
+        }
+
+        void LateUpdate()
+        {
+            if (!_hidden)
+            {
+                // In batch mode the player does not draw the camera automatically.
+                _camera.Render();
+                Present();
+            }
+        }
+
+        // The launcher passes a private duplex Unix socket as standard input.
+        // EOF also stops the player if the host is killed.
+        const int Interrupted = 4, WouldBlock = 35; // Darwin EINTR and EAGAIN
+        [DllImport("libSystem", SetLastError = true)]
+        static extern IntPtr recv(int fd, [Out] byte[] data, UIntPtr count, int flags);
+        [DllImport("libSystem", SetLastError = true)]
+        static extern IntPtr send(int fd, IntPtr data, UIntPtr count, int flags);
+        readonly byte[] _controls = new byte[3], _caption = new byte[256];
+
+        int _received;
+        bool ReadControls()
+        {
+            // One three-byte command per frame. A short read may split a click.
+            int n;
+            do
+            {
+                n = recv(0, _controls, (UIntPtr)(3 - _received), 0x80).ToInt32(); // MSG_DONTWAIT
+            } while (n < 0 && Marshal.GetLastWin32Error() == Interrupted);
+            if (n < 0) return Marshal.GetLastWin32Error() == WouldBlock;
+            if (n == 0) return false;
+            for (int i = 0; i < n; i++) _command[_received++] = _controls[i];
+            if (_received < 3) return true;
+            _received = 0;
+            switch ((char)_command[0])
+            {
+                case 'h': _hidden = true; break;
+                case 's': _hidden = false; break;
+                case 'c': _life.Poke(new Vector2(_command[1], _command[2]) / 255f); break;
+            }
+            return true;
+        }
+        readonly byte[] _command = new byte[3];
+
+        static bool Write(IntPtr data, int bytes)
+        {
+            while (bytes > 0)
+            {
+                int sent = send(0, data, (UIntPtr)bytes, 0).ToInt32();
+                if (sent < 0 && Marshal.GetLastWin32Error() == Interrupted) continue;
+                if (sent <= 0) return false;
+                data += sent;
+                bytes -= sent;
+            }
+            return true;
+        }
+
+        void OnApplicationQuit() => _life?.Save();
+
+        void OnDestroy()
+        {
+            if (_room != null) _room.Release();
+            Destroy(_pixels);
+            Destroy(_room);
+        }
+
+        void Present()
+        {
+            var old = RenderTexture.active;
+            RenderTexture.active = _room;
+            _pixels.ReadPixels(new Rect(0, 0, _room.width, _room.height), 0, 0, false);
+            RenderTexture.active = old;
+            Array.Clear(_caption, 0, _caption.Length);
+            string line = _life.Line ?? "";
+            Encoding.UTF8.GetBytes(line, 0, Math.Min(80, line.Length), _caption, 0);
+            _pixels.GetRawTextureData<byte>().CopyTo(_rgba);
+            var pixels = GCHandle.Alloc(_rgba, GCHandleType.Pinned);
+            var pin = GCHandle.Alloc(_caption, GCHandleType.Pinned);
+            try
+            {
+                if (!Write(pin.AddrOfPinnedObject(), _caption.Length) ||
+                    !Write(pixels.AddrOfPinnedObject(), _room.width * _room.height * 4))
+                    Application.Quit();
+            }
+            finally { pin.Free(); pixels.Free(); }
+        }
+    }
+}
+#endif

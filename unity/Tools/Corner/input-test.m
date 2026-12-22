@@ -41,7 +41,13 @@
     [self drawRect:self.bounds];
     assert(pixels[3] == 0);
     assert(pixels[4 * (w * (h/2) + w/2) + 3] == 255); // white stays solid
-    assert(pixels[4 * (w * (h-10) + w/2) + 3] != 0); // grip
+    // The pill itself is narrower than its target. Keep both margins
+    // clickable without turning the clear strip under the deck into a bar.
+    for (int y = 1; y <= 16; y++)
+        for (int x = w/2 - 32; x < w/2 + 32; x++)
+            assert(pixels[4 * (w * (h-1-y) + x) + 3] != 0);
+    assert(pixels[4 * (w * (h-10) + w/2 - 32) + 3] == 1);
+    assert(pixels[4 * (w * (h-10) + w/2 - 33) + 3] == 0);
     assert(pixels[4 * (w * (int)(h * .205 - 15) + w/2) + 3] == 255); // bubble
     CGImageRelease(_image);
     _image = NULL;
@@ -203,6 +209,12 @@
 int main(void) {
     @autoreleasepool {
         [NSApplication sharedApplication];
+        NSColor *night = frameColor(23 * 60);
+        NSColor *day = frameColor(13 * 60);
+        assert(night.redComponent < .2 && day.redComponent > .9);
+        assert(frameColor(19 * 60).redComponent > night.redComponent);
+        assert(frameColor(19 * 60).redComponent < day.redComponent);
+        assert([frameColor(7 * 60) isEqual:frameColor(19 * 60)]);
         for (NSNumber *width in @[@352, @448, @576]) {
             Probe *view = [Probe new];
             view.sent = [NSMutableString string];

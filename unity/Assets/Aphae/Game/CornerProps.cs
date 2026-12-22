@@ -134,7 +134,7 @@ namespace Aphae.Game
                 }
         }
 
-        public void Show(CornerMoment moment, AgentView first, AgentView second, float t, float elapsed)
+        public void Show(CornerMoment moment, AgentView first, AgentView second, float t, float elapsed, Camera camera)
         {
             var a = first.FocusPoint;
             var b = second.FocusPoint;
@@ -158,7 +158,15 @@ namespace Aphae.Game
                     _ball.rotation = Quaternion.Euler(0, 0, 25 * tilt);
                     flying = b + new Vector3(.21f * tilt, 1.84f + .08f * tilt, 0);
                 }
-                _ball.position = Arc(home, flying, Mathf.Clamp01(Mathf.Min(t, CornerRhythm.Hold - t)), 1);
+                // The high stool puts the top of a toss beyond the camera.
+                // Keep the whole ball in view, including its larger party size.
+                var position = Arc(home, flying, Mathf.Clamp01(Mathf.Min(t, CornerRhythm.Hold - t)), 1);
+                var local = camera.transform.InverseTransformPoint(position);
+                float radius = .63f * _ball.localScale.x + .08f;
+                float side = camera.orthographicSize * camera.aspect - radius;
+                local.x = Mathf.Clamp(local.x, -side, side);
+                local.y = Mathf.Min(local.y, camera.orthographicSize - radius);
+                _ball.position = camera.transform.TransformPoint(local);
             }
             bool hearts = moment == CornerMoment.Crush;
             _heart.gameObject.SetActive(hearts);

@@ -80,7 +80,7 @@ namespace Aphae.Game
                     // Leave space for the raised, turning guest as the pointer
                     // crosses the clear margins. Drop still uses the real point.
                     _cursor = _camera.ViewportToWorldPoint(new Vector3(
-                        Mathf.Clamp(point.x, .10f, .90f), Mathf.Clamp(point.y, .10f, .77f), 14));
+                        Mathf.Clamp(point.x, .135f, .865f), Mathf.Clamp(point.y, .10f, .77f), 14));
                     if (action == 'd') Drop(point);
                     break;
             }

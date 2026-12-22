@@ -9,6 +9,47 @@ namespace Aphae.Tests
     public class CornerSaveTests
     {
         [Test]
+        public void RejectsImpossibleClocksAndOversizedFilesButKeepsOverdueTimers()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            var store = new CornerSave(folder);
+            var pool = PlayableSetDefinition.Load("pool");
+            string path = Path.Combine(folder, "corner.save");
+            try
+            {
+                var room = store.Open(pool, 33);
+                room.Time.next = -2;
+                room.Time.big = -3000;
+                room.Time.last = CornerMoment.Drench;
+                room.Time.age = 12;
+                store.Write(room);
+                var again = store.Open(pool, 17);
+                Assert.AreEqual(33, again.Sim.Seed);
+                Assert.AreEqual(CornerMoment.None, again.Acting, "do not restart the throw on resume");
+                void Reject(Action<CornerRhythm.Timing> change)
+                {
+                    var bad = store.Open(pool, 17);
+                    change(bad.Time);
+                    bad.Time.roll = 42;
+                    store.Write(bad);
+                    Assert.AreEqual(33, store.Open(pool, 17).Time.roll);
+                    File.Copy(path + ".before", path, true);
+                }
+                Reject(t => t.big = float.MaxValue);
+                Reject(t => t.next = 500);
+                Reject(t => t.spread = -1);
+                Reject(t => t.moved[0] = room.Sim.Clock.GameMinutes + 1);
+                using (var file = File.OpenWrite(path)) file.SetLength(9 * 1024 * 1024);
+                File.Delete(path + ".before");
+                Assert.AreEqual(17, store.Open(pool, 17).Sim.Seed);
+            }
+            finally
+            {
+                foreach (string file in Directory.GetFiles(folder)) File.Delete(file);
+            }
+        }
+
+        [Test]
         public void APreTalkHeaderOpensAndThenRemembersTheCheckIn()
         {
             string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

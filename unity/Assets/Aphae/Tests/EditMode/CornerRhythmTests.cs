@@ -66,10 +66,72 @@ namespace Aphae.Tests
             var moment = room.Moment;
             Assert.AreNotEqual(CornerMoment.None, moment);
             for (int i = 0; i < 120; i++) room.Tick(.1f, false);
-            Assert.AreEqual(moment, room.Moment);
+            Assert.AreEqual(CornerMoment.None, room.Acting);
+            Assert.AreEqual(1, room.ResultScale, "a late glance still sees the full-sized result");
             Assert.IsEmpty(room.Line);
-            for (int i = 0; i < 50; i++) room.Tick(.1f, false);
-            Assert.AreEqual(CornerMoment.None, room.Moment);
+            for (int i = 0; i < 35; i++) room.Tick(.1f, false);
+            Assert.That(room.ResultScale, Is.InRange(.49f, .51f));
+            for (int i = 0; i < 15; i++) room.Tick(.1f, false);
+            Assert.Zero(room.ResultScale);
+            Assert.AreEqual(.45f, room.WalkRate);
+        }
+
+        [TestCase(CornerMoment.Drench, 3)]
+        [TestCase(CornerMoment.Splash, 3)]
+        [TestCase(CornerMoment.Snub, 3)]
+        [TestCase(CornerMoment.Spill, 3)]
+        [TestCase(CornerMoment.TurnAway, 3)]
+        [TestCase(CornerMoment.LastDrink, 4)]
+        [TestCase(CornerMoment.Crush, 4)]
+        [TestCase(CornerMoment.Volley, 7)]
+        [TestCase(CornerMoment.Party, 7)]
+        public void TheyFinishActingBeforeTheMomentIsForgotten(CornerMoment kind, float end)
+        {
+            var room = Open(7);
+            room.Time.last = kind;
+            room.Time.line = "Hey!";
+            room.Time.age = end - .1f;
+            Assert.AreEqual(kind, room.Acting);
+            room.Time.age = end;
+            Assert.AreEqual(CornerMoment.None, room.Acting);
+            room.Time.age = 4.99f;
+            Assert.AreEqual("Hey!", room.Line);
+            room.Time.age = 5;
+            Assert.IsEmpty(room.Line);
+            room.Time.age = 12;
+            Assert.AreEqual(CornerMoment.None, room.Acting);
+            Assert.AreEqual(1, room.ResultScale);
+        }
+
+        [Test]
+        public void MouthClosesEvenIfTheSlowRoomHasNotChangedSpeakers()
+        {
+            var sim = new Simulation(4);
+            var room = new CornerRhythm(sim);
+            Assert.IsTrue(sim.Conversations.TryStart(sim.Agents[0], sim.Agents[1]));
+            Assert.IsTrue(room.Speaking(0));
+            Assert.IsFalse(room.Speaking(1));
+            for (int i = 0; i < 37; i++) room.Tick(1f / 12, false);
+            Assert.AreEqual(sim.Agents[0], sim.Conversations.Active[0].CurrentSpeaker);
+            Assert.IsFalse(room.Speaking(0));
+        }
+
+        [Test]
+        public void EachDropLandsOnceAndTheWaterIsGoneAtTwoSeconds()
+        {
+            for (int i = 0; i < 30; i++)
+            {
+                float Progress(float age) => CornerRhythm.ThrowProgress(age, i / 29f, i % 2 == 1);
+                Assert.LessOrEqual(Progress(0), 0);
+                Assert.GreaterOrEqual(Progress(1.9f), 1);
+                float last = Progress(0);
+                for (int frame = 1; frame <= 12 * CornerRhythm.Hold; frame++)
+                {
+                    float next = Progress(frame / 12f);
+                    Assert.GreaterOrEqual(next, last);
+                    last = next;
+                }
+            }
         }
 
         [Test]

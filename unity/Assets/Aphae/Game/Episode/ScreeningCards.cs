@@ -91,9 +91,9 @@ namespace Aphae.Game
             for (int i = 0; i < 2; i++)
             {
                 int y = 179 + i * 34;
-                Type(i == 0 ? "Blankets" : "Keyholes", 18, y, 74, 16, 11, Body);
+                Type(i == 0 ? "Blankets" : "Keyholes", 18, y, 68, 16, 11, Body);
                 float target = Screening.CutRules.letters.First(l => l.letter == "B").From(cut.grades[i].audience);
-                Type($"B at {target:0.#}", 18, y + 16, 74, 14, 9, Quote);
+                Type($"B at {target:0.#}", 18, y + 16, 68, 14, 9, Quote);
             }
             for (int slot = 0; slot < 3; slot++)
             {
@@ -110,8 +110,8 @@ namespace Aphae.Game
             {
                 var grade = cut.grades[i];
                 int y = 179 + i * 34;
-                Type(grade.letter, 88, y, 34, 17, 16, LetterColor(grade.letter), true, TextAlignmentOptions.Center);
-                Type($"{grade.score:0.#}", 88, y + 17, 34, 13, 9, Body, true, TextAlignmentOptions.Center);
+                Type(grade.letter, 88, y, 34, 19, 14, LetterColor(grade.letter), true, TextAlignmentOptions.Center);
+                Type($"{grade.score:0.#}", 88, y + 19, 34, 13, 9, Body, true, TextAlignmentOptions.Center);
             }
             Track(first);
             if (live)

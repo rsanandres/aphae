@@ -121,6 +121,13 @@ namespace Aphae.Game
             Array.Clear(_caption, 0, _caption.Length);
             string line = _life.Line ?? "";
             Encoding.UTF8.GetBytes(line, 0, Math.Min(80, line.Length), _caption, 0);
+            // The last two bytes use the same bottom-left coordinates as clicks.
+            if (line.Length > 0)
+            {
+                var speaker = _life.Speaker;
+                _caption[254] = (byte)Mathf.RoundToInt(Mathf.Clamp01(speaker.x) * 255);
+                _caption[255] = (byte)Mathf.RoundToInt(Mathf.Clamp01(speaker.y) * 255);
+            }
             _pixels.GetRawTextureData<byte>().CopyTo(_rgba);
             var pixels = GCHandle.Alloc(_rgba, GCHandleType.Pinned);
             var pin = GCHandle.Alloc(_caption, GCHandleType.Pinned);

@@ -5,10 +5,13 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 
 contents = Path(sys.argv[1]).resolve() / "Contents"
 player = contents / "Helpers/Room.app/Contents/MacOS/Aphae"
+save = tempfile.TemporaryDirectory(prefix="aphae-corner-")
+isolated = ["--save-folder", save.name]
 
 
 def child(parent, name):
@@ -32,7 +35,7 @@ def stopped(pid):
 
 
 for kill_panel in (False, True):
-    with subprocess.Popen([contents / "MacOS/Corner"], stdout=subprocess.DEVNULL) as panel:
+    with subprocess.Popen([contents / "MacOS/Corner", *isolated], stdout=subprocess.DEVNULL) as panel:
         try:
             watch = child(panel.pid, "Watch")
             room = child(watch, "Aphae")
@@ -55,7 +58,7 @@ for kill_panel in (False, True):
 host, peer = socket.socketpair()
 peer.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4096)
 with host, peer, subprocess.Popen([player, "-batchmode", "-noaudio", "--corner",
-                                   "-logFile", "/dev/null"], stdin=peer,
+                                   "-logFile", "/dev/null", *isolated], stdin=peer,
                                   stdout=subprocess.DEVNULL) as room:
     try:
         peer.close()

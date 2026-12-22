@@ -29,6 +29,18 @@ namespace Aphae.Game
 
         public string Line => _room.Line;
 
+        // The wet or interrupted guest answers. The one who dropped the
+        // drink, offered a heart or started the party speaks first.
+        public Vector2 Speaker
+        {
+            get
+            {
+                int i = _room.Moment is CornerMoment.Splash or CornerMoment.Snub or
+                    CornerMoment.Drench or CornerMoment.LastDrink ? _room.Time.second : _room.Time.first;
+                return _camera.WorldToViewportPoint(_cast[i].transform.position + Vector3.up + _reactions[i].Offset);
+            }
+        }
+
         public CornerLife(GameRoot root, StyleAssets assets, VisualLibrary visuals, Camera camera)
         {
             _camera = camera;
@@ -55,8 +67,9 @@ namespace Aphae.Game
             _warm = stage.transform.Find("Warm").GetComponent<Light>();
             _cool = stage.transform.Find("Cool").GetComponent<Light>();
             camera.orthographic = true;
-            camera.orthographicSize = 5.56f;
-            camera.transform.SetPositionAndRotation(new Vector3(.72f, 1.5f, 0) - turn * Vector3.forward * 25, turn);
+            // Keep an arm's width beyond the path beside the changing cabin.
+            camera.orthographicSize = 5.86f;
+            camera.transform.SetPositionAndRotation(new Vector3(1.06f, 1.5f, 0) - turn * Vector3.forward * 25, turn);
             _props = new CornerProps(root.Styles, root.transform, turn);
             _room.Whisper += (speaker, other) =>
             {

@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <Carbon/Carbon.h>
 #import <sys/socket.h>
 #import <errno.h>
 
@@ -13,13 +14,16 @@
     NSString *_line;
     NSPoint _speaker;
     NSPoint _start, _origin;
-    BOOL _dragging, _grip;
+    BOOL _dragging, _grip, _cancelled;
+    EventHotKeyRef _escape;
     int _socket;
     dispatch_queue_t _commands;
     pid_t _fullPID;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
+    EventTypeSpec hotKey = { kEventClassKeyboard, kEventHotKeyPressed };
+    InstallApplicationEventHandler(Escape, 1, &hotKey, (__bridge void *)self, NULL);
     _socket = -1;
     _panel = [[NSPanel alloc] initWithContentRect:NSZeroRect
         styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
@@ -61,26 +65,59 @@
 - (NSRect)handle { return NSMakeRect(NSMidX(self.bounds) - 32, 0, 64, 18); }
 - (void)resetCursorRects { [self addCursorRect:self.handle cursor:NSCursor.openHandCursor]; }
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+// A temporary Escape shortcut works while another application is key.
+// Never activate the panel or install a monitor for other apps' typing.
+static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) {
+    EventHotKeyID key;
+    if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
+                          sizeof(key), NULL, &key) != noErr || key.signature != 'apha')
+        return eventNotHandledErr;
+    [(__bridge Room *)context cancelDrag];
+    return noErr;
+}
+- (void)endShortcut {
+    if (_escape) UnregisterEventHotKey(_escape);
+    _escape = NULL;
+}
+- (void)cancelDrag {
+    [self endShortcut];
+    _cancelled = YES;
+    [self command:'x' x:0 y:0];
+}
+- (void)send:(uint8_t)command at:(NSPoint)p {
+    [self command:command x:round(255 * MAX(0, MIN(1, p.x/self.bounds.size.width)))
+                       y:round(255 * MAX(0, MIN(1, p.y/self.bounds.size.height)))];
+}
 - (void)mouseDown:(NSEvent *)event {
-    _start = NSEvent.mouseLocation;
+    [self endShortcut];
+    _cancelled = NO;
+    _start = [_panel convertPointToScreen:event.locationInWindow];
     _origin = _panel.frame.origin;
     _dragging = NO;
-    _grip = NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.handle);
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    _grip = NSPointInRect(point, self.handle);
+    if (!_grip) [self send:'p' at:point];
 }
 - (void)mouseDragged:(NSEvent *)event {
-    NSPoint p = NSEvent.mouseLocation;
+    if (_cancelled) return;
+    NSPoint p = [_panel convertPointToScreen:event.locationInWindow];
     CGFloat dx = p.x - _start.x, dy = p.y - _start.y;
-    if (hypot(dx, dy) > 4) _dragging = YES;
+    if (!_dragging && hypot(dx, dy) > 4) {
+        _dragging = YES;
+        if (!_grip)
+            RegisterEventHotKey(kVK_Escape, 0, (EventHotKeyID){'apha', 1},
+                                GetApplicationEventTarget(), 0, &_escape);
+    }
+    if (!_grip && _dragging) [self send:'m' at:[self convertPoint:event.locationInWindow fromView:nil]];
     if (_grip && _dragging) [_panel setFrameOrigin:NSMakePoint(_origin.x + dx, _origin.y + dy)];
 }
 - (void)mouseUp:(NSEvent *)event {
+    [self endShortcut];
+    if (_cancelled) return;
     if (!_grip) {
-        if (!_dragging) {
-            NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
-            if (NSPointInRect(p, self.bounds)) {
-                [self command:'c' x:255*p.x/self.bounds.size.width y:255*p.y/self.bounds.size.height];
-            }
-        }
+        NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+        if (!NSPointInRect(point, self.bounds)) [self cancelDrag];
+        else [self send:_dragging ? 'd' : 'c' at:point];
         return;
     }
     if (!_dragging) return;
@@ -170,6 +207,7 @@
 }
 - (void)toggle:(id)sender {
     if (!_panel.visible) { [self show]; return; }
+    [self cancelDrag];
     [_panel orderOut:nil];
     [self command:'h' x:0 y:0];
     [self updateMenu];
@@ -302,5 +340,6 @@ int main(void) {
         Room *room = [Room new];
         NSApp.delegate = room;
         [NSApp run];
+        return 0;
     }
 }

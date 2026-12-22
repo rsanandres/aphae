@@ -64,27 +64,29 @@ namespace Aphae.Game
         static extern IntPtr recv(int fd, [Out] byte[] data, UIntPtr count, int flags);
         [DllImport("libSystem", SetLastError = true)]
         static extern IntPtr send(int fd, IntPtr data, UIntPtr count, int flags);
-        readonly byte[] _controls = new byte[3], _caption = new byte[256];
+        readonly byte[] _controls = new byte[3072], _caption = new byte[256];
 
         int _received;
         bool ReadControls()
         {
-            // One three-byte command per frame. A short read may split a click.
+            // Read a burst at once. Even a fast mouse can otherwise leave
+            // the release seconds behind at twelve frames per second.
             int n;
             do
             {
-                n = recv(0, _controls, (UIntPtr)(3 - _received), 0x80).ToInt32(); // MSG_DONTWAIT
+                n = recv(0, _controls, (UIntPtr)_controls.Length, 0x80).ToInt32(); // MSG_DONTWAIT
             } while (n < 0 && Marshal.GetLastWin32Error() == Interrupted);
             if (n < 0) return Marshal.GetLastWin32Error() == WouldBlock;
             if (n == 0) return false;
-            for (int i = 0; i < n; i++) _command[_received++] = _controls[i];
-            if (_received < 3) return true;
-            _received = 0;
-            switch ((char)_command[0])
+            for (int i = 0; i < n; i++)
             {
-                case 'h': _hidden = true; break;
-                case 's': _hidden = false; break;
-                case 'c': _life.Poke(new Vector2(_command[1], _command[2]) / 255f); break;
+                _command[_received++] = _controls[i];
+                if (_received < 3) continue;
+                _received = 0;
+                char action = (char)_command[0];
+                if (action == 'h') _hidden = true;
+                else if (action == 's') _hidden = false;
+                else _life.Input(action, new Vector2(_command[1], _command[2]) / 255f);
             }
             return true;
         }

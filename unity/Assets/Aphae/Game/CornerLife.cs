@@ -6,7 +6,7 @@ namespace Aphae.Game
 {
     /// <summary>The room inside the corner window. All click coordinates are
     /// fractions of the picture, measured from its bottom left.</summary>
-    public sealed class CornerLife
+    public sealed partial class CornerLife
     {
         const string StartingRoom = PlayableSetController.PoolSetId;
         readonly CornerSave _save = new CornerSave(SaveFolder.Path);
@@ -27,7 +27,7 @@ namespace Aphae.Game
         Vector3 _target;
         int _minute = -1;
 
-        public string Line => _room.Line;
+        public string Line => Performing ? "" : _room.Line;
 
         // The wet or interrupted guest answers. The one who dropped the
         // drink, offered a heart or started the party speaks first.
@@ -45,6 +45,7 @@ namespace Aphae.Game
         {
             _camera = camera;
             var def = PlayableSetDefinition.Load(StartingRoom);
+            _set = def;
             _room = _save.Open(def, root.RunSeed);
             var stage = PlayableSetStage.Create(root.transform, def, camera, assets);
             _cast = new AgentView[_room.Sim.Agents.Count];
@@ -111,8 +112,9 @@ namespace Aphae.Game
             var a = _cast[_room.Time.first];
             var b = _cast[_room.Time.second];
             float t = _room.Time.age;
-            _props.Show(_room.Moment, a, b, t, _elapsed);
-            switch (_room.Moment)
+            var moment = Performing ? CornerMoment.None : _room.Moment;
+            _props.Show(moment, a, b, t, _elapsed);
+            switch (moment)
             {
                 case CornerMoment.None:
                     // An occasional wave across the deck breaks long spells
@@ -173,7 +175,9 @@ namespace Aphae.Game
                 Act(_tapped, _answer, _target, _pokeAge);
                 if (_ball) _props.Lob(_tapped, _pokeAge, _answer == Gesture.Refuse);
             }
+            DirectDrop();
             foreach (var reaction in _reactions) reaction.Step(delta, _room.WalkRate);
+            AnimateDrop(delta);
         }
 
         static void Act(AgentView view, Gesture gesture, Vector3 face, float age)

@@ -13,8 +13,16 @@ CI adds `-c Release`, which runs the same tests over three times as fast.
   edges, `==` on vectors, JSON fields). If the sim starts using another
   one, the build fails until it is added here.
 - A test file with `using Aphae.Game` or `using Aphae.EditorTools` is left
-  out, because it needs the engine. The build prints both lists. New test
-  files are picked up without any change here.
+  out by default. The project explicitly includes `CornerSaveTests` and
+  the production `Game/CornerSave.cs`. They only need file IO, JSON and
+  warning output. New sim test files are picked up automatically.
+
+The macOS corner job requires passing save, rhythm and drop suites. It
+also builds the watchdog and runs `Tools/Corner/input-test.m` against
+the panel with an invisible window at each size. This checks AppKit
+event routing up to the commands sent to the player. The socket, Unity
+rendering, physical Escape key and focus in another app still need a
+local Mac check with a built player.
 
 Passing here does not mean the project compiles in Unity: the view, the
 editor tools and their tests are only checked by the Test Runner there.

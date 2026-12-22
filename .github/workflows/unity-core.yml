@@ -51,6 +51,33 @@ jobs:
       - name: Save tests
         run: dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName~Aphae.Tests.SaveTests"
 
+  corner:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: Exercise AppKit input at all sizes and compile the watchdog
+        run: |
+          clang -O2 -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa -framework Carbon unity/Tools/Corner/input-test.m -o "$RUNNER_TEMP/input-test"
+          "$RUNNER_TEMP/input-test"
+          clang -O2 -mmacosx-version-min=12.0 unity/Tools/Corner/watch.c -o "$RUNNER_TEMP/Watch"
+      - name: Corner timing, drops and save recovery
+        run: |
+          dotnet test unity/CoreTests/Aphae.Tests -c Release --filter "FullyQualifiedName~Aphae.Tests.Corner" --logger "trx;LogFileName=corner.trx" --results-directory results
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          tests = ET.parse("results/corner.trx")
+          passed_ids = {r.get("testId") for r in tests.findall(".//{*}UnitTestResult") if r.get("outcome") == "Passed"}
+          passed = {t.find("{*}TestMethod").get("className").split(".")[-1]
+                    for t in tests.findall(".//{*}UnitTest") if t.get("id") in passed_ids}
+          missing = {"CornerRhythmTests", "CornerDropTests", "CornerSaveTests"} - passed
+          if missing:
+              raise SystemExit(f"Missing corner suites: {missing}")
+          PY
+
   venue-soak:
     runs-on: ubuntu-latest
     timeout-minutes: 20

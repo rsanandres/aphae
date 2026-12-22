@@ -35,7 +35,7 @@ namespace Aphae.Tests
             if (reload) e = Reload(e);
             Assert.IsFalse(e.RunNight(80000));
             Assert.AreEqual(day, e.Week.Count);
-            Assert.AreEqual(day == 3 ? EpisodeCardKind.Verdict : EpisodeCardKind.LastTime, e.Card.Kind);
+            Assert.AreEqual(EpisodeCardKind.LastTime, e.Card.Kind);
             var log = e.Sim.Witnesses;
             var last = e.Week.Last();
             CollectionAssert.AreEqual(ids, Enumerable.Range(0, 3).Select(i => last.At(log, i).Id));
@@ -61,6 +61,38 @@ namespace Aphae.Tests
             Assert.AreEqual("08:00", next.Sim.Clock.TimeString);
             SaveStage.Listen(next);
             return next;
+        }
+
+        [Test]
+        public void AiringFromTheDeskLocksTheRequestsAndTheCostBeforeMorning()
+        {
+            var e = Open(3, "studio");
+            EpisodeStage.Play(e, EpisodeChoice.Warn);
+            e.StartCut();
+            var cut = e.Cut;
+            FootageClip Asked(string audience) => cut.footage.First(c =>
+                e.CutRules.Of(c.kind).tag == CutScreening.Request(e.CutRules, cut, audience));
+            var first = Asked("keyholes");
+            var last = Asked("blankets");
+            e.PickMoment(first.id);
+            e.PickMoment(cut.footage.First(c => c != first && c != last && e.PrivateClip(c)).id);
+            e.PickMoment(last.id);
+            Assert.IsEmpty(cut.grades);
+            var hurt = e.TrustCosts().Select(m => m.who).ToArray();
+            Assert.IsNotEmpty(hurt);
+            var cards = new System.Collections.Generic.List<EpisodeCardKind>();
+            e.CardChanged += () => cards.Add(e.Card.Kind);
+            e.BroadcastCut();
+            CollectionAssert.AreEqual(new[] { EpisodeCardKind.Night }, cards);
+            Assert.AreEqual(1, cut.grades.SelectMany(g => g.reasons).Count(r => r.what == "scoop"));
+            foreach (var grade in cut.grades)
+                Assert.AreEqual(Asked(grade.audience).id, grade.reasons.Single(r => r.what == "request").clip);
+            var copy = Reload(e);
+            CollectionAssert.AreEqual(hurt, copy.TrustCosts().Select(m => m.who));
+            Assert.IsNotEmpty(copy.Objection(copy.TrustCosts().First()));
+            copy.RunNight(80000);
+            Assert.AreEqual(1, copy.Week.Count);
+            Assert.AreEqual("08:00", Move(copy, "velvet").Sim.Clock.TimeString);
         }
 
         [Test]

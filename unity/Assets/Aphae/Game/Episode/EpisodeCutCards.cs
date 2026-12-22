@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Aphae.Core;
 using TMPro;
 using UnityEngine;
@@ -108,11 +109,24 @@ namespace Aphae.Game
                     SwapButton(i, x + place + CellGap);
             }
             _y += PlaceHeight + Gap;
+            if (Screening?.Cut != null)
+            {
+                var costs = Screening.TrustCosts();
+                string names = string.Join(", ", costs.Select(m => CastNames.Of(m.who)));
+                var leaks = OwnersAtRisk();
+                string risk = leaks == "" ? "" : $"Secret out: {leaks}    ";
+                Type(costs.Count == 0 ? "Trust safe" : $"{risk}Trust down: {names}", _left, _y, _width - 246, ButtonHeight,
+                    SmallSize, costs.Count == 0 ? Palette.Green : Warning);
+            }
             Row(card, "");
             _buttons[0].interactable = InPlace(card, 0) != null && InPlace(card, 1) != null && InPlace(card, 2) != null;
             if (!_buttons[0].interactable)
                 _buttons[0].GetComponentInChildren<TMP_Text>().alpha = 0.4f;
         }
+
+        string OwnersAtRisk() => string.Join(", ", Screening.Cut.footage
+            .Where(c => Screening.Cut.PlaceOf(c.id) >= 0 && Screening.PrivateClip(c))
+            .Select(c => CastNames.Of(c.owner)).Distinct());
 
         // Who is going to watch, next to each other, and what each of them likes.
         void Tastes(EpisodeCard card)
@@ -125,7 +139,17 @@ namespace Aphae.Game
                 _y = top;
                 Icon(_panel, audience.Id == "blankets" ? 6 : 7, _left, top + 1f, 17f);
                 _left += badge;
-                Put($"{Tint(Heading)}<b>{audience.Name}.</b></color> {audience.Taste}", SmallSize, Palette.Lightened(Dim, 0.35f), 5f);
+                string taste = audience.Taste;
+                if (Screening?.Cut != null)
+                {
+                    bool end = audience.Id == "blankets";
+                    string tag = CutScreening.Request(Screening.CutRules, Screening.Cut, audience.Id);
+                    bool hit = InPlace(card, end ? 2 : 0)?.Tag == tag;
+                    string ask = tag == "" ? "" : (end ? "End on " : "Open on ") + tag.ToUpperInvariant();
+                    string hook = end ? "Kindness after trouble" : "Bonus for a SCOOP";
+                    taste = $"{Tint(hit ? Palette.Green : Body)}<b>{ask}{(hit ? "  HIT" : "")}</b></color>\n{hook}";
+                }
+                Put($"{Tint(Heading)}<b>{audience.Name}</b></color>   {taste}", SmallSize, Palette.Lightened(Dim, 0.35f), 5f);
                 bottom = Mathf.Max(bottom, _y);
                 _left += _width + ColumnGap;
             }
@@ -158,8 +182,10 @@ namespace Aphae.Game
                 Icon(rect, 11, width - 15f, 2.5f, 11f);
 
             float inner = width - inset - CellPadding;
+            bool scoop = Screening?.Cut?.Clip(moment.Id) is FootageClip clip && Screening.PrivateClip(clip);
             var metadata = Palette.Lightened(Dim, 0.45f);
-            var head = UiKit.MakeText("Head", rect, $"{Tint(metadata)}{index + 1}</color> {Tint(kind.ink)}{moment.TagWord}</color> {Tint(metadata)}{moment.Time}</color>" +
+            var head = UiKit.MakeText("Head", rect, $"{Tint(metadata)}{index + 1}</color> {Tint(kind.ink)}{moment.TagWord}</color> " +
+                (scoop ? $"{Tint(Warning)}SCOOP</color>" : $"{Tint(metadata)}{moment.Time}</color>") +
                 (picked ? $" {Tint(Heading)}{card.Places[moment.Place].ToUpperInvariant()}</color>" : ""), SmallSize, Body, TextAlignmentOptions.TopLeft);
             head.fontStyle = FontStyles.Bold;
             float y = 4f + Fit(head, inset + 14f, 3f, inner - 14f - (moment.Starred ? 15f : check ? 12f : 0f));
@@ -302,6 +328,8 @@ namespace Aphae.Game
         /// <summary>How much of the night has gone by, 0 to 1.</summary>
         public void SetNight(float gone)
         {
+            for (int i = 0; i < _tracks.Count; i++)
+                _tracks[i].alpha = Mathf.SmoothStep(0, 1, Mathf.Clamp01(gone * 4 - i + .35f) * 2);
             if (_nightFill == null)
                 return;
             UiKit.Anchor(_nightFill, Vector2.zero, new Vector2(Mathf.Clamp01(gone), 1f), new Vector2(0f, 0.5f));
@@ -310,6 +338,7 @@ namespace Aphae.Game
 
         void ClearCut()
         {
+            _tracks.Clear();
             _moments.Clear();
             _places.Clear();
             _swaps.Clear();

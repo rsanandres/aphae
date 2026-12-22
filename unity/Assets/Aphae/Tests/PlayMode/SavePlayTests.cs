@@ -125,9 +125,10 @@ namespace Aphae.Tests
             RunTo(() => Episode.Card?.Kind == EpisodeCardKind.Wrap);
             Episode.StartCut();
             foreach (var clip in Episode.Cut.footage.Take(3)) Episode.PickMoment(clip.id);
-            Episode.ShowCut();
+            yield return Drawn();
             yield return Ready();
-            Press(Cards.Buttons[3]);
+            Press(Cards.Buttons[0]);
+            Assert.AreEqual(EpisodePhase.Night, Episode.Phase);
             while (Episode.Phase == EpisodePhase.Night) yield return null;
             yield return SaveAndGoOn(EpisodeCardKind.LastTime);
             Assert.AreEqual(1, Episode.Week.Count);

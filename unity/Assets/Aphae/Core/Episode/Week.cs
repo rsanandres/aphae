@@ -29,11 +29,22 @@ namespace Aphae.Core
         bool _broadcasting;
         public IReadOnlyList<Broadcast> Week => Sim.Witnesses.Broadcasts;
 
+        public CutData CutRules => _cutData;
+
+        public bool PrivateClip(FootageClip clip) => CutMorning.SecretIn(this, clip)?.Exposed == false;
+
+        public List<CutMark> TrustCosts() =>
+            (Cut.due > 0 ? Cut.marks : CutMorning.Marks(this, _cutData, Cut)).FindAll(m => m.about == "");
+
+        public string Objection(CutMark mark) => Words.VoiceLine(mark.who, mark.why == "booth" ? "cut_booth" : "cut_worst");
+
         // One speaker, the person the player chose to close on. The saved
         // observation supplies both identity and tone, even on a skipped intro.
         public (WitnessBeat beat, string line, bool turns) Reply()
         {
-            var beat = Week.LastOrDefault()?.At(Sim.Witnesses, EpisodeCut.Places - 1);
+            var beat = Phase == EpisodePhase.Night
+                ? Sim.Witnesses.Find(Cut.At(EpisodeCut.Places - 1).beatId)
+                : Week.LastOrDefault()?.At(Sim.Witnesses, EpisodeCut.Places - 1);
             if (beat == null) return (null, "", false);
             string voice;
             switch (beat.Kind)
@@ -78,7 +89,10 @@ namespace Aphae.Core
         /// <summary>Commit the current edit to the run. Previewing grades never publishes a frame.</summary>
         public void BroadcastCut()
         {
-            if (Card?.Kind != EpisodeCardKind.Grades || Week.Count >= Days) return;
+            if (Week.Count >= Days) return;
+            if (Card?.Kind == EpisodeCardKind.Cut && _cutRoom.Screen())
+                Card = _cutRoom.Grades(); // No preview or save point before committing.
+            if (Card?.Kind != EpisodeCardKind.Grades) return;
             _broadcasting = true;
             KeepWatching();
         }
@@ -86,7 +100,7 @@ namespace Aphae.Core
         void Screening()
         {
             Phase = EpisodePhase.Screening;
-            Show(new EpisodeCard { Options = Array.Empty<EpisodeOption>(), Kind = Week.Count == Days ? EpisodeCardKind.Verdict : EpisodeCardKind.LastTime });
+            Show(new EpisodeCard { Options = Array.Empty<EpisodeOption>(), Kind = EpisodeCardKind.LastTime });
         }
 
         public void ShowWeek()
@@ -97,12 +111,14 @@ namespace Aphae.Core
 
         public void ReviewScreening()
         {
-            if (Card?.Kind == EpisodeCardKind.Week) Screening();
+            if (Card?.Kind == EpisodeCardKind.Week && Week.Count < Days) Screening();
+            else if (Week.Count == Days && (Card?.Kind == EpisodeCardKind.Week || Card?.Kind == EpisodeCardKind.LastTime))
+                Show(new EpisodeCard { Options = Array.Empty<EpisodeOption>(), Kind = EpisodeCardKind.Verdict });
         }
 
         public Episode NextDay(PlayableSetDefinition set)
         {
-            if (Card?.Kind != EpisodeCardKind.Week || Week.Count >= Days || set == null ||
+            if ((Card?.Kind != EpisodeCardKind.Week && Card?.Kind != EpisodeCardKind.LastTime) || Week.Count >= Days || set == null ||
                 !Sim.Agents.Select(a => a.Id).OrderBy(id => id).SequenceEqual(set.spawns.Select(s => s.id).OrderBy(id => id)))
                 return null;
 

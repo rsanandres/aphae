@@ -36,9 +36,9 @@ Open `unity/` in Unity 6000.3.29f1 and press Play in `Assets/Scenes/Office.unity
 | X, P or K on a card | Skip the opening, play again, keep watching. The buttons show their keys |
 | Enter or Space on the closing card | Cut the episode |
 | J or the star on the film tab | Keep one exchange or station action for today's edit desk. Press J again on a later moment, then Y to replace or N to keep the old star. Both answers are clickable |
-| At the edit desk | 1 to 9: put a moment in, or take it out. N, M: swap the first two, or the last two. Backspace: take the last one out. Enter: show it. B: back. All of it works with the mouse too |
-| On the grades | C to recut. N to air it and continue the run. K to air it and leave for free play. P to start over |
-| On Last time or Final verdict | Enter or Space to see the week board. K to leave for free play. P starts a new run after the verdict |
+| At the edit desk | 1 to 9: put a moment in, or take it out. N, M: swap the first two, or the last two. Backspace: take the last one out. Enter: air the cut once. B: back. All of it works with the mouse too |
+| On air | 1 to 5 to start the next day on location. Enter for the week board or, after day three, the verdict. K for free play |
+| On Final verdict | Enter or Space to see the week board. K to leave for free play. P starts a new run after the verdict |
 | On the week board | Click a location or press 1 to 5 to start the next episode. B to see the reply or verdict again |
 | O | Switch between the Studio and the test office. Not during an episode |
 | G during free play | Step through the five gallery sets, then back to the game |
@@ -331,7 +331,7 @@ watching**, which goes on as free play in the same simulation.
 
 ### Cutting the episode
 
-![The edit desk with a full cut](docs/screenshots/cut-desk-full.jpg)
+![The edit desk with a full cut](docs/screenshots/air/desk.png)
 
 Three moments out of the day, in order: an opening, a middle and an ending.
 Two audiences watch the same cut and each gives it a letter. The rules are in
@@ -384,28 +384,27 @@ Two audiences watch the same cut and each gives it a letter. The rules are in
   string, so step through the notes to see each direction or kind. Blank
   space means there is no such evidence. The board never reads relationship
   scores, changes play or saves its own history.
-- **The grades** (`CutScreening.cs`) come from the cut alone. The same footage
-  and the same cut always get the same two letters. The Blankets like kindness
-  and count the ending twice. The Keyholes like secrets and trouble and count
-  the opening twice. Both like it when the same person keeps turning up, and
-  neither likes the same thing twice. The comments are the biggest reasons for
-  the grade, the biggest first. Only the wording depends on what was said
-  about the cut before.
-- A secret that is still in gets out if a moment in the cut gives it away. The
-  grades name each one, and the player can go back and change the cut. N or
-  K settles the list. If one of them gets out by itself in the night,
-  whoever has not heard it still does at 08:00.
-- **The night** runs after N or K on the grades, and only after a cut.
-  The same simulation runs from 22:00 to 08:00, in the steps the day is made of, a few
-  milliseconds a frame behind a card. Nothing of it is shown or heard
-  (`GameRoot.Hush`). Without a cut, free play goes on at 22:00.
+- **The grades** (`CutScreening.cs`) reward meeting tonight's requests.
+  The Blankets count the ending twice and like warmth after trouble.
+  The Keyholes count the opener twice and like a secret with consequences.
+  Both like following one person through all three shots and dislike repeats.
+  A green HIT on the desk means that slot matches. Swap as often as you
+  like before airing. Only the committed cut gets letters.
+- A **scoop** makes a secret public and earns the Keyholes' bonus once.
+  The desk names whose secrets would get out and whose trust would drop.
+  The first person who objects gets to answer on air, with priority for a
+  secret's owner. On a safe cut the person in the closing shot answers.
+- **On air** shows each shot's net points and the reasons behind them.
+  The totals and grades arrive last. Behind the broadcast the same simulation
+  runs from 22:00 to 08:00 in the steps the day is made of, a few milliseconds
+  per frame (`GameRoot.Hush`). Without a cut, free play goes on at 22:00.
 - **The morning** (`CutMorning.cs`): everyone watches it at 08:00. Somebody
   whose booth words were used trusts the producer less, and so does somebody
   shown at their worst. Who talked about whom is remembered by the one it was
   about. None of this pushes out a memory that came of a secret: if there is
   no room it is not kept, and the trust goes down all the same. A secret gets
-  out by the rule for a tape (`Secrets.Air`). They say so
-  in bubbles, and the booth and the inspector know about it afterwards.
+  out by the rule for a tape (`Secrets.Air`). The booth and the inspector
+  know about it afterwards.
 - `Game/Episode/EpisodeCutCards.cs` lays out the desk, grades and night.
   Each kind of moment has a symbol and a word. A heavy border marks
   each pick, and its heading says where it goes. Hover for the whole line.
@@ -425,10 +424,9 @@ moment first, and sleeps on it.
 
 ### Three days
 
-**N** on the grades keeps the run going. The cast watches at 08:00. On the
-second and third mornings the person in the closing shot answers the way
-you showed them. Change the ending on the desk to give someone else the
-last word. A day without a tape still has a cut.
+After the broadcast, pick the next location directly or open the board.
+A day without a tape still has a cut. Older saves already on a grade preview
+can still recut or press N to air.
 
 The **week board** shows the three moments in order, their times, the location
 and both grades. Pick a venue for the new day, including the one you just

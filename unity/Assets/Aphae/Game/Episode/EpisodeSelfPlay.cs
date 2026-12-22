@@ -134,22 +134,19 @@ namespace Aphae.Game
             yield return Press(director.Cards.Swaps[1]);
             yield return Picture("desk-full");
             yield return Press(director.Cards.Buttons[0]);
-            foreach (var audience in director.Episode.Card.Audiences)
-                log($"{audience.Name}: {audience.Letter} {audience.Summary} / {string.Join(" / ", audience.Comments)}");
-            foreach (var line in director.Episode.Card.Lines.Concat(director.Episode.Card.Warnings))
-                log(line.Text);
-            yield return new WaitForSecondsRealtime(0.5f);
-            yield return Picture("grades");
-            yield return Press(director.Cards.Buttons[2]);
+            foreach (var grade in director.Episode.Cut.grades)
+                log($"{grade.audience}: {grade.letter}");
             float from = Time.realtimeSinceStartup, longest = 0f;
             yield return Picture("night");
-            while (director.Running)
+            while (director.Episode.Phase == EpisodePhase.Night)
             {
                 longest = Mathf.Max(longest, Time.unscaledDeltaTime);
                 yield return null;
             }
             log($"the night took {Time.realtimeSinceStartup - from:0.0} s, longest frame {longest * 1000f:0} ms");
             yield return new WaitForSecondsRealtime(1f);
+            yield return Picture("grades");
+            yield return Press(director.Cards.Buttons[1]);
             yield return Picture("morning");
         }
 

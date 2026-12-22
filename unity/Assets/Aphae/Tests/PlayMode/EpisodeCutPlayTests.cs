@@ -131,15 +131,14 @@ namespace Aphae.Tests
             CollectionAssert.AreEqual(new[] { ids[1], ids[4], ids[2] }, Episode.Cut.picks);
             yield return CheckLayout();
             Press(Cards.Buttons[0]);
-            Assert.AreEqual(EpisodeCardKind.Grades, Cards.Shown.Kind);
+            Assert.AreEqual(EpisodeCardKind.Night, Cards.Shown.Kind);
             yield return CheckLayout();
+            while (Episode.Phase == EpisodePhase.Night) yield return null;
             yield return Ready();
-            Press(Cards.Buttons[0]);
-            Assert.AreEqual(EpisodeCardKind.Cut, Cards.Shown.Kind, "the cut can be changed");
-            CollectionAssert.AreEqual(new[] { ids[1], ids[4], ids[2] }, Episode.Cut.picks);
-            yield return Ready();
-            Press(Cards.Buttons[1]);
-            Assert.AreEqual(EpisodeCardKind.Wrap, Cards.Shown.Kind);
+            Assert.AreEqual(EpisodeCardKind.LastTime, Cards.Shown.Kind);
+            yield return CheckLayout();
+            Press(Cards.Buttons[3]);
+            Assert.AreEqual("velvet", Episode.Sim.SetId);
         }
 
         [UnityTest]
@@ -167,16 +166,8 @@ namespace Aphae.Tests
             yield return Ready();
             yield return Tap(Key.Space);
             yield return Ready();
-            yield return Tap(Key.Enter);
-            Assert.AreEqual(EpisodeCardKind.Grades, Cards.Shown.Kind);
-            yield return Ready();
-            foreach (var key in new[] { Key.Enter, Key.Space, Key.O, Key.G, Key.Digit1 })
-                yield return Tap(key);
-            Assert.AreEqual(EpisodeCardKind.Grades, Cards.Shown.Kind, "a key left it at this cut by mistake");
-            yield return Tap(Key.C);
-            Assert.AreEqual(EpisodeCardKind.Cut, Cards.Shown.Kind);
-            yield return Ready();
-            yield return Tap(Key.Enter);
+            // A legacy save at the old preview can still leave for free play.
+            Episode.ShowCut();
             yield return Ready();
 
             // The night: the whole room goes on behind the card, and nothing of it gets out.
@@ -267,14 +258,12 @@ namespace Aphae.Tests
             yield return Ready();
             Press(Cards.Buttons[0]);
             yield return null;
-            Assert.IsNotEmpty(Episode.Card.Warnings);
+            Assert.IsNotEmpty(Episode.Cut.letsOut);
+            yield return Shoot("air");
+            while (Episode.Phase == EpisodePhase.Night) yield return null;
             yield return Shoot("grades");
             yield return Ready();
-            Press(Cards.Buttons[2]);
-            yield return new WaitForSecondsRealtime(0.6f);
-            yield return Shoot("night");
-            while (_root.Episode.Running)
-                yield return null;
+            Press(Cards.Buttons[1]);
             yield return new WaitForSecondsRealtime(0.5f);
             yield return Shoot("morning");
             yield return new WaitForSecondsRealtime(4.5f);

@@ -54,9 +54,9 @@
   ],
   "audiences": [
     {"id": "blankets", "warm": 1.6, "trouble": -0.6, "secret": -0.4, "fun": 1.0, "opening": 1, "middle": 1, "ending": 2,
-     "thread": 6, "jumps": -6, "repeat": -5, "afterRow": 9, "payoff": 0},
+     "request": 7, "scoop": 0, "thread": 6, "jumps": -6, "repeat": -5, "afterRow": 9, "payoff": 0},
     {"id": "keyholes", "warm": -0.4, "trouble": 0.8, "secret": 1.2, "fun": 0.2, "opening": 2, "middle": 1, "ending": 1,
-     "thread": 6, "jumps": -3, "repeat": -5, "afterRow": 0, "payoff": 8}
+     "request": 4, "scoop": 5, "thread": 6, "jumps": -3, "repeat": -5, "afterRow": 0, "payoff": 8}
   ],
   "letters": [
     {"letter": "A", "blankets": 19.5, "keyholes": 19.5},

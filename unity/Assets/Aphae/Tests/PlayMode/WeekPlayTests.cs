@@ -55,11 +55,10 @@ namespace Aphae.Tests
                 foreach (var clip in Episode.Cut.footage.Take(3)) Episode.PickMoment(clip.id);
                 yield return Ready();
                 if (day == 1) yield return Photo("desk");
-                Press(Cards.Buttons[0]);
-                yield return Ready();
-                if (day == 1) yield return Photo("grades");
-                if (day == 2) yield return Tap(Key.N);
-                else Press(Cards.Buttons[3]);
+                Assert.IsEmpty(Episode.Cut.grades);
+                if (day == 2) yield return Tap(Key.Enter);
+                else Press(Cards.Buttons[0]);
+                Assert.AreEqual(EpisodeCardKind.Night, Episode.Card.Kind);
                 float until = Time.realtimeSinceStartup + 60;
                 while (Episode.Phase == EpisodePhase.Night)
                 {
@@ -68,7 +67,14 @@ namespace Aphae.Tests
                 }
                 Assert.IsFalse(_root.Hushed);
                 Assert.AreEqual(day, Episode.Week.Count);
-                Assert.AreEqual(day == 3 ? EpisodeCardKind.Verdict : EpisodeCardKind.LastTime, Episode.Card.Kind);
+                Assert.AreEqual(EpisodeCardKind.LastTime, Episode.Card.Kind);
+                yield return Ready();
+                yield return CheckLayout();
+                if (day == 3)
+                {
+                    Press(Cards.Buttons[0]);
+                    Assert.AreEqual(EpisodeCardKind.Verdict, Episode.Card.Kind);
+                }
                 yield return Ready();
                 yield return Photo(day == 3 ? "verdict" : "morning-" + (day + 1));
                 yield return CheckLayout();

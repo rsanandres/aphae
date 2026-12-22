@@ -94,7 +94,7 @@ namespace Aphae.Core
             if (!Cut.IsFull)
                 return false;
             Forget();
-            Cut.grades.AddRange(CutScreening.Grade(Data, Cut));
+            Cut.grades.AddRange(CutScreening.Grade(Data, Cut, _episode));
             Cut.marks.AddRange(CutMorning.Marks(_episode, Data, Cut));
             return true;
         }

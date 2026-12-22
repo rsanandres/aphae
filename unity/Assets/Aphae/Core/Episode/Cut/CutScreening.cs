@@ -12,16 +12,34 @@ namespace Aphae.Core
     /// </summary>
     public static class CutScreening
     {
-        public static List<CutGrade> Grade(CutData data, EpisodeCut cut)
+        // Choose from the actual offer. Disjoint tastes leave room for both requests.
+        public static string Request(CutData data, EpisodeCut cut, string audience)
+        {
+            string pick = "";
+            uint best = 0;
+            foreach (var clip in cut.footage)
+            {
+                string tag = data.Of(clip.kind).tag;
+                bool light = tag == "kind" || tag == "laugh" || tag == "show";
+                if (light != (audience == "blankets")) continue;
+                uint rank = CutData.Hash(cut.seed, tag);
+                if (pick == "" || rank > best) (pick, best) = (tag, rank);
+            }
+            return pick;
+        }
+
+        public static List<CutGrade> Grade(CutData data, EpisodeCut cut, Episode episode)
         {
             var clips = new[] { cut.At(0), cut.At(1), cut.At(2) };
             var grades = new List<CutGrade>();
+            var scoop = Array.Find(clips, episode.PrivateClip);
             foreach (var audience in data.audiences)
-                grades.Add(Grade(data, audience, clips));
+                grades.Add(Grade(data, audience, clips, Request(data, cut, audience.id), scoop));
             return grades;
         }
 
-        public static CutGrade Grade(CutData data, CutData.Audience audience, FootageClip[] clips)
+        public static CutGrade Grade(CutData data, CutData.Audience audience, FootageClip[] clips,
+            string request = "", FootageClip scoop = null)
         {
             var grade = new CutGrade { audience = audience.id };
             void Add(string what, float worth, FootageClip clip = null, FootageClip second = null, string who = "")
@@ -36,6 +54,11 @@ namespace Aphae.Core
                 Add(WhatFor(data, audience, clips[i], i), audience.Taste(kind) * audience.Place(i), clips[i]);
             }
             Story(data, audience, clips, Add);
+            var focus = clips[audience.id == "blankets" ? 2 : 0];
+            if (data.Of(focus.kind).tag == request)
+                Add("request", audience.request, focus);
+            if (scoop != null)
+                Add("scoop", audience.scoop, scoop);
             grade.letter = Letter(data, audience.id, grade.score);
             grade.comments = Comments(data, audience, clips, grade);
             return grade;
@@ -171,7 +194,7 @@ namespace Aphae.Core
             return comments;
         }
 
-        internal static bool IsStory(CutReason reason) => reason.what == "thread" || reason.what == "jumps" || reason.what == "repeat" || reason.what == "after_row" || reason.what == "payoff";
+        internal static bool IsStory(CutReason reason) => reason.what == "request" || reason.what == "scoop" || reason.what == "thread" || reason.what == "jumps" || reason.what == "repeat" || reason.what == "after_row" || reason.what == "payoff";
 
         // The words there are for it: see CutRoom.KeyOf.
         static string Sort(CutReason reason) => IsStory(reason) ? reason.what : reason.weak ? (reason.what == "opening" || reason.what == "ending" ? reason.what : "") + "weak" : reason.what + (reason.worth > 0f);

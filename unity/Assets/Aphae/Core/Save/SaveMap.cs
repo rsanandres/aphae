@@ -48,6 +48,7 @@ namespace Aphae.Core
                 .Added("Witnesses")
                 .Has("_rng Clock Nav Office _agents Conversations Secrets Producer Activities Seats Pace Duet")
                 .Built("Seed SetId _startingTrust Pathfinder Space Privacy")
+                .Without("attached by CornerRhythm", "InCorner")
                 .Without("nothing is saved during a step", "IsStepping")
                 .Calls("Brain AgentStateChanged ActionStarted InteractionStarted InteractionFinished InteractionCancelled Remembered")
                 .IsSound = o => ((Simulation)o).HasSoundTurns;
@@ -89,7 +90,8 @@ namespace Aphae.Core
             Part<Relationships>("relationships").Saves("_byName");
             Made<Relationship>("relationship").Saves("Affinity Trust Familiarity Interactions LastInteractionMinutes");
             Part<Memories>("memories").Saves("_all");
-            Made<Memory>("memory").Saves("Kind Who Strength Minutes Object Over?");
+            Made<Memory>("memory").Saves("Kind Who Strength Minutes Object Over?")
+                .Without("attached by CornerRhythm", "CornerFrom");
             Part<ReasonLog>("reasons").Saves("_recent");
             Made<Reason>("reason").Saves("Text Minutes Memory?");
             Part<SeatTurns>("seat turns").Saves("_recent").Built("_sim _passOver").Calls("_brain");

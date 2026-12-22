@@ -74,7 +74,7 @@ namespace Aphae.Core
                 bool mutual = previous == b && partner == a;
                 previous = a;
                 partner = b;
-                if (mutual && a >= 0 && b >= 0 && _apart[a,b])
+                if (mutual && a >= 0 && b >= 0 && _apart[a,b] && !_room.AtOdds(Agent(a), Agent(b)))
                 {
                     previous = -1;
                     Record(a, b, Truce, Truce);
@@ -130,6 +130,7 @@ namespace Aphae.Core
                 case CornerMoment.Party:
                     for (int i = 0; i < _recent.Length; i++) Record(i, -1, Party, Party, life);
                     break;
+                case CornerMoment.TurnAway: Record(a, b, Rejected, Left, life); break;
                 case CornerMoment.Crush: Record(a, b, Friend, Friend, life); break;
             }
         }
@@ -192,7 +193,7 @@ namespace Aphae.Core
             var b = Agent(other);
             var feeling = a.Memories.FeelingAbout(b.Id, _room.Sim.Clock.GameMinutes);
             a.Relationships.All.TryGetValue(b.Name, out var tie);
-            if (feeling <= -SocialMemory.Threshold || tie?.Affinity < -5) return Wary;
+            if (_room.AtOdds(a, b) || feeling <= -SocialMemory.Threshold || tie?.Affinity < -5) return Wary;
             return tie?.Affinity >= 15 || feeling >= SocialMemory.Threshold ? Friend : Nearby;
         }
 
@@ -204,6 +205,7 @@ namespace Aphae.Core
             var habit = _habits[i];
             var topic = second ? offer.Second : offer.First;
             // They can fall out between the hearts, the hold and the pick.
+            if (topic == Truce && _room.AtOdds(a, Agent(offer.Other))) topic = Wary;
             if (topic is Friend or Wary or Nearby) topic = Regard(i, offer.Other);
             if (r.pokeLife > 0 && r.pokes >= 3) topic = Poked;
             else if (a.UsingObject?.Type == OfficeObject.ConfessionBooth ||

@@ -36,7 +36,7 @@ namespace Aphae.Game
             get
             {
                 if (_talker >= 0) return _choosing ? _anchor : HitCentre(_talker);
-                int i = _room.Moment is CornerMoment.Splash or CornerMoment.Snub or
+                int i = _room.Moment is CornerMoment.Splash or CornerMoment.Snub or CornerMoment.TurnAway or
                     CornerMoment.Drench or CornerMoment.LastDrink ? _room.Time.second : _room.Time.first;
                 return _camera.WorldToViewportPoint(_cast[i].transform.position + Vector3.up + _reactions[i].Offset);
             }
@@ -132,7 +132,8 @@ namespace Aphae.Game
                     else if (_glanceIn < 2)
                     {
                         var who = _cast[_glancer];
-                        if (who.Agent.State != AgentState.Walking && who.Agent.UsingObject == null)
+                        if (who.Agent.State != AgentState.Walking && who.Agent.UsingObject == null &&
+                            !_room.AtOdds(who.Agent, _cast[(_glancer + 2) % _cast.Length].Agent))
                             Act(who, Gesture.Wave, _cast[(_glancer + 2) % _cast.Length].FocusPoint, 2 - _glanceIn);
                     }
                     break;
@@ -149,6 +150,10 @@ namespace Aphae.Game
                     Act(a, funny ? Gesture.Reach : Gesture.Flinch, a.FocusPoint + Vector3.back + Vector3.right * side, t);
                     Act(b, funny ? Gesture.Bounce : Gesture.Refuse,
                         b.FocusPoint + Vector3.back + Vector3.right * (funny ? -side : side), t);
+                    break;
+                case CornerMoment.TurnAway:
+                    Act(a, t < 1.5f ? Gesture.Wave : Gesture.Flinch, b.FocusPoint, t);
+                    Act(b, Gesture.Refuse, t < 1 ? a.FocusPoint : 2 * b.FocusPoint - a.FocusPoint, t);
                     break;
                 case CornerMoment.Drench:
                     Act(a, Gesture.Reach, b.FocusPoint, t);

@@ -254,7 +254,8 @@ namespace Aphae.Core
                 else
                 {
                     PoolChats++;
-                    StillRivals(a, b);
+                    // In the corner this would compound every seven game minutes for weeks.
+                    if (!_sim.InCorner) StillRivals(a, b);
                     Say(a, "chat", CastNames.Of(b), "");
                     _replies.Add(new Reply { Who = b, To = a, Key = "chat", Tone = "", At = now + ReplyAfter });
                 }
@@ -271,6 +272,7 @@ namespace Aphae.Core
 
         // Rivals, and anybody who still holds something against the other. An old splash or a pitch shot down does not count, or one would lead to the next all week.
         static bool IsCross(AgentSim who, AgentSim other, float now, float from = StillCross) =>
+            (who.InCorner && CornerPacing.Grudge(who, other, now) != null) ||
             who.Relationships.With(other.Name).Affinity < RivalAffinity ||
             who.Memories.FeelingAbout(other.Id, now, IsOnlyPlay) <= from;
 

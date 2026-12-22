@@ -106,6 +106,11 @@ namespace Aphae.Game
         public void Step(float realDelta)
         {
             ResolveTarget(out Vector3 position, out Quaternion rotation, out CharacterPose pose);
+            if (Visual is VelvetCharacter actor && actor.GestureNow != Gesture.None)
+            {
+                var toward = Vector3.ProjectOnPlane(actor.Face - position, Vector3.up);
+                if (toward.sqrMagnitude > .001f) rotation = Quaternion.LookRotation(toward);
+            }
             transform.position = Vector3.Lerp(transform.position, position, 1f - Mathf.Exp(-MoveSharpness * realDelta));
             transform.rotation = Quaternion.Slerp(transform.rotation, rotation, 1f - Mathf.Exp(-TurnSharpness * realDelta));
 

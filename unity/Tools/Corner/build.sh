@@ -14,6 +14,7 @@ ditto "$player" "$app/Contents/Helpers/Aphae.app"
 # Clone files on APFS. On other volumes the second copy costs extra space.
 renderer="$app/Contents/Helpers/Room.app"
 cp -cR "${player%/}" "$renderer" || ditto "$player" "$renderer"
+# Keep the renderer's PlayerPrefs separate from the episode's look and volume.
 plutil -replace CFBundleIdentifier -string com.rsanandres.aphae.room "$renderer/Contents/Info.plist"
 plutil -insert LSBackgroundOnly -bool YES "$renderer/Contents/Info.plist"
 codesign --force --sign - "$renderer"

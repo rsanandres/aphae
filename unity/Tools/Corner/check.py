@@ -25,7 +25,7 @@ def child(parent, name):
 
 
 def stopped(pid):
-    for _ in range(100):
+    for _ in range(220):  # Watch allows 15 full seconds to save.
         try:
             os.kill(pid, 0)
         except ProcessLookupError:
@@ -34,24 +34,34 @@ def stopped(pid):
     raise RuntimeError(f"{pid} still running")
 
 
-for kill_panel in (False, True):
+for failure in ("Renderer death", "Slow quit", "Launcher death"):
     with subprocess.Popen([contents / "MacOS/Corner", *isolated], stdout=subprocess.DEVNULL) as panel:
         try:
             watch = child(panel.pid, "Watch")
             room = child(watch, "Aphae")
             time.sleep(6)
-            if kill_panel:
-                os.kill(room, signal.SIGSTOP)  # Even a frozen renderer must disappear.
-                panel.kill()
-            else:
+            if failure == "Renderer death":
                 os.kill(room, signal.SIGKILL)
+            else:
+                panel.kill()
             panel.wait(timeout=10)
+            if failure != "Renderer death":
+                # Stop only after the panel exits. Otherwise the orphaned
+                # process group may get a hangup as well as a continue.
+                os.kill(room, signal.SIGSTOP)
+                if failure == "Slow quit":
+                    time.sleep(7)
+                    os.kill(room, signal.SIGCONT)
             stopped(room)
             stopped(watch)
+            if failure == "Slow quit":
+                path = Path(save.name) / "corner.save"
+                if not path.stat().st_size or path.with_name("corner.save.new").exists():
+                    raise RuntimeError("Slow quit did not finish its save")
         finally:
             if panel.poll() is None:
                 panel.kill()
-    print("Launcher death" if kill_panel else "Renderer death", "passed")
+    print(failure, "passed")
 
 # Force frame backpressure. Before reading, make sure the socket is full,
 # then drain an entire frame, split a control over two writes and disconnect.

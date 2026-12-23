@@ -91,8 +91,13 @@ namespace Aphae.Game
 
             var keyLight = RenderSettings.sun != null ? RenderSettings.sun : FindFirstObjectByType<Light>();
             Styles = StyleManager.Create(transform, assets, keyLight, FindFirstObjectByType<Volume>(), Camera.main);
-            Styles.Apply(StyleManager.SavedLook(Styles.Presets.Count));
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            // Windows runs both modes from one executable and PlayerPrefs key.
+            if (Application.isBatchMode && HasArgument("--corner")) Styles.Apply(0, persist: false);
+            else
+#endif
+                Styles.Apply(StyleManager.SavedLook(Styles.Presets.Count));
+#if (UNITY_STANDALONE_OSX || UNITY_STANDALONE_WIN) && !UNITY_EDITOR
             if (Application.isBatchMode && HasArgument("--corner"))
             {
                 enabled = false;

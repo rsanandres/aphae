@@ -1,0 +1,34 @@
+name: Windows corner
+on:
+  pull_request:
+    paths:
+      - 'unity/Tools/Corner/Windows/**'
+      - 'unity/Tools/Corner/Questions.h'
+      - 'unity/Tools/Corner/*.txt'
+      - 'unity/Assets/Aphae/Game/Corner*.cs'
+      - 'unity/Assets/Aphae/Game/GameRoot.cs'
+      - 'unity/Assets/Aphae/Game/Styles/StyleManager.cs'
+      - '.github/workflows/corner-windows.yml'
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: unity/Tools/Corner/Windows
+          persist-credentials: false
+      - shell: cmd
+        working-directory: unity/Tools/Corner/Windows
+        run: |
+          call build.cmd || exit /b 1
+          ren Fixture Player || exit /b 1
+          test.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corner-host
+          path: |
+            unity/Tools/Corner/Windows/*.bmp
+            unity/Tools/Corner/Windows/Corner.exe

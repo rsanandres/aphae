@@ -173,7 +173,7 @@ namespace Aphae.Game
 
         public void Next() => Apply((CurrentIndex + 1) % Presets.Count);
 
-        public void Apply(int index)
+        public void Apply(int index, bool persist = true)
         {
             index = Mathf.Clamp(index, 0, Presets.Count - 1);
             CurrentIndex = index;
@@ -226,7 +226,7 @@ namespace Aphae.Game
             RenderSettings.fogDensity = look.FogDensity;
             ApplyLighting(_tint, _darkness);
 
-            PlayerPrefs.SetInt(PrefsKey, index);
+            if (persist) PlayerPrefs.SetInt(PrefsKey, index);
             StyleChanged?.Invoke(look);
         }
 

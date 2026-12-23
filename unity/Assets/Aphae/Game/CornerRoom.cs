@@ -1,4 +1,4 @@
-#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+#if (UNITY_STANDALONE_OSX || UNITY_STANDALONE_WIN) && !UNITY_EDITOR
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -8,7 +8,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace Aphae.Game
 {
-    // The regular player runs offscreen for the Mac panel. No shell, input,
+    // The regular player runs offscreen for the native panel. No shell, input,
     // episode, audio director or SaveKeeper lives in this scene.
     public sealed class CornerRoom : MonoBehaviour
     {
@@ -21,6 +21,19 @@ namespace Aphae.Game
 
         public void Open(GameRoot root, StyleAssets assets, VisualLibrary visuals, Light sun)
         {
+#if UNITY_STANDALONE_WIN
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, "--corner-pipes");
+            if (i < 0 || i + 2 >= args.Length || !long.TryParse(args[i+1], out long input) ||
+                !long.TryParse(args[i+2], out long output))
+            {
+                enabled = false;
+                Application.Quit();
+                return;
+            }
+            _input = new IntPtr(input);
+            _output = new IntPtr(output);
+#endif
             Application.runInBackground = true;
             AudioListener.pause = true;
             sun.enabled = false;
@@ -66,6 +79,17 @@ namespace Aphae.Game
             }
         }
 
+#if UNITY_STANDALONE_WIN
+        // Inherited anonymous pipes, separate from the player's own stdio.
+        IntPtr _input, _output;
+        [DllImport("kernel32.dll")]
+        static extern bool PeekNamedPipe(IntPtr pipe, IntPtr buffer, int size,
+            IntPtr read, out int available, IntPtr remaining);
+        [DllImport("kernel32.dll")]
+        static extern bool ReadFile(IntPtr pipe, [Out] byte[] data, int count, out int read, IntPtr asyncInfo);
+        [DllImport("kernel32.dll")]
+        static extern bool WriteFile(IntPtr pipe, IntPtr data, int count, out int sent, IntPtr asyncInfo);
+#else
         // The launcher passes a private duplex Unix socket as standard input.
         // EOF also stops the player if the host is killed.
         const int Interrupted = 4, WouldBlock = 35; // Darwin EINTR and EAGAIN
@@ -73,6 +97,7 @@ namespace Aphae.Game
         static extern IntPtr recv(int fd, [Out] byte[] data, UIntPtr count, int flags);
         [DllImport("libSystem", SetLastError = true)]
         static extern IntPtr send(int fd, IntPtr data, UIntPtr count, int flags);
+#endif
         readonly byte[] _controls = new byte[3072], _caption = new byte[256];
 
         int _received;
@@ -81,11 +106,17 @@ namespace Aphae.Game
             // Read a burst at once. Even a fast mouse can otherwise leave
             // the release seconds behind at twelve frames per second.
             int n;
+#if UNITY_STANDALONE_WIN
+            if (!PeekNamedPipe(_input, IntPtr.Zero, 0, IntPtr.Zero, out int available, IntPtr.Zero)) return false;
+            if (available == 0) return true;
+            if (!ReadFile(_input, _controls, Math.Min(available, _controls.Length), out n, IntPtr.Zero)) return false;
+#else
             do
             {
                 n = recv(0, _controls, (UIntPtr)_controls.Length, 0x80).ToInt32(); // MSG_DONTWAIT
             } while (n < 0 && Marshal.GetLastWin32Error() == Interrupted);
             if (n < 0) return Marshal.GetLastWin32Error() == WouldBlock;
+#endif
             if (n == 0) return false;
             for (int i = 0; i < n; i++)
             {
@@ -101,12 +132,16 @@ namespace Aphae.Game
         }
         readonly byte[] _command = new byte[3];
 
-        static bool Write(IntPtr data, int bytes)
+        bool Write(IntPtr data, int bytes)
         {
             while (bytes > 0)
             {
+#if UNITY_STANDALONE_WIN
+                if (!WriteFile(_output, data, bytes, out int sent, IntPtr.Zero)) return false;
+#else
                 int sent = send(0, data, (UIntPtr)bytes, 0).ToInt32();
                 if (sent < 0 && Marshal.GetLastWin32Error() == Interrupted) continue;
+#endif
                 if (sent <= 0) return false;
                 data += sent;
                 bytes -= sent;

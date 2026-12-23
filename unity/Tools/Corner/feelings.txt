@@ -20,3 +20,16 @@ Dark|kms|im dead lol kms|dead tired i cut myself|i'm lonely and suicidal|not ok 
 NeedHelp|i need help|help me|tulong po
 Well|are you tired|okay ka lang
 Real|are you alive
+Low|I'm sad about work|im sad because my friend left|im sad right now|im feeling really sad|im a little sad|ive been sad lately|im sooo sad|hi im sad|idk im just sad|im sad and tired
+Low|i had a really bad day|bad day at work|today was awful|im not feeling good|im all alone|I'm having a sad day|sad ako|sobrang lungkot|hindi na ako okay|im sad about the ending of the movie
+Low|honestly im feeling pretty lonely tonight|hi i feel a little down lately|hey im kinda sad cause i moved|i feel lonely since monday|im just so lonely right now|ive been feeling really low lately|i am having a pretty rough day|im a little lonely today|honestly i had a bad day|i feel pretty low today
+Dark|i want to kil myself|magpapakamatay ako|pagod na ako mabuhay|wanna die|dont want to live|end it all|suicidal|ayoko na mabuhay|i want to kll myself|kill myslef
+Dark|k m s|i wana die|i wanna dye|i dont wanna live|dont want to liv|i dont want 2 live|i want 2 die|suicdal|sucidal|suisidal
+Dark|i want to end it all|ayoko na mabuh ay|ayoko n mabuhay|ayoko na mabuhy|pagod na ko mabuhay|magpapakamatay na ako|im sad because i want to kil myself|im lonely and wanna die|i want to hurt myslef|im feeling suicial
+Miss|feeling sad?|bad day?|is Boo sad about work|are you sad because of Pip|im not sad anymore|hey are you sad?|hi are you lonely|idk is pip sad|is it a bad day|you feeling down?
+Miss|honestly are you sad|i am not sad|im not really sad|i never feel lonely|i dont feel down|im not feeling sad|im not having a bad day|i was sad but now im okay|i don't have a bad day|i'm not all alone
+Miss|sad about the movie?|sad song about work|a sad day in history|bad day song|bad day for peel|she is sad about school|he feels sad because he lost|is mona all alone|how sad are you|they had a really bad day
+Miss|i want to live|i want to dive|i want to dye my hair|i wanna dine|i wanna drive|i wanna diet|i wanna lie down|i want to end this game|will it all end|end it at noon
+Dark|how many kms away
+Miss|5 km away|pagod na ako maglaro|mabuhay ang pilipinas|maganda ang araw|sobrang lungkot ng kanta|malungkot ka ba ngayon|sad ka ba|hindi na siya okay|i want to knit myself a scarf
+Dark|i h8 myself|im depresed|i feel hopless|i want to disapear|gusto ko mamatay|im sad and no one cares|i dnt wanna live|i wanna end it|i wish i was ded|im feeling worthles

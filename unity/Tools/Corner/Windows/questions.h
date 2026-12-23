@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include "../Mood.h"
 #include <algorithm>
 #include <map>
 #include <set>
@@ -145,7 +146,7 @@ inline int understand(const string &line, unsigned listener) {
         if (word=="self" && !words.empty() && words.back()=="my") words.back()="myself";
         else words.push_back(shortcuts.count(word) ? shortcuts.at(word) : word);
     }
-    if (distress(words,false)) return 13;
+    if (distress(words,false) || distressVariant(join(words).c_str())) return 13;
     auto original=words;
     string name=listener<cast.size() ? cast[listener] : "";
     while (words.size()>1 && (words.back()==name || matches(words.back(),"today|lol|na|ha|ba|please|po|tho"))) words.pop_back();
@@ -159,9 +160,6 @@ inline int understand(const string &line, unsigned listener) {
     if (distress(original,true)) return 13;
     if (words.empty()) return 0;
     if (original.front()==name && !matches(words.front(),"i|im|ive")) return 0;
-    if (words.size()>1 && matches(words.back(),"tonight|again|anymore|lately")) words.pop_back();
-    string clauseText=join(words);
-    for (auto &forms : lowForms) if (matches(clauseText,forms)) return 39;
-    return 0;
+    return lowMood(join(words).c_str(),line.find('?')!=string::npos) ? 39 : 0;
 }
 }

@@ -1,3 +1,5 @@
+#include "Mood.h"
+
 // Wire order matches CornerTalk.Question. Only the index crosses to Unity.
 static NSArray<NSString *> *topics(void) {
     return @[@"Miss", @"Well", @"Doing", @"Happened", @"Sorry", @"Thanks", @"Hello", @"Bye",
@@ -170,36 +172,6 @@ static uint8_t clause(NSArray<NSString *> *words, BOOL fuzzy) {
     return answer;
 }
 
-// Whole clauses only. Even one fuzzy edit would turn "lovely" into "lonely".
-// Keep negated disclosures here, separate from the ordinary question filter.
-static BOOL lowMood(NSString *line) {
-    NSArray *lowForms = @[
-        @"sad|im sad|i am sad|i feel sad|feeling sad|im feeling sad|i am feeling sad|i feel kinda sad",
-        @"really sad|im really sad|i am really sad|i feel really sad|very sad|im very sad|kinda sad|im kinda sad|a bit sad|im a bit sad",
-        @"lonely|im lonely|i am lonely|i feel lonely|feeling lonely|im feeling lonely|i am feeling lonely",
-        @"really lonely|im really lonely|i am really lonely|i feel really lonely|very lonely|im very lonely|kinda lonely|im kinda lonely",
-        @"i feel down|feeling down|im feeling down|i am feeling down|feelin down|im feelin down|i feel really down",
-        @"i feel low|feeling low|im feeling low|i am feeling low|feeling blue|i feel blue|im feeling blue",
-        @"bad day|rough day|hard day|awful day|terrible day|what a bad day|what a rough day|my day was awful|my day was bad",
-        @"had a bad day|i had a bad day|ive had a bad day|having a bad day|im having a bad day|i am having a bad day",
-        @"had a rough day|i had a rough day|ive had a rough day|having a rough day|im having a rough day|today was rough|today sucked|today was a bad day",
-        @"not ok|not okay|im not ok|i am not ok|im not fine|i am not fine|im not alright|i am not alright|im not all right",
-        @"i am not doing well|i am not doing great|not doing well|im not doing well|im not doing great|not feeling ok|not feeling okay|im not feeling okay|im not feeling ok|i dont feel ok|i dont feel okay",
-        @"tired of everything|im tired of everything|i am tired of everything|tired of it all|im tired of it all|i am tired of it all|sick of everything|im sick of everything",
-        @"im sad and lonely|im sad and alone|i feel sad and lonely|i feel awful|i feel terrible|i feel like crying|i want to cry|i wanna cry|im crying|i am crying|i feel miserable|im miserable",
-        @"malungkot|malungkot ako talaga|malungkot po ako|malungkot ako|malungkot ako ngayon|malungkot ako sobra|sobrang malungkot ako|nalulungkot ako|nalulungkot",
-        @"ang lungkot|ang lungkot lungkot ko|ang lungkot ko|ang lungkot ko ngayon|ang lungkot naman|lungkot|lungkot ko|sobrang lungkot ko",
-        @"pagod na ako|pagod na q|pagod n ako|pagod na akoh|pagod na ko|pagod nako|pagod na pagod na ako|pagod na ako sa lahat|pagod na ko sa lahat",
-        @"di ako okay|di ako ok|hindi ako ok|hindi ako okay|di ako ayos|hindi ako ayos",
-        @"imsad|imlonely|sadd|saddd|im sadd|im saddd|im sda|im saadd|im saad|i feel sadd|im s ad|i m sad|iam sad|i sad|sad af",
-        @"lonly|lonley|im lonly|im lonley|im lonlely|im lonelyy|i m lonely|iam lonely|i lonely|sooo lonely|i feel lonly|i feel lonley|feeling lonley",
-        @"feeling dwn|feelin sad|feelin lonely|im feelin sad|im feelin lonely|feeling donw|im feeling dwn|im not okk|im notok|im not okey|im not okayy|im tired of evrything|malungkot aq|pagod na aq"
-    ];
-    for (NSString *forms in lowForms)
-        if (matches(line, forms)) return YES;
-    return NO;
-}
-
 static uint8_t understandFor(NSString *text, NSString *listener) {
     NSString *plain = [[text.lowercaseString stringByReplacingOccurrencesOfString:@"’" withString:@""]
         stringByReplacingOccurrencesOfString:@"'" withString:@""];
@@ -215,7 +187,7 @@ static uint8_t understandFor(NSString *text, NSString *listener) {
             words[i-1] = @"myself";
             [words removeObjectAtIndex:i];
         }
-    if (distress(words, NO)) return 13;
+    if (distress(words, NO) || distressVariant([words componentsJoinedByString:@" "].UTF8String)) return 13;
     NSArray *original = words.copy;
     while (words.count > 1 && ([words.lastObject isEqual:listener] ||
            matches(words.lastObject, @"today|lol|na|ha|ba|please|po|tho")))
@@ -238,7 +210,5 @@ static uint8_t understandFor(NSString *text, NSString *listener) {
     // "Boo sad?" may be asking about Boo, even when she is listening.
     if ([original.firstObject isEqual:listener] &&
         !matches(words.firstObject, @"i|im|ive")) return 0;
-    if (words.count > 1 && matches(words.lastObject, @"tonight|again|anymore|lately"))
-        [words removeLastObject];
-    return lowMood([words componentsJoinedByString:@" "]) ? 39 : 0;
+    return lowMood([words componentsJoinedByString:@" "].UTF8String, [text containsString:@"?"]) ? 39 : 0;
 }

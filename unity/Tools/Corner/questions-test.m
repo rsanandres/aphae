@@ -25,7 +25,7 @@ int main(void) {
     @autoreleasepool {
         if (!checkFile(@"questions.txt", nil, 200, 140) || !checkFile(@"fresh.txt", @"boo", 78, 60) ||
             !checkFile(@"round-two.txt", @"boo", 60, 44) ||
-            !checkFile(@"feelings.txt", @"boo", 196, 116)) return 1;
+            !checkFile(@"feelings.txt", @"boo", 316, 187)) return 1;
         for (NSString *name in castNames())
             for (NSString *line in @[@"hello %@", @"%@ whats up", @"sup %@ today"])
                 if (understandFor([NSString stringWithFormat:line,name], name) != 6) return 1;

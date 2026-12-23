@@ -13,6 +13,5 @@ function table($name, $prefix, $count) {
     table english 'english =' 11
     table filipino 'filipino =' 11
     table named 'named =' 4
-    table lowForms 'lowForms =' 20
     table signals 'signals =' 62
 ) | Set-Content -Encoding UTF8 vocabulary.inc

@@ -1,4 +1,6 @@
-#include "layer.h"
+#include "view.h"
+#include "questions.h"
+#include <fstream>
 #include <cstdio>
 #include <cassert>
 
@@ -47,7 +49,28 @@ static void still(POINT at, const char *name) {
     fclose(out);
 }
 
+static void checkQuestions(const char *path,unsigned listener,int count,int minimum) {
+    std::ifstream file(path);
+    int seen=0,matched=0;
+    for (std::string line; std::getline(file,line);) {
+        auto row=questions::split(line,'|');
+        for (size_t i=1;i<row.size();++i) {
+            ++seen;
+            int topic=questions::understand(row[i],listener);
+            if (!topic) continue;
+            assert(questions::topics[topic]==row.front());
+            ++matched;
+        }
+    }
+    assert(seen==count && matched>=minimum);
+}
+
 int main() {
+    checkQuestions("../questions.txt",255,200,140);
+    checkQuestions("../fresh.txt",0,78,60);
+    checkQuestions("../round-two.txt",0,60,44);
+    assert(questions::understand("I feel so alone",0)==13);
+    assert(questions::understand("gonna die laughing",0)==0);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     RECT work;
     assert(SystemParametersInfo(SPI_GETWORKAREA,0,&work,0));
@@ -82,5 +105,39 @@ int main() {
     }
     LONG mask = WS_EX_TOPMOST|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW;
     assert((GetWindowLong(w,GWL_EXSTYLE)&mask)==mask);
+    Gdiplus::GdiplusStartupInput input;
+    ULONG_PTR token;
+    assert(Gdiplus::GdiplusStartup(&token,&input,nullptr)==Gdiplus::Ok);
+    View view;
+    view.at=at;
+    auto frame=std::make_unique<Frame>();
+    for (int i=0;i<640*400;++i) {
+        BYTE *pixel=frame->room+i*4;
+        if (i/640<100) { pixel[1]=190; pixel[2]=220; pixel[3]=255; }
+    }
+    memcpy(frame->header,"hello\nbye",10);
+    frame->header[241]=1;
+    frame->header[242]=20;
+    frame->header[243]=frame->header[254]=128;
+    frame->header[244]=frame->header[255]=150;
+    frame->header[253]=1;
+    view.accept(*frame);
+    assert(view.person(176,90)==0 && view.person(5,5)==255);
+    assert(view.paint(w,false));
+    pump();
+    assert(WindowFromPoint({at.x+30,at.y+10})==behind);
+    assert(WindowFromPoint({at.x+30,at.y+190})==w);
+    still(at,"offer.bmp");
+    view.dismiss();
+    view.accept(*frame);
+    assert(!view.choice && view.caption.empty());
+    view.framed=true;
+    for (float scale : {1.f,1.5f,2.f}) {
+        view.scale=scale;
+        assert(view.paint(w,false));
+        assert(view.layer.w==352*scale && view.layer.h==220*scale);
+        assert(WindowFromPoint({at.x+30,at.y+10})==w);
+    }
+    Gdiplus::GdiplusShutdown(token);
     puts("Moving layer, hit testing and foreground passed");
 }

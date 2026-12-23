@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - 'unity/Tools/Corner/Windows/**'
+      - 'unity/Tools/Corner/Questions.h'
+      - 'unity/Tools/Corner/*.txt'
       - 'unity/Assets/Aphae/**/CornerRoom.cs'
       - '.github/workflows/corner-windows.yml'
 permissions:

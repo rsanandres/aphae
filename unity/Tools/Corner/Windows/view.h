@@ -116,9 +116,9 @@ struct View {
             float remaining=float(until-GetTickCount64());
             float t=std::clamp(std::min(5000-remaining,remaining)/240.f,0.f,1.f);
             t=t*t*(3-2*t);
-            auto small=paper(false);
-            x=t*x+(1-t)*(small.X+small.Width/2);
-            y=t*y+(1-t)*small.Y;
+            auto thumbnail=paper(false);
+            x=t*x+(1-t)*(thumbnail.X+thumbnail.Width/2);
+            y=t*y+(1-t)*thumbnail.Y;
             s*=.22f+.78f*t;
         }
         g.TranslateTransform(x,y);

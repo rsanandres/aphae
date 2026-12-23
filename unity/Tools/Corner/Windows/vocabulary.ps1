@@ -9,7 +9,7 @@ function table($name, $prefix, $count) {
     "static const Words $name = {" + (($values | ForEach-Object { $_.Groups[1].Value }) -join ',') + '};'
 }
 @(
-    table topics 'return' 39
+    table topics 'return' 40
     table english 'english =' 11
     table filipino 'filipino =' 11
     table named 'named =' 4

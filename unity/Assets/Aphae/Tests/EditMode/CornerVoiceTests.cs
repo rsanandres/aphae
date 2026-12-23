@@ -30,6 +30,15 @@ namespace Aphae.Tests
             Assert.IsNotEmpty(samples);
             Assert.AreEqual(0,speech.Present("Hi!",out _));
             speech.Start(1,"Wait!");
+            Assert.IsTrue(SpinWait.SpinUntil(() =>
+            {
+                byte action = speech.Present("Wait!",out samples);
+                Assert.AreNotEqual(1,action);
+                return action == 2;
+            },5000));
+            Assert.IsNotEmpty(samples);
+            Assert.AreEqual(0,speech.Present("Wait!",out _));
+            speech.Start(1,"Wait!");
             Assert.AreEqual(1,speech.Present("Another caption",out _));
             Assert.AreEqual(0,speech.Present("Wait!",out _));
             speech.Start(2,"Hello!");

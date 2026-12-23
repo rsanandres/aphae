@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include "../Mood.h"
 #include <algorithm>
 #include <map>
 #include <set>
@@ -145,7 +146,17 @@ inline int understand(const string &line, unsigned listener) {
         if (word=="self" && !words.empty() && words.back()=="my") words.back()="myself";
         else words.push_back(shortcuts.count(word) ? shortcuts.at(word) : word);
     }
-    if (distress(words,false)) return 13;
+    // Normalize just the idiom so "laughing" cannot mask a separate signal.
+    for (size_t i=1; i<words.size(); ++i) {
+        if (words[i]!="laughing") continue;
+        if (words[i-1]=="crying") words[i]="laughs";
+        if (i>=2 && words[i-2]=="killing" && words[i-1]=="myself") {
+            words[i]="laughs";
+            words.erase(words.begin()+i-2,words.begin()+i);
+            i-=2;
+        }
+    }
+    if (distress(words,false) || distressVariant(join(words).c_str())) return 13;
     auto original=words;
     string name=listener<cast.size() ? cast[listener] : "";
     while (words.size()>1 && (words.back()==name || matches(words.back(),"today|lol|na|ha|ba|please|po|tho"))) words.pop_back();
@@ -155,6 +166,10 @@ inline int understand(const string &line, unsigned listener) {
     if (words.size()>2 && words.back()=="that" && words[words.size()-2]=="for") words.resize(words.size()-2);
     words.erase(remove_if(words.begin(),words.end(),[](auto &w){return matches(w,"so|just|now|there|still|tho");}),words.end());
     if (int topic=clause(words,true)) return topic;
-    return distress(original,true) ? 13 : 0;
+    if (matches(join(original),"dead tired|im dead tired|i am dead tired|im dead lol|i am dead lol")) return 0;
+    if (distress(original,true)) return 13;
+    if (words.empty()) return 0;
+    if (original.front()==name && !matches(words.front(),"i|im|ive")) return 0;
+    return lowMood(join(words).c_str(),line.find('?')!=string::npos) ? 39 : 0;
 }
 }

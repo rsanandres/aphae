@@ -1,3 +1,5 @@
+#include "Mood.h"
+
 // Wire order matches CornerTalk.Question. Only the index crosses to Unity.
 static NSArray<NSString *> *topics(void) {
     return @[@"Miss", @"Well", @"Doing", @"Happened", @"Sorry", @"Thanks", @"Hello", @"Bye",
@@ -6,7 +8,7 @@ static NSArray<NSString *> *topics(void) {
         @"LikeBoo", @"LikeDot", @"LikePip", @"LikeMona", @"LikePeel",
         @"FromBoo", @"FromDot", @"FromPip", @"FromMona", @"FromPeel",
         @"ToBoo", @"ToDot", @"ToPip", @"ToMona", @"ToPeel",
-        @"ToMe", @"WhoSplashed", @"Confide", @"NeedHelp", @"WhoGotWet"];
+        @"ToMe", @"WhoSplashed", @"Confide", @"NeedHelp", @"WhoGotWet", @"Low"];
 }
 
 static BOOL matches(NSString *line, NSString *forms) {
@@ -185,7 +187,16 @@ static uint8_t understandFor(NSString *text, NSString *listener) {
             words[i-1] = @"myself";
             [words removeObjectAtIndex:i];
         }
-    if (distress(words, NO)) return 13;
+    // Normalize just the idiom so "laughing" cannot mask a separate signal.
+    for (NSUInteger i = 1; i < words.count; i++) {
+        if (![words[i] isEqual:@"laughing"]) continue;
+        if ([words[i-1] isEqual:@"crying"]) words[i] = @"laughs";
+        if (i >= 2 && [words[i-2] isEqual:@"killing"] && [words[i-1] isEqual:@"myself"]) {
+            [words replaceObjectsInRange:NSMakeRange(i-2, 3) withObjectsFromArray:@[@"laughs"]];
+            i -= 2;
+        }
+    }
+    if (distress(words, NO) || distressVariant([words componentsJoinedByString:@" "].UTF8String)) return 13;
     NSArray *original = words.copy;
     while (words.count > 1 && ([words.lastObject isEqual:listener] ||
            matches(words.lastObject, @"today|lol|na|ha|ba|please|po|tho")))
@@ -200,5 +211,13 @@ static uint8_t understandFor(NSString *text, NSString *listener) {
     for (NSInteger i = words.count; i > 0; i--)
         if (matches(words[i-1], @"so|just|now|there|still|tho")) [words removeObjectAtIndex:i-1];
     uint8_t topic = clause(words, YES);
-    return !topic && distress(original, YES) ? 13 : topic;
+    if (topic) return topic;
+    // Exempt only complete idioms, before removing any words like "lol".
+    if (matches([original componentsJoinedByString:@" "], @"dead tired|im dead tired|i am dead tired|im dead lol|i am dead lol")) return 0;
+    if (distress(original, YES)) return 13;
+    if (!words.count) return 0;
+    // "Boo sad?" may be asking about Boo, even when she is listening.
+    if ([original.firstObject isEqual:listener] &&
+        !matches(words.firstObject, @"i|im|ive")) return 0;
+    return lowMood([words componentsJoinedByString:@" "].UTF8String, [text containsString:@"?"]) ? 39 : 0;
 }

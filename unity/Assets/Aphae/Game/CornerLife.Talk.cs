@@ -63,7 +63,9 @@ namespace Aphae.Game
         {
             int hour = DateTime.Now.Hour;
             (_topic, _caption, _manner, _lookAt) = _room.Talk.Typed(_talker, question, hour < 7 || hour >= 22, Performing);
-            Speech.Start(_room.Talk.Voice(_talker), _caption);
+            // Keep support replies quiet, regardless of the speaker or wording.
+            if (question is CornerTalk.Question.Dark or CornerTalk.Question.NeedHelp) Speech.Stop();
+            else Speech.Start(_room.Talk.Voice(_talker), _caption);
             _typing = false;
             _talkAge = 0;
             _followUp = !_secondTurn && _manner is CornerTalk.Manner.Usual or CornerTalk.Manner.Tilt &&

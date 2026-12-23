@@ -73,7 +73,8 @@ static NSColor *frameColor(NSInteger minute) {
     _status = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
     _status.button.title = @"aphae";
     [NSUserDefaults.standardUserDefaults registerDefaults:@{@"voices": @1}];
-    _output.voice.level = (int)[NSUserDefaults.standardUserDefaults integerForKey:@"voices"];
+    NSInteger level = [NSUserDefaults.standardUserDefaults integerForKey:@"voices"];
+    _output.voice.level = level >= 0 && level <= 2 ? (int)level : 1;
     NSNotificationCenter *workspace = NSWorkspace.sharedWorkspace.notificationCenter;
     for (NSString *name in @[NSWorkspaceWillSleepNotification, NSWorkspaceScreensDidSleepNotification,
             NSWorkspaceDidWakeNotification, NSWorkspaceScreensDidWakeNotification])
@@ -652,7 +653,8 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     NSRunningApplication *app = note.userInfo[NSWorkspaceApplicationKey];
     if (app.processIdentifier != _fullPID) return;
     _fullPID = 0;
-    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
+    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self
+        name:NSWorkspaceDidTerminateApplicationNotification object:nil];
     [self show];
 }
 - (void)quit:(id)sender { [NSApp terminate:nil]; }

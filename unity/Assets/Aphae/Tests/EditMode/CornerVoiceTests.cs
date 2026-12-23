@@ -14,6 +14,8 @@ namespace Aphae.Tests
             CollectionAssert.AreEqual(samples,CornerVoice.Render(0,"Oh, hi."));
             CollectionAssert.AreNotEqual(samples,CornerVoice.Render(1,"Oh, hi."));
             Assert.IsEmpty(CornerVoice.Render(0,""));
+            CollectionAssert.AreEqual(CornerVoice.Render(0,"I'm at the cafe."),
+                                      CornerVoice.Render(0,"I’m at the café."));
         }
 
         [Test]

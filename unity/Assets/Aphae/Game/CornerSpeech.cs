@@ -6,13 +6,14 @@ namespace Aphae.Game
     // can cancel an old voice, never start a new one.
     public sealed class CornerSpeech
     {
-        bool _enabled, _stop;
+        bool _stop;
+        public bool Enabled { get; private set; }
         string _line;
         Task<short[]> _pending;
 
         public void Enable(bool enabled)
         {
-            _enabled = enabled;
+            Enabled = enabled;
             if (!enabled) Stop();
         }
 
@@ -26,7 +27,7 @@ namespace Aphae.Game
         public void Start(byte voice, string line)
         {
             Stop();
-            if (!_enabled || string.IsNullOrWhiteSpace(line)) return;
+            if (!Enabled || string.IsNullOrWhiteSpace(line)) return;
             _line = line;
             _pending = Task.Run(() => CornerVoice.Render(voice,line));
         }

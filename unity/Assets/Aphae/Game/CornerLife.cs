@@ -37,6 +37,7 @@ namespace Aphae.Game
         // separate from replies, their timers and the saved conversation.
         void Exclaim(int person, bool lift)
         {
+            if (!Speech.Enabled) return;
             byte voice = _room.Talk.Voice(person);
             _reacting = person;
             _reactionLeft = 2.3f;
@@ -53,6 +54,7 @@ namespace Aphae.Game
 
         bool Speaking(int i)
         {
+            if (_reacting >= 0) return i == _reacting;
             if (_held) return false;
             if (i == _talker) return !_choosing && !string.IsNullOrEmpty(_caption);
             if (Performing && (i == _guest || i == _host))
@@ -146,7 +148,7 @@ namespace Aphae.Game
             LightRoom(now.Hour * 60 + now.Minute);
             _elapsed = Mathf.Repeat(_elapsed + delta, 4 * Mathf.PI);
             _pokeAge += delta;
-            if (_reacting >= 0 && (_talker >= 0 || (_reactionLeft -= delta) <= 0)) _reacting = -1;
+            if (_reacting >= 0 && (!Speech.Enabled || _talker >= 0 || (_reactionLeft -= delta) <= 0)) _reacting = -1;
             _sinceSave += delta;
             bool quiet = now.Hour < 7 || now.Hour >= 22;
             // Hold the sim at the pickup instant. Poses still animate, but

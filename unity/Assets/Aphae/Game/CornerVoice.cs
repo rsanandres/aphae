@@ -224,6 +224,8 @@ namespace Aphae.Game
         public static short[] Render(int voice, string line, Blend blend = DefaultBlend)
         {
             if (string.IsNullOrWhiteSpace(line)) return Array.Empty<short>();
+            // Normalize before seeding as well as before splitting syllables.
+            line = Regex.Replace(line.Replace('’', '\'').Normalize(NormalizationForm.FormD), @"\p{Mn}", "");
             var c = Cast[voice];
             var melody = new Melody(c.name + line);
             var beats = Plan(line,c.swing,c.speed,melody);

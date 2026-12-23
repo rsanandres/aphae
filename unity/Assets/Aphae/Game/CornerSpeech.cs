@@ -37,9 +37,11 @@ namespace Aphae.Game
         {
             samples = null;
             if (_line != null && caption != _line) Stop();
+            // Let the host replace the old sound in one frame when the PCM arrives.
+            if (_pending != null && !_pending.IsCompleted) return 0;
             bool stop = _stop;
             _stop = false;
-            if (_pending != null && _pending.IsCompleted)
+            if (_pending != null)
             {
                 if (_pending.Status == TaskStatus.RanToCompletion) samples = _pending.Result;
                 _pending = null;

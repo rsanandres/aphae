@@ -12,11 +12,11 @@ namespace Aphae.Core
             LikeBoo, LikeDot, LikePip, LikeMona, LikePeel,
             FromBoo, FromDot, FromPip, FromMona, FromPeel,
             ToBoo, ToDot, ToPip, ToMona, ToPeel,
-            ToMe, WhoSplashed, Confide, NeedHelp, WhoGotWet
+            ToMe, WhoSplashed, Confide, NeedHelp, WhoGotWet, Low
         }
 
         public enum Manner { Usual, Tilt, Turn, Still }
-        readonly int[,] _turns = new int[5, 4];
+        readonly int[,] _turns = new int[5, 5];
         public byte Voice(int i) => Agent(i).Id switch
         {
             "alice" => 0, "bob" => 1, "clara" => 2, "dave" => 3, _ => 4
@@ -30,9 +30,10 @@ namespace Aphae.Core
             int voice = Voice(i);
             string Next(int group, string lines)
             {
+                var choices = lines.Split('|');
                 int index = _turns[voice, group];
-                _turns[voice, group] = (index + 1) % 3;
-                return lines.Split('|')[index];
+                _turns[voice, group] = (index + 1) % choices.Length;
+                return choices[index];
             }
             string Pick(string boo, string dot, string pip, string mona, string peel) => voice switch
             {
@@ -47,6 +48,14 @@ namespace Aphae.Core
             {
                 case Question.Dark:
                     return (Fine, "I'm sorry you're hurting. Can you call someone?", Manner.Still, -1);
+                case Question.Low:
+                    return (Fine, Next(4, Pick(
+                        "Oh, sweetheart. I'm sorry.|There's room beside me, dear.",
+                        "That's rough. I'm sorry.|I'm glad you said it.",
+                        "I'll sit quietly with you.|I'm glad you're here with me.",
+                        "Rough one, huh. I'm sorry.|This seat's yours.",
+                        "Oh. I'm glad you told me.|I... I'm sorry it hurts.")),
+                        Manner.Still, -1);
                 case Question.Confide:
                     return (Fine, Pick("You can keep that one, dear.", "I'll leave it alone.",
                         "Ooh! I won't guess!", "I'll mind my business.", "Oh! It's okay to keep it."),

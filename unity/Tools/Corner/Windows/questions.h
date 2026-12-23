@@ -155,6 +155,13 @@ inline int understand(const string &line, unsigned listener) {
     if (words.size()>2 && words.back()=="that" && words[words.size()-2]=="for") words.resize(words.size()-2);
     words.erase(remove_if(words.begin(),words.end(),[](auto &w){return matches(w,"so|just|now|there|still|tho");}),words.end());
     if (int topic=clause(words,true)) return topic;
-    return distress(original,true) ? 13 : 0;
+    if (matches(join(original),"dead tired|im dead tired|i am dead tired|im dead lol|i am dead lol")) return 0;
+    if (distress(original,true)) return 13;
+    if (words.empty()) return 0;
+    if (original.front()==name && !matches(words.front(),"i|im|ive")) return 0;
+    if (words.size()>1 && matches(words.back(),"tonight|again|anymore|lately")) words.pop_back();
+    string clauseText=join(words);
+    for (auto &forms : lowForms) if (matches(clauseText,forms)) return 39;
+    return 0;
 }
 }

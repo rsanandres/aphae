@@ -126,8 +126,14 @@ namespace Aphae.Tests
                     var reply = talk.Typed(i, q, false);
                     Assert.LessOrEqual(reply.line.Split(' ').Length, 8, reply.line);
                     lines.Add(reply.line);
+                    if (q == Question.Low)
+                    {
+                        Assert.AreEqual(Manner.Still, reply.manner);
+                        Assert.IsNotEmpty(reply.line);
+                    }
                     if (q == Question.Dark) Assert.AreEqual("I'm sorry you're hurting. Can you call someone?", reply.line);
                 }
+                if (q == Question.Low) Assert.AreEqual(2, lines.Count);
                 if (q is Question.Real or Question.Hello or Question.Thanks or Question.Sorry)
                     Assert.AreEqual(3, lines.Count);
             }

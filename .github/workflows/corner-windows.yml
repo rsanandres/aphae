@@ -1,0 +1,31 @@
+name: Windows corner
+on:
+  push:
+    branches: [corner-windows]
+  pull_request:
+    paths:
+      - 'unity/Tools/Corner/Windows/**'
+      - 'unity/Assets/Aphae/**/CornerRoom.cs'
+      - '.github/workflows/corner-windows.yml'
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: unity/Tools/Corner/Windows
+          persist-credentials: false
+      - shell: cmd
+        working-directory: unity/Tools/Corner/Windows
+        run: |
+          call build.cmd || exit /b 1
+          test.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corner-host
+          path: |
+            unity/Tools/Corner/Windows/*.bmp
+            unity/Tools/Corner/Windows/Corner.exe

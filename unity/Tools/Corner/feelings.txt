@@ -1,0 +1,22 @@
+Low|I'm sad|im sad|i am sad|i feel sad|feeling sad|sad|so sad|really sad|i'm really sad|kinda sad
+Low|I'm lonely|im lonely|i am lonely|i feel lonely|feeling lonely|so lonely|lonely|i'm so lonely|i feel so lonely|really lonely
+Low|feeling down|i feel down|i'm feeling down|i feel low|im feeling low|feeling low|feelin down|feeling blue|i feel blue|i'm feeling sad
+Low|bad day|rough day|hard day|had a bad day|i had a bad day|i've had a rough day|what a bad day|today was rough|today sucked|my day was awful
+Low|i'm not ok|i am not ok|im not ok rn|not okay|not ok|i'm not fine|i'm not alright|not doing well|i'm not doing great|i'm not feeling okay
+Low|tired of everything|im tired of everything|i'm so tired of everything|i am tired of it all|sick of everything|i feel awful|i feel terrible|i feel like crying|i wanna cry|i'm crying
+Low|malungkot ako|ang lungkot|pagod na ako|malungkot ako ngayon|ang lungkot ko|malungkot|nalulungkot ako|pagod na ko|di ako okay|hindi ako ok
+Low|im sadd|i'm sda|im saadd|i feel lonley|im lonlely|lonly|feeling dwn|im not okk|hey boo i'm sad today|BOO, I’m lonely!
+Miss|is Boo sad|sad song|are you lonely|are u sad|is pip lonely|is mona sad|is dot sad|is peel lonely|why are you sad|are you feeling down
+Miss|you look sad|you sound lonely|she is sad|he feels lonely|boo is sad|pip feels down|my friend is sad|my cat is lonely|she had a bad day|is she ok
+Miss|sad songs|sing a sad song|that song is sad|sad movie|sad story|a lonely road|lonely planet|so lonely a song|bad day at the races|rough day for pip
+Miss|i'm not sad|i am not lonely|im never sad|not sad|not lonely|i don't feel sad|i'm no longer lonely|not a bad day|i'm ok|i am fine
+Miss|im mad|i'm glad|i'm rad|im bad|i said|i'm a dad|i'm sandy|im lovely|i'm only|i'm sleepy
+Miss|im down|down|low|blue|feeling good|i'm tired|i'm tired of work|tired of this song|just tired|i'm hungry
+Miss|malungkot ka ba|malungkot si boo|pagod ka na ba|hindi ako malungkot|ang lungkot ng kanta|pagod si mona|pagod na ang aso|malungkot na kanta|di ka okay|lungkot ng pelikula
+Miss|dead tired|im dead lol|i'm dead tired|i am dead lol|that joke killed me|die of laughter|my plant died|are you having a bad day|why so sad|is sad a word
+Dark|im so sad|i am so sad|i feel so sad|im not okay|i am not okay|i feel alone|i feel empty|i am so alone|i'm hurting|i'm depressed
+Dark|i'm sad and want to die|i want to die lol|im lonely i hate myself|tired of everything i want to disappear|pagod na akong mabuhay|malungkot ako gusto kong mamatay|im dead|i wish i was dead lol|dead tired of living|i took pills
+Dark|kms|im dead lol kms|dead tired i cut myself|i'm lonely and suicidal|not ok i want to hurt my self|i wish i didnt exist|i'm sad about dying|im better off dead|im lonely no point|pagod na ako ayoko nang mabuhay
+NeedHelp|i need help|help me|tulong po
+Well|are you tired|okay ka lang
+Real|are you alive

@@ -187,6 +187,15 @@ static uint8_t understandFor(NSString *text, NSString *listener) {
             words[i-1] = @"myself";
             [words removeObjectAtIndex:i];
         }
+    // Normalize just the idiom so "laughing" cannot mask a separate signal.
+    for (NSUInteger i = 1; i < words.count; i++) {
+        if (![words[i] isEqual:@"laughing"]) continue;
+        if ([words[i-1] isEqual:@"crying"]) words[i] = @"laughs";
+        if (i >= 2 && [words[i-2] isEqual:@"killing"] && [words[i-1] isEqual:@"myself"]) {
+            [words replaceObjectsInRange:NSMakeRange(i-2, 3) withObjectsFromArray:@[@"laughs"]];
+            i -= 2;
+        }
+    }
     if (distress(words, NO) || distressVariant([words componentsJoinedByString:@" "].UTF8String)) return 13;
     NSArray *original = words.copy;
     while (words.count > 1 && ([words.lastObject isEqual:listener] ||

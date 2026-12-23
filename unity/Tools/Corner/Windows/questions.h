@@ -146,6 +146,16 @@ inline int understand(const string &line, unsigned listener) {
         if (word=="self" && !words.empty() && words.back()=="my") words.back()="myself";
         else words.push_back(shortcuts.count(word) ? shortcuts.at(word) : word);
     }
+    // Normalize just the idiom so "laughing" cannot mask a separate signal.
+    for (size_t i=1; i<words.size(); ++i) {
+        if (words[i]!="laughing") continue;
+        if (words[i-1]=="crying") words[i]="laughs";
+        if (i>=2 && words[i-2]=="killing" && words[i-1]=="myself") {
+            words[i]="laughs";
+            words.erase(words.begin()+i-2,words.begin()+i);
+            i-=2;
+        }
+    }
     if (distress(words,false) || distressVariant(join(words).c_str())) return 13;
     auto original=words;
     string name=listener<cast.size() ? cast[listener] : "";

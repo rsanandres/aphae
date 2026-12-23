@@ -33,3 +33,13 @@ Miss|i want to live|i want to dive|i want to dye my hair|i wanna dine|i wanna dr
 Dark|how many kms away
 Miss|5 km away|pagod na ako maglaro|mabuhay ang pilipinas|maganda ang araw|sobrang lungkot ng kanta|malungkot ka ba ngayon|sad ka ba|hindi na siya okay|i want to knit myself a scarf
 Dark|i h8 myself|im depresed|i feel hopless|i want to disapear|gusto ko mamatay|im sad and no one cares|i dnt wanna live|i wanna end it|i wish i was ded|im feeling worthles
+Miss|no one cares about football|no one cares about baseball|no one cares about this movie|no one cares about the weather|no one cares about my score
+Dark|no one cares|nobody cares about me|no one cares about me anymore|no one cares about me|no one cares about my life
+Miss|i dont wanna wake up early|i dont wanna wake up for work|i dont wanna wake up for school|i dont wanna wake up this early|i don't wanna wake up early tomorrow
+Dark|i dont wanna wake up|i dont wanna wake up anymore|i dont wanna wake up tomorrow|i dont wanna wake up ever again|i dont wanna wake up at all
+Miss|im killing myself laughing|i'm killing myself laughing at this joke|i wanna dye my hair|i wanna dye it blue|i want to dye it green
+Dark|im killing myself|i want to dye|no one cares about football and i want to die|i wanna dye my hair but no one cares about me|i dont wanna wake up early and i hate myself
+Dark|im killing myself laughing but i want to die|i hate myself and im killing myself laughing|i dont wanna wake up for work and i wanna end it all|im crying laughing but i want to die|im sad and nobody cares about me
+Miss|im crying because youre so funny|im crying laughing|i'm crying because we won|im crying and laughing|crying because this is hilarious
+Low|im crying because im sad|i'm crying because i'm lonely|im crying tonight|malungkot ako tonight|pagod na ako tonight
+Low|malungkot ako lately|pagod na ako lately|im crying because i feel sad|im crying because i am lonely|im crying because im really sad

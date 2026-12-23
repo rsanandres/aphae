@@ -83,7 +83,7 @@ int main() {
     checkQuestions("../questions.txt",255,200,140);
     checkQuestions("../fresh.txt",0,78,60);
     checkQuestions("../round-two.txt",0,60,44);
-    checkQuestions("../feelings.txt",0,316,187);
+    checkQuestions("../feelings.txt",0,366,217);
     assert(questions::understand("héllo",0)==6);
     assert(questions::understand("are you réal",0)==10);
     assert(questions::understand("hi 你好",0)==0);

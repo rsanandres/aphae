@@ -39,7 +39,7 @@ namespace Aphae.Tests
         }
 
         [Test]
-        public void OnlyTheCurrentPairAndDirectionCanConfirmASplash()
+        public void OnlyFriendlySplashesGoBothWays()
         {
             var room = Room();
             var talk = room.Talk;
@@ -47,8 +47,20 @@ namespace Aphae.Tests
             int pip = new List<AgentSim>(room.Sim.Agents).FindIndex(a => a.Id == "clara");
             talk.Moment(CornerMoment.Splash, pip, boo);
             Assert.AreEqual(PoolTopic.Hit, talk.Typed(boo, Question.FromPip, false).topic);
-            Assert.AreEqual(PoolTopic.Fine, talk.Typed(boo, Question.ToPip, false).topic);
+            Assert.AreEqual(PoolTopic.Threw, talk.Typed(boo, Question.ToPip, false).topic);
+            Assert.AreEqual(PoolTopic.Hit, talk.Typed(pip, Question.FromBoo, false).topic);
+            Assert.AreEqual("Pip did.", talk.Typed(boo, Question.WhoSplashed, false).line);
+            Assert.AreEqual(PoolTopic.Hit, talk.Typed(boo, Question.Well, false).topic);
             Assert.AreEqual(PoolTopic.Fine, talk.Typed(boo, Question.FromPeel, false).topic);
+            foreach (var kind in new[] { CornerMoment.Snub, CornerMoment.Drench })
+            {
+                talk.Moment(kind, pip, boo);
+                var wet = kind == CornerMoment.Snub ? PoolTopic.Stung : PoolTopic.Woken;
+                Assert.AreEqual(wet, talk.Typed(boo, Question.Mad, false).topic);
+                Assert.AreEqual(wet, talk.Typed(boo, Question.Well, false).topic);
+                Assert.AreEqual(PoolTopic.Fine, talk.Typed(boo, Question.ToPip, false).topic);
+                Assert.AreEqual(PoolTopic.Fine, talk.Typed(pip, Question.FromBoo, false).topic);
+            }
             talk.Ask(boo);
             talk.Moment(CornerMoment.Splash, boo, pip);
             Assert.AreEqual(PoolTopic.Threw, talk.Typed(boo, Question.ToPip, false).topic);
@@ -62,6 +74,17 @@ namespace Aphae.Tests
             room.Sim.Agents[boo].Needs.Set(NeedType.Energy, 10);
             Assert.AreEqual(PoolTopic.Sleep, talk.Typed(boo, Question.Real, false).topic);
             Assert.AreEqual(Manner.Still, talk.Typed(boo, Question.Dark, false).manner);
+        }
+
+        [Test]
+        public void CheckInsRememberALiveGrudge()
+        {
+            var sim = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), 4);
+            sim.Agents[0].Memories.Add(new Memory(MemoryKind.LeakedMine, sim.Agents[1].Id,
+                Secrets.LeakedMine, sim.Clock.GameMinutes));
+            var talk = new CornerRhythm(sim).Talk;
+            Assert.AreEqual(PoolTopic.Cross, talk.Typed(0, Question.Mad, false).topic);
+            Assert.AreEqual(PoolTopic.Cross, talk.Typed(0, Question.Well, false).topic);
         }
 
         [Test]
@@ -80,17 +103,18 @@ namespace Aphae.Tests
         {
             var talk = Room().Talk;
             for (int i = 0; i < 5; i++)
+            foreach (Question q in Enum.GetValues(typeof(Question)))
             {
                 var lines = new HashSet<string>();
-                foreach (Question q in Enum.GetValues(typeof(Question)))
                 for (int j = 0; j < 3; j++)
                 {
                     var reply = talk.Typed(i, q, false);
                     Assert.LessOrEqual(reply.line.Split(' ').Length, 8, reply.line);
-                    if (q == Question.Real) lines.Add(reply.line);
-                    if (q == Question.Dark) Assert.AreEqual("I'm sorry you're hurting. You matter.", reply.line);
+                    lines.Add(reply.line);
+                    if (q == Question.Dark) Assert.AreEqual("I'm sorry you're hurting. Can you call someone?", reply.line);
                 }
-                Assert.AreEqual(3, lines.Count);
+                if (q is Question.Real or Question.Hello or Question.Thanks or Question.Sorry)
+                    Assert.AreEqual(3, lines.Count);
             }
         }
     }

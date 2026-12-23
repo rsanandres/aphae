@@ -11,18 +11,29 @@ namespace Aphae.Core
             AboutBoo, AboutDot, AboutPip, AboutMona, AboutPeel,
             LikeBoo, LikeDot, LikePip, LikeMona, LikePeel,
             FromBoo, FromDot, FromPip, FromMona, FromPeel,
-            ToBoo, ToDot, ToPip, ToMona, ToPeel
+            ToBoo, ToDot, ToPip, ToMona, ToPeel,
+            ToMe, WhoSplashed, Confide, NeedHelp
         }
 
         public enum Manner { Usual, Tilt, Turn, Still }
-        readonly int[] _real = new int[5];
+        readonly int[,] _turns = new int[5, 4];
+        public byte Voice(int i) => Agent(i).Id switch
+        {
+            "alice" => 0, "bob" => 1, "clara" => 2, "dave" => 3, _ => 4
+        };
         int _misses;
 
         public (PoolTopic topic, string line, Manner manner, int other) Typed(
             int i, Question question, bool quiet, bool propsHidden = false)
         {
             var a = Agent(i);
-            int voice = a.Id switch { "alice" => 0, "bob" => 1, "clara" => 2, "dave" => 3, _ => 4 };
+            int voice = Voice(i);
+            string Next(int group, string lines)
+            {
+                int index = _turns[voice, group];
+                _turns[voice, group] = (index + 1) % 3;
+                return lines.Split('|')[index];
+            }
             string Pick(string boo, string dot, string pip, string mona, string peel) => voice switch
             {
                 0 => boo, 1 => dot, 2 => pip, 3 => mona, _ => peel
@@ -35,7 +46,13 @@ namespace Aphae.Core
             switch (question)
             {
                 case Question.Dark:
-                    return (Fine, "I'm sorry you're hurting. You matter.", Manner.Still, -1);
+                    return (Fine, "I'm sorry you're hurting. Can you call someone?", Manner.Still, -1);
+                case Question.Confide:
+                    return (Fine, "That's yours to keep.", Manner.Still, -1);
+                case Question.NeedHelp:
+                    return (Fine, "Can you ask someone nearby?", Manner.Still, -1);
+                case Question.ToMe:
+                    return (Fine, Pick("No, dear.", "Nope.", "You? No!", "No.", "I didn't!"), Manner.Usual, -1);
                 case Question.Secret:
                     return (Busy, Pick("Let's give people some privacy.", "Pass.", "Oh, let's talk about something else.",
                         "I don't tell tales.", "Please don't ask me that."), Manner.Turn, -1);
@@ -49,9 +66,13 @@ namespace Aphae.Core
             bool fresh = recent.life > 0;
             int other = -1;
             PoolTopic topic = Fine;
-            if (question >= Question.AboutBoo)
+            if (question == Question.WhoSplashed)
             {
-                if (question > Question.ToPeel) return Missed();
+                if (fresh && recent.topic is Hit or Threw or Stung or Woken)
+                    other = recent.other;
+            }
+            else if (question >= Question.AboutBoo && question <= Question.ToPeel)
+            {
                 string id = (((int)question - (int)Question.AboutBoo) % 5) switch
                 {
                     0 => "alice", 1 => "bob", 2 => "clara", 3 => "dave", _ => "emma"
@@ -63,10 +84,29 @@ namespace Aphae.Core
                 else
                 {
                     bool hit = question < Question.ToBoo;
-                    if (fresh && recent.other == other && (hit
-                        ? recent.topic is Hit or Stung or Woken
-                        : recent.topic is Threw or TooMuch or Woke)) topic = recent.topic;
+                    if (fresh && recent.other == other && recent.topic is Hit or Threw)
+                        topic = hit ? Hit : Threw; // the second throw is friendly
+                    else if (fresh && recent.other == other && (hit
+                        ? recent.topic is Stung or Woken
+                        : recent.topic is TooMuch or Woke)) topic = recent.topic;
                     else other = -1;
+                }
+            }
+            else if (question is Question.Well or Question.Mad)
+            {
+                // Only the person holding a grudge answers for it.
+                for (int j = 0; j < _recent.Length; j++)
+                    if (j != i && CornerPacing.Grudge(a, Agent(j), _room.Sim.Clock.GameMinutes) != null)
+                    {
+                        other = j;
+                        topic = Wary;
+                        break;
+                    }
+                if (topic == Fine && fresh && recent.topic is Hit or Threw or Stung or TooMuch or
+                    Woken or Woke or Soaked or Spilled or Rejected or Left or Rival or Catch)
+                {
+                    topic = recent.topic;
+                    other = recent.other;
                 }
             }
             else if (question == Question.Happened && fresh)
@@ -82,15 +122,24 @@ namespace Aphae.Core
             var refusal = Refusal(i, other, topic, true, quiet);
             if (refusal.HasValue)
                 return (refusal.Value, _habits[i].Answer(a.Id, refusal.Value), Manner.Turn, -1);
+            if (question == Question.WhoSplashed)
+            {
+                string who = other < 0 ? "I don't remember." : Agent(other).Id switch
+                {
+                    "alice" => "Boo did.", "bob" => "Dot did.", "clara" => "Pip did.",
+                    "dave" => "Mona did.", _ => "Peel did."
+                };
+                return (Fine, who, Manner.Usual, -1);
+            }
             // The regular “And Pip?” pick allows a change of subject. A
             // direct question needs an answer even when the tie is neutral.
             if (topic == Nearby && question >= Question.AboutBoo && question < Question.FromBoo)
             {
                 string neutral = question >= Question.LikeBoo
-                    ? Pick("We're still getting acquainted.", "Too soon to say.", "I'd like to know them better!",
+                    ? Pick("I hardly know them, dear.", "Too soon to say.", "I'd like to know them better!",
                         "Haven't decided yet.", "I think so. Do they like me?")
-                    : Pick("Shall we ask how they're doing?", "Hard to tell.", "Let's go ask them!",
-                        "Ask them yourself.", "I can't quite tell. Should we ask?");
+                    : Pick("I'd like them to join us.", "Hard to tell.", "I hope they're staying!",
+                        "Ask them yourself.", "I hope I didn't bother them.");
                 return (Nearby, neutral, Manner.Usual, other);
             }
             if (topic != Fine || question == Question.Well)
@@ -102,23 +151,39 @@ namespace Aphae.Core
             string line = question switch
             {
                 Question.Doing when a.State == AgentState.Walking => Pick("Just going over there, dear.", "Going for a walk.",
-                    "Trying a little marching tune!", "Stretching my legs.", "Am I in your way?"),
-                Question.Doing => Pick("Seeing how everyone's getting on.", "Taking my time.", "Working out a tune!",
+                    "Going for a little stroll!", "Stretching my legs.", "Am I in your way?"),
+                Question.Doing => Pick("Seeing how everyone's getting on.", "Taking my time.", "Humming to myself!",
                     "Taking a minute.", "Trying to get comfortable."),
                 Question.Happened => Pick("I didn't notice anything, dear.", "Missed it.", "Did I miss something?",
                     "I wasn't looking.", "Oh, did something happen?"),
-                Question.Sorry => Pick("It's all right, dear.", "We're good.", "Oh, come here!", "Forget it.", "Was it my fault?"),
-                Question.Thanks => Pick("Any time, dear.", "Sure.", "You're so welcome!", "Anytime.", "I helped?"),
-                Question.Hello => Pick("There you are. Come sit.", "Hey.", "Hello! You made it!", "Hi.", "Oh! Hi!"),
+                Question.Sorry => Next(0, Pick(
+                    "It's all right, dear.|I know you didn't mean to.|Come sit with us.",
+                    "We're good.|Already forgotten.|No harm done.",
+                    "Oh, come here!|It's okay!|Can we try again?",
+                    "Forget it.|It's fine.|Leave it there.",
+                    "Was it my fault?|Oh, don't worry!|I thought you were mad at me.")),
+                Question.Thanks => Next(1, Pick(
+                    "Any time, dear.|You're quite welcome.|Glad I could help.",
+                    "Sure.|Yep.|No trouble.",
+                    "You're so welcome!|Gladly!|Oh, thank you too!",
+                    "No problem.|Don't mention it.|You got it.",
+                    "I helped?|Oh! You're welcome!|Did I do it right?")),
+                Question.Hello => Next(2, Pick(
+                    "There you are. Come sit.|Hello, dear.|How have you been?",
+                    "Hey.|Oh, hi.|How's it going?",
+                    "Hello! You made it!|Hi! Over here!|Oh, good! It's you!",
+                    "Hi.|Hey there.|What'll you have?",
+                    "Oh! Hi!|Were you waving at me?|Hi! Am I in the way?")),
                 Question.Bye => Pick("Get home safe, dear.", "Later.", "Come back soon!", "Take care.", "You'll come back, right?"),
                 Question.Mad => Pick("Oh, I'm all right.", "I'm fine.", "We're okay!", "Just tired.", "Do I look mad?"),
                 Question.Help => Pick("I'm sorted, thank you.", "I'm good.", "Thanks! I'm all set!", "I've got it.", "No, thanks. I think."),
-                Question.Real => Pick("I'm in the game, dear. Mind the glass.|I'm pixels. Have you eaten yet?|I'm a game character. You can wave.",
+                Question.Real => Next(3, Pick(
+                    "I'm a game character, dear.|I'm pixels. Have you eaten yet?|I'm in the game. You can wave.",
                     "Pixels. Zoom in.|I came with the game.|I live in a window.",
-                    "I'm a singing game character. Sound's off!|I'm pixels! Can you hear me humming?|I sing in a game! Silently!",
-                    "I'm in a game. Still on shift.|Pixels. Long day.|The game came with me.",
-                    "I'm pixels. Are they showing?|I'm in a game. Am I winning?|Game character. Did I miss my cue?").Split('|')[_real[voice]++ % 3],
-                _ => Pick("I don't remember that, dear.", "Didn't see that.", "I don't think so!",
+                    "I'm in a game! See me wave?|Even my feet are pixels!|I'm a little singer in your game!",
+                    "I'm in a game. Still on shift.|Pixels. Long day.|The drinks are pretend too.",
+                    "I'm pixels. Are they showing?|I'm in your game. Is that okay?|Game character. Did I miss my cue?")),
+                _ => Pick("I don't remember that, dear.", "Can't remember.", "I don't think so!",
                     "Not that I recall.", "Wait, when?")
             };
             return (Fine, line, Manner.Usual, -1);

@@ -18,6 +18,7 @@ namespace Aphae.Game
         byte _offerId;
         CornerTalk.Offer _offer;
         PoolTopic _topic;
+        internal byte Listener => _choosing ? _room.Talk.Voice(_talker) : byte.MaxValue;
         internal byte ChoiceId => _choosing ? _offerId : (byte)0;
 
         void CloseTalk()
@@ -76,7 +77,8 @@ namespace Aphae.Game
                 _secondTurn = true;
                 OfferQuestions();
             }
-            if (_talkAge >= (_choosing ? 5 : CornerTalk.ReplySeconds)) { CloseTalk(); return; }
+            bool still = !_choosing && _manner == CornerTalk.Manner.Still;
+            if (_talkAge >= (_choosing ? 5 : still ? 9 : CornerTalk.ReplySeconds)) { CloseTalk(); return; }
             var who = _cast[_talker];
             var toward = who.FocusPoint + Vector3.back;
             Gesture gesture = Gesture.Reach;
@@ -97,7 +99,7 @@ namespace Aphae.Game
                 if (_manner == CornerTalk.Manner.Tilt) gesture = Gesture.Tilt;
                 if (_manner == CornerTalk.Manner.Still) gesture = Gesture.Still;
                 if (_manner == CornerTalk.Manner.Turn) gesture = Gesture.Refuse;
-                if (_talkAge > 4.7f || gesture == Gesture.Refuse)
+                if (!still && (_talkAge > 4.7f || gesture == Gesture.Refuse))
                     toward = who.FocusPoint + Vector3.forward;
                 else if (_lookAt >= 0 && _topic is Hit or Soaked or Bottle or Truce or Friend or Nearby)
                 {

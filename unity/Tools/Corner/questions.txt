@@ -1,6 +1,7 @@
 Well|how are you|u ok?|hru|how r u doing|are u okay|how's it going|how are ya|how do you feel|everything alright|how are yuo|how you feeling|all good?|are you alright|you doing ok|feeling better?
-Doing|what are you doing|wyd|watcha doing|what r u up to|what's up|what are u doin|what you doing|what are you up to|what're you doing|what u doing rn
-Happened|what happened|whats going on|what just happened|what was that|what happend|what did i miss|who splashed you|why are you wet|what went down|what's happened
+Doing|what are you doing|wyd|watcha doing|what r u up to|what are u doin|what you doing|what are you up to|what're you doing|what u doing rn
+WhoSplashed|who splashed you
+Happened|what happened|whats going on|what just happened|what was that|what happend|what did i miss|why are you wet|what went down|what's happened
 AboutPip|how is pip|what about Pip|tell me about pip|and pip?|pip?
 AboutDot|about Dot|how's dot|is dot okay|dot?|what do you think of dot
 AboutBoo|what about boo|how is boo doing|tell me about Boo|is boo ok|and boo?
@@ -8,7 +9,7 @@ AboutPeel|peel?|what about peel|how's peel doing|tell me about peel|how is peel
 AboutMona|how is mona|is mona ok|and mona|tell me about Mona|how's mona?
 Sorry|sorry|sry|my bad|i am sorry|so sorry|sorry about that|oops sorry|i'm really sorry|sorrry|pls forgive me
 Thanks|thanks|ty|thx|thank you|tysm|thank u|thanks a lot|thankyou|thanx|thanks!!
-Hello|hey|hello|hi|yo|good morning|hiya|heyyy|helo|hey there|hi there
+Hello|what's up|hey|hello|hi|yo|good morning|hiya|heyyy|helo|hey there|hi there
 Bye|bye|goodbye|see ya|cya|good night|gtg|later|bye bye|see you soon|gn
 Mad|are you mad|u angry?|you upset|are you cross|r u mad at me|are u mad|mad?|still angry|are you annoyed|are you mad at me
 LikePip|do u like pip|do you like Pip?|u like pip|are you and Pip friends|do you like pipp

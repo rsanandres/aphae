@@ -101,7 +101,7 @@ namespace Aphae.Game
         {
             float landed = kind switch
             {
-                PictureKind.Splash => .7f,
+                PictureKind.Splash => .1f, // first drops clear the hand
                 PictureKind.Drench or PictureKind.Snub => 1.25f,
                 PictureKind.Volley => 5.4f,
                 PictureKind.WalkOff => 2.35f,

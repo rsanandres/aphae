@@ -52,6 +52,11 @@ namespace Aphae.Game
                     body.y += 26 * Mathf.Sin(Beat * 8);
                     head.x += 15;
                     break;
+                case Gesture.Still:
+                    body.x += 8;
+                    head.z += 4;
+                    lids = 1;
+                    break;
                 case Gesture.Tilt:
                     head.z += 26;
                     break;

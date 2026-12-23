@@ -51,7 +51,7 @@ namespace Aphae.Tests
             Assert.AreEqual(PoolTopic.Poked, talk.Answer(offer, true, false).topic);
         }
 
-        [TestCase(PictureKind.Splash, .75f)]
+        [TestCase(PictureKind.Splash, .25f)]
         [TestCase(PictureKind.Drench, 1.3f)]
         [TestCase(PictureKind.Volley, 5.5f)]
         [TestCase(PictureKind.Spill, 2f)]

@@ -1,3 +1,17 @@
+@interface SayBackground : NSView
+@end
+
+@implementation SayBackground
+- (void)drawRect:(NSRect)dirty {
+    NSBezierPath *pill = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, .5, .5)
+        xRadius:13 yRadius:13];
+    [[NSColor colorWithRed:1 green:.96 blue:.85 alpha:1] setFill];
+    [pill fill];
+    [[NSColor colorWithRed:.14 green:.1 blue:.22 alpha:.8] setStroke];
+    [pill stroke];
+}
+@end
+
 // A fresh field editor for each question. The room itself never becomes key.
 @interface SayPanel : NSPanel <NSTextFieldDelegate, NSWindowDelegate>
 - (void)openAbove:(NSPanel *)room at:(NSPoint)origin finish:(void (^)(NSString *))finish;
@@ -15,7 +29,7 @@
 - (BOOL)canBecomeMainWindow { return NO; }
 
 - (instancetype)init {
-    self = [super initWithContentRect:NSMakeRect(0, 0, 250, 32)
+    self = [super initWithContentRect:NSMakeRect(0, 0, 250, 27)
         styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
         backing:NSBackingStoreBuffered defer:NO];
     if (!self) return nil;
@@ -23,8 +37,13 @@
     self.animationBehavior = NSWindowAnimationBehaviorNone;
     self.hidesOnDeactivate = NO;
     self.restorable = NO;
-    self.backgroundColor = [NSColor colorWithRed:1 green:.96 blue:.85 alpha:1];
-    _field = [[NSTextField alloc] initWithFrame:NSMakeRect(6, 5, 238, 22)];
+    self.opaque = NO;
+    self.backgroundColor = NSColor.clearColor;
+    self.hasShadow = NO;
+    self.contentView = [[SayBackground alloc] initWithFrame:self.contentView.bounds];
+    _field = [[NSTextField alloc] initWithFrame:NSMakeRect(10, 3, 230, 20)];
+    _field.placeholderAttributedString = [[NSAttributedString alloc] initWithString:@"say something"
+        attributes:@{ NSForegroundColorAttributeName:[NSColor colorWithRed:.14 green:.1 blue:.22 alpha:.48] }];
     _field.usesSingleLineMode = YES;
     _field.bordered = NO;
     _field.drawsBackground = NO;
@@ -55,8 +74,11 @@
     editor.automaticTextReplacementEnabled = NO;
     editor.automaticLinkDetectionEnabled = NO;
     NSNotificationCenter *workspace = NSWorkspace.sharedWorkspace.notificationCenter;
-    for (NSString *name in @[NSWorkspaceDidActivateApplicationNotification, NSWorkspaceActiveSpaceDidChangeNotification])
+    for (NSString *name in @[NSWorkspaceDidActivateApplicationNotification, NSWorkspaceActiveSpaceDidChangeNotification,
+            NSWorkspaceWillSleepNotification, NSWorkspaceScreensDidSleepNotification, NSWorkspaceSessionDidResignActiveNotification])
         [workspace addObserver:self selector:@selector(leave:) name:name object:nil];
+    [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(leave:)
+        name:@"com.apple.screenIsLocked" object:nil suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(leave:)
         name:NSApplicationWillHideNotification object:nil];
     __weak SayPanel *weak = self;
@@ -68,6 +90,13 @@
         if (e.window != weak) [weak cancel];
         return e;
     }];
+    [self resetTimeout:editor];
+}
+
+- (void)resetTimeout:(NSTextView *)editor {
+    [_timeout invalidate];
+    if (editor.string.length || editor.hasMarkedText || !_finish) return;
+    __weak SayPanel *weak = self;
     _timeout = [NSTimer scheduledTimerWithTimeInterval:8 repeats:NO block:^(NSTimer *timer) {
         if (!editor.string.length && !editor.hasMarkedText) [weak cancel];
     }];
@@ -75,7 +104,7 @@
 
 - (void)controlTextDidChange:(NSNotification *)note {
     NSTextView *editor = (NSTextView *)_field.currentEditor;
-    if (editor.string.length || editor.hasMarkedText) [_timeout invalidate];
+    [self resetTimeout:editor];
     if (editor.hasMarkedText) return;
     NSString *s = editor.string;
     NSUInteger end = 0;
@@ -87,6 +116,7 @@
 }
 
 - (void)sendEvent:(NSEvent *)event {
+    if (event.type == NSEventTypeKeyDown && event.keyCode == kVK_Tab) return;
     if (event.type == NSEventTypeKeyDown && event.keyCode == kVK_Escape) {
         [self cancel];
         return;
@@ -95,6 +125,7 @@
 }
 
 - (BOOL)control:(NSControl *)control textView:(NSTextView *)editor doCommandBySelector:(SEL)command {
+    if (command == @selector(insertTab:) || command == @selector(insertBacktab:)) return YES;
     if (command == @selector(insertNewline:)) {
         [self finish:[editor.string copy]];
         return YES;
@@ -115,6 +146,7 @@
     _timeout = nil;
     [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
     [NSNotificationCenter.defaultCenter removeObserver:self];
+    [NSDistributedNotificationCenter.defaultCenter removeObserver:self];
     if (_outside) [NSEvent removeMonitor:_outside];
     if (_inside) [NSEvent removeMonitor:_inside];
     NSTextView *editor = (NSTextView *)_field.currentEditor;

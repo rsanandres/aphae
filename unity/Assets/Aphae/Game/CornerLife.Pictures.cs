@@ -128,7 +128,7 @@ namespace Aphae.Game
                     default: _taken = false; return;
                 }
             }
-            if (age < .7f) _taken = false;
+            if (age < (kind == Splash ? .1f : .7f)) _taken = false;
             if (_taken || _talker >= 0 || _pokeAge < 2.5f ||
                 !CornerPictures.Ready(kind, age, visible, _held, _privateFor > 0)) return;
             foreach (var view in _cast)

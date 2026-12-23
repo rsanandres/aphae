@@ -20,6 +20,8 @@ static NSColor *frameColor(NSInteger minute) {
     NSPanel *_panel;
     SayPanel *_say;
     BOOL _testLog;
+    NSString *_listener;
+    NSMenuItem *_testFileItem;
     NSStatusItem *_status;
     NSTask *_player;
     CGImageRef _image, _prints[2];
@@ -223,7 +225,7 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
             uint8_t choice = _choice;
             [self setChoice:0];
             CGFloat x = MAX(5, MIN(point.x - 125, NSWidth(self.bounds) - 255));
-            CGFloat y = MAX(5, MIN(point.y - 16, NSHeight(self.bounds) - 37));
+            CGFloat y = MAX(5, MIN(point.y - 13, NSHeight(self.bounds) - 32));
             NSPoint origin = [_panel convertPointToScreen:[self convertPoint:NSMakePoint(x,y) toView:nil]];
             [self command:'q' x:choice y:0];
             _say = [SayPanel new];
@@ -358,7 +360,7 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
 }
 
 - (void)checkFocus:(SayPanel *)panel {
-    dispatch_async(dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
         if (!panel.keyWindow) [panel cancel];
     });
 }
@@ -366,7 +368,7 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
 - (void)finishQuestion:(NSString *)line choice:(uint8_t)choice {
     _say = nil;
     if (!line.length) { [self command:'x' x:0 y:0]; return; }
-    uint8_t topic = understand(line);
+    uint8_t topic = understandFor(line, _listener);
     [self command:'r' x:choice y:topic];
     if (_testLog) [self logQuestion:line topic:topic];
 }
@@ -517,6 +519,9 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     [_line drawWithRect:NSInsetRect(box, 11, 6) options:options attributes:attrs];
 }
 
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    _testFileItem.hidden = ![NSFileManager.defaultManager fileExistsAtPath:self.testFile];
+}
 - (void)updateMenu {
     NSMenu *menu = [NSMenu new];
     menu.delegate = self;
@@ -531,8 +536,9 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     [menu addItem:NSMenuItem.separatorItem];
     NSMenuItem *logging = [menu addItemWithTitle:@"Save typed lines for testing" action:@selector(toggleLog:) keyEquivalent:@""];
     logging.state = _testLog;
-    if (_testLog)
-        [menu addItemWithTitle:@"Show test file in Finder" action:@selector(showLog:) keyEquivalent:@""];
+    _testFileItem = [menu addItemWithTitle:@"Show ~/Library/Logs/AphaeQuestions.txt in Finder"
+        action:@selector(showLog:) keyEquivalent:@""];
+    [self menuNeedsUpdate:menu];
     [menu addItemWithTitle:_panel.visible ? @"Hide" : @"Show" action:@selector(toggle:) keyEquivalent:@""];
     [menu addItemWithTitle:@"Open episode" action:@selector(full:) keyEquivalent:@""];
     [menu addItemWithTitle:@"Quit aphae" action:@selector(quit:) keyEquivalent:@""];
@@ -697,6 +703,7 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
             self->_line = line;
             self->_speaker = speaker;
             const uint8_t *hits = packet.bytes;
+            if (hits[253] && hits[239] < castNames().count) self->_listener = castNames()[hits[239]];
             [self setChoice:hits[253]];
             self->_count = MIN(hits[241], 5);
             self->_radius = hits[242];

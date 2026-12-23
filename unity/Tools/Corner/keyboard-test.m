@@ -31,6 +31,7 @@ static void spin(double seconds) {
     [self toggleLog:nil];
     [super finishQuestion:@"hi" choice:1];
     [self toggleLog:nil];
+    assert(![self.menu itemWithTitle:@"Show ~/Library/Logs/AphaeQuestions.txt in Finder"].hidden);
     [super finishQuestion:@"bye" choice:1];
     NSString *saved = [NSString stringWithContentsOfFile:self.testPath encoding:NSUTF8StringEncoding error:nil];
     assert([saved isEqual:@"hi\tHello\n"]);
@@ -121,9 +122,22 @@ static void spin(double seconds) {
     NSString *longLine = [@"a\nb" stringByPaddingToLength:70 withString:@"a" startingAtIndex:0];
     [editor insertText:longLine replacementRange:NSMakeRange(NSNotFound,0)];
     assert(editor.string.length == 48 && ![editor.string containsString:@"\n"]);
-    [panel cancel];
+    [editor setSelectedRange:NSMakeRange(editor.string.length,0)];
+    [panel sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+        modifierFlags:0 timestamp:0 windowNumber:panel.windowNumber context:nil characters:@"\t"
+        charactersIgnoringModifiers:@"\t" isARepeat:NO keyCode:kVK_Tab]];
+    assert(!editor.allowsUndo && editor.selectedRange.length == 0 && panel.firstResponder == editor);
+    [editor selectAll:nil];
+    [editor deleteBackward:nil];
+    assert(editor.string.length == 0);
+    spin(8.25);
     assert(!panel.visible && !editor.string.length);
 
+    [self setChoice:102];
+    click(NSMakePoint(NSMidX(box), NSMidY(box)));
+    assert(_say.visible);
+    [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceWillSleepNotification object:nil];
+    assert(!_say && !_panel.keyWindow);
     [probe testLogging];
     printf("100 local exits passed, child key on %d opens\n",probe.keys);
 }

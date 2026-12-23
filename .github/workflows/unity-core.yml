@@ -62,6 +62,14 @@ jobs:
           "$RUNNER_TEMP/input-test"
           clang -O2 -mmacosx-version-min=12.0 unity/Tools/Corner/watch.c -o "$RUNNER_TEMP/Watch"
 
+      - name: Check typed questions and child panel exits
+        working-directory: unity/Tools/Corner
+        run: |
+          for suite in questions-test keyboard-test; do
+            clang -O2 -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa -framework Carbon "$suite.m" -o "$RUNNER_TEMP/$suite"
+            "$RUNNER_TEMP/$suite"
+          done
+
   corner:
     runs-on: ubuntu-latest
     timeout-minutes: 10

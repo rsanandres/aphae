@@ -53,8 +53,11 @@ static void integration(HWND behind) {
             HWND editing=FindWindow(L"AphaeSay",nullptr);
             assert(editing && GetForegroundWindow()==editing);
             HWND field=FindWindowEx(editing,nullptr,L"EDIT",nullptr);
-            assert(field && SetWindowText(field,L"hello"));
-            PostMessage(field,WM_KEYDOWN,VK_RETURN,0);
+            assert(field);
+            for (BYTE key : {'H','I','\r'}) {
+                keybd_event(key,0,0,0);
+                keybd_event(key,0,KEYEVENTF_KEYUP,0);
+            }
             pump();
             assert(WaitForSingleObject(answer,2000)==WAIT_OBJECT_0);
             assert(GetForegroundWindow()==behind);

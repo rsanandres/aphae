@@ -24,6 +24,8 @@ int main(int argc,char **argv) {
         for (DWORD pos=0;pos<3;pos+=n) {
             if (!ReadFile(input,msg+pos,3-pos,&n,nullptr)) return 0;
         }
+        printf("Synthetic control %c %d %d\n",msg[0],msg[1],msg[2]);
+        fflush(stdout);
         if (msg[0]=='t') {
             memcpy(frame->header,"hello\nbye",10);
             frame->header[253]=1;

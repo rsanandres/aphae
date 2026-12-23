@@ -2,6 +2,9 @@
 #import <Carbon/Carbon.h>
 #import <sys/socket.h>
 #import <errno.h>
+#import "SayPanel.h"
+#import "Questions.h"
+#import <fcntl.h>
 
 // Match the Pool's 90-minute dawn and dusk in CornerLife.LightRoom.
 static NSColor *frameColor(NSInteger minute) {
@@ -15,6 +18,10 @@ static NSColor *frameColor(NSInteger minute) {
 
 @implementation Room {
     NSPanel *_panel;
+    SayPanel *_say;
+    BOOL _testLog;
+    NSString *_listener;
+    NSMenuItem *_testFileItem;
     NSStatusItem *_status;
     NSTask *_player;
     CGImageRef _image, _prints[2];
@@ -112,6 +119,7 @@ static OSStatus Escape(EventHandlerCallRef next, EventRef event, void *context) 
     _escape = NULL;
 }
 - (void)cancelDrag {
+    [_say cancel];
     [self endShortcut];
     _printPress = NO;
     _dragging = NO;
@@ -213,6 +221,22 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     if (_choice) {
         _picked = YES;
         _cancelled = YES; // consume the matching mouseUp too
+        if (NSPointInRect(point, [self choiceRect:2])) {
+            uint8_t choice = _choice;
+            [self setChoice:0];
+            CGFloat x = MAX(5, MIN(point.x - 125, NSWidth(self.bounds) - 255));
+            CGFloat y = MAX(5, MIN(point.y - 13, NSHeight(self.bounds) - 32));
+            NSPoint origin = [_panel convertPointToScreen:[self convertPoint:NSMakePoint(x,y) toView:nil]];
+            [self command:'q' x:choice y:0];
+            _say = [SayPanel new];
+            __weak Room *weak = self;
+            [_say openAbove:_panel at:origin finish:^(NSString *line) {
+                [weak finishQuestion:line choice:choice];
+            }];
+            // AppKit may deliver didBecomeKey after mouseDown returns.
+            [self checkFocus:_say];
+            return;
+        }
         for (int row = 0; row < 2; row++) {
             if (!NSPointInRect(point, [self choiceRect:row])) continue;
             [self command:'a' x:_choice y:row];
@@ -335,6 +359,38 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     [self place];
 }
 
+- (void)checkFocus:(SayPanel *)panel {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
+        if (!panel.keyWindow) [panel cancel];
+    });
+}
+
+- (void)finishQuestion:(NSString *)line choice:(uint8_t)choice {
+    _say = nil;
+    if (!line.length) { [self command:'x' x:0 y:0]; return; }
+    uint8_t topic = understandFor(line, _listener);
+    [self command:'r' x:choice y:topic];
+    if (_testLog) [self logQuestion:line topic:topic];
+}
+
+// Deliberately session-only. Nothing is opened or created until opt-in.
+- (NSString *)testFile {
+    return [@"~/Library/Logs/AphaeQuestions.txt" stringByExpandingTildeInPath];
+}
+- (void)logQuestion:(NSString *)line topic:(uint8_t)topic {
+    int fd = open(self.testFile.fileSystemRepresentation, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW, 0600);
+    if (fd < 0) return;
+    dprintf(fd, "%s\t%s\n", line.UTF8String, topics()[topic].UTF8String);
+    close(fd);
+}
+- (void)toggleLog:(id)sender {
+    _testLog = !_testLog;
+    [self updateMenu];
+}
+- (void)showLog:(id)sender {
+    [NSWorkspace.sharedWorkspace selectFile:self.testFile inFileViewerRootedAtPath:@""];
+}
+
 // Anchor to the frame that opened the offer, even if the speaker walks.
 - (NSRect)choiceRect:(int)row {
     CGFloat w = 118, h = 27;
@@ -345,6 +401,10 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     CGFloat below = y - NSHeight(self.bounds) * .105 - 57;
     x = MAX(5, MIN(x - w / 2, NSWidth(self.bounds) - w - 5));
     y = below >= 19 ? below : MIN(y + NSHeight(self.bounds) * .13, NSHeight(self.bounds) - 62);
+    if (row == 2) {
+        CGFloat side = x + w + 60 <= NSWidth(self.bounds) ? x + w + 4 : x - 55;
+        return NSMakeRect(round(side), round(y) + 15, 51, h);
+    }
     return NSMakeRect(round(x), round(y) + (1 - row) * 30, w, h);
 }
 
@@ -422,8 +482,8 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
         NSParagraphStyleAttributeName: style
     };
     if (_choice) {
-        NSArray *rows = [_line componentsSeparatedByString:@"\n"];
-        for (int row = 0; row < MIN(2, rows.count); row++) {
+        NSArray *rows = [[_line componentsSeparatedByString:@"\n"] arrayByAddingObject:@"say..."];
+        for (int row = 0; row < MIN(3, rows.count); row++) {
             NSRect box = [self choiceRect:row];
             NSBezierPath *pill = [NSBezierPath bezierPathWithRoundedRect:box xRadius:13 yRadius:13];
             [[NSColor colorWithRed:1 green:.96 blue:.85 alpha:1] setFill];
@@ -459,6 +519,9 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     [_line drawWithRect:NSInsetRect(box, 11, 6) options:options attributes:attrs];
 }
 
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    _testFileItem.hidden = ![NSFileManager.defaultManager fileExistsAtPath:self.testFile];
+}
 - (void)updateMenu {
     NSMenu *menu = [NSMenu new];
     menu.delegate = self;
@@ -471,6 +534,11 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     NSMenuItem *background = [menu addItemWithTitle:@"See-through" action:@selector(changeBackground:) keyEquivalent:@""];
     background.state = !_framed;
     [menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *logging = [menu addItemWithTitle:@"Save typed lines for testing" action:@selector(toggleLog:) keyEquivalent:@""];
+    logging.state = _testLog;
+    _testFileItem = [menu addItemWithTitle:@"Show ~/Library/Logs/AphaeQuestions.txt in Finder"
+        action:@selector(showLog:) keyEquivalent:@""];
+    [self menuNeedsUpdate:menu];
     [menu addItemWithTitle:_panel.visible ? @"Hide" : @"Show" action:@selector(toggle:) keyEquivalent:@""];
     [menu addItemWithTitle:@"Open episode" action:@selector(full:) keyEquivalent:@""];
     [menu addItemWithTitle:@"Quit aphae" action:@selector(quit:) keyEquivalent:@""];
@@ -539,6 +607,7 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
 }
 - (void)quit:(id)sender { [NSApp terminate:nil]; }
 - (void)applicationWillTerminate:(NSNotification *)note {
+    [_say cancel];
     [self endShortcut];
     if (_socket >= 0) shutdown(_socket, SHUT_RDWR);
 }
@@ -634,6 +703,7 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
             self->_line = line;
             self->_speaker = speaker;
             const uint8_t *hits = packet.bytes;
+            if (hits[253] && hits[239] < castNames().count) self->_listener = castNames()[hits[239]];
             [self setChoice:hits[253]];
             self->_count = MIN(hits[241], 5);
             self->_radius = hits[242];

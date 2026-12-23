@@ -20,7 +20,7 @@ namespace Aphae.Core
                 PoolTopic.Fine => Pick(
                     "Quite well, dear. How are you getting on?|I'm fine, have you had enough water?|I do like having everyone here.|Very well, thank you for asking.",
                     "Cruising.|Big plans. Mostly horizontal.|Haven't had to run once.|Doing a whole lot of nothing.|Nice day for doing less.|I'm good right here.",
-                    "Oh, listen to that water!|Stay a little longer, won't you?|A little wobbly. Still singing!|Lovely! Stay for a duet?|I could sing for hours!|Oh, I needed this!",
+                    "I'm having such a good day!|A bit out of breath!|A little wobbly. Still singing!|Lovely! Stay for a duet?|I could sing for hours!|Oh, I needed this!",
                     "I've had worse shifts.|You checking up on me?|I'll live.|Could use a quieter crowd.|Do I look worried?|I'm about ready for a refill.",
                     "Good! Was that too loud?|Am I doing relaxing right?|Ready! What are we doing?|I think I'm settling in!|Can I join in? With anything?|Great! A little jumpy. Great!"),
                 PoolTopic.Habit => Pick(
@@ -87,7 +87,7 @@ namespace Aphae.Core
                     "Look at us, dear.|Leave it there a little longer.",
                     "Huh. I'd keep it.|Got my good side.",
                     "Can we take another?|Oh, I want that one!",
-                    "That one can stay.|Hang it over the bar.",
+                    "That one can stay.|Who took that one?",
                     "Look! There I am!|Can I show everybody?"),
                 PoolTopic.ShyPicture => Pick(
                     "Could we turn it over, dear?|I'd sooner see the other one.",

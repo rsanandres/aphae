@@ -128,7 +128,7 @@ namespace Aphae.Game
                     default: _taken = false; return;
                 }
             }
-            if (age < .7f) _taken = false;
+            if (age < (kind == Splash ? CornerPictures.SplashStart : .7f)) _taken = false;
             if (_taken || _talker >= 0 || _pokeAge < 2.5f ||
                 !CornerPictures.Ready(kind, age, visible, _held, _privateFor > 0)) return;
             foreach (var view in _cast)
@@ -170,9 +170,7 @@ namespace Aphae.Game
             int quality = Mathf.RoundToInt(6 - span / 60);
             if (kind != Party)
             {
-                // A throw from the far ring to the right lounger can span
-                // almost the whole pool. Keep both ends of the water arc.
-                if ((span > 405 && kind != Drench) || (hi - lo).magnitude < 42) return false;
+                if (span > 405 || (hi - lo).magnitude < 42) return false;
                 for (int i = 0; i < CastCount; i++)
                 {
                     if (i == a || i == b) continue;

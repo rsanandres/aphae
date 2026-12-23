@@ -51,7 +51,17 @@ namespace Aphae.Tests
             Assert.AreEqual(PoolTopic.Poked, talk.Answer(offer, true, false).topic);
         }
 
-        [TestCase(PictureKind.Splash, 1.3f)]
+        [Test]
+        public void OnlyPhotographWaterBetweenSwimmers()
+        {
+            bool Ready(float age) => CornerPictures.Ready(PictureKind.Splash, age, true, false, false);
+            Assert.False(Ready(.39f));
+            Assert.True(Ready(.4f));
+            Assert.True(Ready(.82f));
+            Assert.False(Ready(.83f));
+        }
+
+        [TestCase(PictureKind.Splash, .6f)]
         [TestCase(PictureKind.Drench, 1.3f)]
         [TestCase(PictureKind.Volley, 5.5f)]
         [TestCase(PictureKind.Spill, 2f)]

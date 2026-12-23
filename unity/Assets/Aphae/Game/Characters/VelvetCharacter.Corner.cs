@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Aphae.Game
 {
-    internal enum Gesture { None, Reach, Bounce, Wave, Flinch, Refuse, Lean, Tug }
+    internal enum Gesture { None, Reach, Bounce, Wave, Flinch, Refuse, Lean, Tug, Tilt, Still }
 
     public sealed partial class VelvetCharacter
     {
@@ -51,6 +51,14 @@ namespace Aphae.Game
                 case Gesture.Refuse:
                     body.y += 26 * Mathf.Sin(Beat * 8);
                     head.x += 15;
+                    break;
+                case Gesture.Still:
+                    body.x += 8;
+                    head.z += 4;
+                    lids = 1;
+                    break;
+                case Gesture.Tilt:
+                    head.z += 26;
                     break;
                 case Gesture.Lean:
                     body.x += 17;

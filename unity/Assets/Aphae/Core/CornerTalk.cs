@@ -31,7 +31,7 @@ namespace Aphae.Core
         }
     }
 
-    public sealed class CornerTalk
+    public sealed partial class CornerTalk
     {
         public const float ReplySeconds = 6;
         public event Action<int, int> MadeUp;
@@ -203,10 +203,24 @@ namespace Aphae.Core
             return tie?.Affinity >= 15 || feeling >= SocialMemory.Threshold ? Friend : Nearby;
         }
 
+        PoolTopic? Refusal(int i, int other, PoolTopic topic, bool quietQuestion, bool quiet)
+        {
+            var r = _recent[i];
+            var a = Agent(i);
+            if (r.pokeLife > 0 && r.pokes >= 3) return Poked;
+            else if (a.UsingObject?.Type == OfficeObject.ConfessionBooth ||
+                a.TalkingTo != null && quietQuestion) return Busy;
+            else if (topic == Wary && CornerPacing.Grudge(a, Agent(other), _room.Sim.Clock.GameMinutes) != null)
+                return Cross;
+            else if (quietQuestion && a.Needs.Get(NeedType.Energy) < (quiet ? 65 : 25)) return Sleep;
+            else if (quietQuestion && (a.Needs.Get(NeedType.Hunger) < 30 ||
+                a.Needs.Get(NeedType.Social) < 25)) return Cross;
+            return null;
+        }
+
         public (PoolTopic topic, string line) Answer(Offer offer, bool second, bool quiet, bool propsHidden = false, bool waryPicture = false)
         {
             int i = offer.Person;
-            var r = _recent[i];
             var a = Agent(i);
             var habit = _habits[i];
             var topic = second ? offer.Second : offer.First;
@@ -220,14 +234,8 @@ namespace Aphae.Core
             if (topic == Soaked && !propsHidden && _room.Moment == CornerMoment.Spill &&
                 time.first == offer.Other && time.second == i && time.age >= CornerRhythm.BottleLanding &&
                 time.age + ReplySeconds <= CornerRhythm.Hold) topic = Bottle;
-            if (r.pokeLife > 0 && r.pokes >= 3) topic = Poked;
-            else if (a.UsingObject?.Type == OfficeObject.ConfessionBooth ||
-                a.TalkingTo != null && offer.First == Fine) topic = Busy;
-            else if (topic == Wary && CornerPacing.Grudge(a, Agent(offer.Other), _room.Sim.Clock.GameMinutes) != null)
-                topic = Cross;
-            else if (offer.First == Fine && a.Needs.Get(NeedType.Energy) < (quiet ? 65 : 25)) topic = Sleep;
-            else if (offer.First == Fine && (a.Needs.Get(NeedType.Hunger) < 30 ||
-                a.Needs.Get(NeedType.Social) < 25)) topic = Cross;
+            var refusal = Refusal(i, offer.Other, topic, offer.First == Fine, quiet);
+            if (refusal.HasValue) topic = refusal.Value;
             else
             {
                 bool ritual = a.Id switch

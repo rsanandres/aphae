@@ -62,6 +62,15 @@ jobs:
           "$RUNNER_TEMP/input-test"
           clang -O2 -mmacosx-version-min=12.0 unity/Tools/Corner/watch.c -o "$RUNNER_TEMP/Watch"
 
+      - name: Check typed questions and child panel exits
+        env:
+          APHAE_RUNNER: ${{ runner.environment }}
+        working-directory: unity/Tools/Corner
+        run: |
+          clang -O2 -fobjc-arc -framework Foundation questions-test.m -o "$RUNNER_TEMP/questions-test"
+          "$RUNNER_TEMP/questions-test"
+          bash keyboard-ci.sh
+
   corner:
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -1,0 +1,81 @@
+#include <tlhelp32.h>
+#include <psapi.h>
+
+static HANDLE child(DWORD hostPID) {
+    HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+    PROCESSENTRY32 e{sizeof e};
+    HANDLE result=nullptr;
+    if (Process32First(snapshot,&e)) do {
+        if (e.th32ParentProcessID==hostPID && !wcscmp(e.szExeFile,L"Aphae.exe")) {
+            result=OpenProcess(SYNCHRONIZE|PROCESS_TERMINATE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,e.th32ProcessID);
+            break;
+        }
+    } while (Process32Next(snapshot,&e));
+    CloseHandle(snapshot);
+    return result;
+}
+
+static PROCESS_INFORMATION launch() {
+    STARTUPINFO si{sizeof si};
+    PROCESS_INFORMATION pi{};
+    assert(CreateProcess(L"Corner.exe",nullptr,nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi));
+    CloseHandle(pi.hThread);
+    return pi;
+}
+
+static void integration(HWND behind) {
+    HANDLE answer=CreateEvent(nullptr,TRUE,FALSE,L"CornerTestAnswer");
+    for (int scenario=0;scenario<3;++scenario) {
+        auto pi=launch();
+        HANDLE renderer=nullptr;
+        for (int i=0;i<40 && !renderer;++i) {
+            pump();
+            renderer=child(pi.dwProcessId);
+        }
+        assert(renderer);
+        HWND room=FindWindow(L"AphaeCorner",nullptr);
+        assert(room);
+        if (scenario==0) {
+            auto duplicate=launch();
+            assert(WaitForSingleObject(duplicate.hProcess,3000)==WAIT_OBJECT_0);
+            CloseHandle(duplicate.hProcess);
+            SetForegroundWindow(behind);
+            pump();
+            RECT r;
+            assert(GetWindowRect(room,&r));
+            assert(SetCursorPos(r.left+176,r.top+110));
+            mouse_event(MOUSEEVENTF_LEFTDOWN,0,0,0,0);
+            for (int i=0;i<8;++i) pump();
+            mouse_event(MOUSEEVENTF_LEFTUP,0,0,0,0);
+            pump();
+            assert(GetForegroundWindow()==behind);
+            click({r.left+264,r.top+143},room);
+            HWND editing=FindWindow(L"AphaeSay",nullptr);
+            assert(editing && GetForegroundWindow()==editing);
+            HWND field=FindWindowEx(editing,nullptr,L"EDIT",nullptr);
+            assert(field && SetWindowText(field,L"hello"));
+            PostMessage(field,WM_KEYDOWN,VK_RETURN,0);
+            pump();
+            assert(WaitForSingleObject(answer,2000)==WAIT_OBJECT_0);
+            assert(GetForegroundWindow()==behind);
+            PROCESS_MEMORY_COUNTERS counters{sizeof counters};
+            FILETIME created,exited;
+            ULARGE_INTEGER kernel{},user{};
+            if (GetProcessMemoryInfo(pi.hProcess,&counters,sizeof counters) &&
+                GetProcessTimes(pi.hProcess,&created,&exited,(FILETIME*)&kernel,(FILETIME*)&user))
+                printf("Host working set %llu KiB, CPU %llu ms during synthetic interaction\n",
+                       counters.WorkingSetSize/1024,(kernel.QuadPart+user.QuadPart)/10000);
+            PostMessage(room,WM_CLOSE,0,0);
+        } else if (scenario==1) assert(TerminateProcess(pi.hProcess,1));
+        else assert(TerminateProcess(renderer,1));
+        assert(WaitForSingleObject(pi.hProcess,6000)==WAIT_OBJECT_0);
+        assert(WaitForSingleObject(renderer,3000)==WAIT_OBJECT_0);
+        DWORD code;
+        assert(GetExitCodeProcess(scenario==1 ? renderer : pi.hProcess,&code));
+        if (scenario!=1) assert(code==0);
+        if (!scenario) assert(GetExitCodeProcess(renderer,&code) && code==0);
+        CloseHandle(renderer);
+        CloseHandle(pi.hProcess);
+    }
+    CloseHandle(answer);
+}

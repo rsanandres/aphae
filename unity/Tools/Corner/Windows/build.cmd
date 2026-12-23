@@ -6,3 +6,5 @@ set "flags=/nologo /std:c++17 /utf-8 /EHsc /O2 /MT /W3 user32.lib gdi32.lib gdip
 powershell -NoProfile -ExecutionPolicy RemoteSigned -File vocabulary.ps1 || exit /b 1
 cl %flags% test.cpp || exit /b 1
 cl %flags% main.cpp /Fe:Corner.exe /link /SUBSYSTEM:WINDOWS || exit /b 1
+if not exist Fixture mkdir Fixture
+cl %flags% lifecycle.cpp /Fe:Fixture\Aphae.exe || exit /b 1

@@ -49,6 +49,7 @@ static void still(POINT at, const char *name) {
     fclose(out);
 }
 
+#include "integration.h"
 static void checkQuestions(const char *path,unsigned listener,int count,int minimum) {
     std::ifstream file(path);
     int seen=0,matched=0;
@@ -138,6 +139,8 @@ int main() {
         assert(view.layer.w==352*scale && view.layer.h==220*scale);
         assert(WindowFromPoint({at.x+30,at.y+10})==w);
     }
+    DestroyWindow(w);
+    integration(behind);
     Gdiplus::GdiplusShutdown(token);
     puts("Moving layer, hit testing and foreground passed");
 }

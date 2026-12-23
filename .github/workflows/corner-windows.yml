@@ -24,6 +24,7 @@ jobs:
         working-directory: unity/Tools/Corner/Windows
         run: |
           call build.cmd || exit /b 1
+          ren Fixture Player || exit /b 1
           test.exe
       - uses: actions/upload-artifact@v4
         with:

@@ -60,7 +60,9 @@
     self.collectionBehavior = room.collectionBehavior;
     [self setFrameOrigin:origin];
     [room addChildWindow:self ordered:NSWindowAbove];
-    [self makeKeyAndOrderFront:nil];
+    // Order a nonactivating child without asking the app to come forward.
+    [self orderFrontRegardless];
+    [self makeKeyWindow];
     [self makeFirstResponder:_field];
     NSTextView *editor = (NSTextView *)_field.currentEditor;
     if (!editor) { [self cancel]; return; }
@@ -134,7 +136,13 @@
     return NO;
 }
 
-- (void)leave:(NSNotification *)note { [self cancel]; }
+- (void)leave:(NSNotification *)note {
+    if ([note.name isEqual:NSWorkspaceDidActivateApplicationNotification]) {
+        NSRunningApplication *app = note.userInfo[NSWorkspaceApplicationKey];
+        if (app.processIdentifier == NSRunningApplication.currentApplication.processIdentifier) return;
+    }
+    [self cancel];
+}
 - (void)windowDidResignKey:(NSNotification *)note { [self cancel]; }
 - (void)cancel { [self finish:nil]; }
 

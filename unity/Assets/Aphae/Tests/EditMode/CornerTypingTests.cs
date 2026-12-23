@@ -77,6 +77,21 @@ namespace Aphae.Tests
         }
 
         [Test]
+        public void FriendlyPlayIsNotAngerAndSpillsAreNotSplashes()
+        {
+            var talk = Room().Talk;
+            talk.Moment(CornerMoment.Splash, 0, 1);
+            foreach (int i in new[] { 0, 1 })
+            {
+                Assert.AreEqual(PoolTopic.Fine, talk.Typed(i, Question.Mad, false).topic);
+                Assert.AreNotEqual(PoolTopic.Fine, talk.Typed(i, Question.Well, false).topic);
+            }
+            talk.Moment(CornerMoment.Spill, 0, 1);
+            Assert.AreEqual("Boo did.", talk.Typed(1, Question.WhoGotWet, false).line);
+            Assert.AreEqual("I don't remember.", talk.Typed(1, Question.WhoSplashed, false).line);
+        }
+
+        [Test]
         public void CheckInsRememberALiveGrudge()
         {
             var sim = PlayableSetBuilder.CreateSimulation(PlayableSetDefinition.Load("pool"), 4);

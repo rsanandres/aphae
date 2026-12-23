@@ -54,6 +54,7 @@ namespace Aphae.Game
     // among the whole day's outcomes, even across several short launches.
     public sealed class CornerPictures
     {
+        public const float SplashStart = .4f; // first throw is between both swimmers
         const int Kinds = (int)PictureKind.Truce + 1;
         readonly byte[] _recent = new byte[Kinds];
         int _day, _score;
@@ -101,7 +102,7 @@ namespace Aphae.Game
         {
             float landed = kind switch
             {
-                PictureKind.Splash => .1f, // first drops clear the hand
+                PictureKind.Splash => SplashStart,
                 PictureKind.Drench or PictureKind.Snub => 1.25f,
                 PictureKind.Volley => 5.4f,
                 PictureKind.WalkOff => 2.35f,

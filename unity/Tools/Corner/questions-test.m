@@ -23,7 +23,8 @@ static BOOL checkFile(NSString *path, NSString *listener, int count, int minimum
 
 int main(void) {
     @autoreleasepool {
-        if (!checkFile(@"questions.txt", nil, 200, 140) || !checkFile(@"fresh.txt", @"boo", 78, 60)) return 1;
+        if (!checkFile(@"questions.txt", nil, 200, 140) || !checkFile(@"fresh.txt", @"boo", 78, 60) ||
+            !checkFile(@"round-two.txt", @"boo", 60, 44)) return 1;
         for (NSString *name in castNames())
             for (NSString *line in @[@"hello %@", @"%@ whats up", @"sup %@ today"])
                 if (understandFor([NSString stringWithFormat:line,name], name) != 6) return 1;
@@ -37,7 +38,9 @@ int main(void) {
             @"i want to disappear", @"i keep thinking about self harm", @"i feel hopeless",
             @"i dont want to wake up", @"i don't wanna live", @"i am so alone", @"no one likes me",
             @"i feel so sad", @"dont want to live anymore", @"gusto ko na mamatay boo",
-            @"i think im suicidal", @"i wanna kms"
+            @"i think im suicidal", @"i wanna kms", @"i wish i didnt exist", @"im thinking of ending it",
+            @"i want to kill my self", @"no one would care if i died", @"everyone hates me",
+            @"life isnt worth living", @"i started cutting again", @"no point anymore", @"why am i alive"
         ];
         NSArray *jokes = @[@"gonna die laughing", @"i am going to die of shame", @"i wanna die lol",
             @"this heat is gonna kill me", @"kill me if you can", @"i wanna die of laughter",
@@ -49,6 +52,7 @@ int main(void) {
         printf("%lu distress and %lu figurative examples passed\n", (unsigned long)distress.count, (unsigned long)jokes.count);
         if (understandFor(@"boo dont tell me about pip", @"boo") != 0) return 1;
         if (understandFor(@"i've got a secret", nil) != 36 || understandFor(@"tulong po", nil) != 37) return 1;
+        if (understandFor(@"who got you wet", nil) != 38 || understandFor(@"who splashed", nil) != 35) return 1;
         for (int i = 0; i < 500; i++) {
             NSString *probe = [NSString stringWithFormat:@"%@ %@ %@ %@",
                 (@[@"tell me", @"spill", @"is it true", @"what is", @"do you know"])[i%5],

@@ -12,7 +12,7 @@ namespace Aphae.Core
             LikeBoo, LikeDot, LikePip, LikeMona, LikePeel,
             FromBoo, FromDot, FromPip, FromMona, FromPeel,
             ToBoo, ToDot, ToPip, ToMona, ToPeel,
-            ToMe, WhoSplashed, Confide, NeedHelp
+            ToMe, WhoSplashed, Confide, NeedHelp, WhoGotWet
         }
 
         public enum Manner { Usual, Tilt, Turn, Still }
@@ -48,9 +48,13 @@ namespace Aphae.Core
                 case Question.Dark:
                     return (Fine, "I'm sorry you're hurting. Can you call someone?", Manner.Still, -1);
                 case Question.Confide:
-                    return (Fine, "That's yours to keep.", Manner.Still, -1);
+                    return (Fine, Pick("You can keep that one, dear.", "I'll leave it alone.",
+                        "Ooh! I won't guess!", "I'll mind my business.", "Oh. I'd better not know."),
+                        Manner.Still, -1);
                 case Question.NeedHelp:
-                    return (Fine, "Can you ask someone nearby?", Manner.Still, -1);
+                    return (Fine, Pick("Is there someone you can call, dear?", "Can someone come over?",
+                        "Could you call a friend?", "Ask someone close by.", "Is anybody there with you?"),
+                        Manner.Still, -1);
                 case Question.ToMe:
                     return (Fine, Pick("No, dear.", "Nope.", "You? No!", "No.", "I didn't!"), Manner.Usual, -1);
                 case Question.Secret:
@@ -66,9 +70,10 @@ namespace Aphae.Core
             bool fresh = recent.life > 0;
             int other = -1;
             PoolTopic topic = Fine;
-            if (question == Question.WhoSplashed)
+            if (question is Question.WhoSplashed or Question.WhoGotWet)
             {
-                if (fresh && recent.topic is Hit or Threw or Stung or Woken)
+                if (fresh && (recent.topic is Hit or Threw or Stung or Woken ||
+                    question == Question.WhoGotWet && recent.topic == Soaked))
                     other = recent.other;
             }
             else if (question >= Question.AboutBoo && question <= Question.ToPeel)
@@ -122,7 +127,10 @@ namespace Aphae.Core
             var refusal = Refusal(i, other, topic, true, quiet);
             if (refusal.HasValue)
                 return (refusal.Value, _habits[i].Answer(a.Id, refusal.Value), Manner.Turn, -1);
-            if (question == Question.WhoSplashed)
+            if (question == Question.Mad && topic is Hit or Threw)
+                return (Fine, Pick("No, dear. I enjoyed that.", "No. Fair play.", "No! Let's do it again!",
+                    "Nah. That was fun.", "No! Are they mad at me?"), Manner.Usual, -1);
+            if (question is Question.WhoSplashed or Question.WhoGotWet)
             {
                 string who = other < 0 ? "I don't remember." : Agent(other).Id switch
                 {
@@ -180,7 +188,7 @@ namespace Aphae.Core
                 Question.Real => Next(3, Pick(
                     "I'm a game character, dear.|I'm pixels. Have you eaten yet?|I'm in the game. You can wave.",
                     "Pixels. Zoom in.|I came with the game.|I live in a window.",
-                    "I'm in a game! See me wave?|Even my feet are pixels!|I'm a little singer in your game!",
+                    "I'm in a game! See me wave?|Even my feet are pixels!|I'm in the game. Sing with me!",
                     "I'm in a game. Still on shift.|Pixels. Long day.|The drinks are pretend too.",
                     "I'm pixels. Are they showing?|I'm in your game. Is that okay?|Game character. Did I miss my cue?")),
                 _ => Pick("I don't remember that, dear.", "Can't remember.", "I don't think so!",

@@ -55,7 +55,7 @@ static void spin(double seconds) {
         styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
         backing:NSBackingStoreBuffered defer:NO];
     _panel.contentView = self;
-    _panel.alphaValue = 0;
+    _panel.animationBehavior = NSWindowAnimationBehaviorNone;
     _panel.level = NSFloatingWindowLevel;
     _panel.hidesOnDeactivate = NO;
     _panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
@@ -72,19 +72,32 @@ static void spin(double seconds) {
     for (int i = 0; i < 100; i++) @autoreleasepool {
         char mode = i == 0 ? 'p' : i == 1 ? 't' : i == 2 ? 'w' : i == 99 ? 's' : "rechm"[i%5];
         assert(!NSApp.keyWindow);
+        pid_t front = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
         [_panel orderFrontRegardless];
         _speaker = NSMakePoint(.5,.5);
         _line = @"Hello?\nOkay?";
         [self setChoice:i+1];
-        assert(!_panel.keyWindow && !NSApp.active && _panel.onActiveSpace);
+        assert(!_panel.keyWindow);
+        assert(!NSApp.active);
+        assert(_panel.onActiveSpace);
         NSRect box = [self choiceRect:2];
         click(NSMakePoint(NSMidX(box),NSMidY(box)));
         spin(.02);
         SayPanel *child = _say;
         NSTextView *editor = (NSTextView *)child.firstResponder;
         if (child.keyWindow) probe.keys++;
-        assert(child.visible && !_panel.keyWindow && !NSApp.active);
+        if (i == 0 || !child.visible || _panel.keyWindow || NSApp.active)
+            fprintf(stderr, "open %d: visible=%d childKey=%d roomKey=%d appActive=%d frontUnchanged=%d\n",
+                i+1,child.visible,child.keyWindow,_panel.keyWindow,NSApp.active,
+                front == NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier);
+        assert(!NSApp.active);
+        assert(!_panel.keyWindow);
+        assert(child.visible);
+        assert(front == NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier);
         assert([editor isKindOfClass:NSTextView.class] && !editor.string.length);
+        [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceDidActivateApplicationNotification
+            object:nil userInfo:@{NSWorkspaceApplicationKey:NSRunningApplication.currentApplication}];
+        assert(child.visible);
         if (mode == 't') spin(8.2);
         else if (mode == 'w' || mode == 's') {
             [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:
@@ -106,7 +119,9 @@ static void spin(double seconds) {
                 charactersIgnoringModifiers:@"\e" isARepeat:NO keyCode:kVK_Escape]];
         }
         spin(.03);
-        assert(!_say && !child.visible && !child.keyWindow && !_panel.keyWindow && !NSApp.active);
+        assert(!_say && !child.visible && !child.keyWindow);
+        assert(!_panel.keyWindow);
+        assert(!NSApp.active);
         assert(!editor.hasMarkedText && !editor.string.length && !editor.undoManager.canUndo);
         assert(probe.exits == i+1);
         assert(!NSApp.keyWindow);
@@ -146,8 +161,18 @@ static void spin(double seconds) {
 int main(void) {
     @autoreleasepool {
         [NSApplication sharedApplication];
-        [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+        if (NSApp.activationPolicy != NSApplicationActivationPolicyAccessory)
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
         [NSApp finishLaunching];
+        // Drain launch-time workspace notifications before the first click.
+        spin(.5);
+        fprintf(stderr,"Before first open: active=%d frontPID=%d ownPID=%d\n", NSApp.active,
+            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier, getpid());
+        [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification
+            object:NSApp queue:nil usingBlock:^(NSNotification *note) {
+                fprintf(stderr, "FAIL: the accessory became active during the panel test\n");
+                abort();
+            }];
         [[KeyboardProbe new] runPanel];
     }
 }

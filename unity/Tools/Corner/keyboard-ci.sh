@@ -8,7 +8,7 @@ trap 'touch "$work/quit"' EXIT
 for tool in editor-test keyboard-test delivery-test; do
     bundle="$work/$tool.app/Contents"
     mkdir -p "$bundle/MacOS"
-    clang -O2 -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa -framework Carbon "$tool.m" -o "$bundle/MacOS/$tool"
+    clang -O2 -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa -framework Carbon -framework AudioToolbox "$tool.m" -o "$bundle/MacOS/$tool"
     plist="$bundle/Info.plist"
     plutil -create xml1 "$plist"
     plutil -insert CFBundleIdentifier -string "test.aphae.$tool" "$plist"

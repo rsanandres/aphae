@@ -52,6 +52,7 @@ namespace Aphae.Game
             int hour = DateTime.Now.Hour;
             (_topic, _caption) = _room.Talk.Answer(_offer, second, hour < 7 || hour >= 22, Performing,
                 second && _offer.Second == Picture && Uneasy(_askAbout, _talker));
+            Speech.Start(_room.Talk.Voice(_talker), _caption);
             _lookAt = _offer.Other;
             _manner = CornerTalk.Manner.Usual;
             _choosing = false;
@@ -62,6 +63,7 @@ namespace Aphae.Game
         {
             int hour = DateTime.Now.Hour;
             (_topic, _caption, _manner, _lookAt) = _room.Talk.Typed(_talker, question, hour < 7 || hour >= 22, Performing);
+            Speech.Start(_room.Talk.Voice(_talker), _caption);
             _typing = false;
             _talkAge = 0;
             _followUp = !_secondTurn && _manner is CornerTalk.Manner.Usual or CornerTalk.Manner.Tilt &&

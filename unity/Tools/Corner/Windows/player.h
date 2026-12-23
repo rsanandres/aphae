@@ -4,11 +4,14 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
+#include "../Voice.h"
 
 constexpr UINT FRAME = WM_APP+1;
 constexpr int pictureBytes = 64+192*144*4;
 struct Frame {
     BYTE header[256], room[640*400*4], pictures[2][pictureBytes];
+    std::vector<BYTE> voice;
 };
 
 struct Player {
@@ -35,6 +38,13 @@ struct Player {
         while (read(packet->header,256) && read(packet->room,sizeof packet->room)) {
             int count=packet->header[240];
             if (count>2 || !read(packet->pictures,count*pictureBytes)) break;
+            packet->voice.clear();
+            if (packet->header[238]==2) {
+                DWORD bytes;
+                if (!read(&bytes,4) || bytes>voiceLimit || bytes%2) break;
+                packet->voice.resize(bytes);
+                if (!read(packet->voice.data(),bytes)) break;
+            }
             // At most one frame waiting for the UI, even during menu tracking.
             SendMessage(host,FRAME,0,reinterpret_cast<LPARAM>(packet.get()));
         }

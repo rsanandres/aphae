@@ -4,6 +4,7 @@ on:
     paths:
       - 'unity/Tools/Corner/Windows/**'
       - 'unity/Tools/Corner/Questions.h'
+      - 'unity/Tools/Corner/Voice.h'
       - 'unity/Tools/Corner/*.txt'
       - 'unity/Assets/Aphae/Game/Corner*.cs'
       - 'unity/Assets/Aphae/Game/GameRoot.cs'

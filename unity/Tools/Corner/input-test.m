@@ -233,7 +233,22 @@
 }
 @end
 
+// Exercise the same output cursor without opening an audio device.
+static void checkVoice(void) {
+    Voice v = { .level = 1 };
+    int16_t first[640], second[640], out[voiceBlock];
+    for (int i = 0; i < 640; i++) { first[i] = 10000; second[i] = -10000; }
+    voiceReplace(&v, first, sizeof first);
+    assert(voiceRead(&v, out) == sizeof out && out[voiceBlock-1] == 1200);
+    voiceReplace(&v, second, sizeof second);
+    assert(voiceRead(&v, out) == sizeof out);
+    assert(out[0] > 1180 && !out[voiceFade-1] && out[voiceFade] == -1200);
+    voiceReplace(&v, NULL, 0);
+    assert(voiceRead(&v, out) == 2*voiceFade && !out[voiceFade-1] && !v.samples);
+}
+
 int main(void) {
+    checkVoice();
     @autoreleasepool {
         [NSApplication sharedApplication];
         NSColor *night = frameColor(23 * 60);

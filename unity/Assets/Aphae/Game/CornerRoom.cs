@@ -124,7 +124,8 @@ namespace Aphae.Game
                 if (_received < 3) continue;
                 _received = 0;
                 char action = (char)_command[0];
-                if (action == 'h') _hidden = true;
+                if (action == 'v') _life.Speech.Enable(_command[1] != 0);
+                else if (action == 'h') { _hidden = true; _life.Speech.Stop(); }
                 else if (action == 's') _hidden = false;
                 else _life.Input(action, new Vector2(_command[1], _command[2]) / 255f, _command[1]);
             }
@@ -158,6 +159,18 @@ namespace Aphae.Game
             Destroy(_room);
         }
 
+        // Length in bytes, then signed little-endian 32 kHz mono after any photos.
+        bool WriteVoice(short[] samples)
+        {
+            var length = GCHandle.Alloc(BitConverter.GetBytes(samples.Length * 2), GCHandleType.Pinned);
+            var audio = GCHandle.Alloc(samples, GCHandleType.Pinned);
+            try
+            {
+                return Write(length.AddrOfPinnedObject(), 4) && Write(audio.AddrOfPinnedObject(), samples.Length * 2);
+            }
+            finally { audio.Free(); length.Free(); }
+        }
+
         void Present()
         {
             var old = RenderTexture.active;
@@ -169,6 +182,7 @@ namespace Aphae.Game
             Encoding.UTF8.GetBytes(line, 0, Math.Min(79, line.Length), _caption, 0);
             // UTF-8 needs at most 237 bytes. Byte 240 counts appended prints.
             // Then count, radius in frame heights and five normalized chest centres.
+            _caption[238] = _life.Speech.Present(line, out var samples);
             _caption[239] = _life.Listener; // cast name to ignore when addressed directly
             _caption[241] = (byte)_life.CastCount;
             _caption[242] = (byte)Mathf.RoundToInt(255 * CornerLife.HitRadius / (2 * _camera.orthographicSize));
@@ -198,7 +212,8 @@ namespace Aphae.Game
             {
                 if (!Write(pin.AddrOfPinnedObject(), _caption.Length) ||
                     !Write(pixels.AddrOfPinnedObject(), _room.width * _room.height * 4) ||
-                    prints != null && !Write(extra.AddrOfPinnedObject(), prints.Length))
+                    prints != null && !Write(extra.AddrOfPinnedObject(), prints.Length) ||
+                    _caption[238] == 2 && !WriteVoice(samples))
                     Application.Quit();
             }
             finally

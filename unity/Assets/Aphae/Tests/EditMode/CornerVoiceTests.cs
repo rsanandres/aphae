@@ -1,4 +1,4 @@
-using Aphae.Core;
+using Aphae.Game;
 using NUnit.Framework;
 using System.Threading;
 

@@ -1,6 +1,6 @@
 using System.Threading.Tasks;
 
-namespace Aphae.Core
+namespace Aphae.Game
 {
     // Only direct interactions call Start. Observing an ambient caption
     // can cancel an old voice, never start a new one.

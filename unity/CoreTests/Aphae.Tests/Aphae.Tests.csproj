@@ -17,6 +17,10 @@
     <Compile Include="$(AphaeAssets)Game/CornerPictures.cs" />
     <Compile Include="$(AphaeAssets)Tests/EditMode/CornerPictureTests.cs" />
     <Compile Include="CornerLog.cs" />
+    <!-- Corner speech is presentation only, and needs no audio device. -->
+    <Compile Include="$(AphaeAssets)Game/CornerVoice.cs" />
+    <Compile Include="$(AphaeAssets)Game/CornerSpeech.cs" />
+    <Compile Include="$(AphaeAssets)Tests/EditMode/CornerVoiceTests.cs" />
     <!-- What Resources.Load finds. -->
     <None Include="$(AphaeAssets)Resources/**/*.json" LinkBase="Resources" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -30,7 +34,7 @@
       <NeedsUnityPattern>(?m)^\s*using\s[^;/]*\bAphae\.(Game|EditorTools)\b</NeedsUnityPattern>
     </PropertyGroup>
     <ItemGroup>
-      <EditModeFile Include="$(AphaeAssets)Tests/EditMode/**/*.cs" Exclude="$(AphaeAssets)Tests/EditMode/CornerSaveTests.cs;$(AphaeAssets)Tests/EditMode/CornerPictureTests.cs" />
+      <EditModeFile Include="$(AphaeAssets)Tests/EditMode/**/*.cs" Exclude="$(AphaeAssets)Tests/EditMode/CornerVoiceTests.cs;$(AphaeAssets)Tests/EditMode/CornerSaveTests.cs;$(AphaeAssets)Tests/EditMode/CornerPictureTests.cs" />
       <NeedsUnity Include="@(EditModeFile)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($([System.IO.File]::ReadAllText('%(FullPath)')), $(NeedsUnityPattern)))" />
       <CoreTestFile Include="@(EditModeFile)" Exclude="@(NeedsUnity)" />
       <Compile Include="@(CoreTestFile)" />

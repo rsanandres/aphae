@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using static System.Math;
 
-namespace Aphae.Core
+namespace Aphae.Game
 {
     // Offline mono PCM for one gesture or reply. All state belongs to the
     // utterance, including both random streams. Never advance the simulation.

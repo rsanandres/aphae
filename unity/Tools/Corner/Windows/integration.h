@@ -35,6 +35,8 @@ static void integration(HWND behind) {
         assert(renderer);
         HWND room=FindWindow(L"AphaeCorner",nullptr);
         assert(room);
+        for (int i=0;i<30 && !IsWindowVisible(room);++i) pump();
+        assert(IsWindowVisible(room));
         if (scenario==0) {
             auto duplicate=launch();
             assert(WaitForSingleObject(duplicate.hProcess,3000)==WAIT_OBJECT_0);

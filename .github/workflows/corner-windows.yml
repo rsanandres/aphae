@@ -1,13 +1,12 @@
 name: Windows corner
 on:
-  push:
-    branches: [corner-windows]
   pull_request:
     paths:
       - 'unity/Tools/Corner/Windows/**'
       - 'unity/Tools/Corner/Questions.h'
       - 'unity/Tools/Corner/*.txt'
-      - 'unity/Assets/Aphae/**/CornerRoom.cs'
+      - 'unity/Assets/Aphae/Game/Corner*.cs'
+      - 'unity/Assets/Aphae/Game/GameRoot.cs'
       - '.github/workflows/corner-windows.yml'
 permissions:
   contents: read
@@ -16,7 +15,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: unity/Tools/Corner/Windows
           persist-credentials: false

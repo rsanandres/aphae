@@ -141,13 +141,14 @@ void say(POINT p,int id) {
 
 void reset() {
     pressed=dragging=asked=printPress=grip=false;
+    if (!view.choice) KillTimer(host,2);
     UnregisterHotKey(host,1);
     if (GetCapture()==host) ReleaseCapture();
 }
 
 void cancel() {
-    reset();
     view.dismiss();
+    reset();
     if (editor) finish(false);
     else player.send('x');
     place();
@@ -175,6 +176,7 @@ void down(POINT p) {
     float x=(p.x-view.at.x)/view.scale,y=(p.y-view.at.y)/view.scale;
     if (view.choice) {
         int id=view.choice;
+        KillTimer(host,2);
         view.dismiss();
         redraw();
         lastPick=GetTickCount64();
@@ -190,6 +192,7 @@ void down(POINT p) {
     origin=view.at;
     pressed=true;
     SetCapture(host);
+    SetTimer(host,2,30,nullptr);
     grip=view.grip().Contains(x,y);
     if (grip) { view.until=0; return; }
     person=view.person(x,y);
@@ -309,11 +312,14 @@ void menu() {
 }
 
 LRESULT CALLBACK events(HWND w,UINT m,WPARAM a,LPARAM b) {
-    if (m==taskbarCreated) Shell_NotifyIcon(NIM_ADD,&tray);
+    if (taskbarCreated && m==taskbarCreated) Shell_NotifyIcon(NIM_ADD,&tray);
     switch (m) {
         case FRAME:
             if (!hidden && !away) {
+                bool offered=view.choice!=0;
                 view.accept(*reinterpret_cast<Frame*>(b));
+                if (view.choice && !offered) SetTimer(host,2,30,nullptr);
+                if (offered && !view.choice && !pressed) KillTimer(host,2);
                 redraw();
             } else if (reinterpret_cast<Frame*>(b)->header[240]) {
                 view.accept(*reinterpret_cast<Frame*>(b));
@@ -402,10 +408,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
     if (UINT_PTR(tray.hIcon)<=1) tray.hIcon=LoadIcon(nullptr,IDI_APPLICATION);
     wcscpy_s(tray.szTip,L"aphae");
     Shell_NotifyIcon(NIM_ADD,&tray);
-    hidden=true;
-    visibility(false,fullscreen());
+    if (fullscreen()) visibility(false,true);
+    else {
+        hidden=true;
+        visibility(false,false);
+    }
     SetTimer(host,1,300,nullptr);
-    SetTimer(host,2,30,nullptr);
     MSG msg;
     while (GetMessage(&msg,nullptr,0,0)>0) {
         if (field && msg.hwnd==field && msg.message==WM_KEYDOWN) {

@@ -6,9 +6,9 @@
 #include <psapi.h>
 
 int main(int argc,char **argv) {
-    if (argc<6) return 1;
-    HANDLE input=HANDLE(_strtoui64(argv[4],nullptr,10));
-    HANDLE output=HANDLE(_strtoui64(argv[5],nullptr,10));
+    if (argc<7 || strcmp(argv[4],"--corner-pipes")) return 1;
+    HANDLE input=HANDLE(_strtoui64(argv[5],nullptr,10));
+    HANDLE output=HANDLE(_strtoui64(argv[6],nullptr,10));
     HANDLE answered=OpenEvent(EVENT_MODIFY_STATE,FALSE,L"CornerTestAnswer");
     auto frame=std::make_unique<Frame>();
     memset(frame->room,255,sizeof frame->room);

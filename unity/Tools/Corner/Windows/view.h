@@ -85,7 +85,7 @@ struct View {
         return {423*s,53*s,88*s,74*s};
     }
 
-    static void pill(Gdiplus::Graphics &g,Gdiplus::RectF box,Gdiplus::Color color) {
+    static void pill(Gdiplus::Graphics &g,Gdiplus::RectF box,Gdiplus::Color color,bool outline=false) {
         using namespace Gdiplus;
         float d=std::min(26.f,box.Height);
         GraphicsPath path;
@@ -94,6 +94,10 @@ struct View {
         path.CloseFigure();
         SolidBrush brush(color);
         g.FillPath(&brush,&path);
+        if (outline) {
+            Pen border(Color(204,36,26,56));
+            g.DrawPath(&border,&path);
+        }
     }
 
     static void text(Gdiplus::Graphics &g,const std::wstring &line,Gdiplus::RectF r,float size=13) {
@@ -158,7 +162,7 @@ struct View {
         if (choice) {
             auto split=caption.find(L'\n');
             for (int i=0;i<3;++i) {
-                pill(g,row(i),cream);
+                pill(g,row(i),cream,true);
                 text(g,i==2 ? L"say..." : i ? caption.substr(split+1) : caption.substr(0,split),row(i));
             }
             return;

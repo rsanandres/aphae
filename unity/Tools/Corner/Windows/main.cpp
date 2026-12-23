@@ -4,10 +4,16 @@
 #include <shlobj.h>
 #include <shellscalingapi.h>
 #include <fstream>
+#include <commctrl.h>
+#include <wtsapi32.h>
 
 namespace {
 using namespace std;
-constexpr UINT TRAY=WM_APP+2;
+constexpr UINT TRAY=WM_APP+2, REOPEN=WM_APP+3;
+constexpr UINT toggleVisibility=7;
+constexpr COLORREF cream=RGB(255,245,217);
+HBRUSH creamBrush;
+bool composing;
 const UINT taskbarCreated=RegisterWindowMessage(L"TaskbarCreated");
 HWND host,editor,field,previous;
 HFONT font;
@@ -21,7 +27,7 @@ int sizeIndex,typing,person;
 wstring monitor;
 ULONGLONG emptySince,pressedAt,lastPick;
 POINT start,origin;
-bool pressed,dragging,grip,printPress,asked,wasDown;
+bool pressed,dragging,grip,printPress,asked,wasDown,wasSecondary;
 
 POINT cursor() {
     POINT p{};
@@ -81,6 +87,8 @@ void place() {
 bool fullscreen() {
     HWND w=GetForegroundWindow();
     if (!w || w==host || w==editor || w==GetShellWindow() || IsIconic(w)) return false;
+    // Maximized apps with custom chrome can fill the entire monitor.
+    if (IsZoomed(w) && (GetWindowLong(w,GWL_STYLE)&WS_CAPTION)==WS_CAPTION) return false;
     wchar_t name[128]{};
     GetClassName(w,name,128);
     if (!wcscmp(name,L"WorkerW") || !wcscmp(name,L"Progman") || !wcscmp(name,L"Shell_TrayWnd")) return false;
@@ -110,7 +118,21 @@ void finish(bool submit) {
     if (logging) ofstream(logPath.c_str(),ios::app)<<utf8<<"\t"<<questions::topics[topic]<<"\n";
 }
 
+LRESULT CALLBACK fieldEvents(HWND w,UINT m,WPARAM a,LPARAM b,UINT_PTR,DWORD_PTR) {
+    if (m==WM_IME_STARTCOMPOSITION) composing=true;
+    if (m==WM_IME_ENDCOMPOSITION) {
+        composing=false;
+        emptySince=GetTickCount64();
+    }
+    return DefSubclassProc(w,m,a,b);
+}
+
 LRESULT CALLBACK editEvents(HWND w,UINT m,WPARAM a,LPARAM b) {
+    if (m==WM_CTLCOLOREDIT) {
+        SetBkColor(HDC(a),cream);
+        SetTextColor(HDC(a),RGB(36,26,56));
+        return LRESULT(creamBrush);
+    }
     if (m==WM_ACTIVATE && LOWORD(a)==WA_INACTIVE) PostMessage(w,WM_CLOSE,0,0);
     if (m==WM_CLOSE) { finish(false); return 0; }
     if (m==WM_COMMAND && HIWORD(a)==EN_CHANGE) emptySince=GetTickCount64();
@@ -128,6 +150,9 @@ void say(POINT p,int id) {
     if (!editor) { player.send('x'); return; }
     field=CreateWindow(L"EDIT",L"",WS_CHILD|WS_VISIBLE|ES_AUTOHSCROLL,5,3,width-10,height-6,
                        editor,nullptr,GetModuleHandle(nullptr),nullptr);
+    composing=false;
+    SetWindowSubclass(field,fieldEvents,1,0);
+    SendMessage(field,EM_SETCUEBANNER,TRUE,LPARAM(L"say something"));
     SendMessage(field,EM_SETLIMITTEXT,48,0);
     font=CreateFont(int(-16*view.scale),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,0,0,L"Segoe UI");
     SendMessage(field,WM_SETFONT,WPARAM(font),TRUE);
@@ -286,7 +311,7 @@ void menu() {
     AppendMenu(popup,MF_SEPARATOR,0,nullptr);
     item(5,L"Save typed lines for testing",logging);
     if (GetFileAttributes(logPath.c_str())!=INVALID_FILE_ATTRIBUTES) item(6,L"Show AphaeQuestions.txt in Explorer");
-    item(7,hidden?L"Show":L"Hide");
+    item(toggleVisibility,hidden?L"Show":L"Hide");
     item(8,L"Open episode");
     item(9,L"Quit aphae");
     POINT p=cursor();
@@ -305,7 +330,7 @@ void menu() {
         case 4: view.framed=!view.framed; savePlacement(); redraw(); break;
         case 5: logging=!logging; break;
         case 6: ShellExecute(nullptr,L"open",L"explorer.exe",(L"/select,\""+logPath+L"\"").c_str(),nullptr,SW_SHOW); break;
-        case 7: visibility(!hidden,fullscreen()); break;
+        case toggleVisibility: SendMessage(host,WM_COMMAND,toggleVisibility,0); break;
         case 8: openEpisode(); break;
         case 9: PostMessage(host,WM_CLOSE,0,0); break;
     }
@@ -326,6 +351,18 @@ LRESULT CALLBACK events(HWND w,UINT m,WPARAM a,LPARAM b) {
                 view.dismiss();
             }
             return 0;
+        case REOPEN: visibility(false,fullscreen()); return 0;
+        case WM_COMMAND:
+            if (LOWORD(a)==toggleVisibility) visibility(!hidden,fullscreen());
+            return 0;
+        case WM_SETCURSOR: {
+            POINT p=cursor();
+            if (view.grip().Contains((p.x-view.at.x)/view.scale,(p.y-view.at.y)/view.scale)) {
+                SetCursor(LoadCursor(nullptr,IDC_HAND));
+                return TRUE;
+            }
+            break;
+        }
         case WM_LBUTTONDOWN: down(cursor()); return 0;
         case WM_LBUTTONUP: track(cursor(),true); return 0;
         case WM_MOUSEMOVE: if (pressed) track(cursor(),false); return 0;
@@ -333,6 +370,12 @@ LRESULT CALLBACK events(HWND w,UINT m,WPARAM a,LPARAM b) {
         case WM_CAPTURECHANGED: if (pressed) cancel(); return 0;
         case WM_RBUTTONUP: menu(); return 0;
         case TRAY: if (b==WM_RBUTTONUP || b==WM_LBUTTONUP) menu(); return 0;
+        case WM_WTSSESSION_CHANGE:
+            if (a==WTS_SESSION_LOCK) finish(false);
+            return 0;
+        case WM_POWERBROADCAST:
+            if (a==PBT_APMSUSPEND) finish(false);
+            return TRUE;
         case WM_DISPLAYCHANGE: case WM_SETTINGCHANGE: case WM_DPICHANGED:
             if (host && !dragging) SetTimer(w,3,100,nullptr);
             return 0;
@@ -346,18 +389,30 @@ LRESULT CALLBACK events(HWND w,UINT m,WPARAM a,LPARAM b) {
                     visibility(false,fullscreen());
                 }
                 visibility(hidden,fullscreen());
-                if (editor && !GetWindowTextLength(field) && GetTickCount64()-emptySince>=8000) finish(false);
+                if (editor && !composing && !GetWindowTextLength(field) && GetTickCount64()-emptySince>=8000) finish(false);
             } else if (a==2) {
-                bool held=(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0;
+                // GetAsyncKeyState reports physical buttons, unlike WM_LBUTTONDOWN.
+                bool swapped=GetSystemMetrics(SM_SWAPBUTTON)!=0;
+                bool held=(GetAsyncKeyState(swapped ? VK_RBUTTON : VK_LBUTTON)&0x8000)!=0;
+                bool secondary=(GetAsyncKeyState(swapped ? VK_LBUTTON : VK_RBUTTON)&0x8000)!=0;
                 if (pressed) track(cursor(),!held);
-                else if (held && !wasDown && WindowFromPoint(cursor())!=host && view.choice) cancel();
+                else if (view.choice && ((held && !wasDown) || (secondary && !wasSecondary)) &&
+                         WindowFromPoint(cursor())!=host) cancel();
                 wasDown=held;
+                wasSecondary=secondary;
             }
             return 0;
+        case WM_QUERYENDSESSION: return TRUE;
+        case WM_ENDSESSION:
+            if (!a) return 0;
+            // Windows may terminate us as soon as this handler returns.
+            [[fallthrough]];
         case WM_CLOSE:
             if (editor) finish(false);
+            WTSUnRegisterSessionNotification(w);
             Shell_NotifyIcon(NIM_DELETE,&tray);
             DestroyWindow(w);
+            player.stop();
             PostQuitMessage(0);
             return 0;
     }
@@ -366,9 +421,12 @@ LRESULT CALLBACK events(HWND w,UINT m,WPARAM a,LPARAM b) {
 }
 
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HANDLE single=CreateMutex(nullptr,FALSE,L"Local\\AphaeCorner");
-    if (!single || GetLastError()==ERROR_ALREADY_EXISTS) return 0;
+    if (!single) return 1;
+    if (GetLastError()==ERROR_ALREADY_EXISTS) {
+        if (HWND running=FindWindow(L"AphaeCorner",nullptr)) PostMessage(running,REOPEN,0,0);
+        return 0;
+    }
     wchar_t path[MAX_PATH]{};
     if (!GetModuleFileName(nullptr,path,MAX_PATH)) return 1;
     player.path=wstring(path).substr(0,wstring(path).find_last_of(L'\\')+1)+L"Player\\Aphae.exe";
@@ -396,10 +454,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
     wc.lpfnWndProc=editEvents;
     wc.hInstance=instance;
     wc.lpszClassName=L"AphaeSay";
-    wc.hbrBackground=GetSysColorBrush(COLOR_WINDOW);
+    wc.hbrBackground=creamBrush=CreateSolidBrush(cream);
     RegisterClass(&wc);
     host=createLayer(events);
     if (!host || !player.start(host,L" -logFile \""+dir+L"\\Room.log\""+saveArgs)) return 1;
+    WTSRegisterSessionNotification(host,NOTIFY_FOR_THIS_SESSION);
     tray.hWnd=host;
     tray.uID=1;
     tray.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP;
@@ -416,7 +475,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
     SetTimer(host,1,300,nullptr);
     MSG msg;
     while (GetMessage(&msg,nullptr,0,0)>0) {
-        if (field && msg.hwnd==field && msg.message==WM_KEYDOWN) {
+        if (field && !composing && msg.hwnd==field && msg.message==WM_KEYDOWN) {
             if (msg.wParam==VK_TAB) continue;
             if (msg.wParam==VK_RETURN || msg.wParam==VK_ESCAPE) {
                 finish(msg.wParam==VK_RETURN);
@@ -426,7 +485,6 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }
-    player.stop();
     Gdiplus::GdiplusShutdown(token);
     return 0;
 }

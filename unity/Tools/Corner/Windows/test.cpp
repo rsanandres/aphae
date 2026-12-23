@@ -70,6 +70,9 @@ int main() {
     checkQuestions("../questions.txt",255,200,140);
     checkQuestions("../fresh.txt",0,78,60);
     checkQuestions("../round-two.txt",0,60,44);
+    assert(questions::understand("héllo",0)==6);
+    assert(questions::understand("are you réal",0)==10);
+    assert(questions::understand("hi 你好",0)==0);
     assert(questions::understand("I feel so alone",0)==13);
     assert(questions::understand("gonna die laughing",0)==0);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);

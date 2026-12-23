@@ -1,5 +1,6 @@
 #include <tlhelp32.h>
 #include <psapi.h>
+#include <shlobj.h>
 
 static HANDLE child(DWORD hostPID) {
     HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
@@ -23,6 +24,23 @@ static PROCESS_INFORMATION launch() {
     return pi;
 }
 
+static void openField(HWND room,HWND behind) {
+    // Leave the double-click guard from the preceding choice.
+    Sleep(GetDoubleClickTime()+50);
+    RECT r;
+    assert(GetWindowRect(room,&r));
+    assert(SetCursorPos(r.left+176,r.top+110));
+    mouse_event(MOUSEEVENTF_LEFTDOWN,0,0,0,0);
+    for (int i=0;i<8;++i) pump();
+    mouse_event(MOUSEEVENTF_LEFTUP,0,0,0,0);
+    pump();
+    assert(GetForegroundWindow()==behind);
+    click({r.left+264,r.top+143},room);
+    HWND editing=FindWindow(L"AphaeSay",nullptr);
+    assert(editing && GetForegroundWindow()==editing);
+    assert(FindWindowEx(editing,nullptr,L"EDIT",nullptr));
+}
+
 static void integration(HWND behind) {
     HANDLE answer=CreateEvent(nullptr,TRUE,FALSE,L"CornerTestAnswer");
     for (int scenario=0;scenario<3;++scenario) {
@@ -38,24 +56,39 @@ static void integration(HWND behind) {
         for (int i=0;i<30 && !IsWindowVisible(room);++i) pump();
         assert(IsWindowVisible(room));
         if (scenario==0) {
+            assert(AreDpiAwarenessContextsEqual(GetWindowDpiAwarenessContext(room),
+                                                  DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2));
+            // Drive the same Hide/Show command as the tray without opening Explorer.
+            SendMessage(room,WM_COMMAND,7,0);
+            assert(!IsWindowVisible(room));
+            SendMessage(room,WM_COMMAND,7,0);
+            assert(IsWindowVisible(room));
+            SendMessage(room,WM_COMMAND,7,0);
+            assert(!IsWindowVisible(room));
             auto duplicate=launch();
             assert(WaitForSingleObject(duplicate.hProcess,3000)==WAIT_OBJECT_0);
             CloseHandle(duplicate.hProcess);
+            pump();
+            assert(IsWindowVisible(room) && FindWindow(L"AphaeCorner",nullptr)==room);
+            SetWindowPos(behind,nullptr,40,40,0,0,SWP_NOSIZE|SWP_NOZORDER);
             SetForegroundWindow(behind);
             pump();
-            RECT r;
-            assert(GetWindowRect(room,&r));
-            assert(SetCursorPos(r.left+176,r.top+110));
-            mouse_event(MOUSEEVENTF_LEFTDOWN,0,0,0,0);
-            for (int i=0;i<8;++i) pump();
-            mouse_event(MOUSEEVENTF_LEFTUP,0,0,0,0);
+
+            openField(room,behind);
+            keybd_event(VK_ESCAPE,0,0,0);
+            keybd_event(VK_ESCAPE,0,KEYEVENTF_KEYUP,0);
             pump();
-            assert(GetForegroundWindow()==behind);
-            click({r.left+264,r.top+143},room);
-            HWND editing=FindWindow(L"AphaeSay",nullptr);
-            assert(editing && GetForegroundWindow()==editing);
-            HWND field=FindWindowEx(editing,nullptr,L"EDIT",nullptr);
-            assert(field);
+            assert(!FindWindow(L"AphaeSay",nullptr) && GetForegroundWindow()==behind);
+
+            openField(room,behind);
+            click({90,90},behind);
+            assert(!FindWindow(L"AphaeSay",nullptr) && GetForegroundWindow()==behind);
+
+            wchar_t local[MAX_PATH]{};
+            assert(SUCCEEDED(SHGetFolderPath(nullptr,CSIDL_LOCAL_APPDATA,nullptr,0,local)));
+            auto log=std::wstring(local)+L"\\Aphae Corner\\AphaeQuestions.txt";
+            assert(GetFileAttributes(log.c_str())==INVALID_FILE_ATTRIBUTES);
+            openField(room,behind);
             for (BYTE key : {'H','I','\r'}) {
                 keybd_event(key,0,0,0);
                 keybd_event(key,0,KEYEVENTF_KEYUP,0);
@@ -63,6 +96,7 @@ static void integration(HWND behind) {
             pump();
             assert(WaitForSingleObject(answer,2000)==WAIT_OBJECT_0);
             assert(GetForegroundWindow()==behind);
+            assert(GetFileAttributes(log.c_str())==INVALID_FILE_ATTRIBUTES);
             PROCESS_MEMORY_COUNTERS counters{sizeof counters};
             FILETIME created,exited;
             ULARGE_INTEGER kernel{},user{};

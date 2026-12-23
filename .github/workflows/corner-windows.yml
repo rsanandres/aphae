@@ -7,6 +7,7 @@ on:
       - 'unity/Tools/Corner/*.txt'
       - 'unity/Assets/Aphae/Game/Corner*.cs'
       - 'unity/Assets/Aphae/Game/GameRoot.cs'
+      - 'unity/Assets/Aphae/Game/Styles/StyleManager.cs'
       - '.github/workflows/corner-windows.yml'
 permissions:
   contents: read

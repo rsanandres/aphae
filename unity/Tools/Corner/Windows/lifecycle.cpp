@@ -17,6 +17,7 @@ int main(int argc,char **argv) {
     frame->header[243]=frame->header[244]=128;
     frame->header[254]=128;
     frame->header[255]=150;
+    BYTE offer=0;
     DWORD n;
     for (;;) {
         if (!WriteFile(output,frame.get(),256+sizeof frame->room,&n,nullptr)) return 2;
@@ -28,11 +29,11 @@ int main(int argc,char **argv) {
         fflush(stdout);
         if (msg[0]=='t') {
             memcpy(frame->header,"hello\nbye",10);
-            frame->header[253]=1;
+            frame->header[253]=++offer;
         }
-        if (msg[0]=='q') {
+        if (msg[0]=='q' || msg[0]=='x') {
             frame->header[0]=frame->header[253]=0;
         }
-        if (msg[0]=='r' && msg[1]==1 && msg[2]==6) SetEvent(answered);
+        if (msg[0]=='r' && msg[1]==offer && msg[2]==6) SetEvent(answered);
     }
 }

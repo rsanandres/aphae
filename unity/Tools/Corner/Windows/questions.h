@@ -1,4 +1,5 @@
 #pragma once
+#include <windows.h>
 #include <algorithm>
 #include <map>
 #include <set>
@@ -113,15 +114,34 @@ inline int clause(Words words, bool fuzzy) {
     return answer;
 }
 
-inline int understand(string line, unsigned listener) {
+// All the vocabulary is ASCII. Keep each other letter as one unmatched
+// UTF-16 unit for the one-edit comparison, never as a word boundary.
+inline string normalize(const string &utf8) {
+    int n=MultiByteToWideChar(CP_UTF8,0,utf8.data(),int(utf8.size()),nullptr,0);
+    if (!n) return {};
+    wstring text(n,L'\0');
+    MultiByteToWideChar(CP_UTF8,0,utf8.data(),int(utf8.size()),text.data(),n);
+    CharLowerBuffW(text.data(),n);
+    vector<WORD> types(n),marks(n);
+    GetStringTypeW(CT_CTYPE1,text.data(),n,types.data());
+    GetStringTypeW(CT_CTYPE3,text.data(),n,marks.data());
+    string line;
+    for (int i=0;i<n;++i) {
+        wchar_t c=text[i];
+        if (c==L'\'' || c==L'’') continue;
+        if ((types[i] & (C1_ALPHA|C1_DIGIT)) || (marks[i] & (C3_NONSPACING|C3_VOWELMARK)))
+            line+=c<128 ? char(c) : '?';
+        else line+=' ';
+    }
+    return line;
+}
+
+inline int understand(const string &line, unsigned listener) {
     static const map<string,string> shortcuts = {{"u","you"},{"r","are"},{"ya","you"},{"yuo","you"},
         {"ur","your"},{"doin","doing"},{"splsh","splash"},{"splah","splash"},{"happend","happened"},
         {"rn","now"},{"pls","please"}};
-    for (size_t i; (i=line.find("’"))!=string::npos;) line.erase(i,3);
-    line.erase(remove(line.begin(),line.end(),'\''),line.end());
-    for (char &c : line) c=isalnum((unsigned char)c) ? char(tolower((unsigned char)c)) : ' ';
     Words words;
-    for (auto &word : split(line)) {
+    for (auto &word : split(normalize(line))) {
         if (word=="self" && !words.empty() && words.back()=="my") words.back()="myself";
         else words.push_back(shortcuts.count(word) ? shortcuts.at(word) : word);
     }

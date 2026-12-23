@@ -13,9 +13,10 @@ in a disposable desktop session. Never ship the fixture.
 
 Build the Mono player separately using Aphae > Build > Windows (x64).
 Package on the machine holding that build, using the host from the same
-revision. From this directory run
+revision. The player argument is the Aphae folder containing Aphae.exe and
+Aphae_Data. From this directory run
 
-    python3 package.py Corner.exe ../../../Builds/staging/windows/Aphae Corner.zip
+    python3 package.py Corner.exe ../../../Builds/staging/windows/Aphae/ Corner.zip
 
 Extract the whole folder and run Corner.exe. The host uses two inherited
 anonymous pipes with the Mac corner packet format. Only the renderer joins

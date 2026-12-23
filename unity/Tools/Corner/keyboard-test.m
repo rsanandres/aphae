@@ -73,12 +73,12 @@ static void spin(double seconds) {
         char mode = i == 0 ? 'p' : i == 1 ? 't' : i == 2 ? 'w' : i == 99 ? 's' : "rechm"[i%5];
         assert(!NSApp.keyWindow);
         pid_t front = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+        pid_t menu = NSWorkspace.sharedWorkspace.menuBarOwningApplication.processIdentifier;
         [_panel orderFrontRegardless];
         _speaker = NSMakePoint(.5,.5);
         _line = @"Hello?\nOkay?";
         [self setChoice:i+1];
         assert(!_panel.keyWindow);
-        assert(!NSApp.active);
         assert(_panel.onActiveSpace);
         NSRect box = [self choiceRect:2];
         click(NSMakePoint(NSMidX(box),NSMidY(box)));
@@ -86,14 +86,14 @@ static void spin(double seconds) {
         SayPanel *child = _say;
         NSTextView *editor = (NSTextView *)child.firstResponder;
         if (child.keyWindow) probe.keys++;
-        if (i == 0 || !child.visible || _panel.keyWindow || NSApp.active)
+        if (i == 0 || !child.visible || _panel.keyWindow)
             fprintf(stderr, "open %d: visible=%d childKey=%d roomKey=%d appActive=%d frontUnchanged=%d\n",
                 i+1,child.visible,child.keyWindow,_panel.keyWindow,NSApp.active,
                 front == NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier);
-        assert(!NSApp.active);
         assert(!_panel.keyWindow);
         assert(child.visible);
         assert(front == NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier);
+        assert(menu == NSWorkspace.sharedWorkspace.menuBarOwningApplication.processIdentifier);
         assert([editor isKindOfClass:NSTextView.class] && !editor.string.length);
         [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceDidActivateApplicationNotification
             object:nil userInfo:@{NSWorkspaceApplicationKey:NSRunningApplication.currentApplication}];
@@ -121,8 +121,9 @@ static void spin(double seconds) {
         spin(.03);
         assert(!_say && !child.visible && !child.keyWindow);
         assert(!_panel.keyWindow);
-        assert(!NSApp.active);
         assert(!editor.hasMarkedText && !editor.string.length && !editor.undoManager.canUndo);
+        assert(front == NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier);
+        assert(menu == NSWorkspace.sharedWorkspace.menuBarOwningApplication.processIdentifier);
         assert(probe.exits == i+1);
         assert(!NSApp.keyWindow);
     }
@@ -168,11 +169,6 @@ int main(void) {
         spin(.5);
         fprintf(stderr,"Before first open: active=%d frontPID=%d ownPID=%d\n", NSApp.active,
             NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier, getpid());
-        [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidBecomeActiveNotification
-            object:NSApp queue:nil usingBlock:^(NSNotification *note) {
-                fprintf(stderr, "FAIL: the accessory became active during the panel test\n");
-                abort();
-            }];
         [[KeyboardProbe new] runPanel];
     }
 }

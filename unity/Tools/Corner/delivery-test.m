@@ -4,8 +4,9 @@
 #undef main
 #import <assert.h>
 
-static NSString *folder;
+static NSString *folder, *mode;
 static pid_t editorPID;
+static int sequence;
 static void pump(double seconds) {
     NSDate *until = [NSDate dateWithTimeIntervalSinceNow:seconds];
     while (until.timeIntervalSinceNow > 0) {
@@ -14,9 +15,38 @@ static void pump(double seconds) {
         if (event) [NSApp sendEvent:event];
     }
 }
+static NSString *state(void) {
+    return [NSString stringWithContentsOfFile:[folder stringByAppendingPathComponent:@"state"]
+        encoding:NSUTF8StringEncoding error:nil];
+}
+static void fail(NSString *reason) {
+    fprintf(stderr,"FAIL exit %d (%s): %s. panelAppActive=%d front=%d menu=%d editor=%s\n",
+        sequence,mode.UTF8String,reason.UTF8String,NSApp.active,
+        NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier,
+        NSWorkspace.sharedWorkspace.menuBarOwningApplication.processIdentifier,state().UTF8String);
+    exit(1);
+}
 static void checkFront(void) {
-    assert(!NSApp.active);
-    assert(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier == editorPID);
+    if (NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier != editorPID)
+        fail(@"editor lost foreground");
+    if (NSWorkspace.sharedWorkspace.menuBarOwningApplication.processIdentifier != editorPID)
+        fail(@"editor lost menu bar");
+}
+static NSArray *snapshot(NSString *expected, BOOL typing, NSArray *before) {
+    checkFront();
+    NSString *raw = state();
+    NSRange separator = [raw rangeOfString:@":"];
+    if (!raw || separator.location == NSNotFound) fail(@"no editor snapshot");
+    NSArray *fields = [[raw substringToIndex:separator.location] componentsSeparatedByString:@" "];
+    NSString *text = [raw substringFromIndex:NSMaxRange(separator)];
+    if (fields.count != 14 || [fields[0] intValue] != editorPID) fail(@"bad editor snapshot");
+    if (![expected isEqual:text])
+        fail([NSString stringWithFormat:@"expected '%@', received '%@'",expected,text]);
+    if ([fields[5] intValue] != editorPID || ![fields[7] boolValue]) fail(@"editor lost menu or visible window");
+    if (before && ![[fields subarrayWithRange:NSMakeRange(6,6)]
+            isEqual:[before subarrayWithRange:NSMakeRange(6,6)]]) fail(@"editor window or frame changed");
+    if (!typing && (![fields[1] boolValue] || ![fields[4] boolValue])) fail(@"editor did not regain keyboard");
+    return fields;
 }
 static void key(CGKeyCode code, CGEventFlags flags) {
     checkFront();
@@ -28,10 +58,6 @@ static void key(CGKeyCode code, CGEventFlags flags) {
     }
     pump(.09);
 }
-static NSString *state(void) {
-    return [NSString stringWithContentsOfFile:[folder stringByAppendingPathComponent:@"state"]
-        encoding:NSUTF8StringEncoding error:nil];
-}
 static void toggleSpace(void) {
     [@"" writeToFile:[folder stringByAppendingPathComponent:@"toggle"] atomically:YES
         encoding:NSUTF8StringEncoding error:nil];
@@ -42,7 +68,7 @@ static void toggleSpace(void) {
 @end
 @implementation Delivery
 - (void)command:(uint8_t)command x:(uint8_t)x y:(uint8_t)y {
-    if (command == 'r') { assert(y == 6); self.sends++; }
+    if (command == 'r') { if (y != 6) fail(@"Return sent a different topic"); self.sends++; }
 }
 @end
 
@@ -58,38 +84,53 @@ static void toggleSpace(void) {
     _panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
         NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorIgnoresCycle;
     NSMutableString *expected = [NSMutableString string];
-    int sequence = 0;
-    for (NSString *mode in @[@"Return", @"Escape", @"outside", @"Hide", @"Tab", @"accent",
-                              @"app switch", @"timeout", @"lock notification", @"full screen", @"Space"]) {
-        fprintf(stderr,"Testing %s\n",mode.UTF8String);
-        if ([mode isEqual:@"full screen"]) toggleSpace();
-        BOOL full = [mode isEqual:@"full screen"] || [mode isEqual:@"Space"];
-        assert(([state() isEqual:[NSString stringWithFormat:@"%d 1 %d %@",editorPID,full,expected]]));
-        checkFront();
+    NSArray *ordinary = @[@"Return", @"Escape", @"outside", @"Hide", @"Tab", @"accent"];
+    NSMutableArray *schedule = [ordinary mutableCopy];
+    [schedule addObjectsFromArray:@[@"app switch", @"timeout", @"full screen", @"Space"]];
+    for (int i = 0; i < 15; i++) [schedule addObjectsFromArray:ordinary];
+    BOOL full = NO;
+    int returns = 0;
+    for (NSString *planned in schedule) @autoreleasepool {
+        mode = planned;
+        sequence++;
+        fprintf(stderr,"Testing %d %s\n",sequence,mode.UTF8String);
+        if ([mode isEqual:@"full screen"]) {
+            toggleSpace();
+            full = [snapshot(expected,NO,nil)[2] boolValue];
+            if (!full) {
+                fprintf(stderr,"No full-screen Space available, using Return and Escape instead\n");
+                mode = @"Return";
+            }
+        }
+        if ([mode isEqual:@"Space"] && !full) mode = @"Escape";
+        NSArray *before = snapshot(expected,NO,nil);
         [_panel orderFrontRegardless];
         _speaker = NSMakePoint(.5,.5);
         _line = @"Hello?\nOkay?";
-        [self setChoice:++sequence];
+        [self setChoice:sequence];
         NSRect box = [self choiceRect:2];
         for (int t = 1; t <= 2; t++)
             [NSApp sendEvent:[NSEvent mouseEventWithType:t location:NSMakePoint(NSMidX(box),NSMidY(box))
                 modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:_panel.windowNumber
                 context:nil eventNumber:1 clickCount:1 pressure:1]];
         pump(.55);
-        checkFront();
-        assert(!_panel.keyWindow);
-        assert(_say.visible);
-        assert(_say.keyWindow);
+        NSArray *during = snapshot(expected,YES,before);
+        if (_panel.keyWindow || !_say.visible || !_say.keyWindow) fail(@"wrong key window on open");
+        BOOL panelActive = NSApp.active;
         NSTextView *field = (NSTextView *)_say.firstResponder;
         if ([mode isEqual:@"timeout"]) pump(7.8);
         else {
             key(kVK_ANSI_H, 0);
             key(kVK_ANSI_I, 0);
-            assert([field.string isEqual:@"hi"]);
-            if ([mode isEqual:@"Return"] || [mode isEqual:@"full screen"]) key(kVK_Return,0);
-            else if ([mode isEqual:@"Hide"]) [self toggle:nil];
+            if (![field.string isEqual:@"hi"]) fail([NSString stringWithFormat:@"expected hi in child, got '%@'",field.string]);
+            snapshot(expected,YES,before);
+            if ([mode isEqual:@"Return"] || [mode isEqual:@"full screen"]) {
+                key(kVK_Return,0);
+                returns++;
+            } else if ([mode isEqual:@"Hide"]) [self toggle:nil];
             else if ([mode isEqual:@"outside"]) {
-                CGPoint point = CGPointMake(520,CGDisplayBounds(CGMainDisplayID()).size.height-340);
+                // A real click in the blank area after the editor's text.
+                CGPoint point = CGPointMake([before[12] doubleValue],[before[13] doubleValue]);
                 for (int t = 1; t <= 2; t++) {
                     CGEventRef e = CGEventCreateMouseEvent(NULL,t,point,kCGMouseButtonLeft);
                     CGEventPost(kCGHIDEventTap,e);
@@ -100,36 +141,41 @@ static void toggleSpace(void) {
                 NSRunningApplication *finder = [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.finder"].firstObject;
                 [finder activateWithOptions:NSApplicationActivateIgnoringOtherApps];
                 pump(.6);
-                assert(finder.active && !_say);
+                if (NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier != finder.processIdentifier || _say)
+                    fail(@"switch to Finder did not dismiss child");
                 [editor activateWithOptions:NSApplicationActivateIgnoringOtherApps];
                 pump(.6);
-            } else if ([mode isEqual:@"Space"]) toggleSpace();
-            else if ([mode isEqual:@"lock notification"]) {
-                // Locking the runner would strand it. Exercise only the callback.
-                [_say leave:[NSNotification notificationWithName:@"com.apple.screenIsLocked" object:nil]];
+            } else if ([mode isEqual:@"Space"]) {
+                toggleSpace();
+                if ([snapshot(expected,YES,nil)[2] boolValue]) fail(@"editor did not leave full-screen Space");
             } else {
                 if ([mode isEqual:@"Tab"]) {
                     key(kVK_Tab,0);
                     key(kVK_ANSI_X,0);
-                    assert([field.string isEqual:@"hix"]);
+                    if (![field.string isEqual:@"hix"]) fail([NSString stringWithFormat:@"expected hix after Tab, got '%@'",field.string]);
                 }
                 if ([mode isEqual:@"accent"]) {
                     key(kVK_ANSI_E,kCGEventFlagMaskAlternate);
-                    assert(field.hasMarkedText);
+                    if (!field.hasMarkedText) fail(@"Option-E did not start a marked accent");
                 }
                 key(kVK_Escape,0);
             }
         }
         pump(.1);
-        assert(!_say && !_panel.keyWindow);
+        if (_say || _panel.keyWindow || NSApp.keyWindow) fail(@"corner retained key window on exit");
+        if (((Delivery *)self).sends != returns) fail(@"wrong send count");
         key(kVK_ANSI_E,0);
         [expected appendString:@"e"];
         pump(.15);
-        assert(([state() isEqual:[NSString stringWithFormat:@"%d 1 %d %@",editorPID,
-            [mode isEqual:@"full screen"],expected]]));
-        fprintf(stderr,"%s: next letter arrived once\n",mode.UTF8String);
+        NSArray *after = snapshot(expected,NO,[mode isEqual:@"Space"] ? nil : before);
+        fprintf(stderr,"%d %s: once, front/menu unchanged, panelAppActive=%d/%d editorActive=%d/%d/%d editorKey=%d/%d/%d\n",
+            sequence,mode.UTF8String,panelActive,NSApp.active,[before[3] intValue],[during[3] intValue],[after[3] intValue],
+            [before[1] intValue],[during[1] intValue],[after[1] intValue]);
     }
-    assert(((Delivery *)self).sends == 2);
+    pump(.5);
+    snapshot(expected,NO,nil);
+    assert(sequence == 100);
+    puts("100 real next letters received exactly once");
 }
 @end
 

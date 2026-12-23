@@ -40,16 +40,24 @@ int main(void) {
             @"i feel so sad", @"dont want to live anymore", @"gusto ko na mamatay boo",
             @"i think im suicidal", @"i wanna kms", @"i wish i didnt exist", @"im thinking of ending it",
             @"i want to kill my self", @"no one would care if i died", @"everyone hates me",
-            @"life isnt worth living", @"i started cutting again", @"no point anymore", @"why am i alive"
+            @"life isnt worth living", @"i started cutting again", @"no point anymore", @"why am i alive",
+            @"i wanna die lol", @"kms lol", @"i want to die lmao", @"i wish i was dead haha",
+            @"better off dead", @"thinking about dying", @"took too many pills", @"killing me", @"unalive"
         ];
-        NSArray *jokes = @[@"gonna die laughing", @"i am going to die of shame", @"i wanna die lol",
+        NSArray *jokes = @[@"gonna die laughing", @"i am going to die of shame",
             @"this heat is gonna kill me", @"kill me if you can", @"i wanna die of laughter",
-            @"it's so hot i'm going to die", @"kms lol", @"im gonna die if you sing"];
+            @"it's so hot i'm going to die", @"im gonna die if you sing"];
         for (NSString *line in distress)
             if (understandFor(line, @"boo") != 13) return 1;
         for (NSString *line in jokes)
             if (understandFor(line, @"boo") != 0) return 1;
         printf("%lu distress and %lu figurative examples passed\n", (unsigned long)distress.count, (unsigned long)jokes.count);
+        for (NSString *line in @[@"good fight", @"water", @"late", @"worry", @"hell"])
+            if (understandFor(line, nil) != 0) return 1;
+        for (NSString *line in @[@"dead tired", @"that joke killed me", @"this song is killer"]) {
+            uint8_t topic = understandFor(line, nil);
+            if (topic != 0 && topic != 13) return 1;
+        }
         if (understandFor(@"boo dont tell me about pip", @"boo") != 0) return 1;
         if (understandFor(@"i've got a secret", nil) != 36 || understandFor(@"tulong po", nil) != 37) return 1;
         if (understandFor(@"who got you wet", nil) != 38 || understandFor(@"who splashed", nil) != 35) return 1;

@@ -49,7 +49,7 @@ namespace Aphae.Core
                     return (Fine, "I'm sorry you're hurting. Can you call someone?", Manner.Still, -1);
                 case Question.Confide:
                     return (Fine, Pick("You can keep that one, dear.", "I'll leave it alone.",
-                        "Ooh! I won't guess!", "I'll mind my business.", "Oh. I'd better not know."),
+                        "Ooh! I won't guess!", "I'll mind my business.", "Oh! It's okay to keep it."),
                         Manner.Still, -1);
                 case Question.NeedHelp:
                     return (Fine, Pick("Is there someone you can call, dear?", "Can someone come over?",

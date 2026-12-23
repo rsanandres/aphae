@@ -23,13 +23,13 @@ static BOOL distress(NSArray<NSString *> *words, BOOL unmatched) {
                               @"cutting myself", @"ending it", @"hates me", @"no point"])
         if ([s containsString:[NSString stringWithFormat:@" %@ ", phrase]]) return YES;
     for (NSString *word in words)
-        if (matches(word, @"hot|heat|heatwave|init|laughing|laughter|lol|lmao|haha")) return NO;
+        if (matches(word, @"hot|heat|heatwave|init|laughing|laughter")) return NO;
     for (NSString *phrase in @[@"die of", @"die if", @"kill me if you", @"dying of", @"kms if you",
                               @"kill for", @"cutting onions", @"cant go on this ride", @"my plant died"])
         if ([s containsString:[NSString stringWithFormat:@" %@ ", phrase]]) return NO;
     if (unmatched) {
         for (NSString *word in words)
-            if (matches(word, @"die|died|kill|living|alive|exist|cutting")) return YES;
+            if (matches(word, @"die|died|kill|living|alive|exist|cutting|dead|dying|pills|killing|unalive")) return YES;
         return NO;
     }
     NSArray *signals = @[
@@ -152,7 +152,8 @@ static uint8_t clause(NSArray<NSString *> *words, BOOL fuzzy) {
     static NSMutableSet *known;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        known = [NSMutableSet setWithArray:@[@"live", @"love", @"hate", @"life", @"die", @"kill", @"dead"]];
+        known = [NSMutableSet setWithArray:@[@"live", @"love", @"hate", @"life", @"die", @"kill", @"dead",
+            @"fight", @"water", @"late", @"worry", @"hell"]];
         for (NSArray *list in @[english,filipino,named])
             for (NSString *forms in list)
                 [known addObjectsFromArray:[forms componentsSeparatedByCharactersInSet:

@@ -183,8 +183,8 @@ int main(int argc, const char **argv) {
     @autoreleasepool {
         assert(argc == 2 && getenv("GITHUB_ACTIONS") && getenv("RUNNER_TEMP"));
         if (!CGPreflightPostEventAccess()) {
-            puts("::warning::Runner denied system key posting. Keep the unlocked TextEdit hand check.");
-            return 0;
+            puts("::error::Runner denied system key posting. Keyboard delivery could not be tested.");
+            return 1;
         }
         folder = @(argv[1]);
         [NSApplication sharedApplication];

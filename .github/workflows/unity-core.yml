@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Exercise AppKit input at all sizes and compile the watchdog
         run: |
-          clang -O2 -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa -framework Carbon unity/Tools/Corner/input-test.m -o "$RUNNER_TEMP/input-test"
+          clang -O2 -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa -framework Carbon -framework AudioToolbox unity/Tools/Corner/input-test.m -o "$RUNNER_TEMP/input-test"
           "$RUNNER_TEMP/input-test"
           clang -O2 -mmacosx-version-min=12.0 unity/Tools/Corner/watch.c -o "$RUNNER_TEMP/Watch"
 

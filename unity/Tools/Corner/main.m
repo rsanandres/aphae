@@ -3,6 +3,7 @@
 #import <sys/socket.h>
 #import <errno.h>
 #import "SayPanel.h"
+#import "VoiceOutput.h"
 #import "Questions.h"
 #import <fcntl.h>
 
@@ -29,7 +30,8 @@ static NSColor *frameColor(NSInteger minute) {
     NSTimeInterval _until;
     BOOL _back, _printPress;
     uint8_t _underPrint;
-    BOOL _framed;
+    BOOL _framed, _sleeping, _displayOff, _locked;
+    VoiceOutput _output;
     NSString *_line;
     NSPoint _speaker;
     NSPoint _start, _origin;
@@ -70,8 +72,21 @@ static NSColor *frameColor(NSInteger minute) {
     _panel.contentView = self;
     _status = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
     _status.button.title = @"aphae";
+    [NSUserDefaults.standardUserDefaults registerDefaults:@{@"voices": @1}];
+    NSInteger level = [NSUserDefaults.standardUserDefaults integerForKey:@"voices"];
+    _output.voice.level = level >= 0 && level <= 2 ? (int)level : 1;
+    NSNotificationCenter *workspace = NSWorkspace.sharedWorkspace.notificationCenter;
+    for (NSString *name in @[NSWorkspaceWillSleepNotification, NSWorkspaceScreensDidSleepNotification,
+            NSWorkspaceDidWakeNotification, NSWorkspaceScreensDidWakeNotification])
+        [workspace addObserver:self selector:@selector(power:) name:name object:nil];
+    for (NSString *name in @[@"com.apple.screenIsLocked", @"com.apple.screenIsUnlocked"])
+        [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(lock:)
+            name:name object:nil suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(occlusion:)
+        name:NSWindowDidChangeOcclusionStateNotification object:_panel];
     [self show];
     [self startPlayer];
+    [self updateVoice];
 }
 
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible {
@@ -533,6 +548,14 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     }
     NSMenuItem *background = [menu addItemWithTitle:@"See-through" action:@selector(changeBackground:) keyEquivalent:@""];
     background.state = !_framed;
+    NSMenu *voices = [NSMenu new];
+    for (NSString *title in @[@"Off", @"Quiet", @"Normal"]) {
+        NSMenuItem *item = [voices addItemWithTitle:title action:@selector(volume:) keyEquivalent:@""];
+        item.tag = voices.numberOfItems - 1;
+        item.state = item.tag == _output.voice.level;
+        item.target = self;
+    }
+    [menu addItemWithTitle:@"Voices" action:nil keyEquivalent:@""].submenu = voices;
     [menu addItem:NSMenuItem.separatorItem];
     NSMenuItem *logging = [menu addItemWithTitle:@"Save typed lines for testing" action:@selector(toggleLog:) keyEquivalent:@""];
     logging.state = _testLog;
@@ -544,6 +567,33 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     [menu addItemWithTitle:@"Quit aphae" action:@selector(quit:) keyEquivalent:@""];
     for (NSMenuItem *item in menu.itemArray) item.target = self;
     self.menu = _status.menu = menu;
+}
+- (BOOL)audible {
+    return _output.voice.level && !_sleeping && !_displayOff && !_locked && _panel.visible &&
+        (_panel.occlusionState & NSWindowOcclusionStateVisible);
+}
+- (void)updateVoice {
+    BOOL enabled = self.audible;
+    if (!enabled) silence(&_output);
+    [self command:'v' x:enabled y:0];
+}
+- (void)power:(NSNotification *)note {
+    if ([note.name isEqual:NSWorkspaceWillSleepNotification]) _sleeping = YES;
+    if ([note.name isEqual:NSWorkspaceDidWakeNotification]) _sleeping = NO;
+    if ([note.name isEqual:NSWorkspaceScreensDidSleepNotification]) _displayOff = YES;
+    if ([note.name isEqual:NSWorkspaceScreensDidWakeNotification]) _displayOff = NO;
+    [self updateVoice];
+}
+- (void)lock:(NSNotification *)note {
+    _locked = [note.name isEqual:@"com.apple.screenIsLocked"];
+    [self updateVoice];
+}
+- (void)occlusion:(NSNotification *)note { [self updateVoice]; }
+- (void)volume:(NSMenuItem *)sender {
+    _output.voice.level = (int)sender.tag;
+    [NSUserDefaults.standardUserDefaults setInteger:sender.tag forKey:@"voices"];
+    [self updateVoice];
+    [self updateMenu];
 }
 - (void)changeBackground:(NSMenuItem *)sender {
     _framed = !_framed;
@@ -569,6 +619,7 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
 - (void)toggle:(id)sender {
     if (!_panel.visible) { [self show]; return; }
     [self cancelDrag];
+    silence(&_output);
     [_panel orderOut:nil];
     [self command:'h' x:0 y:0];
     [self updateMenu];
@@ -602,11 +653,13 @@ enum { printWidth = 192, printHeight = 144, printBytes = 64 + 4 * printWidth * p
     NSRunningApplication *app = note.userInfo[NSWorkspaceApplicationKey];
     if (app.processIdentifier != _fullPID) return;
     _fullPID = 0;
-    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
+    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self
+        name:NSWorkspaceDidTerminateApplicationNotification object:nil];
     [self show];
 }
 - (void)quit:(id)sender { [NSApp terminate:nil]; }
 - (void)applicationWillTerminate:(NSNotification *)note {
+    silence(&_output);
     [_say cancel];
     [self endShortcut];
     if (_socket >= 0) shutdown(_socket, SHUT_RDWR);
@@ -688,6 +741,16 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
             prints = [NSMutableData dataWithLength:header[240] * printBytes];
             if (![self receive:prints]) { [self disconnected]; return; }
         }
+        NSMutableData *voice = nil;
+        if (header[238] == 2) {
+            NSMutableData *length = [NSMutableData dataWithLength:4];
+            if (![self receive:length]) { [self disconnected]; return; }
+            uint32_t bytes;
+            [length getBytes:&bytes length:4];
+            if (bytes > voiceLimit || bytes % 2) { [self disconnected]; return; }
+            voice = [NSMutableData dataWithLength:bytes];
+            if (![self receive:voice]) { [self disconnected]; return; }
+        }
         NSPoint speaker = NSMakePoint(header[254] / 255., header[255] / 255.);
         CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
         CGDataProviderRef data = CGDataProviderCreateWithData((void *)CFBridgingRetain(packet),
@@ -700,6 +763,7 @@ static void releasePacket(void *info, const void *bytes, size_t size) {
             CGImageRelease(self->_image);
             self->_image = image;
             if (prints) [self hang:prints];
+            if (header[238] && self.audible) speak(&self->_output, voice);
             self->_line = line;
             self->_speaker = speaker;
             const uint8_t *hits = packet.bytes;

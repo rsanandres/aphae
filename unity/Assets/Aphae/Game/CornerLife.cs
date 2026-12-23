@@ -27,7 +27,25 @@ namespace Aphae.Game
         Vector3 _target;
         int _minute = -1;
 
-        public string Line => _talker >= 0 ? _caption : Performing ? "" : _room.Line;
+        internal readonly CornerSpeech Speech = new CornerSpeech();
+        int _reacting = -1;
+        string _exclamation;
+        float _reactionLeft;
+        public string Line => _talker >= 0 ? _caption : _reacting >= 0 ? _exclamation : Performing ? "" : _room.Line;
+
+        // Pokes and lifts had gestures but no words. Keep these captions
+        // separate from replies, their timers and the saved conversation.
+        void Exclaim(int person, bool lift)
+        {
+            if (!Speech.Enabled) return;
+            byte voice = _room.Talk.Voice(person);
+            _reacting = person;
+            _reactionLeft = 2.3f;
+            _exclamation = (lift ? Lift : PokeLines)[voice];
+            Speech.Start(voice,_exclamation);
+        }
+        static readonly string[] PokeLines = { "Oh, hello!", "Oh, hi.", "Hello!", "Hey!", "Me?" };
+        static readonly string[] Lift = { "Oh my!", "Up we go.", "Whee!", "Easy!", "Wait, wait!" };
 
         // The wet or interrupted guest answers. The one who dropped the
         // drink, offered a heart or started the party speaks first.
@@ -36,6 +54,7 @@ namespace Aphae.Game
 
         bool Speaking(int i)
         {
+            if (_reacting >= 0) return i == _reacting;
             if (_held) return false;
             if (i == _talker) return !_choosing && !string.IsNullOrEmpty(_caption);
             if (Performing && (i == _guest || i == _host))
@@ -50,6 +69,7 @@ namespace Aphae.Game
             get
             {
                 if (_talker >= 0) return _choosing ? _anchor : HitCentre(_talker);
+                if (_reacting >= 0) return HitCentre(_reacting);
                 int i = MomentSpeaker;
                 return _camera.WorldToViewportPoint(_cast[i].transform.position + Vector3.up + _reactions[i].Offset);
             }
@@ -128,6 +148,7 @@ namespace Aphae.Game
             LightRoom(now.Hour * 60 + now.Minute);
             _elapsed = Mathf.Repeat(_elapsed + delta, 4 * Mathf.PI);
             _pokeAge += delta;
+            if (_reacting >= 0 && (!Speech.Enabled || _talker >= 0 || (_reactionLeft -= delta) <= 0)) _reacting = -1;
             _sinceSave += delta;
             bool quiet = now.Hour < 7 || now.Hour >= 22;
             // Hold the sim at the pickup instant. Poses still animate, but
@@ -256,6 +277,7 @@ namespace Aphae.Game
             if (!ball && best < HitRadius)
             {
                 _room.Talk.Poke(nearest);
+                Exclaim(nearest, false);
                 if (_reactions[nearest].Hit())
                     _props.Splash(who.FocusPoint);
                 return;

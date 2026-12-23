@@ -4,8 +4,21 @@
 #include <cstdio>
 #include <cassert>
 
-static int clicks;
+static int clicks,voiceFrames;
 static LRESULT CALLBACK events(HWND w, UINT m, WPARAM a, LPARAM b) {
+    if (m==FRAME) {
+        auto &packet=*reinterpret_cast<Frame*>(b);
+        if (!voiceFrames) {
+            assert(packet.header[238]==2 && packet.voice.size()==6);
+            Voice cursor{};
+            cursor.level=1;
+            voiceReplace(&cursor,packet.voice.data(),packet.voice.size());
+            int16_t out[voiceBlock]{};
+            assert(voiceRead(&cursor,out)==6 && out[0]==1200 && out[1]==-1200 && !out[2]);
+        } else assert(!packet.header[238] && packet.voice.empty() && packet.header[241]==1);
+        voiceFrames++;
+        return 0;
+    }
     if (m == WM_LBUTTONDOWN) ++clicks;
     return layerEvents(w,m,a,b);
 }
@@ -142,7 +155,15 @@ int main() {
         assert(view.layer.w==352*scale && view.layer.h==220*scale);
         assert(WindowFromPoint({at.x+30,at.y+10})==w);
     }
+    // Real pipe and receiver, fake sink. Check alignment on the next frame.
+    Player probe;
+    probe.path=L"Player\\Aphae.exe";
+    assert(probe.start(w,L" --voice-test"));
+    probe.send('s');
+    for (int i=0;i<40 && voiceFrames<2;i++) pump();
+    assert(voiceFrames==2);
     DestroyWindow(w);
+    probe.stop();
     integration(behind);
     Gdiplus::GdiplusShutdown(token);
     puts("Moving layer, hit testing and foreground passed");

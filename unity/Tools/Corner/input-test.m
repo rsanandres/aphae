@@ -11,6 +11,7 @@
 @end
 
 @implementation Probe
+- (void)show {} // Episode return needs no real panel.
 - (void)applySize:(NSInteger)size {} // no preference writes
 - (void)command:(uint8_t)command x:(uint8_t)x y:(uint8_t)y {
     [self.sent appendFormat:@"%c", command];
@@ -19,6 +20,19 @@
 @end
 
 @implementation Room (Test)
+- (void)checkEpisodeReturn {
+    NSNotificationCenter *center = NSWorkspace.sharedWorkspace.notificationCenter;
+    [center addObserver:self selector:@selector(power:) name:NSWorkspaceWillSleepNotification object:nil];
+    NSRunningApplication *app = NSRunningApplication.currentApplication;
+    _fullPID = app.processIdentifier;
+    [self closed:[NSNotification notificationWithName:NSWorkspaceDidTerminateApplicationNotification
+        object:nil userInfo:@{NSWorkspaceApplicationKey: app}]];
+    assert(!_fullPID && !_sleeping);
+    [center postNotificationName:NSWorkspaceWillSleepNotification object:nil];
+    assert(_sleeping);
+    [center removeObserver:self];
+}
+
 // Exercise the same composition that supplies WindowServer's hit region.
 // Draw over an opaque frame first to catch stale pixels after a switch.
 - (void)checkAlpha {
@@ -233,9 +247,25 @@
 }
 @end
 
+// Exercise the same output cursor without opening an audio device.
+static void checkVoice(void) {
+    Voice v = { .level = 1 };
+    int16_t first[640], second[640], out[voiceBlock];
+    for (int i = 0; i < 640; i++) { first[i] = 10000; second[i] = -10000; }
+    voiceReplace(&v, first, sizeof first);
+    assert(voiceRead(&v, out) == sizeof out && out[voiceBlock-1] == 1200);
+    voiceReplace(&v, second, sizeof second);
+    assert(voiceRead(&v, out) == sizeof out);
+    assert(out[0] > 1180 && !out[voiceFade-1] && out[voiceFade] == -1200);
+    voiceReplace(&v, NULL, 0);
+    assert(voiceRead(&v, out) == 2*voiceFade && !out[voiceFade-1] && !v.samples);
+}
+
 int main(void) {
+    checkVoice();
     @autoreleasepool {
         [NSApplication sharedApplication];
+        [[Probe new] checkEpisodeReturn];
         NSColor *night = frameColor(23 * 60);
         NSColor *day = frameColor(13 * 60);
         assert(night.redComponent < .2 && day.redComponent > .9);

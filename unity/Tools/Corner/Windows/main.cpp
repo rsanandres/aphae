@@ -1,5 +1,6 @@
 #include "view.h"
 #include "questions.h"
+#include "voice.h"
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shellscalingapi.h>
@@ -22,6 +23,8 @@ NOTIFYICONDATA tray{sizeof tray};
 wstring prefs,logPath,saveArgs;
 Player player;
 View view;
+VoiceOutput output;
+bool locked,suspended;
 bool hidden,away,logging,leftSide,topSide;
 int sizeIndex,typing,person;
 wstring monitor;
@@ -179,11 +182,18 @@ void cancel() {
     place();
 }
 
+void updateVoice() {
+    bool enabled=output.voice.level && !hidden && !away && !locked && !suspended;
+    if (!enabled) output.silence();
+    player.send('v',enabled);
+}
+
 void visibility(bool hide,bool covered) {
     bool before=hidden || away;
     hidden=hide;
     away=covered;
     if (before==(hidden || away)) return;
+    updateVoice();
     if (hidden || away) {
         cancel();
         ShowWindow(host,SW_HIDE);
@@ -308,6 +318,12 @@ void menu() {
     item(2,L"Medium",sizeIndex==1);
     item(3,L"Large",sizeIndex==2);
     item(4,L"See-through",!view.framed);
+    HMENU voices=CreatePopupMenu();
+    AppendMenu(voices,MF_STRING,10,L"Off");
+    AppendMenu(voices,MF_STRING,11,L"Quiet");
+    AppendMenu(voices,MF_STRING,12,L"Normal");
+    CheckMenuRadioItem(voices,10,12,10+output.voice.level,MF_BYCOMMAND);
+    AppendMenu(popup,MF_POPUP,UINT_PTR(voices),L"Voices");
     AppendMenu(popup,MF_SEPARATOR,0,nullptr);
     item(5,L"Save typed lines for testing",logging);
     if (GetFileAttributes(logPath.c_str())!=INVALID_FILE_ATTRIBUTES) item(6,L"Show AphaeQuestions.txt in Explorer");
@@ -332,6 +348,11 @@ void menu() {
         case 6: ShellExecute(nullptr,L"open",L"explorer.exe",(L"/select,\""+logPath+L"\"").c_str(),nullptr,SW_SHOW); break;
         case toggleVisibility: SendMessage(host,WM_COMMAND,toggleVisibility,0); break;
         case 8: openEpisode(); break;
+        case 10: case 11: case 12:
+            output.voice.level=id-10;
+            WritePrivateProfileString(L"room",L"voices",to_wstring(id-10).c_str(),prefs.c_str());
+            updateVoice();
+            break;
         case 9: PostMessage(host,WM_CLOSE,0,0); break;
     }
 }
@@ -339,8 +360,15 @@ void menu() {
 LRESULT CALLBACK events(HWND w,UINT m,WPARAM a,LPARAM b) {
     if (taskbarCreated && m==taskbarCreated) Shell_NotifyIcon(NIM_ADD,&tray);
     switch (m) {
+        case MM_WOM_DONE:
+            if (output.device && fullscreen()) output.silence();
+            else output.done(reinterpret_cast<HWAVEOUT>(a),reinterpret_cast<WAVEHDR*>(b));
+            return 0;
         case FRAME:
             if (!hidden && !away) {
+                auto &frame=*reinterpret_cast<Frame*>(b);
+                if (frame.header[238] && output.voice.level && !locked && !suspended && !fullscreen())
+                    output.speak(host,frame.voice);
                 bool offered=view.choice!=0;
                 view.accept(*reinterpret_cast<Frame*>(b));
                 if (view.choice && !offered) SetTimer(host,2,30,nullptr);
@@ -371,10 +399,18 @@ LRESULT CALLBACK events(HWND w,UINT m,WPARAM a,LPARAM b) {
         case WM_RBUTTONUP: menu(); return 0;
         case TRAY: if (b==WM_RBUTTONUP || b==WM_LBUTTONUP) menu(); return 0;
         case WM_WTSSESSION_CHANGE:
-            if (a==WTS_SESSION_LOCK) finish(false);
+            if (a==WTS_SESSION_LOCK || a==WTS_SESSION_UNLOCK) {
+                locked=a==WTS_SESSION_LOCK;
+                updateVoice();
+                if (locked) finish(false);
+            }
             return 0;
         case WM_POWERBROADCAST:
-            if (a==PBT_APMSUSPEND) finish(false);
+            if (a==PBT_APMSUSPEND || a==PBT_APMRESUMEAUTOMATIC || a==PBT_APMRESUMESUSPEND) {
+                suspended=a==PBT_APMSUSPEND;
+                updateVoice();
+                if (suspended) finish(false);
+            }
             return TRUE;
         case WM_DISPLAYCHANGE: case WM_SETTINGCHANGE: case WM_DPICHANGED:
             if (host && !dragging) SetTimer(w,3,100,nullptr);
@@ -409,6 +445,7 @@ LRESULT CALLBACK events(HWND w,UINT m,WPARAM a,LPARAM b) {
             [[fallthrough]];
         case WM_CLOSE:
             if (editor) finish(false);
+            output.silence();
             WTSUnRegisterSessionNotification(w);
             Shell_NotifyIcon(NIM_DELETE,&tray);
             DestroyWindow(w);
@@ -444,6 +481,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) {
     sizeIndex=get(L"size")%3;
     leftSide=get(L"left")!=0;
     topSide=get(L"top")!=0;
+    output.voice.level=GetPrivateProfileInt(L"room",L"voices",1,prefs.c_str());
+    if (output.voice.level<0 || output.voice.level>2) output.voice.level=1;
     view.framed=get(L"frame")!=0;
     GetPrivateProfileString(L"room",L"display",L"",path,MAX_PATH,prefs.c_str());
     monitor=path;

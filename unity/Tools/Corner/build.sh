@@ -7,7 +7,7 @@ app=${2:-Builds/Aphae Corner.app}
 test -x "$player/Contents/MacOS/Aphae" || { echo "Build Aphae.app first" >&2; exit 1; }
 if test -e "$app"; then echo "Choose a new output path" >&2; exit 1; fi
 mkdir -p "$app/Contents/"{MacOS,Helpers,Resources}
-clang -O2 -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa -framework Carbon Tools/Corner/main.m -o "$app/Contents/MacOS/Corner"
+clang -O2 -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa -framework Carbon -framework AudioToolbox Tools/Corner/main.m -o "$app/Contents/MacOS/Corner"
 clang -O2 -mmacosx-version-min=12.0 Tools/Corner/watch.c -o "$app/Contents/Helpers/Watch"
 ditto "$player" "$app/Contents/Helpers/Aphae.app"
 # Keep the headless renderer out of the Dock and the full game's launch path.

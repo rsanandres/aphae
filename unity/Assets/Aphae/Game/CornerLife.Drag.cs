@@ -91,6 +91,7 @@ namespace Aphae.Game
                         _age = 0;
                         _pokeAge = 10;
                         _reactions[_guest].Stop();
+                        Exclaim(_guest, true);
                     }
                     // Leave space for the raised, turning guest as the pointer
                     // crosses the clear margins. Drop still uses the real point.
